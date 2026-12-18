@@ -1,0 +1,158 @@
+import Foundation
+import HerdrCore
+import Observation
+
+/// One session in the sidebar. Its fields change only when what is drawn changes, so that a
+/// program animating its title does not redraw the list.
+@MainActor
+@Observable
+final class SessionItem: Identifiable {
+    let address: String
+    private(set) var title = ""
+    private(set) var folder = ""
+    private(set) var state: String?
+    private(set) var isLive = true
+
+    nonisolated var id: String { address }
+
+    init(_ record: TerminalRecord) {
+        address = record.address
+        update(record)
+    }
+
+    func update(_ record: TerminalRecord) {
+        set(\.title, Self.title(of: record))
+        set(\.folder, ((record.foreground?.cwd ?? record.cwd) as NSString).abbreviatingWithTildeInPath)
+        set(\.state, record.status?.state)
+        set(\.isLive, record.isLive)
+    }
+
+    private func set<V: Equatable>(_ path: ReferenceWritableKeyPath<SessionItem, V>, _ value: V) {
+        if self[keyPath: path] != value { self[keyPath: path] = value }
+    }
+
+    nonisolated static func title(of record: TerminalRecord) -> String {
+        // Agents put a spinner in front of their title.
+        let title = (record.title ?? "").drop { !$0.isLetter && !$0.isNumber && !"~/.([".contains($0) }
+        if !title.isEmpty { return String(title) }
+        if let name = record.name, !name.isEmpty { return name }
+        let program = record.foreground?.name ?? record.argv.first.map { ($0 as NSString).lastPathComponent }
+        return program ?? record.address
+    }
+}
+
+struct SidebarSection: Identifiable, Equatable {
+    var id: String
+    var name: String
+    var sessions: [String]
+}
+
+@MainActor
+@Observable
+final class AppModel {
+    enum Link: Equatable {
+        case connecting, online(version: String), offline(String)
+    }
+
+    private(set) var link = Link.connecting
+    private(set) var sections: [SidebarSection] = []
+    private(set) var items: [String: SessionItem] = [:]
+    var selection: String? { didSet { if selection != oldValue { openSelection() } } }
+    var engine: EngineKind { didSet { if engine != oldValue { openSelection() } } }
+
+    let host = TerminalHost()
+    let endpoint: Endpoint
+
+    @ObservationIgnored private var sessions = SessionState()
+    @ObservationIgnored private var layout = SpaceLayout()
+    @ObservationIgnored private var connection: CoreConnection?
+
+    init(endpoint: Endpoint = .current(), engine: EngineKind = .swiftTermMetal) {
+        self.endpoint = endpoint
+        self.engine = engine
+    }
+
+    /// Stays connected for as long as the app runs.
+    func run() async {
+        var delay = Duration.milliseconds(250)
+        while !Task.isCancelled {
+            do {
+                try await follow { delay = .milliseconds(250) }
+                link = .offline(CoreError.disconnected.localizedDescription)
+            } catch {
+                link = .offline(error.localizedDescription)
+            }
+            connection = nil
+            try? await Task.sleep(for: delay)
+            delay = min(delay * 2, .seconds(5))
+        }
+    }
+
+    /// Connects, then applies every change until the connection ends.
+    private func follow(connected: () -> Void) async throws {
+        let (connection, hello) = try await CoreConnection.connect(to: endpoint)
+        defer { connection.disconnect() }
+        let (events, inbox) = AsyncStream.makeStream(of: CoreEvent.self)
+        connection.onDisconnect { inbox.finish() }
+        // Subscribing comes before reading, so that no change is lost in between.
+        sessions = SessionState(try await connection.subscribe { inbox.yield($0) })
+        layout = try await connection.spaceLayout()
+        self.connection = connection
+        link = .online(version: hello.version ?? "?")
+        connected()
+        refreshAll()
+        openSelection()
+
+        for await event in events {
+            sessions.apply(event)
+            switch event {
+            case .heartbeat: break
+            case .missed:
+                layout = try await connection.spaceLayout()
+                refreshAll()
+            case .change(_, _, .document(SpaceLayout.documentName, _, nil)):
+                layout = try await connection.spaceLayout()
+                refreshSections()
+            case .change(_, let address?, let change): refresh(address, after: change)
+            case .change: break
+            }
+        }
+    }
+
+    private func refresh(_ address: String, after change: CoreEvent.Change) {
+        if let record = sessions.terminals[address], let item = items[address] {
+            item.update(record)
+        } else {
+            refreshAll()
+        }
+        // A lost program closes its stream and comes back as a new shell.
+        if case .restarted = change, address == selection { openSelection() }
+    }
+
+    private func refreshAll() {
+        let terminals = sessions.terminals
+        for (address, record) in terminals {
+            if let item = items[address] { item.update(record) } else { items[address] = SessionItem(record) }
+        }
+        for address in items.keys where terminals[address] == nil { items[address] = nil }
+        refreshSections()
+    }
+
+    private func refreshSections() {
+        let known = sessions.terminals
+        var new = layout.spaces.map { space in
+            SidebarSection(
+                id: space.id, name: space.name.isEmpty ? "~" : space.name,
+                sessions: space.terminals.filter { known[$0] != nil })
+        }
+        let orphans = layout.orphans(among: known.keys).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        if !orphans.isEmpty { new.append(SidebarSection(id: "orphans", name: "Hors espace", sessions: orphans)) }
+        if new != sections { sections = new }
+        if let selection, known[selection] == nil { self.selection = nil }
+    }
+
+    private func openSelection() {
+        guard let selection, let connection else { return host.clear() }
+        host.show(selection, on: connection, engine: engine)
+    }
+}

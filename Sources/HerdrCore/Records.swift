@@ -1,0 +1,133 @@
+import Foundation
+
+public struct ProgramStatus: Codable, Equatable, Sendable {
+    /// `idle`, `working`, `done`, `blocked`, `error`: the program's own word.
+    public var state: String
+    public var msg: String?
+    public var app: String?
+    public var kind: String?
+    public var title: String?
+}
+
+public struct Foreground: Codable, Equatable, Sendable {
+    public var pid: Int32
+    public var name: String
+    public var argv: [String]
+    public var cwd: String
+}
+
+/// The part of Core's `Terminal` record that Pavonis uses. Other fields are ignored.
+public struct TerminalRecord: Codable, Equatable, Sendable, Identifiable {
+    public var address: String
+    public var name: String?
+    public var argv: [String]
+    public var cwd: String
+    public var state: String
+    public var cols: Int
+    public var rows: Int
+    public var labels: [String: String]
+    public var title: String?
+    public var status: ProgramStatus?
+    public var foreground: Foreground?
+    public var pid: Int?
+    public var turn: Int?
+    public var reason: String?
+
+    public var id: String { address }
+    public var isLive: Bool { state == "live" }
+}
+
+public struct CoreIdentity: Codable, Equatable, Sendable {
+    public var id: String
+    public var name: String
+}
+
+public struct HelloResult: Decodable, Sendable {
+    public var core: CoreIdentity
+    public var version: String?
+    public var generation: Int
+    public var features: [String]
+    public var framed: Bool
+}
+
+public struct AttachResult: Decodable, Sendable {
+    public var channel: UInt32
+    public var terminal: TerminalRecord
+    public var resize_notifications: Bool
+    public var automatic_input: Bool
+}
+
+struct ListResult: Decodable { var terminals: [TerminalRecord] }
+
+public struct Snapshot: Decodable, Sendable {
+    public var seq: UInt64
+    public var terminals: [TerminalRecord]
+}
+
+/// What `events.subscribe` sends after its first snapshot.
+public enum CoreEvent: Sendable {
+    case change(seq: UInt64, terminal: String?, Change)
+    case heartbeat(seq: UInt64)
+    /// We fell behind: replace everything with this.
+    case missed(Snapshot)
+
+    public enum Change: Sendable {
+        case created(TerminalRecord), restarted(TerminalRecord)
+        case lost(reason: String?), finished(reason: String?), removed
+        case status(ProgramStatus?), turn(Int), title(String), size(Grid)
+        case labels([String: String], record: TerminalRecord?)
+        case foreground(Foreground?)
+        case document(name: String, version: UInt64, machine: String?)
+        case other(String)
+    }
+}
+
+extension CoreEvent {
+    /// Decodes a notification, or returns nil for one that is not about events.
+    static func decode(method: String, message: Data) throws -> CoreEvent? {
+        struct Envelope<P: Decodable>: Decodable { var params: P }
+        struct Seq: Decodable { var seq: UInt64 }
+        let json = JSONDecoder()
+        switch method {
+        case "heartbeat": return .heartbeat(seq: try json.decode(Envelope<Seq>.self, from: message).params.seq)
+        case "missed": return .missed(try json.decode(Envelope<Snapshot>.self, from: message).params)
+        case "event": break
+        default: return nil
+        }
+
+        struct Head: Decodable { var seq: UInt64; var type: String; var terminal: String?; var machine: String? }
+        struct Body<D: Decodable>: Decodable { var data: D }
+        func data<D: Decodable>(_: D.Type) throws -> D {
+            let envelope = try json.decode(Envelope<Body<D>>.self, from: message)
+            return envelope.params.data
+        }
+        struct End: Decodable { var reason: String? }
+        struct StatusData: Decodable { var status: ProgramStatus? }
+        struct TurnData: Decodable { var turn: Int }
+        struct TitleData: Decodable { var title: String }
+        struct SizeData: Decodable { var cols: Int; var rows: Int }
+        struct LabelsData: Decodable { var labels: [String: String]; var record: TerminalRecord? }
+        struct DocData: Decodable { var name: String; var version: UInt64 }
+
+        let head = try json.decode(Envelope<Head>.self, from: message).params
+        let change: Change = switch head.type {
+        case "created": .created(try data(TerminalRecord.self))
+        case "restarted": .restarted(try data(TerminalRecord.self))
+        case "lost": .lost(reason: try data(End.self).reason)
+        case "finished": .finished(reason: try data(End.self).reason)
+        case "removed": .removed
+        case "status": .status(try data(StatusData.self).status)
+        case "turn": .turn(try data(TurnData.self).turn)
+        case "title": .title(try data(TitleData.self).title)
+        case "labels": try { let d = try data(LabelsData.self); return .labels(d.labels, record: d.record) }()
+        case "size": try { let d = try data(SizeData.self); return .size(Grid(cols: d.cols, rows: d.rows)) }()
+        case "foreground": .foreground(try data(Foreground?.self))
+        case "doc": try {
+            let d = try data(DocData.self)
+            return .document(name: d.name, version: d.version, machine: head.machine)
+        }()
+        default: .other(head.type)
+        }
+        return .change(seq: head.seq, terminal: head.terminal, change)
+    }
+}

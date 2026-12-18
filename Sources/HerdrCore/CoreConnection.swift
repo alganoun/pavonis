@@ -1,0 +1,369 @@
+import Foundation
+import Synchronization
+
+public enum CoreError: Error, Equatable, LocalizedError {
+    case cannotConnect(path: String, errno: Int32)
+    case disconnected
+    case unsupported(String)
+    /// An error answered by Core, with its stable kind (`not_found`, `finished`, ...).
+    case remote(kind: String, message: String)
+
+    public var errorDescription: String? {
+        switch self {
+        case .cannotConnect(let path, let code): "Cannot reach Herdr Core at \(path): \(String(cString: strerror(code)))"
+        case .disconnected: "The connection to Herdr Core was lost"
+        case .unsupported(let what): "This Herdr Core does not support \(what)"
+        case .remote(_, let message): message
+        }
+    }
+}
+
+/// What a watched terminal sends. A `resize` applies to everything that comes after it.
+public enum StreamEvent: Sendable {
+    case resize(Grid)
+    case output(Data)
+    /// The program ended, the stream was closed, or the connection was lost.
+    case closed(reason: String?)
+}
+
+/// A terminal being watched. It has no way to type or to resize: that is what makes lot 1 safe
+/// to use on real sessions, whatever the terminal view tries to send.
+public final class ObservedStream: Sendable {
+    public let terminal: TerminalRecord
+    private let channel: UInt32
+    private let connection: CoreConnection
+    private let owed = Mutex(0)
+
+    /// Core gives 256 KiB of credit per stream; returning it in pieces avoids a frame per chunk.
+    private static let creditStep = 32 * 1024
+
+    init(terminal: TerminalRecord, channel: UInt32, connection: CoreConnection) {
+        self.terminal = terminal
+        self.channel = channel
+        self.connection = connection
+    }
+
+    /// Tells Core that the view has taken these bytes, so that it can send more.
+    public func consumed(_ bytes: Int) {
+        let due = owed.withLock { owed -> Int in
+            owed += bytes
+            guard owed >= Self.creditStep else { return 0 }
+            defer { owed = 0 }
+            return owed
+        }
+        if due > 0 { connection.send(.credit(channel: channel, bytes: UInt32(due))) }
+    }
+
+    public func close() { connection.closeChannel(channel) }
+}
+
+/// One framed connection to Herdr Core. Frames are read on a thread of their own and handed over in order.
+public final class CoreConnection: Sendable {
+    public typealias StreamHandler = @Sendable (StreamEvent) -> Void
+    public typealias EventHandler = @Sendable (CoreEvent) -> Void
+
+    private struct Pending {
+        var resume: @Sendable (Result<Data, any Error>) -> Void
+        /// Runs on the reading thread before the next frame is read, so that a stream's first bytes
+        /// always find their handler.
+        var onResult: (@Sendable (Data) -> Void)?
+    }
+
+    private struct State {
+        var nextID = 1
+        var pending: [Int: Pending] = [:]
+        var streams: [UInt32: StreamHandler] = [:]
+        var onDisconnect: (@Sendable () -> Void)?
+        var closed = false
+    }
+
+    private let fd: Int32
+    private let state = Mutex(State())
+    private let writer = DispatchQueue(label: "pavonis.core.write", qos: .userInteractive)
+
+    private init(fd: Int32) { self.fd = fd }
+
+    // MARK: Connecting
+
+    public static func connect(to endpoint: Endpoint) async throws -> (CoreConnection, HelloResult) {
+        let connection = CoreConnection(fd: try openSocket(endpoint.socketPath))
+        struct Params: Encodable { var framed = true; var generation = 1 }
+        // Core answers `hello` as a plain line, then both sides switch to frames.
+        do {
+            connection.writePlain(try request(id: 0, method: "hello", params: Params()))
+            let hello: HelloResult = try await withCheckedThrowingContinuation { done in
+                let thread = Thread { connection.readLoop(hello: done) }
+                thread.name = "pavonis.core.read"
+                thread.qualityOfService = .userInteractive
+                thread.start()
+            }
+            return (connection, hello)
+        } catch {
+            connection.disconnect()
+            throw error
+        }
+    }
+
+    private static func openSocket(_ path: String) throws -> Int32 {
+        var address = sockaddr_un()
+        address.sun_family = sa_family_t(AF_UNIX)
+        let bytes = Array(path.utf8)
+        guard bytes.count < MemoryLayout.size(ofValue: address.sun_path) else {
+            throw CoreError.cannotConnect(path: path, errno: ENAMETOOLONG)
+        }
+        withUnsafeMutableBytes(of: &address.sun_path) { $0.copyBytes(from: bytes) }
+        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+        guard fd >= 0 else { throw CoreError.cannotConnect(path: path, errno: errno) }
+        var on: Int32 = 1
+        setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
+        let result = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                Darwin.connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+            }
+        }
+        guard result == 0 else {
+            let code = errno
+            Darwin.close(fd)
+            throw CoreError.cannotConnect(path: path, errno: code)
+        }
+        return fd
+    }
+
+    /// Ends the connection. Programs keep running in Core.
+    public func disconnect() { shutdown(fd, SHUT_RDWR) }
+
+    /// Runs once when the connection ends, at once if it already has.
+    public func onDisconnect(_ handler: @escaping @Sendable () -> Void) {
+        let already = state.withLock { state in
+            if !state.closed { state.onDisconnect = handler }
+            return state.closed
+        }
+        if already { handler() }
+    }
+
+    // MARK: Calls
+
+    public func listTerminals() async throws -> [TerminalRecord] {
+        try await call("terminal.list", NoParams(), as: ListResult.self).terminals
+    }
+
+    /// The terminals as they are now; every later change goes to `handler`, in order.
+    public func subscribe(_ handler: @escaping EventHandler) async throws -> Snapshot {
+        struct Opened: Decodable { var channel: UInt32 }
+        return try await call("events.subscribe", NoParams(), as: Snapshot.self) { [weak self] data in
+            guard let self, let channel = try? JSONDecoder().decode(Envelope<Opened>.self, from: data).result.channel
+            else { return }
+            let lines = LineBuffer()
+            state.withLock { $0.streams[channel] = { [weak self] in
+                self?.receiveEvents($0, channel: channel, lines: lines, handler: handler)
+            } }
+        }
+    }
+
+    /// Events come as lines on a channel of their own, which needs credit like any other stream.
+    private func receiveEvents(
+        _ event: StreamEvent, channel: UInt32, lines: LineBuffer, handler: EventHandler
+    ) {
+        switch event {
+        case .resize: break
+        case .closed: disconnect()
+        case .output(let data):
+            for line in lines.append(data) {
+                struct Head: Decodable { var method: String }
+                do {
+                    let method = try JSONDecoder().decode(Head.self, from: line).method
+                    if let event = try CoreEvent.decode(method: method, message: line) { handler(event) }
+                } catch {
+                    // A change we cannot read must not leave the list silently wrong: start again.
+                    return disconnect()
+                }
+            }
+            send(.credit(channel: channel, bytes: UInt32(data.count)))
+        }
+    }
+
+    /// The spaces as Herdr last wrote them; empty when Herdr never ran with this core.
+    public func spaceLayout() async throws -> SpaceLayout {
+        struct Params: Encodable { var name: String }
+        struct Document: Decodable { var value: SpaceLayout? }
+        return try await call("doc.get", Params(name: SpaceLayout.documentName), as: Document.self).value ?? SpaceLayout()
+    }
+
+    /// Watches a terminal without typing in it or changing its size.
+    public func observe(
+        _ terminal: String, history: Int = 0, handler: @escaping StreamHandler
+    ) async throws -> ObservedStream {
+        struct Params: Encodable {
+            var terminal: String
+            var cols = 80, rows = 24
+            var history: Int
+            var observe = true
+            var resize_notifications = true
+        }
+        let result = try await call(
+            "terminal.attach", Params(terminal: terminal, history: history), as: AttachResult.self
+        ) { [weak self] data in
+            guard let channel = try? JSONDecoder().decode(Envelope<AttachResult>.self, from: data).result.channel
+            else { return }
+            self?.state.withLock { $0.streams[channel] = handler }
+        }
+        guard result.resize_notifications else {
+            closeChannel(result.channel)
+            throw CoreError.unsupported("resize notifications")
+        }
+        return ObservedStream(terminal: result.terminal, channel: result.channel, connection: self)
+    }
+
+    private struct NoParams: Encodable {}
+    private struct Envelope<R: Decodable>: Decodable { var result: R }
+    private struct Head: Decodable {
+        struct Failure: Decodable {
+            struct Info: Decodable { var kind: String? }
+            var message: String
+            var data: Info?
+        }
+        var id: Int?
+        var error: Failure?
+    }
+
+    private struct Request<P: Encodable>: Encodable {
+        var jsonrpc = "2.0"
+        var id: Int
+        var method: String
+        var params: P
+    }
+
+    private static func request(id: Int, method: String, params: some Encodable) throws -> Data {
+        try JSONEncoder().encode(Request(id: id, method: method, params: params))
+    }
+
+    private func call<R: Decodable>(
+        _ method: String, _ params: some Encodable, as _: R.Type, onResult: (@Sendable (Data) -> Void)? = nil
+    ) async throws -> R {
+        let id = state.withLock { state in
+            defer { state.nextID += 1 }
+            return state.nextID
+        }
+        let message = try Self.request(id: id, method: method, params: params)
+        let data: Data = try await withCheckedThrowingContinuation { done in
+            let closed = state.withLock { state in
+                if !state.closed { state.pending[id] = Pending(resume: { done.resume(with: $0) }, onResult: onResult) }
+                return state.closed
+            }
+            if closed { done.resume(throwing: CoreError.disconnected) } else { send(Frame(channel: 0, kind: .data, payload: message)) }
+        }
+        return try JSONDecoder().decode(Envelope<R>.self, from: data).result
+    }
+
+    // MARK: Writing
+
+    func send(_ frame: Frame) { write(frame.encoded) }
+
+    private func writePlain(_ message: Data) { write(message + Data([0x0A])) }
+
+    private func write(_ data: Data) {
+        // Holding self keeps the descriptor open until the write is over.
+        writer.async { [self] in
+            data.withUnsafeBytes { bytes in
+                var sent = 0
+                while sent < bytes.count {
+                    let n = Darwin.write(fd, bytes.baseAddress! + sent, bytes.count - sent)
+                    if n > 0 { sent += n } else if errno != EINTR { return disconnect() }
+                }
+            }
+        }
+    }
+
+    func closeChannel(_ channel: UInt32) {
+        let known = state.withLock { $0.streams.removeValue(forKey: channel) != nil }
+        if known { send(Frame(channel: channel, kind: .close)) }
+    }
+
+    // MARK: Reading
+
+    private func readLoop(hello: CheckedContinuation<HelloResult, any Error>) {
+        var hello: CheckedContinuation<HelloResult, any Error>? = hello
+        var line = Data()
+        var decoder = FrameDecoder()
+        let size = 256 * 1024
+        let buffer = UnsafeMutableRawBufferPointer.allocate(byteCount: size, alignment: 16)
+        defer { buffer.deallocate() }
+
+        reading: while true {
+            let n = Darwin.read(fd, buffer.baseAddress!, size)
+            if n < 0 && errno == EINTR { continue }
+            guard n > 0 else { break }
+            var bytes = UnsafeRawBufferPointer(rebasing: buffer[0..<n])
+            if let waiting = hello {
+                guard let end = bytes.firstIndex(of: 0x0A) else {
+                    line.append(contentsOf: bytes)
+                    continue
+                }
+                line.append(contentsOf: bytes[..<end])
+                bytes = UnsafeRawBufferPointer(rebasing: bytes[(end + 1)...])
+                hello = nil
+                do {
+                    if let failure = try JSONDecoder().decode(Head.self, from: line).error {
+                        throw CoreError.remote(kind: failure.data?.kind ?? "", message: failure.message)
+                    }
+                    waiting.resume(returning: try JSONDecoder().decode(Envelope<HelloResult>.self, from: line).result)
+                } catch {
+                    waiting.resume(throwing: error)
+                    break reading
+                }
+            }
+            decoder.append(bytes)
+            do {
+                while let frame = try decoder.next() { receive(frame) }
+            } catch { break }
+        }
+        hello?.resume(throwing: CoreError.disconnected)
+        finish()
+    }
+
+    private func receive(_ frame: Frame) {
+        guard frame.channel != 0 else {
+            if frame.kind == .data { receiveMessage(frame.payload) }
+            return
+        }
+        guard let handler = state.withLock({ $0.streams[frame.channel] }) else { return }
+        switch frame.kind {
+        case .data: handler(.output(frame.payload))
+        case .resize: if let grid = Grid(payload: frame.payload) { handler(.resize(grid)) }
+        case .close:
+            state.withLock { $0.streams[frame.channel] = nil }
+            struct Reason: Decodable { var reason: String? }
+            handler(.closed(reason: try? JSONDecoder().decode(Reason.self, from: frame.payload).reason))
+        default: break
+        }
+    }
+
+    private func receiveMessage(_ message: Data) {
+        guard let head = try? JSONDecoder().decode(Head.self, from: message) else { return }
+        guard let id = head.id, let pending = state.withLock({ $0.pending.removeValue(forKey: id) }) else { return }
+        if let failure = head.error {
+            pending.resume(.failure(CoreError.remote(kind: failure.data?.kind ?? "", message: failure.message)))
+        } else {
+            pending.onResult?(message)
+            pending.resume(.success(message))
+        }
+    }
+
+    private func finish() {
+        shutdown(fd, SHUT_RDWR)
+        let (pending, streams, onDisconnect) = state.withLock { state in
+            defer {
+                state.closed = true
+                state.pending = [:]
+                state.streams = [:]
+                state.onDisconnect = nil
+            }
+            return (state.pending.values.map(\.resume), Array(state.streams.values), state.onDisconnect)
+        }
+        for resume in pending { resume(.failure(CoreError.disconnected)) }
+        for handler in streams { handler(.closed(reason: nil)) }
+        onDisconnect?()
+    }
+
+    deinit { Darwin.close(fd) }
+}
