@@ -35,6 +35,41 @@ import Testing
         }
     }
 
+    @Test func typesACommandAndReadsItsResult() async throws {
+        try await withShell { stream, recorder in
+            stream.send(keys: Data("echo typed-$((6 * 7))\r".utf8))
+            try await eventually("result of the command") { recorder.text.contains("typed-42") }
+            // Core skips a kind of frame that it does not know: only a real one tells that the kind is right.
+            stream.reply(Data("echo replied-$((6 * 7))\r".utf8))
+            try await eventually("result of the reply") { recorder.text.contains("replied-42") }
+        }
+    }
+
+    @Test func resizingChangesTheSizeOfTheTerminal() async throws {
+        try await withShell(size: Grid(cols: 101, rows: 31)) { stream, recorder in
+            stream.send(keys: Data("stty size\r".utf8))
+            try await eventually("size given when attaching") { recorder.text.contains("31 101") }
+            stream.resize(to: Grid(cols: 123, rows: 45))
+            stream.send(keys: Data("stty size\r".utf8))
+            try await eventually("new size") { recorder.text.contains("45 123") }
+        }
+    }
+
+    /// Types in a real shell, once it has shown its prompt.
+    private func withShell(
+        size: Grid = Grid(cols: 80, rows: 24), _ body: (InteractiveStream, Recorder) async throws -> Void
+    ) async throws {
+        try await TestCore.with { core in
+            let address = try core.run("PS1='ready> ' exec /bin/sh")
+            let (connection, _) = try await CoreConnection.connect(to: core.endpoint)
+            defer { connection.disconnect() }
+            let recorder = Recorder()
+            let stream = try await connection.attach(address, size: size, handler: recorder.onEvent)
+            try await eventually("prompt") { recorder.text.contains("ready> ") }
+            try await body(stream, recorder)
+        }
+    }
+
     /// Core stops at 256 KiB without credit, so going past it proves that credit is returned.
     @Test func longOutputKeepsFlowing() async throws {
         try await TestCore.with { core in
