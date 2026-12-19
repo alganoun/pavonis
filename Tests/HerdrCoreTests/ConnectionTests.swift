@@ -6,7 +6,7 @@ import Testing
 
 /// How the connection behaves when the core is slow, refuses, or breaks. No Herdr Core needed.
 @Suite(.timeLimit(.minutes(1))) struct ConnectionTests {
-    private static let terminal =
+    static let terminal =
         #"{"address":"t1","argv":["sh"],"cwd":"/","state":"live","cols":80,"rows":24,"labels":{}}"#
 
     private static func attached(_ id: Int, resizes: Bool = true) -> String {
@@ -17,7 +17,7 @@ import Testing
     @Test func readsAHelloThatComesInPieces() async throws {
         let core = try FakeCore { peer in
             try peer.hello()
-            for byte in Data(FakeCore.Peer.welcome.utf8) { try peer.send(Data([byte])) }
+            for byte in Data(FakeCore.Peer.welcome().utf8) { try peer.send(Data([byte])) }
             let id = try peer.call("terminal.list")
             try peer.send(#"{"id":\#(id),"result":{"terminals":[\#(Self.terminal)]}}"#)
             peer.waitUntilGone()

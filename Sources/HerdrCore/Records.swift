@@ -53,8 +53,9 @@ public struct HelloResult: Decodable, Sendable {
 public struct AttachResult: Decodable, Sendable {
     public var channel: UInt32
     public var terminal: TerminalRecord
-    public var resize_notifications: Bool
-    public var automatic_input: Bool
+    /// Both are absent from a core that does not know them, which means no.
+    public var resize_notifications: Bool?
+    public var automatic_input: Bool?
 }
 
 struct ListResult: Decodable { var terminals: [TerminalRecord] }

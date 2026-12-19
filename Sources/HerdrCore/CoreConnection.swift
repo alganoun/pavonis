@@ -44,6 +44,34 @@ public final class ObservedStream: Sendable {
     public func close() { channel.close() }
 }
 
+/// A terminal to type in. Whatever is sent once the stream is over is dropped.
+public final class InteractiveStream: Sendable {
+    public let terminal: TerminalRecord
+    private let channel: StreamChannel
+    private let replyKind: Frame.Kind
+
+    init(terminal: TerminalRecord, channel: StreamChannel, replyKind: Frame.Kind) {
+        self.terminal = terminal
+        self.channel = channel
+        self.replyKind = replyKind
+    }
+
+    /// Tells Core that the view has taken these bytes, so that it can send more.
+    public func consumed(_ bytes: Int) { channel.consumed(bytes) }
+
+    public func close() { channel.close() }
+
+    public func send(keys: Data) { channel.send(.data, keys) }
+
+    /// What the terminal answers to a program by itself. Core must not take it for the user's activity,
+    /// which decides whose size and colors count.
+    public func reply(_ data: Data) { channel.send(replyKind, data) }
+
+    public func resize(to grid: Grid) { channel.send(.resize, grid.payload) }
+
+    public func focus(_ focused: Bool) { channel.send(.focus, Data([focused ? 1 : 0])) }
+}
+
 /// What every kind of stream needs. Each keeps it private: it can send anything, which a watched terminal must not.
 final class StreamChannel: Sendable {
     private let number: UInt32
@@ -99,6 +127,7 @@ public final class CoreConnection: Sendable {
         var pending: [Int: Pending] = [:]
         var streams: [UInt32: StreamHandler] = [:]
         var onDisconnect: (@Sendable () -> Void)?
+        var automaticInput = false
         var closed = false
     }
 
@@ -122,6 +151,7 @@ public final class CoreConnection: Sendable {
                 thread.qualityOfService = .userInteractive
                 thread.start()
             }
+            connection.state.withLock { $0.automaticInput = hello.features.contains("automatic_input") }
             return (connection, hello)
         } catch {
             connection.disconnect()
@@ -229,11 +259,34 @@ public final class CoreConnection: Sendable {
             var resize_notifications = true
         }
         let (result, channel) = try await openStream(Params(terminal: terminal, history: history), handler: handler)
-        guard result.resize_notifications else {
+        guard result.resize_notifications == true else {
             channel.close()
             throw CoreError.unsupported("resize notifications")
         }
         return ObservedStream(terminal: result.terminal, channel: channel)
+    }
+
+    /// Opens a terminal to type in it, and gives it this size. With `resumed`, for a stream lost with its
+    /// connection, the size waits until the user is active again: another viewer may have taken over.
+    ///
+    /// Core announces sizes only to those who watch, so `handler` gets no `resize`. The size that another
+    /// viewer sets comes from `subscribe`.
+    public func attach(
+        _ terminal: String, size: Grid, history: Int = 0, resumed: Bool = false, handler: @escaping StreamHandler
+    ) async throws -> InteractiveStream {
+        struct Params: Encodable {
+            var terminal: String
+            var cols: Int, rows: Int
+            var history: Int
+            var resumed: Bool
+        }
+        let (result, channel) = try await openStream(
+            Params(terminal: terminal, cols: size.cols, rows: size.rows, history: history, resumed: resumed),
+            handler: handler)
+        // Both are needed: a core that does not know this kind of frame loses it without a word.
+        let tagged = result.automatic_input == true && state.withLock { $0.automaticInput }
+        return InteractiveStream(
+            terminal: result.terminal, channel: channel, replyKind: tagged ? .automaticInput : .data)
     }
 
     private func openStream(
