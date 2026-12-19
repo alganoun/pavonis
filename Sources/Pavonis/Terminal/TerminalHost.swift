@@ -1,0 +1,203 @@
+import AppKit
+import HerdrCore
+import Observation
+import Synchronization
+
+/// Shows one watched session at a time.
+@MainActor
+@Observable
+final class TerminalHost {
+    enum Phase: Equatable {
+        case empty, opening, live, ended, failed(String)
+    }
+
+    private(set) var phase = Phase.empty
+    private(set) var grid: Grid?
+    /// From the request to the first screen handed to the engine.
+    private(set) var openingTime: Duration?
+
+    @ObservationIgnored let container = TerminalContainer()
+    @ObservationIgnored private var engine: (any TerminalEngine)?
+    @ObservationIgnored private var attachment: Attachment?
+    @ObservationIgnored private var shown: (address: String, connection: CoreConnection, engine: EngineKind)?
+    @ObservationIgnored private var refit: Task<Void, Never>?
+
+    init() {
+        container.onResize = { [weak self] in self?.containerResized() }
+    }
+
+    func show(_ address: String, on connection: CoreConnection, engine kind: EngineKind) {
+        clear()
+        shown = (address, connection, kind)
+        phase = .opening
+        let engine = kind.make()
+        self.engine = engine
+        container.show(engine.view)
+
+        let start = ContinuousClock.now
+        let attachment = Attachment { [weak self] attachment, events in
+            self?.receive(events, from: attachment, start: start)
+        }
+        self.attachment = attachment
+        Task {
+            do {
+                let stream = try await connection.observe(address) { attachment.push($0) }
+                // The user may have moved on while Core was answering.
+                attachment.opened(stream)
+            } catch {
+                guard self.attachment === attachment else { return }
+                phase = .failed(error.localizedDescription)
+            }
+        }
+    }
+
+    func clear() {
+        attachment?.close()
+        attachment = nil
+        refit?.cancel()
+        shown = nil
+        engine = nil
+        container.show(nil)
+        phase = .empty
+        grid = nil
+        openingTime = nil
+    }
+
+    private func receive(_ events: [StreamEvent], from attachment: Attachment, start: ContinuousClock.Instant) {
+        // Late output of the session shown before must never reach the new view.
+        guard attachment === self.attachment, let engine else { return }
+        for event in events {
+            switch event {
+            case .resize(let grid):
+                self.grid = grid
+                fit()
+            case .output(let data):
+                let isFirst = phase == .opening
+                engine.feed(data) { [weak self] taken in
+                    attachment.consumed(taken)
+                    if isFirst { DispatchQueue.main.async { self?.firstScreenTaken(from: attachment, start: start) } }
+                }
+            case .closed:
+                phase = .ended
+            }
+        }
+    }
+
+    private func firstScreenTaken(from attachment: Attachment, start: ContinuousClock.Instant) {
+        guard attachment === self.attachment, phase == .opening else { return }
+        phase = .live
+        openingTime = ContinuousClock.now - start
+    }
+
+    private func fit() {
+        guard let engine, let grid else { return }
+        let size = container.contentSize
+        if size.width > 0, size.height > 0 { engine.fit(grid, in: size) }
+    }
+
+    /// Another font size disturbs the screen, so the session is opened again and Core paints it afresh.
+    /// Once the user stops dragging: there is no point in doing it for every pixel.
+    private func containerResized() {
+        refit?.cancel()
+        guard let engine, phase != .ended, engine.needsRefit(in: container.contentSize) else { return }
+        refit = Task {
+            try? await Task.sleep(for: .milliseconds(120))
+            guard !Task.isCancelled, let shown else { return }
+            show(shown.address, on: shown.connection, engine: shown.engine)
+        }
+    }
+}
+
+/// Carries a stream's events to the main thread, in order and grouped.
+private final class Attachment: Sendable {
+    private struct State {
+        var events: [StreamEvent] = []
+        var scheduled = false
+        var stream: ObservedStream?
+        var closed = false
+        /// Bytes taken before `observe` returned the stream.
+        var early = 0
+    }
+
+    private let state = Mutex(State())
+    private let deliver: @MainActor @Sendable (Attachment, [StreamEvent]) -> Void
+
+    init(deliver: @escaping @MainActor @Sendable (Attachment, [StreamEvent]) -> Void) { self.deliver = deliver }
+
+    func push(_ event: StreamEvent) {
+        let schedule = state.withLock { state -> Bool in
+            guard !state.closed else { return false }
+            state.events.append(event)
+            defer { state.scheduled = true }
+            return !state.scheduled
+        }
+        guard schedule else { return }
+        DispatchQueue.main.async { [self] in
+            let events = state.withLock { state in
+                state.scheduled = false
+                defer { state.events = [] }
+                return state.events
+            }
+            deliver(self, events)
+        }
+    }
+
+    func opened(_ stream: ObservedStream) {
+        let (closed, early) = state.withLock { state in
+            state.stream = stream
+            return (state.closed, state.early)
+        }
+        if closed { stream.close() } else if early > 0 { stream.consumed(early) }
+    }
+
+    func consumed(_ bytes: Int) {
+        let stream = state.withLock { state in
+            if state.stream == nil { state.early += bytes }
+            return state.stream
+        }
+        stream?.consumed(bytes)
+    }
+
+    func close() {
+        let stream = state.withLock { state in
+            state.closed = true
+            state.events = []
+            return state.stream
+        }
+        stream?.close()
+    }
+}
+
+final class TerminalContainer: NSView {
+    static let margin: CGFloat = 10
+    var onResize: (() -> Void)?
+
+    override var isFlipped: Bool { true }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layer?.backgroundColor = TerminalStyle.background.cgColor
+        clipsToBounds = true
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    var contentSize: CGSize {
+        CGSize(width: bounds.width - 2 * Self.margin, height: bounds.height - 2 * Self.margin)
+    }
+
+    func show(_ view: NSView?) {
+        subviews.forEach { $0.removeFromSuperview() }
+        guard let view else { return }
+        view.setFrameOrigin(CGPoint(x: Self.margin, y: Self.margin))
+        addSubview(view)
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        let changed = newSize != frame.size
+        super.setFrameSize(newSize)
+        if changed { onResize?() }
+    }
+}

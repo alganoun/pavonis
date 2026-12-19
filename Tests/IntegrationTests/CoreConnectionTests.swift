@@ -1,0 +1,133 @@
+import Foundation
+import HerdrCore
+import Synchronization
+import Testing
+
+@Suite(.enabled(if: TestCore.hc != nil, "needs the hc command")) struct CoreConnectionTests {
+    @Test func showsTheScreenThenLiveOutput() async throws {
+        try await TestCore.with { core in
+            let address = try core.run("printf 'first screen'; read line; printf \"got $line\"; sleep 60")
+            let (connection, hello) = try await CoreConnection.connect(to: core.endpoint)
+            #expect(hello.framed)
+            let recorder = Recorder()
+            let stream = try await connection.observe(address, handler: recorder.onEvent)
+            try await eventually("first paint") { recorder.text.contains("first screen") }
+            #expect(recorder.grids.first == Grid(cols: stream.terminal.cols, rows: stream.terminal.rows))
+            try core.hc("send", address, "hello")
+            try await eventually("live output") { recorder.text.contains("got hello") }
+            connection.disconnect()
+        }
+    }
+
+    @Test func watchingNeverChangesTheSize() async throws {
+        try await TestCore.with { core in
+            let address = try core.run("sleep 60")
+            let (connection, _) = try await CoreConnection.connect(to: core.endpoint)
+            let before = try #require(try await connection.listTerminals().first)
+            let recorder = Recorder()
+            let stream = try await connection.observe(address, handler: recorder.onEvent)
+            try await eventually("grid") { !recorder.grids.isEmpty }
+            stream.close()
+            let after = try #require(try await connection.listTerminals().first)
+            #expect(before.cols == after.cols && before.rows == after.rows)
+            #expect(before.cols != 80, "the size sent by observe must differ for this test to prove anything")
+            connection.disconnect()
+        }
+    }
+
+    /// Core stops at 256 KiB without credit, so going past it proves that credit is returned.
+    @Test func longOutputKeepsFlowing() async throws {
+        try await TestCore.with { core in
+            let address = try core.run("read line; head -c 3000000 /dev/zero | tr '\\0' 'x'; printf END; sleep 60")
+            let (connection, _) = try await CoreConnection.connect(to: core.endpoint)
+            let recorder = Recorder()
+            let holder = Mutex<ObservedStream?>(nil)
+            let stream = try await connection.observe(address) { event in
+                recorder.onEvent(event)
+                if case .output(let data) = event { holder.withLock { $0 }?.consumed(data.count) }
+            }
+            holder.withLock { $0 = stream }
+            try core.hc("send", address, "go")
+            try await eventually("end of a long output") { recorder.text.contains("END") }
+            #expect(recorder.bytes.count > 1_000_000)
+            connection.disconnect()
+        }
+    }
+
+    @Test func closedStreamsStaySilentAndOthersGoOn() async throws {
+        try await TestCore.with { core in
+            let loop = "i=0; while :; do i=$((i+1)); printf \"%s-$i \" NAME; sleep 0.01; done"
+            let one = try core.run(loop.replacingOccurrences(of: "NAME", with: "one"))
+            let two = try core.run(loop.replacingOccurrences(of: "NAME", with: "two"))
+            let (connection, _) = try await CoreConnection.connect(to: core.endpoint)
+            for turn in 0..<100 {
+                let recorder = Recorder()
+                let (address, mine, other) = turn.isMultiple(of: 2) ? (one, "one-", "two-") : (two, "two-", "one-")
+                let stream = try await connection.observe(address, handler: recorder.onEvent)
+                try await eventually("output of \(address)") { recorder.text.contains(mine) }
+                stream.close()
+                let count = recorder.bytes.count
+                #expect(!recorder.text.contains(other))
+                if turn == 99 {
+                    try await Task.sleep(for: .milliseconds(100))
+                    #expect(recorder.bytes.count - count < 64, "a closed stream went on")
+                }
+            }
+            connection.disconnect()
+        }
+    }
+
+    @Test func followsSessionsAndDocuments() async throws {
+        try await TestCore.with { core in
+            let (connection, _) = try await CoreConnection.connect(to: core.endpoint)
+            let state = Mutex(SessionState())
+            let snapshot = try await connection.subscribe { event in state.withLock { $0.apply(event) } }
+            #expect(snapshot.terminals.isEmpty)
+            #expect(try await connection.spaceLayout() == SpaceLayout())
+            let address = try core.run("printf '\\033]0;My title\\007'; read line")
+            try await eventually("title") { state.withLock { $0.terminals[address]?.title == "My title" } }
+            try core.hc("send", address, "bye")
+            try await eventually("end") { state.withLock { $0.terminals[address]?.isLive != true } }
+            connection.disconnect()
+        }
+    }
+
+    /// The event channel has the same 256 KiB limit as a terminal.
+    @Test func manyEventsKeepFlowing() async throws {
+        try await TestCore.with { core in
+            let (connection, _) = try await CoreConnection.connect(to: core.endpoint)
+            let state = Mutex(SessionState())
+            let received = Mutex(0)
+            _ = try await connection.subscribe { event in
+                state.withLock { $0.apply(event) }
+                if case .change(_, _, .title(let title)) = event { received.withLock { $0 += title.utf8.count } }
+            }
+            let padding = String(repeating: "x", count: 2000)
+            let address = try core.run(
+                "i=0; while [ $i -lt 450 ]; do i=$((i+1)); printf \"\\033]0;\(padding) $i\\007\"; sleep 0.001; done; printf '\\033]0;last\\007'; sleep 60"
+            )
+            try await eventually("last title") { state.withLock { $0.terminals[address]?.title == "last" } }
+            #expect(received.withLock { $0 } > 256 * 1024, "too few events to prove anything")
+            connection.disconnect()
+        }
+    }
+
+    @Test func reportsErrorsAndDisconnection() async throws {
+        try await TestCore.with { core in
+            let (connection, _) = try await CoreConnection.connect(to: core.endpoint)
+            let error = await #expect(throws: CoreError.self) { _ = try await connection.observe("t99") { _ in } }
+            guard case .remote("not_found", _) = error else { Issue.record("got \(String(describing: error))"); return }
+
+            let address = try core.run("sleep 60")
+            let recorder = Recorder()
+            _ = try await connection.observe(address, handler: recorder.onEvent)
+            let gone = Mutex(false)
+            connection.onDisconnect { gone.withLock { $0 = true } }
+            connection.disconnect()
+            try await eventually("disconnection") { gone.withLock { $0 } }
+            #expect(recorder.isClosed)
+            await #expect(throws: CoreError.disconnected) { _ = try await connection.listTerminals() }
+        }
+        await #expect(throws: CoreError.self) { _ = try await CoreConnection.connect(to: .named("pavonis-missing")) }
+    }
+}

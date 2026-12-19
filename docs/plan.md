@@ -1,0 +1,113 @@
+# Pavonis: plan of the first prototype
+
+**Question to settle:** can a native Swift client stay responsive with 30 Herdr Core sessions,
+with a faithful terminal and comfortable typing?
+
+**Demo to reach:** open Pavonis next to Herdr, choose a space, spot an agent that waits for an
+answer, open its terminal and answer. Switch sessions with the keyboard, quit, open again and find
+the session still running.
+
+Based on the plan written by Codex ("Deck pour macOS"), updated with what lots 0 and 1 taught.
+
+## Decisions
+
+- **Mac only, in Swift 6** with SwiftUI and AppKit, for now. Windows or Linux would mean Rust.
+- **Spaces come from Herdr.** Herdr keeps its spaces, tabs and splits in the core's `herdr-app`
+  document. Pavonis reads it and follows its changes. It does not write it: the newest write wins,
+  so writing could undo a change made in Herdr.
+- **Two terminal engines were compared** behind one protocol. SwiftTerm with Metal is the default.
+  Ghostty stays until lot 2 has tested typing, then one of them is removed.
+- **Read-only is enforced by the type** `ObservedStream`, which has no way to send keys or a size.
+
+## Status
+
+- [x] Lot 0: access to the core
+- [x] Lot 1: read a real terminal
+- [ ] Lot 2: type in the terminal
+- [ ] Lot 3: the Pavonis flow
+- [ ] Lot 3b: a GitLab ticket next to its agent, read-only
+- [ ] Lot 4: measure and decide
+
+## What lots 0 and 1 found
+
+- Events arrive on a channel of their own in framed mode, one JSON message per line, and that
+  channel needs credit too: without it, updates stop for good after 256 KiB.
+- A terminal must have the core's grid before it gets the first bytes. Ghostty resizes its parser
+  on another thread, so output is held until the grids match.
+- Another font size disturbs the screen, so after a window resize the session is opened again and
+  the core repaints it.
+- Without Xcode, SwiftUI's `@State` does not compile with the macOS 27 SDK (its macro plugin is
+  missing), and there is no Instruments. Install Xcode before lot 3.
+
+### What the tests check
+
+Each integration test runs on a core of its own: spaces and sessions in the sidebar, first screen and
+live output, 100 fast switches, a smaller window, a core that starts late or restarts. They use
+SwiftTerm without Metal and no real window, so Metal, Ghostty, scrolling and the mouse are still
+checked by hand with `scripts/check-window.sh`.
+
+### Measurements
+
+18 December 2026, MacBook Pro M5 Pro, release build, one run per engine, core 0.1.23,
+SwiftTerm 1.99.6, libghostty-spm 2.2.2026121401.
+
+| | Target | SwiftTerm | SwiftTerm Metal | Ghostty |
+|---|---|---|---|---|
+| Session switch, p95 of 100 | < 50 ms | 24.6 ms | 15.8 ms | 27.1 ms |
+| CPU at rest | < 0.5 % | 0.01 % | 0.02 % | 0.35 % |
+| Memory of the app | < 100 MB | 55 MB | 70 MB | 178 MB |
+| 60 small writes a second | | 15.3 % CPU | 8.6 % CPU | 8.1 % CPU |
+| Throughput | | 201 MB/s | 282 MB/s | 254 MB/s |
+| Switch p95, 31 sessions, 28 changing every second | < 50 ms | | 17.1 ms | 26.9 ms |
+| CPU at rest, same 31 sessions | | | 2.7 % | 2.3 % |
+
+A switch is timed until the engine has taken the first screen, not until the pixels are shown.
+Lot 4 measures the rest, with three runs of each scenario.
+
+## Lot 2: type in the terminal
+
+- [ ] Interactive mode on a test session chosen explicitly. Keys go to the active channel only;
+      automatic replies use their own frame kind when the core supports it.
+- [ ] Focus, resize, copy and paste, selection, French keyboard, dead keys, Option, Ctrl+C,
+      multi-line paste. No shell shortcut is intercepted without an explicit choice.
+- [ ] Never send keys again after a disconnection.
+- [ ] Test zsh, a full-screen program and an agent, with Herdr open on the same session: the last
+      active client decides the size.
+- [ ] Choose the engine and remove the other one.
+
+**Done when** 100 fast switches between two test sessions send no key to the wrong one, and
+closing then opening the app keeps the work running.
+
+## Lot 3: the Pavonis flow
+
+- [ ] Space selector, closed and open: search, active agents, waiting answers, keyboard control.
+- [ ] Agents and other sessions in two sections, in a stable order.
+- [ ] Waiting, active, done, idle, error and no status are distinct. Silence is never read as waiting.
+- [ ] No terminal, core unavailable and reconnecting states. Last valid selection restored per space.
+
+**Done when** the demo works with the mouse, then with the keyboard.
+
+## Lot 3b: a ticket next to its agent
+
+- [ ] Open a GitLab ticket, read-only, beside the session that works on it. This is what Herdr does
+      not do by itself, so it is shown before the final decision.
+
+## Lot 4: measure and decide
+
+Same Mac, screen, grid and font; one client at a time; each scenario three times.
+
+| Scenario | Protocol | Measure |
+|---|---|---|
+| Rest | 1, 10, 30 silent sessions, 60 s | CPU, memory, wake-ups |
+| Sustained output | one visible, then 9 and 29 hidden sessions writing | key latency, memory, dropped frames |
+| Navigation | 100 switches, from click to first correct image | median, p95, wrong selections |
+| Background | window hidden for 60 s | CPU, GPU, time to show again |
+| Resilience | 10 disconnections, 10 restarts | state restored, leftover channels |
+
+Targets besides those above: key to visible echo under 25 ms p95, and 8.33 ms per frame at 120 Hz
+with no render loop at rest. A lost key, a wrong session or a program closed by accident blocks the
+rest, whatever the speed.
+
+## Later
+
+Tickets in full, diffs, browser, quotas, tiled views, remote machines, distribution.
