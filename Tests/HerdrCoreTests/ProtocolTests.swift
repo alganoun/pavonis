@@ -58,13 +58,15 @@ import Testing
     }
 
     static func event(_ seq: Int, _ type: String, _ data: String, terminal: String = "t1") throws -> CoreEvent {
-        let json = #"{"jsonrpc":"2.0","method":"event","params":{"seq":\#(seq),"type":"\#(type)","terminal":"\#(terminal)","data":\#(data)}}"#
+        let json =
+            #"{"jsonrpc":"2.0","method":"event","params":{"seq":\#(seq),"type":"\#(type)","terminal":"\#(terminal)","data":\#(data)}}"#
         return try #require(try CoreEvent.decode(method: "event", message: Data(json.utf8)))
     }
 
     @Test func appliesChangesInOrder() throws {
         var state = SessionState(Snapshot(seq: 10, terminals: [Self.record("t1")]))
-        state.apply(try Self.event(11, "status", #"{"status":{"state":"working"},"records":{},"reported":true,"status_ms":1}"#))
+        state.apply(
+            try Self.event(11, "status", #"{"status":{"state":"working"},"records":{},"reported":true,"status_ms":1}"#))
         state.apply(try Self.event(12, "title", #"{"title":"Build"}"#))
         state.apply(try Self.event(13, "size", #"{"cols":120,"rows":40}"#))
         state.apply(try Self.event(14, "foreground", #"{"pid":3,"name":"vim","argv":["vim"],"cwd":"/tmp"}"#))
@@ -108,8 +110,11 @@ import Testing
     }
 
     @Test func documentEventsNameTheirMachine() throws {
-        let json = #"{"method":"event","params":{"seq":4,"type":"doc","machine":"vps","data":{"name":"herdr-app","version":2}}}"#
-        guard case .change(4, nil, .document("herdr-app", 2, "vps")) = try CoreEvent.decode(method: "event", message: Data(json.utf8))
+        let json =
+            #"{"method":"event","params":{"seq":4,"type":"doc","machine":"vps","data":{"name":"herdr-app","version":2}}}"#
+        guard
+            case .change(4, nil, .document("herdr-app", 2, "vps")) = try CoreEvent.decode(
+                method: "event", message: Data(json.utf8))
         else { Issue.record("wrong event"); return }
     }
 }
@@ -117,11 +122,11 @@ import Testing
 @Suite struct SpaceLayoutTests {
     @Test func findsTerminalsInSplitsAndSkipsModViews() throws {
         let json = #"""
-        {"spaces":[{"id":"sp1","name":"Work","folder":"/w","tabs":[{"id":"tb1","name":"","root":{"type":"row","id":"tb1","children":[
-          {"type":"block","id":"p1","content":{"terminal":"t1"}},
-          {"type":"column","id":"c","children":[{"type":"block","id":"p2","content":{"mod":"deck","pane":"home"}},{"type":"block","id":"p3","content":{"terminal":"t3"}}]}]}}]},
-          {"id":"sp2","tabs":[]}],"later":true}
-        """#
+            {"spaces":[{"id":"sp1","name":"Work","folder":"/w","tabs":[{"id":"tb1","name":"","root":{"type":"row","id":"tb1","children":[
+              {"type":"block","id":"p1","content":{"terminal":"t1"}},
+              {"type":"column","id":"c","children":[{"type":"block","id":"p2","content":{"mod":"deck","pane":"home"}},{"type":"block","id":"p3","content":{"terminal":"t3"}}]}]}}]},
+              {"id":"sp2","tabs":[]}],"later":true}
+            """#
         let layout = try JSONDecoder().decode(SpaceLayout.self, from: Data(json.utf8))
         #expect(layout.spaces.map(\.terminals) == [["t1", "t3"], []])
         #expect(layout.spaces[1].name == "")

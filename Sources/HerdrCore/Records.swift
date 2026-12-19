@@ -110,24 +110,34 @@ extension CoreEvent {
         struct DocData: Decodable { var name: String; var version: UInt64 }
 
         let head = try json.decode(Envelope<Head>.self, from: message).params
-        let change: Change = switch head.type {
-        case "created": .created(try data(TerminalRecord.self))
-        case "restarted": .restarted(try data(TerminalRecord.self))
-        case "lost": .lost(reason: try data(End.self).reason)
-        case "finished": .finished(reason: try data(End.self).reason)
-        case "removed": .removed
-        case "status": .status(try data(StatusData.self).status)
-        case "turn": .turn(try data(TurnData.self).turn)
-        case "title": .title(try data(TitleData.self).title)
-        case "labels": try { let d = try data(LabelsData.self); return .labels(d.labels, record: d.record) }()
-        case "size": try { let d = try data(SizeData.self); return .size(Grid(cols: d.cols, rows: d.rows)) }()
-        case "foreground": .foreground(try data(Foreground?.self))
-        case "doc": try {
-            let d = try data(DocData.self)
-            return .document(name: d.name, version: d.version, machine: head.machine)
-        }()
-        default: .other(head.type)
-        }
+        let change: Change =
+            switch head.type {
+            case "created": .created(try data(TerminalRecord.self))
+            case "restarted": .restarted(try data(TerminalRecord.self))
+            case "lost": .lost(reason: try data(End.self).reason)
+            case "finished": .finished(reason: try data(End.self).reason)
+            case "removed": .removed
+            case "status": .status(try data(StatusData.self).status)
+            case "turn": .turn(try data(TurnData.self).turn)
+            case "title": .title(try data(TitleData.self).title)
+            case "labels":
+                try {
+                    let d = try data(LabelsData.self)
+                    return .labels(d.labels, record: d.record)
+                }()
+            case "size":
+                try {
+                    let d = try data(SizeData.self)
+                    return .size(Grid(cols: d.cols, rows: d.rows))
+                }()
+            case "foreground": .foreground(try data(Foreground?.self))
+            case "doc":
+                try {
+                    let d = try data(DocData.self)
+                    return .document(name: d.name, version: d.version, machine: head.machine)
+                }()
+            default: .other(head.type)
+            }
         return .change(seq: head.seq, terminal: head.terminal, change)
     }
 }

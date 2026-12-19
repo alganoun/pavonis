@@ -1,0 +1,56 @@
+import Foundation
+import Testing
+
+@testable import HerdrCore
+
+@Suite struct EventTests {
+    private static let record =
+        #"{"address":"t1","argv":["sh"],"cwd":"/","state":"live","cols":80,"rows":24,"labels":{"a":"b"},"later":1}"#
+
+    private func decode(_ method: String, _ params: String) throws -> CoreEvent? {
+        try CoreEvent.decode(method: method, message: Data(#"{"method":"\#(method)","params":\#(params)}"#.utf8))
+    }
+
+    private func state(after type: String, _ data: String) throws -> SessionState {
+        var state = SessionState()
+        for (seq, type, data) in [(1, "created", Self.record), (2, type, data)] {
+            let params = #"{"seq":\#(seq),"type":"\#(type)","terminal":"t1","data":\#(data)}"#
+            state.apply(try #require(try decode("event", params)))
+        }
+        return state
+    }
+
+    @Test func aLostProgramKeepsItsTerminal() throws {
+        let record = try #require(try state(after: "lost", #"{"reason":"killed"}"#).terminals["t1"])
+        #expect(record.isLive && record.reason == "killed" && record.pid == nil && record.foreground == nil)
+    }
+
+    @Test func labelsComeAloneOrWithTheWholeRecord() throws {
+        let alone = try state(after: "labels", #"{"labels":{"c":"d"}}"#)
+        #expect(alone.terminals["t1"]?.labels == ["c": "d"])
+        let whole = try state(after: "labels", #"{"labels":{},"record":\#(Self.record)}"#)
+        #expect(whole.terminals["t1"]?.labels == ["a": "b"])
+    }
+
+    @Test func countsTurnsAndRestarts() throws {
+        #expect(try state(after: "turn", #"{"turn":4}"#).terminals["t1"]?.turn == 4)
+        #expect(try state(after: "restarted", Self.record).terminals["t1"]?.isLive == true)
+    }
+
+    @Test func readsWhatIsNotAChange() throws {
+        guard case .heartbeat(seq: 7) = try decode("heartbeat", #"{"seq":7}"#) else {
+            Issue.record("not a heartbeat")
+            return
+        }
+        guard case .missed(let snapshot) = try decode("missed", #"{"seq":8,"terminals":[\#(Self.record)]}"#) else {
+            Issue.record("not a snapshot")
+            return
+        }
+        #expect(snapshot.seq == 8 && snapshot.terminals.map(\.address) == ["t1"])
+        #expect(try decode("terminal.output", "{}") == nil)
+    }
+
+    @Test func aBrokenChangeIsAnError() {
+        #expect(throws: DecodingError.self) { try decode("event", #"{"seq":1,"type":"size","data":{"cols":"x"}}"#) }
+    }
+}

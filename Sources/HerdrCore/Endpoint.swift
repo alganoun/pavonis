@@ -18,7 +18,8 @@ public struct Endpoint: Equatable, Sendable {
     public static func named(
         _ session: String, _ environment: [String: String] = ProcessInfo.processInfo.environment
     ) -> Endpoint {
-        let state = environment["XDG_STATE_HOME"].flatMap { $0.isEmpty ? nil : $0 }
+        let state =
+            environment["XDG_STATE_HOME"].flatMap { $0.isEmpty ? nil : $0 }
             ?? NSHomeDirectory() + "/.local/state"
         return Endpoint(socketPath: "\(state)/herdr-core/\(session)/\(session).sock", session: session)
     }

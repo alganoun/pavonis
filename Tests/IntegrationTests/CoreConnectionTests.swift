@@ -1,76 +1,9 @@
 import Foundation
+import HerdrCore
 import Synchronization
 import Testing
-@testable import HerdrCore
 
-/// A Herdr Core of its own, started for one test and removed after it. The user's core is never used.
-private struct TestCore {
-    static let hc: String? = {
-        let path = ProcessInfo.processInfo.environment["PATH"] ?? ""
-        return (path.split(separator: ":").map(String.init) + [NSHomeDirectory() + "/.local/bin"])
-            .map { $0 + "/hc" }.first { FileManager.default.isExecutableFile(atPath: $0) }
-    }()
-
-    let endpoint: Endpoint
-
-    static func with(_ body: (TestCore) async throws -> Void) async throws {
-        let core = TestCore(endpoint: .named("pavonis-test-\(UUID().uuidString.prefix(8).lowercased())"))
-        try core.hc("server", "start")
-        let result: Result<Void, any Error>
-        do { result = .success(try await body(core)) } catch { result = .failure(error) }
-        try core.hc("server", "stop")
-        try? FileManager.default.removeItem(atPath: (core.endpoint.socketPath as NSString).deletingLastPathComponent)
-        try result.get()
-    }
-
-    @discardableResult
-    func hc(_ arguments: String...) throws -> String {
-        let process = Process()
-        process.executableURL = URL(filePath: try #require(Self.hc))
-        process.arguments = arguments
-        var environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("HC_") }
-        environment["HC_SESSION"] = endpoint.session
-        process.environment = environment
-        let output = Pipe()
-        process.standardOutput = output
-        process.standardError = FileHandle.nullDevice
-        try process.run()
-        let data = output.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        #expect(process.terminationStatus == 0, "hc \(arguments.joined(separator: " "))")
-        return String(decoding: data, as: UTF8.self)
-    }
-
-    /// Starts a shell script in a terminal and returns its address.
-    func run(_ script: String) throws -> String {
-        struct Started: Decodable { var address: String }
-        let json = try hc("run", "--bg", "--json", "--", "/bin/sh", "-c", script)
-        return try JSONDecoder().decode(Started.self, from: Data(json.utf8)).address
-    }
-}
-
-/// Collects what a stream sends, and lets a test wait for it.
-private final class Recorder: Sendable {
-    private let events = Mutex<[StreamEvent]>([])
-    var onEvent: @Sendable (StreamEvent) -> Void { { event in self.events.withLock { $0.append(event) } } }
-
-    var text: String { String(decoding: bytes, as: UTF8.self) }
-    var grids: [Grid] { events.withLock { $0.compactMap { if case .resize(let grid) = $0 { grid } else { nil } } } }
-    var isClosed: Bool { events.withLock { $0.contains { if case .closed = $0 { true } else { false } } } }
-    var bytes: Data {
-        events.withLock { $0.reduce(into: Data()) { if case .output(let data) = $1 { $0.append(data) } } }
-    }
-}
-
-private func eventually(_ what: Comment, _ condition: () -> Bool) async throws {
-    let deadline = ContinuousClock.now + .seconds(30)
-    while !condition() {
-        guard ContinuousClock.now < deadline else { Issue.record(what); throw CancellationError() }
-        try await Task.sleep(for: .milliseconds(2))
-    }
-}
-
-@Suite(.enabled(if: TestCore.hc != nil, "needs the hc command")) struct LiveCoreTests {
+@Suite(.enabled(if: TestCore.hc != nil, "needs the hc command")) struct CoreConnectionTests {
     @Test func showsTheScreenThenLiveOutput() async throws {
         try await TestCore.with { core in
             let address = try core.run("printf 'first screen'; read line; printf \"got $line\"; sleep 60")
@@ -171,7 +104,8 @@ private func eventually(_ what: Comment, _ condition: () -> Bool) async throws {
             }
             let padding = String(repeating: "x", count: 2000)
             let address = try core.run(
-                "i=0; while [ $i -lt 450 ]; do i=$((i+1)); printf \"\\033]0;\(padding) $i\\007\"; sleep 0.001; done; printf '\\033]0;last\\007'; sleep 60")
+                "i=0; while [ $i -lt 450 ]; do i=$((i+1)); printf \"\\033]0;\(padding) $i\\007\"; sleep 0.001; done; printf '\\033]0;last\\007'; sleep 60"
+            )
             try await eventually("last title") { state.withLock { $0.terminals[address]?.title == "last" } }
             #expect(received.withLock { $0 } > 256 * 1024, "too few events to prove anything")
             connection.disconnect()

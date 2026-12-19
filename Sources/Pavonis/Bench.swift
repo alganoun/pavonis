@@ -9,7 +9,8 @@ struct Bench {
 
     init?(_ arguments: [String]) {
         guard let i = arguments.firstIndex(of: "--bench"), arguments.indices.contains(i + 1),
-              let kind = EngineKind(rawValue: arguments[i + 1]) else { return nil }
+            let kind = EngineKind(rawValue: arguments[i + 1])
+        else { return nil }
         self.kind = kind
         image = arguments.firstIndex(of: "--image").flatMap {
             arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil
@@ -82,10 +83,13 @@ struct Bench {
         let idle = (Usage.cpuTime() - idleCPU) / 5 * 100
 
         creation.sort()
-        print(String(
-            format: "%@: new view %.1f ms median, %.1f max | %.0f MB/s, %.2f s CPU for %.0f MB, longest 256 KB %.1f ms | 60 writes/s %.1f %% CPU | idle %.2f %% | memory %.0f MB at rest, %.0f MB after (start %.0f)",
-            kind.label, creation[creation.count / 2], creation.last!, megabytes / seconds, used, megabytes, longest,
-            busy, idle, resting, Usage.footprint(), before))
+        print(
+            String(
+                format:
+                    "%@: new view %.1f ms median, %.1f max | %.0f MB/s, %.2f s CPU for %.0f MB, longest 256 KB %.1f ms | 60 writes/s %.1f %% CPU | idle %.2f %% | memory %.0f MB at rest, %.0f MB after (start %.0f)",
+                kind.label, creation[creation.count / 2], creation[creation.count - 1], megabytes / seconds, used,
+                megabytes, longest,
+                busy, idle, resting, Usage.footprint(), before))
         if let image { print("image \(WindowCapture.save(window, to: image))") }
     }
 
@@ -94,7 +98,8 @@ struct Bench {
         var out = Data()
         var i = 0
         while out.count < bytes {
-            let line = "\u{1b}[38;5;\(i % 256)m\(i)\u{1b}[0m src/module\(i % 97)/file.swift:\(i % 400) \u{1b}[1mwarning\u{1b}[0m déjà vu → 日本 value \(i * 7919)\r\n"
+            let line =
+                "\u{1b}[38;5;\(i % 256)m\(i)\u{1b}[0m src/module\(i % 97)/file.swift:\(i % 400) \u{1b}[1mwarning\u{1b}[0m déjà vu → 日本 value \(i * 7919)\r\n"
             out.append(Data(line.utf8))
             i += 1
         }

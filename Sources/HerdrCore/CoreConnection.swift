@@ -10,7 +10,8 @@ public enum CoreError: Error, Equatable, LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .cannotConnect(let path, let code): "Cannot reach Herdr Core at \(path): \(String(cString: strerror(code)))"
+        case .cannotConnect(let path, let code):
+            "Cannot reach Herdr Core at \(path): \(String(cString: strerror(code)))"
         case .disconnected: "The connection to Herdr Core was lost"
         case .unsupported(let what): "This Herdr Core does not support \(what)"
         case .remote(_, let message): message
@@ -154,9 +155,11 @@ public final class CoreConnection: Sendable {
             guard let self, let channel = try? JSONDecoder().decode(Envelope<Opened>.self, from: data).result.channel
             else { return }
             let lines = LineBuffer()
-            state.withLock { $0.streams[channel] = { [weak self] in
-                self?.receiveEvents($0, channel: channel, lines: lines, handler: handler)
-            } }
+            state.withLock {
+                $0.streams[channel] = { [weak self] in
+                    self?.receiveEvents($0, channel: channel, lines: lines, handler: handler)
+                }
+            }
         }
     }
 
@@ -186,7 +189,8 @@ public final class CoreConnection: Sendable {
     public func spaceLayout() async throws -> SpaceLayout {
         struct Params: Encodable { var name: String }
         struct Document: Decodable { var value: SpaceLayout? }
-        return try await call("doc.get", Params(name: SpaceLayout.documentName), as: Document.self).value ?? SpaceLayout()
+        return try await call("doc.get", Params(name: SpaceLayout.documentName), as: Document.self).value
+            ?? SpaceLayout()
     }
 
     /// Watches a terminal without typing in it or changing its size.
@@ -237,7 +241,8 @@ public final class CoreConnection: Sendable {
         try JSONEncoder().encode(Request(id: id, method: method, params: params))
     }
 
-    private func call<R: Decodable>(
+    /// Not public: what an app may ask for is the methods above. Tests use it to prepare a core.
+    func call<R: Decodable>(
         _ method: String, _ params: some Encodable, as _: R.Type, onResult: (@Sendable (Data) -> Void)? = nil
     ) async throws -> R {
         let id = state.withLock { state in
@@ -250,7 +255,11 @@ public final class CoreConnection: Sendable {
                 if !state.closed { state.pending[id] = Pending(resume: { done.resume(with: $0) }, onResult: onResult) }
                 return state.closed
             }
-            if closed { done.resume(throwing: CoreError.disconnected) } else { send(Frame(channel: 0, kind: .data, payload: message)) }
+            if closed {
+                done.resume(throwing: CoreError.disconnected)
+            } else {
+                send(Frame(channel: 0, kind: .data, payload: message))
+            }
         }
         return try JSONDecoder().decode(Envelope<R>.self, from: data).result
     }
@@ -265,9 +274,10 @@ public final class CoreConnection: Sendable {
         // Holding self keeps the descriptor open until the write is over.
         writer.async { [self] in
             data.withUnsafeBytes { bytes in
+                guard let start = bytes.baseAddress else { return }
                 var sent = 0
                 while sent < bytes.count {
-                    let n = Darwin.write(fd, bytes.baseAddress! + sent, bytes.count - sent)
+                    let n = Darwin.write(fd, start + sent, bytes.count - sent)
                     if n > 0 { sent += n } else if errno != EINTR { return disconnect() }
                 }
             }
@@ -286,14 +296,14 @@ public final class CoreConnection: Sendable {
         var line = Data()
         var decoder = FrameDecoder()
         let size = 256 * 1024
-        let buffer = UnsafeMutableRawBufferPointer.allocate(byteCount: size, alignment: 16)
+        let buffer = UnsafeMutableRawPointer.allocate(byteCount: size, alignment: 16)
         defer { buffer.deallocate() }
 
         reading: while true {
-            let n = Darwin.read(fd, buffer.baseAddress!, size)
+            let n = Darwin.read(fd, buffer, size)
             if n < 0 && errno == EINTR { continue }
             guard n > 0 else { break }
-            var bytes = UnsafeRawBufferPointer(rebasing: buffer[0..<n])
+            var bytes = UnsafeRawBufferPointer(start: buffer, count: n)
             if let waiting = hello {
                 guard let end = bytes.firstIndex(of: 0x0A) else {
                     line.append(contentsOf: bytes)

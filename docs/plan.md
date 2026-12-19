@@ -39,6 +39,13 @@ Based on the plan written by Codex ("Deck pour macOS"), updated with what lots 0
 - Without Xcode, SwiftUI's `@State` does not compile with the macOS 27 SDK (its macro plugin is
   missing), and there is no Instruments. Install Xcode before lot 3.
 
+### What the tests check
+
+Each integration test runs on a core of its own: spaces and sessions in the sidebar, first screen and
+live output, 100 fast switches, a smaller window, a core that starts late or restarts. They use
+SwiftTerm without Metal and no real window, so Metal, Ghostty, scrolling and the mouse are still
+checked by hand with `scripts/check-window.sh`.
+
 ### Measurements
 
 18 December 2026, MacBook Pro M5 Pro, release build, one run per engine, core 0.1.23,

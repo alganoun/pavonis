@@ -9,11 +9,14 @@ enum WindowCapture {
     @discardableResult
     static func save(_ window: NSWindow, to path: String) -> Bool {
         // Removed from the SDK, still in the system; ScreenCaptureKit would ask for the permission.
-        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else { return false }
+        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else {
+            return false
+        }
         let create = unsafeBitCast(symbol, to: Create.self)
         let onlyThisWindow: UInt32 = 1 << 3, withoutShadow: UInt32 = 1 << 0
-        guard let image = create(.null, onlyThisWindow, UInt32(window.windowNumber), withoutShadow)?.takeRetainedValue(),
-              let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
+        guard
+            let image = create(.null, onlyThisWindow, UInt32(window.windowNumber), withoutShadow)?.takeRetainedValue(),
+            let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
         else { return false }
         return (try? png.write(to: URL(filePath: path))) != nil
     }
@@ -80,9 +83,11 @@ struct LaunchOptions {
         try? await Task.sleep(for: .seconds(5))
         let idle = (Usage.cpuTime() - rest) / 5 * 100
         times.sort()
-        print(String(
-            format: "%@: switch %.1f ms median, %.1f p95, %.1f max | %.1f ms CPU each | idle %.2f %% | memory %.0f MB",
-            model.engine.label, times[50], times[94], times[99], perSwitch, idle, Usage.footprint()))
+        print(
+            String(
+                format:
+                    "%@: switch %.1f ms median, %.1f p95, %.1f max | %.1f ms CPU each | idle %.2f %% | memory %.0f MB",
+                model.engine.label, times[50], times[94], times[99], perSwitch, idle, Usage.footprint()))
         exit(0)
     }
 }

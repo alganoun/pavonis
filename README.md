@@ -11,11 +11,22 @@ Needs macOS 15, Swift 6.2 and a running Herdr Core. Xcode is not required yet.
 ```sh
 scripts/bundle.sh && open build/Pavonis.app   # the app
 swift run pavonis-probe                       # what the core says, as text
-swift test                                    # starts its own isolated cores
 ```
 
 `HC_SESSION=<name>` selects another core, as with `hc`. Use one for experiments:
 `HC_SESSION=pavonis-test hc run --bg -- zsh`.
+
+## Check
+
+```sh
+swift test --skip IntegrationTests            # unit tests, no Herdr Core needed
+swift test --filter IntegrationTests          # each test starts an isolated core of its own
+scripts/lint.sh                               # add --fix to put the code in shape
+```
+
+The linter comes with Swift; its rules are in `.swift-format`. Integration tests need the `hc`
+command and never touch the core you use. GitHub Actions runs all of this on every push
+(`.github/workflows/ci.yml`).
 
 ## Code
 
@@ -25,5 +36,8 @@ swift test                                    # starts its own isolated cores
 | `Sources/Pavonis/Terminal` | Terminal engines behind one protocol, and the view that hosts them |
 | `Sources/Pavonis/Model`, `UI` | Sessions, sidebar, window |
 | `Sources/pavonis-probe` | Read-only diagnostic |
+| `Tests/HerdrCoreTests` | Protocol, events and connection, against a scripted fake core |
+| `Tests/PavonisTests` | Titles, font size, terminal view, launch options |
+| `Tests/IntegrationTests` | The connection and the app's model on a real core |
 
 The plan, the decisions and the measurements are in [docs/plan.md](docs/plan.md).

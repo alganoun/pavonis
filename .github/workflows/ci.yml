@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push makes the run before it useless.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Swift
+        run: scripts/lint.sh
+      - name: Shell scripts
+        run: shellcheck scripts/*.sh
+
+  test:
+    name: Build and test
+    # macOS 27 with Xcode 27, on Apple silicon.
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build
+          key: build-${{ runner.os }}-${{ hashFiles('Package.resolved') }}
+      - name: Install Herdr Core
+        env:
+          # The version Pavonis was measured with. The installer checks its checksum and signature.
+          HC_VERSION: 0.1.23
+        run: |
+          curl -fsSL https://releases.herdr.dev/core/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Build
+        run: swift build --build-tests
+      - name: Unit tests
+        run: swift test --skip-build --skip IntegrationTests
+      - name: Integration tests
+        run: swift test --skip-build --filter IntegrationTests
+      - name: App bundle
+        if: github.ref == 'refs/heads/main'
+        run: scripts/bundle.sh
