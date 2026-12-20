@@ -115,7 +115,13 @@ private final class PavonisTerminalView: TerminalView {
     private var pendingPress: NSEvent?
     private var selectsByLetter = false
 
+    private var programTakesMouse: Bool {
+        allowMouseReporting && terminalInputStateSnapshot().map { $0.mouseMode != .off } == true
+    }
+
     override func mouseDown(with event: NSEvent) {
+        // There, no drag without Shift can start a new selection, so Shift does not extend the one before.
+        if event.modifierFlags.contains(.shift), programTakesMouse { selectNone() }
         selectsByLetter = event.clickCount == 1 && event.modifierFlags.contains(.shift) && selectionActive
         super.mouseDown(with: selectsByLetter ? towardsNearestEdge(event) : event)
         pendingPress = event.clickCount == 1 && !selectionActive ? event : nil
