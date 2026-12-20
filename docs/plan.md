@@ -64,6 +64,28 @@ SwiftTerm 1.99.6, libghostty-spm 2.2.2026121401.
 A switch is timed until the engine has taken the first screen, not until the pixels are shown.
 Lot 4 measures the rest, with three runs of each scenario.
 
+### What typing in a real window showed
+
+20 December 2026, commit cf13dca, core 0.1.23. A script sent real key, mouse and wheel events to a release
+build, and read the result from the core and from pictures of the window.
+
+| | SwiftTerm Metal | Ghostty |
+|---|---|---|
+| zsh: history, Ctrl+R, completion, a long line edited at both ends | works | works |
+| A paste of several lines waits as one block, in zsh and in Claude Code | works | works |
+| Copy: a word, a wrapped line, several lines, while output arrives | works | works |
+| End of a drag | leaves out the letter under the pointer (#39) | works |
+| `less`, `top`, `vim`: keys, wheel, click, drag, screen given back | works | works |
+| Claude Code: prompt, dead keys, question answered with the arrows, Escape | works | works |
+| Ctrl+C in Claude Code | works | first one lost after a selection, seen twice |
+| Two clients in turn on one session, each at its own size | works | works |
+
+- The other client was `hc attach` in 90 x 25, not the Herdr window, which only opens the user's own core.
+- `top` stood in for `htop`, and the wheel was a mouse's, not a trackpad.
+- The test app stayed in the background and was made to believe that it was active.
+- Claude Code takes the mouse and copies by itself what is selected in it. Hold Shift to select with Pavonis.
+- A watched session can be too small to read (#40).
+
 ## Lot 2: type in the terminal
 
 - [ ] Interactive mode on a test session chosen explicitly. Keys go to the active channel only;
