@@ -30,12 +30,21 @@ final class TerminalHost {
     @ObservationIgnored private var refit: Task<Void, Never>?
 
     private let metal: Bool
+    @ObservationIgnored private var keyMonitor: Any?
 
     init(metal: Bool) {
         self.metal = metal
         container.onResize = { [weak self] in self?.containerResized() }
         container.onFocus = { [weak self] in self?.attachment?.focus($0) }
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let window = self?.container.window, event.window === window, let engine = self?.engine,
+                window.firstResponder === engine.view
+            else { return event }
+            return engine.prepare(event)
+        }
     }
+
+    isolated deinit { keyMonitor.map(NSEvent.removeMonitor) }
 
     /// With `resumed`, the user was typing in this session when the connection was lost: the size waits for their
     /// first key, and the keyboard stays where they moved it meanwhile.

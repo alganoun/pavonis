@@ -2,6 +2,18 @@
 
 Keys go to the shown session only, and only while it is open for typing.
 
+## Layouts
+
+Every layout of macOS works: Pavonis sends the text that the layout gives. A test types every key of all of
+them, on the ANSI, ISO and JIS shapes of keyboard, in a shell and in an agent.
+
+- **Control follows the letter of the layout.** Ctrl+A is the key that types `a`, also on AZERTY or Dvorak.
+- **Without Latin letters, Control goes by the place of the key**, unless the layout says otherwise. On a Russian
+  or Arabic layout Ctrl+C is the key where a US keyboard has `C`.
+- **Japanese, Chinese, Korean and other input methods** send only the text that was chosen.
+- **The number pad always types what it shows**, with the comma of European keyboards, and its Enter is Return.
+  Programs that ask for number pad codes do not get them: a Mac has no Num Lock to choose.
+
 ## Option
 
 - **On a key that types text, Option types the character of the keyboard layout.** On a French layout

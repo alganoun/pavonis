@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import HerdrCore
 import SwiftTerm
 
@@ -85,6 +86,8 @@ final class TerminalEngine {
         return terminal.getOptimalFrameSize().size
     }
 
+    func prepare(_ event: NSEvent) -> NSEvent? { terminal.prepare(event) }
+
     /// Takes raw program output. `done` runs once the bytes are taken, so that Core may send more.
     func feed(_ data: Data, done: @escaping @Sendable (Int) -> Void) {
         terminal.isAnswering = true
@@ -109,36 +112,35 @@ private final class PavonisTerminalView: TerminalView {
         }
     }
 
-    /// A press that selected nothing, until a drag does.
-    private var press: NSEvent?
-    /// Whether the mouse selects letter by letter, and not by word, by line, or for the program.
-    private var isSelecting = false
+    private var pendingPress: NSEvent?
+    private var selectsByLetter = false
 
     override func mouseDown(with event: NSEvent) {
-        // Shift extends a selection at once.
-        isSelecting = event.clickCount == 1 && event.modifierFlags.contains(.shift) && selectionActive
-        super.mouseDown(with: isSelecting ? towardsNearestEdge(event) : event)
-        press = event.clickCount == 1 && !selectionActive ? event : nil
+        selectsByLetter = event.clickCount == 1 && event.modifierFlags.contains(.shift) && selectionActive
+        super.mouseDown(with: selectsByLetter ? towardsNearestEdge(event) : event)
+        pendingPress = event.clickCount == 1 && !selectionActive ? event : nil
     }
 
     override func mouseDragged(with event: NSEvent) {
-        super.mouseDragged(with: isSelecting ? towardsNearestEdge(event) : event)
-        guard let press, selectionActive else { return }
-        // Started again from the right edge. A mere click has to stay where it is, on a link for instance.
-        self.press = nil
-        isSelecting = true
+        super.mouseDragged(with: selectsByLetter ? towardsNearestEdge(event) : event)
+        if let press = pendingPress, selectionActive { restartSelection(from: press, to: event) }
+    }
+
+    private func restartSelection(from press: NSEvent, to event: NSEvent) {
+        pendingPress = nil
+        selectsByLetter = true
         super.mouseDown(with: towardsNearestEdge(press))
         super.mouseDragged(with: towardsNearestEdge(event))
     }
 
     override func mouseUp(with event: NSEvent) {
-        super.mouseUp(with: isSelecting ? towardsNearestEdge(event) : event)
-        press = nil
-        isSelecting = false
+        super.mouseUp(with: selectsByLetter ? towardsNearestEdge(event) : event)
+        pendingPress = nil
+        selectsByLetter = false
     }
 
-    /// SwiftTerm selects from the left edge of the cell pressed to the left edge of the cell where the button is
-    /// released, which leaves out the letter there. Half a cell further, both are the edges nearest to the pointer.
+    /// SwiftTerm selects from the left edge of the pressed cell to the left edge of the released one, leaving out
+    /// the last letter.
     private func towardsNearestEdge(_ event: NSEvent) -> NSEvent {
         var place = event.locationInWindow
         place.x += getOptimalFrameSize().width / CGFloat(terminalDimensions.cols) / 2
@@ -147,6 +149,51 @@ private final class PavonisTerminalView: TerminalView {
             windowNumber: event.windowNumber, context: nil, eventNumber: event.eventNumber,
             clickCount: event.clickCount, pressure: event.pressure) ?? event
     }
+
+    /// SwiftTerm's `keyDown` is not open, so keys are rewritten before it.
+    func prepare(_ event: NSEvent) -> NSEvent? {
+        let modifiers = event.modifierFlags.intersection([.shift, .option, .control, .command])
+        if hasMarkedText() { return event }
+        if modifiers.contains(.control) { return withLatinLetter(event) }
+        return modifiers.isEmpty ? withoutNumberPad(event) : event
+    }
+
+    /// SwiftTerm sends keypad codes once a program asks for them, but a Mac has no Num Lock: the pad always types.
+    private func withoutNumberPad(_ event: NSEvent) -> NSEvent? {
+        switch Int(event.keyCode) {
+        case kVK_ANSI_KeypadEnter:
+            return event.replacing(characters: "\r", ignoringModifiers: "\r", keyCode: kVK_Return)
+        case kVK_ANSI_KeypadClear:
+            return event
+        case kVK_ANSI_KeypadDecimal...kVK_ANSI_Keypad9:
+            interpretKeyEvents([event])
+            return nil
+        default:
+            return event
+        }
+    }
+
+    /// With Control, SwiftTerm goes by the character of the key, which is no Latin letter on some layouts.
+    private func withLatinLetter(_ event: NSEvent) -> NSEvent {
+        let typed = (event.charactersIgnoringModifiers ?? "").unicodeScalars
+        let isSign =
+            typed.count == 1 && typed.allSatisfy { $0.isASCII && $0.value > 0x20 && !$0.properties.isAlphabetic }
+        guard typed.count != 1 || isSign else { return event }
+        let control = event.characters?.unicodeScalars.first?.value ?? 0
+        let given = (1...26).contains(control) ? UnicodeScalar(control + 0x60).map(String.init) : nil
+        guard let letter = given ?? (isSign ? nil : Self.usLetters[Int(event.keyCode)]), let byte = letter.utf8.first
+        else { return event }
+        return event.replacing(
+            characters: String(UnicodeScalar(byte & 0x1f)), ignoringModifiers: letter, keyCode: Int(event.keyCode))
+    }
+
+    private static let usLetters = [
+        kVK_ANSI_A: "a", kVK_ANSI_B: "b", kVK_ANSI_C: "c", kVK_ANSI_D: "d", kVK_ANSI_E: "e", kVK_ANSI_F: "f",
+        kVK_ANSI_G: "g", kVK_ANSI_H: "h", kVK_ANSI_I: "i", kVK_ANSI_J: "j", kVK_ANSI_K: "k", kVK_ANSI_L: "l",
+        kVK_ANSI_M: "m", kVK_ANSI_N: "n", kVK_ANSI_O: "o", kVK_ANSI_P: "p", kVK_ANSI_Q: "q", kVK_ANSI_R: "r",
+        kVK_ANSI_S: "s", kVK_ANSI_T: "t", kVK_ANSI_U: "u", kVK_ANSI_V: "v", kVK_ANSI_W: "w", kVK_ANSI_X: "x",
+        kVK_ANSI_Y: "y", kVK_ANSI_Z: "z",
+    ]
 
     /// Answers leave this way, and so do mouse reports and some pastes. Answers come while output is parsed, or
     /// from another thread; what the user does comes from neither.
@@ -158,6 +205,15 @@ private final class PavonisTerminalView: TerminalView {
         } else {
             DispatchQueue.main.async { self.onInput?(.reply(data)) }
         }
+    }
+}
+
+extension NSEvent {
+    fileprivate func replacing(characters: String, ignoringModifiers: String, keyCode: Int) -> NSEvent {
+        NSEvent.keyEvent(
+            with: type, location: locationInWindow, modifierFlags: modifierFlags.subtracting(.numericPad),
+            timestamp: timestamp, windowNumber: windowNumber, context: nil, characters: characters,
+            charactersIgnoringModifiers: ignoringModifiers, isARepeat: isARepeat, keyCode: UInt16(keyCode)) ?? self
     }
 }
 
