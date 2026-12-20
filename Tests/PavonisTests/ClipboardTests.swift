@@ -150,10 +150,22 @@ import Testing
         inputs = []
         try drag(from: (6, 0), to: (11, 0), .shift)
         #expect(copied() == "world")
-        try drag(from: (3.2, 1), to: (5.8, 1), .shift)
-        #expect(copied() == "world\nsecond", "Shift extends what is selected")
+        try drag(from: (0.2, 1), to: (5.8, 1), .shift)
+        #expect(copied() == "second", "Shift starts a new selection")
+        try drag(from: (8, 1), to: (8, 1), .shift)
+        #expect(!canCopy, "a click with Shift ends it")
         try drag(from: (0, 0), to: (3, 1), .option)
         #expect(copied() == "hel\nsec")
+        #expect(inputs == [])
+    }
+
+    @Test(arguments: [(takesMouse: false, isTyping: true), (takesMouse: true, isTyping: false)])
+    func shiftExtendsTheSelectionWhenTheMouseSelects(takesMouse: Bool, isTyping: Bool) throws {
+        if isTyping { startTyping() }
+        feed((takesMouse ? "\u{1b}[?1002h" : "") + "hello world\r\nsecond line")
+        try drag(from: (6, 0), to: (11, 0))
+        try drag(from: (3.2, 1), to: (5.8, 1), .shift)
+        #expect(copied() == "world\nsecond")
         #expect(inputs == [])
     }
 
