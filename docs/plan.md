@@ -37,7 +37,7 @@ Based on the plan written by Codex ("Deck pour macOS"), updated with what lots 0
 - Another font size disturbs the screen, so after a window resize the session is opened again and
   the core repaints it.
 - Without Xcode, SwiftUI's `@State` does not compile with the macOS 27 SDK (its macro plugin is
-  missing), and there is no Instruments. Install Xcode before lot 3.
+  missing), and there is no Instruments. Pavonis is built with Xcode since lot 3.
 
 ### What the tests check
 

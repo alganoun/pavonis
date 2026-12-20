@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds build/Pavonis.app, signed for this Mac only. Works without Xcode.
+# Builds build/Pavonis.app, signed for this Mac only.
 set -eu
 cd "$(dirname "$0")/.."
 swift build -c release --product Pavonis

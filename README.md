@@ -6,7 +6,12 @@ terminal, **read-only**. It cannot type in a session or change its size.
 
 ## Run
 
-Needs macOS 15, Swift 6.2 and a running Herdr Core. Xcode is not required yet.
+Needs macOS 15 and a running Herdr Core. To build it, install Xcode 27 and select it. The command
+line tools alone cannot compile `@State`.
+
+```sh
+sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+```
 
 ```sh
 scripts/bundle.sh && open build/Pavonis.app   # the app
