@@ -103,7 +103,7 @@ final class LineBuffer: Sendable {
     }
 }
 
-extension UInt32 {
+extension FixedWidthInteger {
     var littleEndianData: Data { withUnsafeBytes(of: littleEndian) { Data($0) } }
 }
 
@@ -123,4 +123,6 @@ public struct Grid: Equatable, Sendable {
         let b = [UInt8](payload.prefix(4))
         self.init(cols: Int(b[0]) | Int(b[1]) << 8, rows: Int(b[2]) | Int(b[3]) << 8)
     }
+
+    var payload: Data { UInt16(clamping: cols).littleEndianData + UInt16(clamping: rows).littleEndianData }
 }

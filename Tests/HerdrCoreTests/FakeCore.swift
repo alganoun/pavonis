@@ -43,6 +43,7 @@ struct FakeCore {
 
         private let file: FileHandle
         private var decoder = FrameDecoder()
+        private var buffer = [UInt8](repeating: 0, count: 64 * 1024)
 
         init(fd: Int32) { file = FileHandle(fileDescriptor: fd, closeOnDealloc: false) }
 
@@ -54,8 +55,9 @@ struct FakeCore {
         func next() throws -> Frame {
             while true {
                 if let frame = try decoder.next() { return frame }
-                guard let bytes = try file.read(upToCount: 1), !bytes.isEmpty else { throw Gone() }
-                decoder.append(bytes)
+                let count = Darwin.read(file.fileDescriptor, &buffer, buffer.count)
+                guard count > 0 else { throw Gone() }
+                decoder.append(buffer[..<count])
             }
         }
 
@@ -76,13 +78,14 @@ struct FakeCore {
             #expect(try JSONDecoder().decode(Call.self, from: line).method == "hello")
         }
 
-        static let welcome =
+        static func welcome(features: [String] = []) -> String {
             #"{"jsonrpc":"2.0","id":0,"result":{"core":{"id":"c","name":"fake"},"version":"9.9.9","#
-            + #""generation":1,"features":[],"framed":true}}"# + "\n"
+                + #""generation":1,"features":\#(features),"framed":true}}"# + "\n"
+        }
 
-        func welcome() throws {
+        func welcome(features: [String] = []) throws {
             try hello()
-            try send(Data(Self.welcome.utf8))
+            try send(Data(Self.welcome(features: features).utf8))
         }
 
         func waitUntilGone() { while (try? next()) != nil {} }
