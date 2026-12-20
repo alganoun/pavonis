@@ -152,7 +152,12 @@ private struct TerminalScreen: View {
     @ViewBuilder private var message: some View {
         switch host.phase {
         case .empty: note("Choisis une session", "terminal")
-        case .ended: note("Session terminée", "stop.circle")
+        case .ended:
+            if case .offline = model.link {
+                note("Connexion perdue, nouvel essai…", "bolt.horizontal.circle")
+            } else {
+                note("Session terminée", "stop.circle")
+            }
         case .failed(let reason): note(reason, "exclamationmark.triangle")
         case .opening, .live: EmptyView()
         }

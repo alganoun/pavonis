@@ -39,8 +39,8 @@ final class HiddenWindow: NSWindow {
         try result.get()
     }
 
-    private func isOnline(_ model: AppModel) -> Bool { if case .online = model.link { true } else { false } }
-    private func isOffline(_ model: AppModel) -> Bool { if case .offline = model.link { true } else { false } }
+    func isOnline(_ model: AppModel) -> Bool { if case .online = model.link { true } else { false } }
+    func isOffline(_ model: AppModel) -> Bool { if case .offline = model.link { true } else { false } }
 
     func view(of model: AppModel) -> TerminalView? { model.host.container.subviews.first as? TerminalView }
 

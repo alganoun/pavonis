@@ -66,6 +66,20 @@ final class AppModel {
     @ObservationIgnored private var sessions = SessionState()
     @ObservationIgnored private var layout = SpaceLayout()
     @ObservationIgnored private var connection: CoreConnection?
+    /// The program the user asked to type in, nil when nobody did. The host cannot say: it is back to watching as
+    /// soon as the stream closes, which can come before or after we learn that the connection is lost.
+    @ObservationIgnored private var typingIn: Program?
+
+    /// A program that runs, whatever its address says: a restarted one has another pid.
+    private struct Program: Equatable {
+        var address: String
+        var pid: Int
+
+        init?(_ record: TerminalRecord?) {
+            guard let record, record.isLive, let pid = record.pid else { return nil }
+            (address, self.pid) = (record.address, pid)
+        }
+    }
 
     init(endpoint: Endpoint = .current(), engine: EngineKind = .swiftTermMetal) {
         self.endpoint = endpoint
@@ -101,7 +115,8 @@ final class AppModel {
         link = .online(version: hello.version ?? "?")
         connected()
         refreshAll()
-        openSelection()
+        let resumes = typingIn != nil && typingIn == selection.flatMap { Program(sessions.terminals[$0]) }
+        openSelection(resumes ? .typing : .watching, resumed: resumes)
 
         for await event in events {
             sessions.apply(event)
@@ -153,11 +168,16 @@ final class AppModel {
 
     /// Opens the shown session again, to type in it or only to watch it. Typing can be stopped at any time.
     func setAccess(_ access: TerminalHost.Access) {
-        if host.access != access, host.phase == .live || access == .watching { openSelection(access) }
+        // Also while the connection is lost, when the host is already back to watching.
+        if access == .watching { typingIn = nil }
+        guard host.access != access, host.phase == .live || access == .watching else { return }
+        openSelection(access)
     }
 
-    private func openSelection(_ access: TerminalHost.Access = .watching) {
-        guard let selection, let connection, let record = sessions.terminals[selection] else { return host.clear() }
-        host.show(record, on: connection, engine: engine, access: access)
+    private func openSelection(_ access: TerminalHost.Access = .watching, resumed: Bool = false) {
+        let record = selection.flatMap { sessions.terminals[$0] }
+        typingIn = access == .typing ? Program(record) : nil
+        guard let connection, let record else { return host.clear() }
+        host.show(record, on: connection, engine: engine, access: access, resumed: resumed)
     }
 }
