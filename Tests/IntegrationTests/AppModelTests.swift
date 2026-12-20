@@ -80,7 +80,7 @@ final class HiddenWindow: NSWindow {
         try PropertyListEncoder().encode(["CFBundleShortVersionString": number])
             .write(to: shipped.appending(path: "Contents/Info.plist"))
         try await body(
-            OwnCore(shipped: shipped, folder: folder.appending(path: "cores"), session: core.endpoint.session))
+            OwnCore(shipped: shipped, folder: folder.appending(path: "cores"), endpoint: core.endpoint))
     }
 
     @Test func startsItsOwnCoreAndLeavesItRunning() async throws {

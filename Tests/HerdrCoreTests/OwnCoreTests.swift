@@ -29,8 +29,10 @@ import Testing
         let shellFile = folder.appending(path: "shell")
         try script(shell, at: shellFile)
         return OwnCore(
-            shipped: shipped, folder: folder.appending(path: "cores"), session: "demo",
-            environment: ["PATH": "/usr/bin:/bin", "HC_SOCKET": "/another/core.sock"], shell: shellFile.path)
+            shipped: shipped, folder: folder.appending(path: "cores"),
+            endpoint: Endpoint(socketPath: "/demo.sock", session: "demo"),
+            environment: ["PATH": "/usr/bin:/bin", "HC_SOCKET": "/another/core.sock", "HOME": folder.path],
+            shell: shellFile.path)
     }
 
     @Test func runsTheNewestCoreItHasAndKeepsTheOthers() async throws {
@@ -63,6 +65,24 @@ import Testing
             try await core.start()
             let line = try String(contentsOf: seen, encoding: .utf8)
             #expect(line == "server status /from/shell demo none\n")
+        }
+    }
+
+    @Test func neverReachesAnotherCore() async throws {
+        try await Self.withFolder { folder in
+            let endpoint = Endpoint(socketPath: "/demo.sock", session: "demo")
+            let caller = [
+                "HOME": folder.path, "HC_SESSION": "default", "HC_SOCKET": "/default.sock", "HC_TERMINAL_ID": "t1",
+                "XDG_RUNTIME_DIR": "/run", "SSH_CONNECTION": "a b", "SSH_AUTH_SOCK": "/agent",
+            ]
+            func environment() -> [String: String] { OwnCore.environment(for: endpoint, from: caller) }
+            #expect(environment() == ["HOME": folder.path, "HC_SESSION": "demo", "SSH_AUTH_SOCK": "/agent"])
+
+            let settings = folder.appending(path: ".config/herdr-core/config.toml")
+            try FileManager.default.createDirectory(
+                at: settings.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("notes = false\nsocket = \"/default.sock\"\n".utf8).write(to: settings)
+            #expect(environment()["HC_SOCKET"] == "/demo.sock")
         }
     }
 

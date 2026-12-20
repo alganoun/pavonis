@@ -100,6 +100,8 @@ final class AppModel {
                 link = .offline(CoreError.disconnected.localizedDescription)
             } catch CoreError.cannotStart(let reason) {
                 link = .cannotStart(reason)
+                // Each try runs the user's shell files.
+                delay = .seconds(30)
             } catch {
                 link = .offline(error.localizedDescription)
             }

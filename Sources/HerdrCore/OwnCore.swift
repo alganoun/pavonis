@@ -9,19 +9,16 @@ public struct OwnCore: Sendable {
     let shipped: URL
     /// Where the copies that run are, one folder for each version.
     let folder: URL
-    let session: String
     let environment: [String: String]
     let shell: String
 
     public init(
-        shipped: URL, folder: URL, session: String,
+        shipped: URL, folder: URL, endpoint: Endpoint,
         environment: [String: String] = ProcessInfo.processInfo.environment, shell: String = Self.userShell
     ) {
         self.shipped = shipped
         self.folder = folder
-        self.session = session
-        // The app may have been opened from a terminal of another core.
-        self.environment = environment.filter { !$0.key.hasPrefix("HC_") }.merging(["HC_SESSION": session]) { $1 }
+        self.environment = Self.environment(for: endpoint, from: environment)
         self.shell = shell
     }
 
@@ -35,7 +32,29 @@ public struct OwnCore: Sendable {
             folder: URL(
                 filePath: Endpoint.home(ProcessInfo.processInfo.environment)
                     + "/Library/Application Support/Pavonis/Herdr Core"),
-            session: endpoint.session)
+            endpoint: endpoint)
+    }
+
+    /// Makes Core listen where we look for it, whatever the app was opened from.
+    static func environment(for endpoint: Endpoint, from environment: [String: String]) -> [String: String] {
+        var result = environment.filter { name, _ in
+            // HC_: a terminal of another core. SSH_: Core would then live and die with the app.
+            !name.hasPrefix("HC_") && name != "XDG_RUNTIME_DIR"
+                && !["SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY"].contains(name)
+        }
+        result["HC_SESSION"] = endpoint.session
+        // A `socket` in Core's settings is for every session: ours would reach the core of Herdr. Only then, as
+        // programs inherit this variable, and `HC_SESSION` no longer selects a core where it is set.
+        let settings =
+            environment["XDG_CONFIG_HOME"].flatMap { $0.isEmpty ? nil : $0 }
+            ?? Endpoint.home(environment) + "/.config"
+        let text = (try? String(contentsOfFile: settings + "/herdr-core/config.toml", encoding: .utf8)) ?? ""
+        if text.split(whereSeparator: \.isNewline).contains(where: { line in
+            line.split(separator: "=").first?.trimmingCharacters(in: .whitespaces) == "socket"
+        }) {
+            result["HC_SOCKET"] = endpoint.socketPath
+        }
+        return result
     }
 
     /// The shell of the user's account.
@@ -140,7 +159,11 @@ public struct OwnCore: Sendable {
                 defer { try? files.removeItem(at: copy) }
                 try files.createDirectory(at: copy, withIntermediateDirectories: false)
                 try files.copyItem(at: shipped, to: copy.appending(path: "Herdr Core.app"))
-                try files.moveItem(at: copy, to: folder.appending(path: version))
+                do {
+                    try files.moveItem(at: copy, to: folder.appending(path: version))
+                } catch  where Self.version(of: app(version)) != nil {
+                    // Another Pavonis was faster.
+                }
             }
             let usable = try files.contentsOfDirectory(atPath: folder.path).filter { Self.version(of: app($0)) == $0 }
             return app(usable.max { Self.isOlder($0, than: $1) } ?? version)
