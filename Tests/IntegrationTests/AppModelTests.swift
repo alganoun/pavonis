@@ -28,8 +28,11 @@ final class HiddenWindow: NSWindow {
 @MainActor
 @Suite(.enabled(if: TestCore.hc != nil, "needs the hc command")) struct AppModelTests {
     /// Runs the app's model for one test. SwiftTerm without Metal, as a pipeline may have no graphics card.
-    func withModel(of core: TestCore, own: OwnCore? = nil, _ body: (AppModel) async throws -> Void) async throws {
-        let model = AppModel(endpoint: core.endpoint, core: own, metal: false)
+    func withModel(
+        of core: TestCore, own: OwnCore? = nil, shell: LoginShell = LoginShell(),
+        _ body: (AppModel) async throws -> Void
+    ) async throws {
+        let model = AppModel(endpoint: core.endpoint, core: own, shell: shell, metal: false)
         model.host.container.setFrameSize(CGSize(width: 1200, height: 800))
         let running = Task { await model.run() }
         let result: Result<Void, any Error>

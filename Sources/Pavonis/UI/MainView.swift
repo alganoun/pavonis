@@ -3,7 +3,7 @@ import SwiftUI
 
 struct MainView: View {
     let model: AppModel
-    @State private var dialogs = SpaceDialogs()
+    let dialogs: Dialogs
 
     var body: some View {
         NavigationSplitView {
@@ -14,20 +14,23 @@ struct MainView: View {
                 .navigationTitle(model.selection.flatMap { model.items[$0]?.title } ?? "Pavonis")
         }
         .frame(minWidth: 760, minHeight: 440)
-        .spaceDialogs(dialogs, model: model)
+        .dialogs(dialogs, model: model)
     }
 }
 
 private struct Sidebar: View {
     @Bindable var model: AppModel
-    let dialogs: SpaceDialogs
+    let dialogs: Dialogs
 
     var body: some View {
         List(selection: $model.selection) {
             ForEach(model.sections) { section in
                 Section {
                     ForEach(section.sessions, id: \.self) { address in
-                        if let item = model.items[address] { SessionRow(item: item) }
+                        if let item = model.items[address] {
+                            SessionRow(item: item)
+                                .contextMenu { SessionActions(item: item, model: model, dialogs: dialogs) }
+                        }
                     }
                 } header: {
                     if let space = section.space {
@@ -39,6 +42,20 @@ private struct Sidebar: View {
             }
         }
         .toolbar {
+            Button {
+                dialogs.newTerminal(in: model.currentSpace, model: model)
+            } label: {
+                Label("Nouveau terminal", systemImage: "apple.terminal")
+            }
+            .help("Nouveau terminal (⌘T)")
+            .disabled(!model.isOnline)
+            Button {
+                dialogs.sheet = .agent(in: model.currentSpace)
+            } label: {
+                Label("Nouvel agent", systemImage: "sparkles")
+            }
+            .help("Nouvel agent")
+            .disabled(!model.isOnline)
             Button {
                 dialogs.sheet = .create
             } label: {
@@ -117,7 +134,7 @@ private struct LinkStatus: View {
 
 private struct TerminalScreen: View {
     let model: AppModel
-    let dialogs: SpaceDialogs
+    let dialogs: Dialogs
     private var host: TerminalHost { model.host }
 
     var body: some View {
@@ -175,13 +192,24 @@ private struct TerminalScreen: View {
                 note(
                     "Crée ton premier espace", "square.stack",
                     "Un espace réunit les sessions d’un projet, avec son dossier.",
-                    action: ("Nouvel espace…", { dialogs.sheet = .create }))
-            case .online where model.items.isEmpty: note("Aucune session", "terminal")
+                    actions: [("Nouvel espace…", { dialogs.sheet = .create })])
+            case .online where model.items.isEmpty:
+                note(
+                    "Aucune session", "terminal",
+                    actions: [
+                        ("Nouveau terminal", { dialogs.newTerminal(in: model.currentSpace, model: model) }),
+                        ("Nouvel agent…", { dialogs.sheet = .agent(in: model.currentSpace) }),
+                    ])
             case .connecting, .online, .offline: note("Choisis une session", "terminal")
             }
         case .ended:
-            if case .online = model.link {
-                note("Session terminée", "stop.circle")
+            if case .online = model.link, let address = model.selection {
+                note(
+                    "Session terminée", "stop.circle",
+                    actions: [
+                        ("Relancer", { dialogs.run { try await model.startAgain(address) } }),
+                        ("Supprimer", { dialogs.run { try await model.close(address) } }),
+                    ])
             } else {
                 note("Connexion perdue, nouvel essai…", "bolt.horizontal.circle")
             }
@@ -191,14 +219,16 @@ private struct TerminalScreen: View {
     }
 
     private func note(
-        _ text: String, _ symbol: String, _ details: String? = nil, action: (title: String, run: () -> Void)? = nil
+        _ text: String, _ symbol: String, _ details: String? = nil, actions: [(title: String, run: () -> Void)] = []
     ) -> some View {
         ContentUnavailableView {
             Label(text, systemImage: symbol)
         } description: {
             if let details { Text(details) }
         } actions: {
-            if let action { Button(action.title, action: action.run) }
+            HStack {
+                ForEach(actions.indices, id: \.self) { Button(actions[$0].title, action: actions[$0].run) }
+            }
         }
         .frame(maxWidth: 420)
         .fixedSize(horizontal: details == nil, vertical: true)

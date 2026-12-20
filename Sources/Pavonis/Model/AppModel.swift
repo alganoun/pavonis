@@ -12,6 +12,8 @@ final class SessionItem: Identifiable {
     private(set) var folder = ""
     private(set) var state: String?
     private(set) var isLive = true
+    /// Ending it would interrupt something. Only an idle shell, or a program that says it is not working, is not.
+    private(set) var isBusy = false
 
     nonisolated var id: String { address }
 
@@ -25,6 +27,18 @@ final class SessionItem: Identifiable {
         set(\.folder, ((record.foreground?.cwd ?? record.cwd) as NSString).abbreviatingWithTildeInPath)
         set(\.state, record.status?.state)
         set(\.isLive, record.isLive)
+        set(\.isBusy, Self.isBusy(record))
+    }
+
+    /// The name the user gave it, in place of the program's title.
+    nonisolated static let titleLabel = "pavonis.title"
+
+    nonisolated static func isBusy(_ record: TerminalRecord) -> Bool {
+        guard record.isLive else { return false }
+        if let status = record.status { return status.state == "working" }
+        guard let foreground = record.foreground else { return true }
+        let shells: Set = ["zsh", "bash", "fish", "sh", "dash", "ksh", "tcsh", "csh", "nu"]
+        return Int(foreground.pid) != record.pid || !shells.contains(foreground.name)
     }
 
     private func set<V: Equatable>(_ path: ReferenceWritableKeyPath<SessionItem, V>, _ value: V) {
@@ -32,6 +46,7 @@ final class SessionItem: Identifiable {
     }
 
     nonisolated static func title(of record: TerminalRecord) -> String {
+        if let given = record.labels[titleLabel], !given.isEmpty { return given }
         // Agents put a spinner in front of their title.
         let title = (record.title ?? "").drop { !$0.isLetter && !$0.isNumber && !"~/.([".contains($0) }
         if !title.isEmpty { return String(title) }
@@ -55,12 +70,20 @@ final class AppModel {
     private(set) var spaceList = SpaceList()
     var spaces: [Space] { spaceList.spaces }
     private(set) var items: [String: SessionItem] = [:]
-    var selection: String? { didSet { if selection != oldValue { openSelection() } } }
+    var selection: String? {
+        didSet {
+            if selection != oldValue { openSelection(selection == typeOnSelect ? .typing : .watching) }
+            typeOnSelect = nil
+        }
+    }
 
     let host: TerminalHost
     let endpoint: Endpoint
     /// Nil when the core is not ours to start.
     private let core: OwnCore?
+    private let shell: LoginShell
+    /// Read once, when the app opens: Core gives a program only the variables of `.zprofile` and its own PATH.
+    @ObservationIgnored private var shellVariables: Task<[String: String], Never>?
 
     @ObservationIgnored private var sessions = SessionState()
     /// The version of `spaceList`: an older list never replaces it.
@@ -70,6 +93,10 @@ final class AppModel {
     /// The program the user asked to type in, nil when nobody did. The host cannot say: it is back to watching as
     /// soon as the stream closes, which can come before or after we learn that the connection is lost.
     @ObservationIgnored private var typingIn: Program?
+    /// Started from here and not yet known from the events: shown to type in as soon as it is.
+    @ObservationIgnored private var started: String?
+    /// Opened to type in when it becomes the selection: the user has just started it.
+    @ObservationIgnored private var typeOnSelect: String?
 
     /// A program that runs, whatever its address says: a restarted one has another pid.
     private struct Program: Equatable {
@@ -82,14 +109,17 @@ final class AppModel {
         }
     }
 
-    init(endpoint: Endpoint = .current(), core: OwnCore? = nil, metal: Bool = true) {
+    init(endpoint: Endpoint = .current(), core: OwnCore? = nil, shell: LoginShell = LoginShell(), metal: Bool = true) {
         self.endpoint = endpoint
         self.core = core
+        self.shell = shell
         host = TerminalHost(metal: metal)
     }
 
     /// Stays connected for as long as the app runs.
     func run() async {
+        let shell = shell
+        shellVariables = Task { await shell.variables() }
         var delay = Duration.milliseconds(250)
         while !Task.isCancelled {
             do {
@@ -195,6 +225,68 @@ final class AppModel {
         }
         for address in items.keys where terminals[address] == nil { items[address] = nil }
         refreshSections()
+        if let started, terminals[started] != nil { select(started: started) }
+    }
+
+    // MARK: Sessions
+
+    /// The space of the shown session, or the first one when none is shown. Nil for "Hors espace".
+    var currentSpace: Space? {
+        guard let selection else { return spaces.first }
+        let id = sessions.terminals[selection]?.labels[SpaceList.label]
+        return spaces.first { $0.id == id }
+    }
+
+    /// Starts a program in a space, or the user's shell with no `argv`, then shows it to type in.
+    func start(_ argv: [String] = [], in space: Space?) async throws {
+        let labels = space.map { [SpaceList.label: $0.id] } ?? [:]
+        try await start(Launch(argv: argv, folder: space?.folder ?? NSHomeDirectory(), labels: labels))
+    }
+
+    /// Starts an ended session again, in its folder, and puts the new one in its place.
+    func startAgain(_ address: String) async throws {
+        guard let record = sessions.terminals[address], !record.isLive else { return }
+        try await start(Launch(again: record))
+        try await connection?.remove(address)
+    }
+
+    private func start(_ launch: Launch) async throws {
+        var launch = launch
+        launch.environment = await shellVariables?.value ?? [:]
+        guard let connection else { throw CoreError.disconnected }
+        select(started: try await connection.run(launch).address)
+    }
+
+    private func select(started address: String) {
+        guard sessions.terminals[address] != nil else {
+            started = address
+            return
+        }
+        started = nil
+        typeOnSelect = address
+        selection = address
+    }
+
+    /// An empty name gives the session the program's title again.
+    func rename(_ address: String, to name: String) async throws {
+        try await label(address, [SessionItem.titleLabel: name.trimmingCharacters(in: .whitespacesAndNewlines)])
+    }
+
+    /// Nil puts it in no space.
+    func move(_ address: String, to space: Space?) async throws {
+        try await label(address, [SpaceList.label: space?.id ?? ""])
+    }
+
+    /// Ends its program if it runs, then removes it from the list.
+    func close(_ address: String) async throws {
+        guard let connection else { throw CoreError.disconnected }
+        if sessions.terminals[address]?.isLive == true { try await connection.kill(address) }
+        try await connection.remove(address)
+    }
+
+    private func label(_ address: String, _ labels: [String: String]) async throws {
+        guard let connection else { throw CoreError.disconnected }
+        try await connection.label(address, labels)
     }
 
     private func refreshSections() {

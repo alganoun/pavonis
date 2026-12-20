@@ -28,6 +28,30 @@ private func record(
         #expect(SessionItem.title(of: record(argv: [])) == "t1")
     }
 
+    @Test func theNameGivenInPavonisComesFirst() {
+        var given = record(title: "Build", foreground: "vim")
+        given.labels[SessionItem.titleLabel] = "Serveur"
+        #expect(SessionItem.title(of: given) == "Serveur")
+        given.labels[SessionItem.titleLabel] = ""
+        #expect(SessionItem.title(of: given) == "Build")
+    }
+
+    @Test func onlyAnIdleShellOrAQuietProgramCanEndWithoutAsking() {
+        func busy(_ foreground: String?, pid: Int? = 1, status: String? = nil, state: String = "live") -> Bool {
+            var shell = record(foreground: foreground, state: state)
+            shell.pid = pid
+            shell.status = status.map { ProgramStatus(state: $0) }
+            return SessionItem.isBusy(shell)
+        }
+        #expect(!busy("zsh"))
+        #expect(busy("zsh", pid: 2), "a program runs in the shell")
+        #expect(busy("top"), "a program that says nothing")
+        #expect(busy(nil), "nothing known")
+        #expect(busy("claude", status: "working"))
+        #expect(!busy("claude", status: "blocked") && !busy("claude", status: "idle"))
+        #expect(!busy("top", state: "finished"))
+    }
+
     @Test(arguments: [
         ("✳ Fix the tests", "Fix the tests"), ("⠋ Élan", "Élan"), ("~/code", "~/code"), ("[2/3] build", "[2/3] build"),
         ("✳ ", "zsh"),

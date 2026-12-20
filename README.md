@@ -2,8 +2,8 @@
 
 A native macOS app to follow coding agents. It is built on [Herdr Core](https://herdr.dev/core/), which it
 ships and starts by itself: neither Herdr nor the `hc` command is needed.
-Today it is a prototype: it keeps your spaces, lists the sessions of its core, shows one terminal and lets you type in
-it.
+Today it is a prototype: it keeps your spaces, starts terminals and agents in them, shows one terminal and lets you
+type in it.
 
 ## Run
 
@@ -23,9 +23,6 @@ Pavonis has a core of its own, the session `pavonis`. It keeps running, with its
 `HC_SESSION=<name>` selects another core, as with `hc`: `default` is the one of Herdr. Pavonis connects to it but never
 starts or restarts it, and `swift run Pavonis` comes without a core to start. Use one for experiments:
 `HC_SESSION=pavonis-test hc run --bg -- zsh`.
-
-Pavonis cannot start a session yet, nor put one in a space. Until then, `hc` can, with the id of the space that
-`pavonis-probe` prints: `HC_SESSION=pavonis hc label t1 pavonis.space=<id>`.
 
 `scripts/bundle.sh` downloads the core from its official release, once, and checks its checksum and its signature. To
 change its version, change the version and the checksum at the top of that script, and the version in
