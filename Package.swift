@@ -28,7 +28,11 @@ let package = Package(
 
         // Unit tests: no Herdr Core needed.
         .testTarget(name: "HerdrCoreTests", dependencies: ["HerdrCore"], swiftSettings: checked),
-        .testTarget(name: "PavonisTests", dependencies: ["HerdrCore", "Pavonis"], swiftSettings: checked),
+        .testTarget(
+            name: "PavonisTests",
+            dependencies: ["HerdrCore", "Pavonis", .product(name: "SwiftTerm", package: "SwiftTerm")],
+            swiftSettings: checked
+        ),
         // Every test starts a Herdr Core of its own.
         .testTarget(
             name: "IntegrationTests",

@@ -26,6 +26,10 @@ final class SwiftTermEngine: TerminalEngine {
         terminal.nativeForegroundColor = TerminalStyle.foreground
         terminal.terminalDelegate = delegate
         terminal.wantsMetal = metal
+        // As Meta on every key, Option could not type `{`, `[`, `|` and `\` on a French layout, among others.
+        terminal.optionAsMetaKey = false
+        terminal.optionAsMetaKeyForFunctionalKeys = true
+        terminal.allowMouseReporting = false
     }
 
     func fit(_ grid: Grid, in size: CGSize) {
@@ -71,7 +75,8 @@ final class SwiftTermEngine: TerminalEngine {
 
 private final class PavonisTerminalView: TerminalView {
     var wantsMetal = false
-    var onInput: ((TerminalInput) -> Void)?
+    /// A program gets nothing from a session that is only watched, so there the mouse always selects.
+    var onInput: ((TerminalInput) -> Void)? { didSet { allowMouseReporting = onInput != nil } }
     /// Set while program output is parsed.
     var isAnswering = false
 
