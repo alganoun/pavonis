@@ -34,3 +34,17 @@ The engines keep a few keys too:
 - Ghostty: its own shortcuts are turned off. They came before the menus, so ⌘Q and Ctrl+Tab did nothing.
 
 macOS can take other keys before any app sees them, such as Ctrl+arrows for Mission Control.
+
+## Copy and paste
+
+This is what SwiftTerm does, the default engine.
+
+- **Copying works in every session**, also one that is only watched. Pasting needs a session open for
+  typing.
+- **In a program that takes the mouse, hold Shift or Option to select.** Option selects a block. In a
+  session that is only watched, the mouse always selects.
+- **A paste of several lines arrives as one block** if the program asked for bracketed paste, as zsh does.
+  Otherwise each line end counts as Return, so a shell runs the lines one by one.
+- **A pasted text cannot end its own block:** the Escape characters it holds are replaced by spaces.
+- **Programs cannot read or write the clipboard.** Reading must stay refused. Writing (OSC 52) would let
+  a program copy for the user, over SSH for instance: to decide again when someone needs it.
