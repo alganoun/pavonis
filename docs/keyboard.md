@@ -41,8 +41,8 @@ This is what SwiftTerm does, the default engine.
 
 - **Copying works in every session**, also one that is only watched. Pasting needs a session open for
   typing.
-- **In a program that takes the mouse, hold Shift or Option to select.** Option selects a block. In a
-  session that is only watched, the mouse always selects.
+- **In a program that takes the mouse, as Claude Code does, hold Shift or Option to select.** Option
+  selects a block. In a session that is only watched, the mouse always selects.
 - **A paste of several lines arrives as one block** if the program asked for bracketed paste, as zsh does.
   Otherwise each line end counts as Return, so a shell runs the lines one by one.
 - **A pasted text cannot end its own block:** the Escape characters it holds are replaced by spaces.
