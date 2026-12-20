@@ -179,6 +179,72 @@ import Testing
         }
     }
 
+    /// The program set the mode of its arrows before the session was opened here.
+    @Test func keysReachAShellAndFollowItsModes() async throws {
+        func press(
+            _ characters: String, _ plain: String? = nil, key: UInt16 = 0, _ modifiers: NSEvent.ModifierFlags = [],
+            in view: TerminalView?
+        ) throws {
+            let event = NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: 0, context: nil,
+                characters: characters, charactersIgnoringModifiers: plain ?? characters, isARepeat: false,
+                keyCode: key)
+            try #require(view).keyDown(with: #require(event))
+        }
+
+        try await TestCore.with { core in
+            let shell = try core.run("LC_ALL=en_US.UTF-8 PS1='ready> ' exec zsh -f")
+            let keys = try core.run("stty raw -echo; printf '\\033[?1hready'; cat -v")
+            try await withModel(of: core) { model in
+                try await show(shell, in: model)
+                try await startTyping(in: model)
+                let view = view(of: model)
+                try await eventually("a prompt") { screen(of: model).contains("ready>") }
+                for character in "echo " { try press(String(character), in: view) }
+                // As the French layout gives them.
+                try press("{", "(", key: 23, .option, in: view)
+                for character in "é,ê" { try press(String(character), in: view) }
+                try press("}", ")", key: 27, .option, in: view)
+                try press("\r", key: 36, in: view)
+                try await eventually("the line has run") { screen(of: model).contains("é ê") }
+
+                try await show(keys, in: model)
+                try await startTyping(in: model)
+                let up = try String(#require(UnicodeScalar(NSUpArrowFunctionKey)))
+                try press("\u{3}", "c", key: 8, .control, in: self.view(of: model))
+                try press(up, key: 126, [.function, .numericPad], in: self.view(of: model))
+                try await eventually("the arrow in application mode") { screen(of: model).contains("^C^[OA") }
+            }
+        }
+    }
+
+    /// The programs asked for bracketed paste before the session was opened here.
+    @Test func aPasteArrivesAsOneBlockAndOnlyWhenTyping() async throws {
+        try await TestCore.with { core in
+            let shell = try core.run("PS1='ready> ' exec zsh -f")
+            let keys = try core.run("stty raw -echo; printf '\\033[?2004hready'; cat -v")
+            try await withModel(of: core) { model in
+                try await show(shell, in: model)
+                try await eventually("a prompt") { screen(of: model).contains("ready>") }
+                try #require(view(of: model)).pasteText("watched")
+                try await startTyping(in: model)
+                try #require(view(of: model)).pasteText("echo $((40+2))\necho $((50+5))")
+                try await eventually("both lines") { screen(of: model).contains("50+5") }
+                #expect(!screen(of: model).contains("42"), "the first line must wait for Return")
+                try type("\r", in: view(of: model))
+                try await eventually("both results") {
+                    screen(of: model).contains("42") && screen(of: model).contains("55")
+                }
+                #expect(!screen(of: model).contains("watched"))
+
+                try await show(keys, in: model)
+                try await startTyping(in: model)
+                try #require(view(of: model)).pasteText("one,\u{1b}[201~two")
+                try await eventually("the paste") { screen(of: model).contains("^[[200~one, [201~two^[[201~") }
+            }
+        }
+    }
+
     /// Core answers most queries itself, but leaves this one (DECXCPR) to the terminal. It takes the size of
     /// whoever typed last, so a size that stays the same shows that the answer did not count as typing.
     @Test func answersQueriesOnlyWhenTypingAndNotAsKeys() async throws {

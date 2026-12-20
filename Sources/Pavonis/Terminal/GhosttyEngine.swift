@@ -62,6 +62,17 @@ final class GhosttyEngine: TerminalEngine, TerminalSurfaceGridResizeDelegate {
             .custom("window-padding-balance", "false")
             // No ligatures: code must show the characters it holds.
             .custom("font-feature", "-calt")
+            // By default Option is Meta on the US layouts.
+            .custom("macos-option-as-alt", "false")
+            // Ghostty's own shortcuts come before the menus: they take ⌘Q, ⌘W or Ctrl+Tab and do nothing with them.
+            .custom("keybind", "clear")
+            .custom("keybind", "alt+left=esc:b")
+            .custom("keybind", "alt+right=esc:f")
+            // By default a program may write the clipboard without asking.
+            .custom("clipboard-read", "deny")
+            .custom("clipboard-write", "deny")
+            // Ghostty would ask before some pastes, and refuse them as Pavonis has no such question.
+            .custom("clipboard-paste-protection", "false")
     }
 
     private static var theme: TerminalTheme {
