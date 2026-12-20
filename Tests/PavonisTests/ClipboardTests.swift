@@ -8,7 +8,7 @@ import Testing
 /// Selecting, copying and pasting in SwiftTerm, with a clipboard of its own: the user's is never touched.
 @MainActor
 @Suite final class ClipboardTests {
-    private let engine = SwiftTermEngine(metal: false)
+    private let engine = TerminalEngine(metal: false)
     private let view: TerminalView
     private let clipboard = NSPasteboard.withUniqueName()
     private var inputs: [TerminalInput] = []

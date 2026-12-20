@@ -12,7 +12,7 @@ enum Main {
 struct PavonisApp: App {
     // Not `@State`: in the macOS 27 SDK it is a macro whose plugin only comes with Xcode.
     private static let options = LaunchOptions()
-    private static let model = AppModel(engine: options.engine ?? .swiftTermMetal)
+    private static let model = AppModel()
 
     init() {
         // Needed when the program runs outside its .app bundle (`swift run`).

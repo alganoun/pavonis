@@ -79,7 +79,7 @@ private func record(
 @Suite struct TerminalViewTests {
     @Test(arguments: [Grid(cols: 80, rows: 24), Grid(cols: 300, rows: 50), Grid(cols: 120, rows: 120)])
     func theWholeGridFits(grid: Grid) throws {
-        let engine = SwiftTermEngine(metal: false)
+        let engine = TerminalEngine(metal: false)
         let room = CGSize(width: 900, height: 600)
         engine.fit(grid, in: room)
         // Half a point more is kept for rounding.
@@ -91,7 +91,7 @@ private func record(
     /// The font may be a smaller one at that time, for the grid of another viewer.
     @Test(arguments: [nil, Grid(cols: 300, rows: 90)])
     func findsTheGridThatFillsTheRoom(shown: Grid?) throws {
-        let engine = SwiftTermEngine(metal: false)
+        let engine = TerminalEngine(metal: false)
         let room = CGSize(width: 901, height: 603)
         if let shown { engine.fit(shown, in: room) }
         let grid = try #require(engine.grid(filling: room))
@@ -102,7 +102,7 @@ private func record(
     }
 
     @Test func returnsCreditForEveryByte() {
-        let engine = SwiftTermEngine(metal: false)
+        let engine = TerminalEngine(metal: false)
         let taken = Mutex(0)
         engine.feed(Data("déjà".utf8)) { bytes in taken.withLock { $0 += bytes } }
         #expect(taken.withLock { $0 } == 6)
@@ -110,7 +110,7 @@ private func record(
 
     /// What the user does and what the terminal answers leave SwiftTerm by two ways, which do not match the two kinds.
     @Test func tellsWhatTheUserDoesFromAnswers() throws {
-        let engine = SwiftTermEngine(metal: false)
+        let engine = TerminalEngine(metal: false)
         engine.fit(Grid(cols: 80, rows: 24), in: CGSize(width: 900, height: 600))
         var inputs: [TerminalInput] = []
         engine.onInput = { inputs.append($0) }
@@ -138,7 +138,7 @@ private func record(
 
     /// Core does it, and the program must not get it twice.
     @Test func keepsTheFocusForItself() {
-        let engine = SwiftTermEngine(metal: false)
+        let engine = TerminalEngine(metal: false)
         let window = HiddenWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false
         window.contentView = engine.view
@@ -213,17 +213,17 @@ private final class HiddenWindow: NSWindow {
 @Suite struct LaunchOptionsTests {
     @Test func aNormalLaunchHasNone() {
         let options = LaunchOptions(["Pavonis"])
-        #expect(options.select == nil && options.engine == nil && !options.isCheck)
+        #expect(options.select == nil && !options.isCheck)
     }
 
     @Test func readsTheChecks() {
-        let options = LaunchOptions(["Pavonis", "--select", "t7", "--engine", "ghostty", "--image", "out.png"])
-        #expect(options.select == "t7" && options.engine == .ghostty && options.image == "out.png" && options.isCheck)
+        let options = LaunchOptions(["Pavonis", "--select", "t7", "--image", "out.png"])
+        #expect(options.select == "t7" && options.image == "out.png" && options.isCheck)
         #expect(LaunchOptions(["Pavonis", "--switch-with", "t8"]).isCheck)
     }
 
     @Test func ignoresWhatItDoesNotKnow() {
-        let options = LaunchOptions(["Pavonis", "--engine", "invented", "--select"])
-        #expect(options.engine == nil && options.select == nil)
+        let options = LaunchOptions(["Pavonis", "--invented", "--select"])
+        #expect(options.select == nil)
     }
 }

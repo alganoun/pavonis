@@ -1,15 +1,6 @@
 {
-  "originHash" : "c05094c63b7d69cc62e3cc08ddf1123cb917bca80aed2ed2b2aae9b7410dead4",
+  "originHash" : "e75dfff9e4647d7e83945a3de05666b6e55a03c65bff6db30c41e94932c62391",
   "pins" : [
-    {
-      "identity" : "displaylink",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/Lakr233/DisplayLink.git",
-      "state" : {
-        "revision" : "dbe72cc026bed8996c3a0c01f1ad12720770afbd",
-        "version" : "3.0.2"
-      }
-    },
     {
       "identity" : "h",
       "kind" : "remoteSourceControl",
@@ -17,15 +8,6 @@
       "state" : {
         "revision" : "aa3626829160917d4378330617971977cbd78f5b",
         "version" : "1.0.1"
-      }
-    },
-    {
-      "identity" : "libghostty-spm",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/Lakr233/libghostty-spm.git",
-      "state" : {
-        "revision" : "acf74c66c945c029ccd3bc3901742a9a32329828",
-        "version" : "2.2.2026121401"
       }
     },
     {

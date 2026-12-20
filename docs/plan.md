@@ -15,8 +15,8 @@ Based on the plan written by Codex ("Deck pour macOS"), updated with what lots 0
 - **Spaces come from Herdr.** Herdr keeps its spaces, tabs and splits in the core's `herdr-app`
   document. Pavonis reads it and follows its changes. It does not write it: the newest write wins,
   so writing could undo a change made in Herdr.
-- **Two terminal engines were compared** behind one protocol. SwiftTerm with Metal is the default.
-  Ghostty stays until lot 2 has tested typing, then one of them is removed.
+- **SwiftTerm with Metal is the terminal engine.** Ghostty was compared with it and removed on
+  20 December 2026, see [the reasons](#why-swiftterm).
 - **Read-only is enforced by the type** `ObservedStream`, which has no way to send keys or a size.
 
 ## Status
@@ -43,8 +43,8 @@ Based on the plan written by Codex ("Deck pour macOS"), updated with what lots 0
 
 Each integration test runs on a core of its own: spaces and sessions in the sidebar, first screen and
 live output, 100 fast switches, a smaller window, a core that starts late or restarts. They use
-SwiftTerm without Metal and no real window, so Metal, Ghostty, scrolling and the mouse are still
-checked by hand with `scripts/check-window.sh`.
+SwiftTerm without Metal and no real window, so Metal, scrolling and the mouse are still checked by hand:
+`Pavonis --select t7 --image out.png` saves a picture of one session.
 
 ### Measurements
 
@@ -86,16 +86,29 @@ build, and read the result from the core and from pictures of the window.
 - Claude Code takes the mouse and copies by itself what is selected in it. Hold Shift to select with Pavonis.
 - A watched session can be too small to read (#40).
 
+### Why SwiftTerm
+
+Both engines passed almost every try above, so the rest decided:
+
+- **Speed and memory.** It switches sessions in 15.8 ms against 27.1 ms (p95), and the app takes 70 MB
+  against 178 MB. The target is 100 MB.
+- **Keys and answers are told apart.** Ghostty sends both the same way, so the mere answer of a terminal could
+  pass for the user and take the size from another client.
+- **No key is lost.** Ghostty lost a Return typed right after a dead key, and Ctrl+C after a selection in
+  Claude Code.
+
+Ghostty was better at one thing, the end of a drag. The throughput of both is far above what agents print.
+
 ## Lot 2: type in the terminal
 
-- [ ] Interactive mode on a test session chosen explicitly. Keys go to the active channel only;
+- [x] Interactive mode on a test session chosen explicitly. Keys go to the active channel only;
       automatic replies use their own frame kind when the core supports it.
 - [ ] Focus, resize, copy and paste, selection, French keyboard, dead keys, Option, Ctrl+C,
       multi-line paste. No shell shortcut is intercepted without an explicit choice.
-- [ ] Never send keys again after a disconnection.
-- [ ] Test zsh, a full-screen program and an agent, with Herdr open on the same session: the last
+- [x] Never send keys again after a disconnection.
+- [x] Test zsh, a full-screen program and an agent, with Herdr open on the same session: the last
       active client decides the size.
-- [ ] Choose the engine and remove the other one.
+- [x] Choose the engine and remove the other one.
 
 **Done when** 100 fast switches between two test sessions send no key to the wrong one, and
 closing then opening the app keeps the work running.

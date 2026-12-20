@@ -23,11 +23,10 @@ enum WindowCapture {
 }
 
 /// Checks of the real window, which then quits:
-/// `Pavonis --select t7 --engine ghostty --image out.png` saves a picture of a session;
-/// `Pavonis --select t7 --switch-with t8 --engine ghostty` measures 100 switches between two, then rest.
+/// `Pavonis --select t7 --image out.png` saves a picture of a session;
+/// `Pavonis --select t7 --switch-with t8` measures 100 switches between two, then rest.
 struct LaunchOptions {
     var select: String?
-    var engine: EngineKind?
     var image: String?
     var switchWith: String?
     var isCheck: Bool { image != nil || switchWith != nil }
@@ -37,7 +36,6 @@ struct LaunchOptions {
             arguments.firstIndex(of: name).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
         }
         select = value("--select")
-        engine = value("--engine").flatMap(EngineKind.init)
         image = value("--image")
         switchWith = value("--switch-with")
     }
@@ -86,8 +84,8 @@ struct LaunchOptions {
         print(
             String(
                 format:
-                    "%@: switch %.1f ms median, %.1f p95, %.1f max | %.1f ms CPU each | idle %.2f %% | memory %.0f MB",
-                model.engine.label, times[50], times[94], times[99], perSwitch, idle, Usage.footprint()))
+                    "switch %.1f ms median, %.1f p95, %.1f max | %.1f ms CPU each | idle %.2f %% | memory %.0f MB",
+                times[50], times[94], times[99], perSwitch, idle, Usage.footprint()))
         exit(0)
     }
 }

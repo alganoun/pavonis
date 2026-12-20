@@ -26,18 +26,17 @@ Pavonis adds none.
 | ⌘? | Help |
 | ⌃⌘Space, 🌐E, 🌐D | Emoji, dictation |
 
-The engines keep a few keys too:
+SwiftTerm, the terminal engine, keeps a few keys too:
 
-- SwiftTerm: Page Up and Down, without modifiers, move in the history that the view keeps. Full-screen
+- Page Up and Down, without modifiers, move in the history that the view keeps. Full-screen
   programs and those that use the application cursor mode get them.
-- SwiftTerm: ⌥⌘O makes Option Meta on every key, until it is pressed again or the session is opened again.
-- Ghostty: its own shortcuts are turned off. They came before the menus, so ⌘Q and Ctrl+Tab did nothing.
+- ⌥⌘O makes Option Meta on every key, until it is pressed again or the session is opened again.
 
 macOS can take other keys before any app sees them, such as Ctrl+arrows for Mission Control.
 
 ## Copy and paste
 
-This is what SwiftTerm does, the default engine.
+This is what SwiftTerm does.
 
 - **Copying works in every session**, also one that is only watched. Pasting needs a session open for
   typing.

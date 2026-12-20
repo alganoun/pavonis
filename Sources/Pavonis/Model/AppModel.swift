@@ -58,9 +58,8 @@ final class AppModel {
     private(set) var sections: [SidebarSection] = []
     private(set) var items: [String: SessionItem] = [:]
     var selection: String? { didSet { if selection != oldValue { openSelection() } } }
-    var engine: EngineKind { didSet { if engine != oldValue { openSelection(host.access) } } }
 
-    let host = TerminalHost()
+    let host: TerminalHost
     let endpoint: Endpoint
 
     @ObservationIgnored private var sessions = SessionState()
@@ -81,9 +80,9 @@ final class AppModel {
         }
     }
 
-    init(endpoint: Endpoint = .current(), engine: EngineKind = .swiftTermMetal) {
+    init(endpoint: Endpoint = .current(), metal: Bool = true) {
         self.endpoint = endpoint
-        self.engine = engine
+        host = TerminalHost(metal: metal)
     }
 
     /// Stays connected for as long as the app runs.
@@ -178,6 +177,6 @@ final class AppModel {
         let record = selection.flatMap { sessions.terminals[$0] }
         typingIn = access == .typing ? Program(record) : nil
         guard let connection, let record else { return host.clear() }
-        host.show(record, on: connection, engine: engine, access: access, resumed: resumed)
+        host.show(record, on: connection, access: access, resumed: resumed)
     }
 }
