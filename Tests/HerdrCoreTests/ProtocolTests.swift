@@ -138,6 +138,7 @@ import Testing
     @Test func followsTheSessionName() {
         let environment = ["XDG_STATE_HOME": "/s", "HC_SESSION": "demo"]
         #expect(Endpoint.current(environment).socketPath == "/s/herdr-core/demo/demo.sock")
-        #expect(Endpoint.current(["XDG_STATE_HOME": "/s"]).session == "default")
+        #expect(Endpoint.current(["XDG_STATE_HOME": "/s"]).session == "pavonis")
+        #expect(Endpoint.current(["HOME": "/h"]).socketPath == "/h/.local/state/herdr-core/pavonis/pavonis.sock")
     }
 }

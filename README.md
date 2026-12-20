@@ -1,12 +1,12 @@
 # Pavonis
 
-A native macOS app to follow coding agents that run in [Herdr Core](https://herdr.dev/core/).
-Today it is a prototype: it lists the spaces and sessions of the local core and shows one
-terminal, **read-only**. It cannot type in a session or change its size.
+A native macOS app to follow coding agents. It is built on [Herdr Core](https://herdr.dev/core/), which it
+ships and starts by itself: neither Herdr nor the `hc` command is needed.
+Today it is a prototype: it lists the spaces and sessions of its core, shows one terminal and lets you type in it.
 
 ## Run
 
-Needs macOS 15 and a running Herdr Core. To build it, install Xcode 27 and select it. The command
+Needs macOS 15 and Apple silicon. To build it, install Xcode 27 and select it. The command
 line tools alone cannot compile `@State`.
 
 ```sh
@@ -14,12 +14,18 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 ```
 
 ```sh
-scripts/bundle.sh && open build/Pavonis.app   # the app
+scripts/bundle.sh && open build/Pavonis.app   # the app, with its core
 swift run pavonis-probe                       # what the core says, as text
 ```
 
-`HC_SESSION=<name>` selects another core, as with `hc`. Use one for experiments:
+Pavonis has a core of its own, the session `pavonis`. It keeps running, with its programs, when Pavonis quits.
+`HC_SESSION=<name>` selects another core, as with `hc`: `default` is the one of Herdr. Pavonis connects to it but never
+starts or restarts it, and `swift run Pavonis` comes without a core to start. Use one for experiments:
 `HC_SESSION=pavonis-test hc run --bg -- zsh`.
+
+`scripts/bundle.sh` downloads the core from its official release, once, and checks its checksum and its signature. To
+change its version, change the version and the checksum at the top of that script, and the version in
+`.github/workflows/ci.yml`.
 
 ## Check
 
@@ -37,7 +43,7 @@ command and never touch the core you use. GitHub Actions runs all of this on eve
 
 | Folder | Role |
 |---|---|
-| `Sources/HerdrCore` | Connection, frames, events, spaces. No UI. |
+| `Sources/HerdrCore` | Connection, frames, events, spaces, and the core that the app starts. No UI. |
 | `Sources/Pavonis/Terminal` | SwiftTerm, its input and its style, and the view that hosts it |
 | `Sources/Pavonis/Model`, `UI` | Sessions, sidebar, window |
 | `Sources/pavonis-probe` | Read-only diagnostic |

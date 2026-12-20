@@ -28,8 +28,8 @@ final class HiddenWindow: NSWindow {
 @MainActor
 @Suite(.enabled(if: TestCore.hc != nil, "needs the hc command")) struct AppModelTests {
     /// Runs the app's model for one test. SwiftTerm without Metal, as a pipeline may have no graphics card.
-    func withModel(of core: TestCore, _ body: (AppModel) async throws -> Void) async throws {
-        let model = AppModel(endpoint: core.endpoint, metal: false)
+    func withModel(of core: TestCore, own: OwnCore? = nil, _ body: (AppModel) async throws -> Void) async throws {
+        let model = AppModel(endpoint: core.endpoint, core: own, metal: false)
         model.host.container.setFrameSize(CGSize(width: 1200, height: 800))
         let running = Task { await model.run() }
         let result: Result<Void, any Error>
@@ -61,6 +61,59 @@ final class HiddenWindow: NSWindow {
         model.setAccess(.typing)
         #expect(model.host.access == .typing)
         try await eventually("a session to type in") { model.host.phase == .live }
+    }
+
+    /// The installed core, as if the app had brought it under this version.
+    func withOwnCore(
+        of core: TestCore, version: String? = nil, _ body: (OwnCore) async throws -> Void
+    ) async throws {
+        let hc = URL(filePath: try #require(TestCore.hc)).resolvingSymlinksInPath()
+        let folder = FileManager.default.temporaryDirectory.appending(path: "pavonis-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let shipped = folder.appending(path: "Herdr Core.app")
+        let files = FileManager.default
+        try files.createDirectory(
+            at: shipped.appending(path: "Contents/MacOS"), withIntermediateDirectories: true)
+        try files.copyItem(at: hc, to: shipped.appending(path: "Contents/MacOS/herdr-core"))
+        let real = try core.hc("--version").split(separator: " ").last.map(String.init)
+        let number = try #require(version ?? real).trimmingCharacters(in: .whitespacesAndNewlines)
+        try PropertyListEncoder().encode(["CFBundleShortVersionString": number])
+            .write(to: shipped.appending(path: "Contents/Info.plist"))
+        try await body(
+            OwnCore(shipped: shipped, folder: folder.appending(path: "cores"), endpoint: core.endpoint))
+    }
+
+    @Test func startsItsOwnCoreAndLeavesItRunning() async throws {
+        try await TestCore.with(started: false) { core in
+            try await withOwnCore(of: core) { own in
+                try await withModel(of: core, own: own) { model in
+                    try await eventually("online") { isOnline(model) }
+                }
+                let program = try core.run("sleep 60")
+                let pid = try await core.pid(of: program)
+                try await withModel(of: core, own: own) { model in
+                    try await eventually("the program of before") { model.items[program]?.isLive == true }
+                }
+                #expect(try await core.pid(of: program) == pid)
+            }
+        }
+    }
+
+    @Test func replacesAnOlderCoreWithoutEndingItsPrograms() async throws {
+        try await TestCore.with { core in
+            let program = try core.run("sleep 60")
+            let pid = try #require(try await core.pid(of: program))
+            let before = try core.pid()
+            try await withOwnCore(of: core, version: "999.0.0") { own in
+                try await withModel(of: core, own: own) { model in
+                    try await eventually("online with the program") {
+                        isOnline(model) && model.items[program]?.isLive == true
+                    }
+                }
+            }
+            #expect(try core.pid() != before)
+            #expect(try await core.pid(of: program) == pid)
+        }
     }
 
     @Test func listsSpacesAndFollowsTheirChanges() async throws {

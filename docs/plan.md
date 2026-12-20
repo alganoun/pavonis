@@ -3,7 +3,7 @@
 **Question to settle:** can a native Swift client stay responsive with 30 Herdr Core sessions,
 with a faithful terminal and comfortable typing?
 
-**Demo to reach:** open Pavonis next to Herdr, choose a space, spot an agent that waits for an
+**Demo to reach:** open Pavonis, without Herdr, choose a space, spot an agent that waits for an
 answer, open its terminal and answer. Switch sessions with the keyboard, quit, open again and find
 the session still running.
 
@@ -11,6 +11,8 @@ Based on the plan written by Codex ("Deck pour macOS"), updated with what lots 0
 
 ## Decisions
 
+- **Pavonis is a standalone app with its own Herdr Core**, in the session `pavonis`. This replaces "open Pavonis next
+  to Herdr", see [how it runs its core](#the-core-of-pavonis).
 - **Mac only, in Swift 6** with SwiftUI and AppKit, for now. Windows or Linux would mean Rust.
 - **Spaces come from Herdr.** Herdr keeps its spaces, tabs and splits in the core's `herdr-app`
   document. Pavonis reads it and follows its changes. It does not write it: the newest write wins,
@@ -18,6 +20,27 @@ Based on the plan written by Codex ("Deck pour macOS"), updated with what lots 0
 - **SwiftTerm with Metal is the terminal engine.** Ghostty was compared with it and removed on
   20 December 2026, see [the reasons](#why-swiftterm).
 - **Read-only is enforced by the type** `ObservedStream`, which has no way to send keys or a size.
+
+## The core of Pavonis
+
+Decided on 20 December 2026, after trying each case on core 0.1.23.
+
+- **Shipped as released.** `scripts/bundle.sh` puts the signed `Herdr Core.app` of the pinned version in
+  `Contents/Helpers`, and its licences in `Contents/Resources/Licenses`. It is for Apple silicon only.
+- **Run from a copy**, in `~/Library/Application Support/Pavonis/Herdr Core/<version>`. A core whose file has moved
+  keeps its programs but cannot start new ones, so it must not depend on where the app is. A version is never
+  replaced or removed, as a running core may need it: each one leaves 7 MB.
+- **Started when Pavonis opens and it is stopped**, also if it stops later. It belongs to launchd, not to Pavonis, so
+  the programs go on when Pavonis quits or is replaced.
+- **Environment.** Core reads the login shell by itself (`.zprofile`), not the files of interactive shells
+  (`.zshrc`), where many people set `PATH`. Pavonis asks the user's shell for its `PATH` and Core adds the folders it
+  lacks, after its own. Other variables set only in `.zshrc` are missing from a program started directly, not from a shell.
+  Core keeps this environment until it stops.
+- **A newer Pavonis brings a newer core:** it restarts the running one at once, with `server restart`. Programs do not
+  notice: other processes hold them, and they keep their process and their screen. Other apps connected to this core
+  have to connect again. If the restart fails, Pavonis goes on with the older core.
+- **An older Pavonis finds a newer core:** it uses it as it is, since what a newer core saved may not suit an older one.
+- **Only the session `pavonis` is started or restarted.** With `HC_SESSION`, Pavonis only connects.
 
 ## Status
 

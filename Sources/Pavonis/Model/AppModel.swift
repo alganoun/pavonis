@@ -52,6 +52,8 @@ struct SidebarSection: Identifiable, Equatable {
 final class AppModel {
     enum Link: Equatable {
         case connecting, online(version: String), offline(String)
+        /// Our own core is stopped: we start it, or it cannot start.
+        case starting, cannotStart(String)
     }
 
     private(set) var link = Link.connecting
@@ -61,10 +63,13 @@ final class AppModel {
 
     let host: TerminalHost
     let endpoint: Endpoint
+    /// Nil when the core is not ours to start.
+    private let core: OwnCore?
 
     @ObservationIgnored private var sessions = SessionState()
     @ObservationIgnored private var layout = SpaceLayout()
     @ObservationIgnored private var connection: CoreConnection?
+    @ObservationIgnored private var triedToReplace = false
     /// The program the user asked to type in, nil when nobody did. The host cannot say: it is back to watching as
     /// soon as the stream closes, which can come before or after we learn that the connection is lost.
     @ObservationIgnored private var typingIn: Program?
@@ -80,8 +85,9 @@ final class AppModel {
         }
     }
 
-    init(endpoint: Endpoint = .current(), metal: Bool = true) {
+    init(endpoint: Endpoint = .current(), core: OwnCore? = nil, metal: Bool = true) {
         self.endpoint = endpoint
+        self.core = core
         host = TerminalHost(metal: metal)
     }
 
@@ -92,6 +98,10 @@ final class AppModel {
             do {
                 try await follow { delay = .milliseconds(250) }
                 link = .offline(CoreError.disconnected.localizedDescription)
+            } catch CoreError.cannotStart(let reason) {
+                link = .cannotStart(reason)
+                // Each try runs the user's shell files.
+                delay = .seconds(30)
             } catch {
                 link = .offline(error.localizedDescription)
             }
@@ -101,9 +111,30 @@ final class AppModel {
         }
     }
 
+    /// Starts our own core when it is stopped, and replaces it when the app brings a newer one.
+    private func connect() async throws -> (CoreConnection, HelloResult) {
+        guard let core else { return try await CoreConnection.connect(to: endpoint) }
+        let found: (connection: CoreConnection, hello: HelloResult)
+        do {
+            found = try await CoreConnection.connect(to: endpoint)
+        } catch CoreError.cannotConnect {
+            // After a failure, what went wrong stays on screen while we try again.
+            if case .cannotStart = link {} else { link = .starting }
+            try await core.start()
+            return try await CoreConnection.connect(to: endpoint)
+        }
+        // Once: if the older core is still there after that, it is better than none.
+        guard !triedToReplace, core.replaces(found.hello.version) else { return found }
+        triedToReplace = true
+        found.connection.disconnect()
+        link = .starting
+        try? await core.restart()
+        return try await connect()
+    }
+
     /// Connects, then applies every change until the connection ends.
     private func follow(connected: () -> Void) async throws {
-        let (connection, hello) = try await CoreConnection.connect(to: endpoint)
+        let (connection, hello) = try await connect()
         defer { connection.disconnect() }
         let (events, inbox) = AsyncStream.makeStream(of: CoreEvent.self)
         connection.onDisconnect { inbox.finish() }

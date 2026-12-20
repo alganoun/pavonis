@@ -89,7 +89,9 @@ private struct LinkStatus: View {
     private var text: String {
         switch link {
         case .connecting: "Connexion à Herdr Core…"
-        case .online(let version): "Herdr Core \(version)" + (session == "default" ? "" : " · \(session)")
+        case .online(let version): "Herdr Core \(version)" + (session == Endpoint.ownSession ? "" : " · \(session)")
+        case .starting: "Démarrage de Herdr Core…"
+        case .cannotStart: "Herdr Core ne démarre pas, nouvel essai…"
         case .offline(let reason): "Hors ligne, nouvel essai… \(reason)"
         }
     }
@@ -146,21 +148,28 @@ private struct TerminalScreen: View {
 
     @ViewBuilder private var message: some View {
         switch host.phase {
-        case .empty: note("Choisis une session", "terminal")
+        case .empty:
+            switch model.link {
+            case .starting: note("Démarrage de Herdr Core…", "hourglass")
+            case .cannotStart(let reason): note("Herdr Core ne démarre pas", "exclamationmark.triangle", reason)
+            case .connecting, .online, .offline: note("Choisis une session", "terminal")
+            }
         case .ended:
-            if case .offline = model.link {
-                note("Connexion perdue, nouvel essai…", "bolt.horizontal.circle")
-            } else {
+            if case .online = model.link {
                 note("Session terminée", "stop.circle")
+            } else {
+                note("Connexion perdue, nouvel essai…", "bolt.horizontal.circle")
             }
         case .failed(let reason): note(reason, "exclamationmark.triangle")
         case .opening, .live: EmptyView()
         }
     }
 
-    private func note(_ text: String, _ symbol: String) -> some View {
-        ContentUnavailableView(text, systemImage: symbol)
-            .fixedSize()
+    private func note(_ text: String, _ symbol: String, _ details: String? = nil) -> some View {
+        ContentUnavailableView(text, systemImage: symbol, description: details.map { Text($0) })
+            .frame(maxWidth: 420)
+            .fixedSize(horizontal: details == nil, vertical: true)
+            .textSelection(.enabled)
             .padding()
             .background(.regularMaterial, in: .rect(cornerRadius: 12))
     }
