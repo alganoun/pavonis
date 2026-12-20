@@ -5,28 +5,42 @@ ships and starts by itself: neither Herdr nor the `hc` command is needed.
 Today it is a prototype: it keeps your spaces, starts terminals and agents in them, shows one terminal and lets you
 type in it.
 
-## Run
+## Install
 
 Needs macOS 15 and Apple silicon. To build it, install Xcode 27 and select it. The command
 line tools alone cannot compile `@State`.
 
 ```sh
 sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+git clone https://github.com/alganoun/pavonis.git && cd pavonis
+scripts/install.sh
 ```
+
+`scripts/install.sh` builds Pavonis and puts it in `/Applications`. Open it from there like any other app: from the
+Finder, Launchpad or Spotlight. Keep it in the Dock to open it every day.
+
+To update, run `git pull` then `scripts/install.sh` again. It replaces the previous build. If Pavonis is open, it is
+quit, then opened again. The programs started in Pavonis keep running: they belong to its core, which does not run
+from the app.
+
+Pavonis has a core of its own, the session `pavonis`. It keeps running, with its programs, when Pavonis quits. It stops
+with the Mac: after a restart, its programs have ended. Pavonis starts the core again when it opens. Its spaces are
+still there, and each session shows that it ended, with **Relancer** to start it again.
+
+## Run from the code
 
 ```sh
 scripts/bundle.sh && open build/Pavonis.app   # the app, with its core
 swift run pavonis-probe                       # what the core says, as text
 ```
 
-Pavonis has a core of its own, the session `pavonis`. It keeps running, with its programs, when Pavonis quits.
 `HC_SESSION=<name>` selects another core, as with `hc`: `default` is the one of Herdr. Pavonis connects to it but never
 starts or restarts it, and `swift run Pavonis` comes without a core to start. Use one for experiments:
 `HC_SESSION=pavonis-test hc run --bg -- zsh`.
 
 `scripts/bundle.sh` downloads the core from its official release, once, and checks its checksum and its signature. To
 change its version, change the version and the checksum at the top of that script, and the version in
-`.github/workflows/ci.yml`.
+`.github/workflows/ci.yml`. The licences of Herdr Core and SwiftTerm are in `Contents/Resources/Licenses`.
 
 ## Check
 
@@ -34,7 +48,12 @@ change its version, change the version and the checksum at the top of that scrip
 swift test --skip IntegrationTests            # unit tests, no Herdr Core needed
 swift test --filter IntegrationTests          # each test starts an isolated core of its own
 scripts/lint.sh                               # add --fix to put the code in shape
+scripts/standalone.sh                         # the demo on a home folder of its own, as without Herdr
 ```
+
+`scripts/standalone.sh` opens `build/Pavonis.app` with an empty home folder, lets it start its core, then follows an
+agent that waits for an answer through a quit of the app, a restart of the core and the end of every process. It fails
+if Pavonis runs or opens anything that Herdr installs. The pipeline runs it before it installs Herdr Core.
 
 The linter comes with Swift; its rules are in `.swift-format`. Integration tests need the `hc`
 command and never touch the core you use. GitHub Actions runs all of this on every push

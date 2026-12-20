@@ -40,6 +40,14 @@ Decided on 20 December 2026, after trying each case on core 0.1.23.
   have to connect again. If the restart fails, Pavonis goes on with the older core.
 - **An older Pavonis finds a newer core:** it uses it as it is, since what a newer core saved may not suit an older one.
 - **Only the session `pavonis` is started or restarted.** With `HC_SESSION`, Pavonis only connects.
+- **A restart of the core** (`server restart`) ends no program: each keeps its process, and an open Pavonis connects
+  again.
+- **A restart of the Mac** ends the core and its programs. Nothing starts the core at login; Pavonis does when it opens.
+  The spaces are kept, and each session is listed as ended (`stopped_by_restart`), ready to be started again. Measured
+  by ending every process of the core at once, not by a real restart.
+- **Shared with Herdr: Core's settings**, `~/.config/herdr-core/config.toml`, which every core reads, ours too. Nothing
+  else: `scripts/standalone.sh` runs the demo on a home folder of its own and fails if Pavonis runs or opens anything
+  that Herdr installs. Integration tests still need the `hc` command.
 
 ## The spaces
 
