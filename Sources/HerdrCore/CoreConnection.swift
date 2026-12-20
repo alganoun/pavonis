@@ -242,12 +242,41 @@ public final class CoreConnection: Sendable {
         }
     }
 
-    /// The spaces as Herdr last wrote them; empty when Herdr never ran with this core.
-    public func spaceLayout() async throws -> SpaceLayout {
+    /// Empty, at version 0, until a space is first written. A document that cannot be read throws.
+    public func spaces() async throws -> StoredSpaces {
         struct Params: Encodable { var name: String }
-        struct Document: Decodable { var value: SpaceLayout? }
-        return try await call("doc.get", Params(name: SpaceLayout.documentName), as: Document.self).value
-            ?? SpaceLayout()
+        struct Document: Decodable {
+            var value: SpaceList?
+            var version: UInt64
+        }
+        let document = try await call("doc.get", Params(name: SpaceList.documentName), as: Document.self)
+        return StoredSpaces(list: document.value ?? SpaceList(), version: document.version)
+    }
+
+    /// Applies `edit` to the list as it is now. When another writer got there first, the same edit is applied to
+    /// what they wrote, so that no change is lost. Nothing is written when the edit changes nothing.
+    @discardableResult
+    public func editSpaces(_ edit: @Sendable (inout SpaceList) -> Void) async throws -> StoredSpaces {
+        struct Params: Encodable {
+            var name = SpaceList.documentName
+            var value: SpaceList
+            var version: UInt64
+        }
+        struct Written: Decodable { var version: UInt64 }
+        while true {
+            try Task.checkCancellation()
+            var stored = try await spaces()
+            let before = stored.list
+            edit(&stored.list)
+            guard stored.list != before else { return stored }
+            do {
+                let written = try await call(
+                    "doc.set", Params(value: stored.list, version: stored.version), as: Written.self)
+                return StoredSpaces(list: stored.list, version: written.version)
+            } catch CoreError.remote("conflict", _) {
+                continue
+            }
+        }
     }
 
     /// Watches a terminal without typing in it or changing its size.

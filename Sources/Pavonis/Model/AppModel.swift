@@ -41,12 +41,6 @@ final class SessionItem: Identifiable {
     }
 }
 
-struct SidebarSection: Identifiable, Equatable {
-    var id: String
-    var name: String
-    var sessions: [String]
-}
-
 @MainActor
 @Observable
 final class AppModel {
@@ -57,7 +51,9 @@ final class AppModel {
     }
 
     private(set) var link = Link.connecting
-    private(set) var sections: [SidebarSection] = []
+    private(set) var sections: [SpaceList.Section] = []
+    private(set) var spaceList = SpaceList()
+    var spaces: [Space] { spaceList.spaces }
     private(set) var items: [String: SessionItem] = [:]
     var selection: String? { didSet { if selection != oldValue { openSelection() } } }
 
@@ -67,7 +63,8 @@ final class AppModel {
     private let core: OwnCore?
 
     @ObservationIgnored private var sessions = SessionState()
-    @ObservationIgnored private var layout = SpaceLayout()
+    /// The version of `spaceList`: an older list never replaces it.
+    @ObservationIgnored private var spacesVersion: UInt64 = 0
     @ObservationIgnored private var connection: CoreConnection?
     @ObservationIgnored private var triedToReplace = false
     /// The program the user asked to type in, nil when nobody did. The host cannot say: it is back to watching as
@@ -140,7 +137,8 @@ final class AppModel {
         connection.onDisconnect { inbox.finish() }
         // Subscribing comes before reading, so that no change is lost in between.
         sessions = SessionState(try await connection.subscribe { inbox.yield($0) })
-        layout = try await connection.spaceLayout()
+        spacesVersion = 0
+        adopt(try await connection.spaces())
         self.connection = connection
         link = .online(version: hello.version ?? "?")
         connected()
@@ -153,20 +151,36 @@ final class AppModel {
             switch event {
             case .heartbeat: break
             case .missed:
-                layout = try await connection.spaceLayout()
+                adopt(try await connection.spaces())
                 refreshAll()
-            case .change(_, _, .document(SpaceLayout.documentName, _, nil)):
-                layout = try await connection.spaceLayout()
-                refreshSections()
+            // Our own writes are already adopted by then.
+            case .change(_, _, .document(SpaceList.documentName, let version, nil)) where version > spacesVersion:
+                adopt(try await connection.spaces())
             case .change(_, let address?, let change): refresh(address, after: change)
             case .change: break
             }
         }
     }
 
+    var isOnline: Bool { if case .online = link { true } else { false } }
+
+    /// Changes the spaces for every window. The answer and an event can cross, so the older one is dropped.
+    func editSpaces(_ edit: @Sendable (inout SpaceList) -> Void) async throws {
+        guard let connection else { throw CoreError.disconnected }
+        adopt(try await connection.editSpaces(edit))
+    }
+
+    private func adopt(_ stored: StoredSpaces) {
+        guard stored.version >= spacesVersion else { return }
+        spacesVersion = stored.version
+        if stored.list != spaceList { spaceList = stored.list }
+        refreshSections()
+    }
+
     private func refresh(_ address: String, after change: CoreEvent.Change) {
         if let record = sessions.terminals[address], let item = items[address] {
             item.update(record)
+            if case .labels = change { refreshSections() }
         } else {
             refreshAll()
         }
@@ -184,16 +198,9 @@ final class AppModel {
     }
 
     private func refreshSections() {
-        let known = sessions.terminals
-        var new = layout.spaces.map { space in
-            SidebarSection(
-                id: space.id, name: space.name.isEmpty ? "~" : space.name,
-                sessions: space.terminals.filter { known[$0] != nil })
-        }
-        let orphans = layout.orphans(among: known.keys).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
-        if !orphans.isEmpty { new.append(SidebarSection(id: "orphans", name: "Hors espace", sessions: orphans)) }
+        let new = spaceList.sections(of: sessions.terminals.values)
         if new != sections { sections = new }
-        if let selection, known[selection] == nil { self.selection = nil }
+        if let selection, sessions.terminals[selection] == nil { self.selection = nil }
     }
 
     /// Opens the shown session again, to type in it or only to watch it. Typing can be stopped at any time.

@@ -111,26 +111,11 @@ import Testing
 
     @Test func documentEventsNameTheirMachine() throws {
         let json =
-            #"{"method":"event","params":{"seq":4,"type":"doc","machine":"vps","data":{"name":"herdr-app","version":2}}}"#
+            #"{"method":"event","params":{"seq":4,"type":"doc","machine":"vps","data":{"name":"pavonis-spaces","version":2}}}"#
         guard
-            case .change(4, nil, .document("herdr-app", 2, "vps")) = try CoreEvent.decode(
+            case .change(4, nil, .document(SpaceList.documentName, 2, "vps")) = try CoreEvent.decode(
                 method: "event", message: Data(json.utf8))
         else { Issue.record("wrong event"); return }
-    }
-}
-
-@Suite struct SpaceLayoutTests {
-    @Test func findsTerminalsInSplitsAndSkipsModViews() throws {
-        let json = #"""
-            {"spaces":[{"id":"sp1","name":"Work","folder":"/w","tabs":[{"id":"tb1","name":"","root":{"type":"row","id":"tb1","children":[
-              {"type":"block","id":"p1","content":{"terminal":"t1"}},
-              {"type":"column","id":"c","children":[{"type":"block","id":"p2","content":{"mod":"deck","pane":"home"}},{"type":"block","id":"p3","content":{"terminal":"t3"}}]}]}}]},
-              {"id":"sp2","tabs":[]}],"later":true}
-            """#
-        let layout = try JSONDecoder().decode(SpaceLayout.self, from: Data(json.utf8))
-        #expect(layout.spaces.map(\.terminals) == [["t1", "t3"], []])
-        #expect(layout.spaces[1].name == "")
-        #expect(layout.orphans(among: ["t1", "t2"]) == ["t2"])
     }
 }
 

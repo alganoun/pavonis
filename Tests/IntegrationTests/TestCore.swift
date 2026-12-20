@@ -69,29 +69,31 @@ struct TestCore {
         return try await connection.listTerminals().first { $0.address == address }?.pid
     }
 
-    /// Writes the spaces as Herdr does: one space per name, with its terminals side by side.
-    func writeSpaces(_ spaces: [(name: String, terminals: [String])], version: Int = 0) async throws {
-        struct Params: Encodable {
-            struct Value: Encodable { var spaces: [Space] }
-            struct Space: Encodable { var id: String, name: String, tabs: [Tab] }
-            struct Tab: Encodable { var id: String, root: Node }
-            struct Node: Encodable { var type: String, children: [Node]?, content: [String: String]? }
-            var name = SpaceLayout.documentName
-            var value: Value
-            var version: Int
-        }
-        struct Written: Decodable {}
-        let value = Params.Value(
-            spaces: spaces.map { space in
-                let blocks = space.terminals.map {
-                    Params.Node(type: "block", children: nil, content: ["terminal": $0])
-                }
-                let root = Params.Node(type: "row", children: blocks, content: nil)
-                return Params.Space(id: space.name, name: space.name, tabs: [Params.Tab(id: "tab", root: root)])
-            })
+    /// Puts a terminal in a space, or outside any with nil.
+    func place(_ address: String, in space: String?) throws {
+        try hc("label", address, "\(SpaceList.label)=\(space ?? "")")
+    }
+
+    private struct Write<V: Encodable>: Encodable {
+        var name: String
+        var value: V
+        var version: Int
+    }
+    private struct Written: Decodable {}
+
+    /// Writes a document as another program of the user could.
+    func writeDocument(_ name: String, _ value: some Encodable, version: Int = 0) async throws {
         let (connection, _) = try await CoreConnection.connect(to: endpoint)
         defer { connection.disconnect() }
-        _ = try await connection.call("doc.set", Params(value: value, version: version), as: Written.self)
+        _ = try await connection.call("doc.set", Write(name: name, value: value, version: version), as: Written.self)
+    }
+
+    func documentVersion(_ name: String) async throws -> Int {
+        struct Params: Encodable { var name: String }
+        struct Document: Decodable { var version: Int }
+        let (connection, _) = try await CoreConnection.connect(to: endpoint)
+        defer { connection.disconnect() }
+        return try await connection.call("doc.get", Params(name: name), as: Document.self).version
     }
 }
 

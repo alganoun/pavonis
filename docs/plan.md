@@ -14,9 +14,8 @@ Based on the plan written by Codex ("Deck pour macOS"), updated with what lots 0
 - **Pavonis is a standalone app with its own Herdr Core**, in the session `pavonis`. This replaces "open Pavonis next
   to Herdr", see [how it runs its core](#the-core-of-pavonis).
 - **Mac only, in Swift 6** with SwiftUI and AppKit, for now. Windows or Linux would mean Rust.
-- **Spaces come from Herdr.** Herdr keeps its spaces, tabs and splits in the core's `herdr-app`
-  document. Pavonis reads it and follows its changes. It does not write it: the newest write wins,
-  so writing could undo a change made in Herdr.
+- **Spaces belong to Pavonis**, in its own core. It neither reads nor writes those of Herdr, and imports nothing from
+  it. This replaces "spaces come from Herdr", see [how it keeps them](#the-spaces).
 - **SwiftTerm with Metal is the terminal engine.** Ghostty was compared with it and removed on
   20 December 2026, see [the reasons](#why-swiftterm).
 - **Read-only is enforced by the type** `ObservedStream`, which has no way to send keys or a size.
@@ -41,6 +40,18 @@ Decided on 20 December 2026, after trying each case on core 0.1.23.
   have to connect again. If the restart fails, Pavonis goes on with the older core.
 - **An older Pavonis finds a newer core:** it uses it as it is, since what a newer core saved may not suit an older one.
 - **Only the session `pavonis` is started or restarted.** With `HC_SESSION`, Pavonis only connects.
+
+## The spaces
+
+Decided on 20 December 2026, after trying it on core 0.1.23.
+
+- **One document in the core**, `pavonis-spaces`: the id, the name and the folder of each space, in the order of the
+  sidebar. Every window follows its changes, and it survives a restart of the app and of the core.
+- **No write is lost.** Core refuses a write made from an old version. Pavonis then reads the new one and makes the same
+  change to it: a change says "rename this space", never "here is the whole list".
+- **A session says which space it is in**, with its label `pavonis.space`, the id of the space. So a list of sessions
+  cannot be out of date, and a program can be started in its space in one step.
+- **Deleting a space ends no program.** Its sessions go to "Hors espace", like those without the label.
 
 ## Status
 

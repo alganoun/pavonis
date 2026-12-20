@@ -18,18 +18,16 @@ do {
     print("core \(hello.version ?? "?") session=\(endpoint.session), connected in \(milliseconds(clock.now - start))")
 
     let snapshot = try await connection.subscribe { _ in }
-    let layout = try await connection.spaceLayout()
+    let list = try await connection.spaces().list
     let records = SessionState(snapshot).terminals
-    print("\(records.count) terminals, \(layout.spaces.count) spaces, ready in \(milliseconds(clock.now - start))")
-    for space in layout.spaces {
-        print("- \(space.name.isEmpty ? "~" : space.name)")
-        for address in space.terminals {
+    print("\(records.count) terminals, \(list.spaces.count) spaces, ready in \(milliseconds(clock.now - start))")
+    for section in list.sections(of: records.values) {
+        print("- \(section.space.map { "\($0.name)  id \($0.id)  \($0.folder)" } ?? "Hors espace")")
+        for address in section.sessions {
             let record = records[address]
             print("    \(address) \(record?.status?.state ?? "-") \(record.map { "\($0.cols)x\($0.rows)" } ?? "gone")")
         }
     }
-    let orphans = layout.orphans(among: records.keys.sorted())
-    if !orphans.isEmpty { print("outside spaces: \(orphans.joined(separator: " "))") }
 
     if let terminal = arguments.first {
         let attachStart = clock.now

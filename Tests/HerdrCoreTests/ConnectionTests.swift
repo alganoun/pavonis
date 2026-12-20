@@ -119,4 +119,103 @@ import Testing
         try Task.checkCancellation()
         await #expect(throws: CoreError.disconnected) { _ = try await connection.listTerminals() }
     }
+
+    // MARK: Spaces
+
+    private struct Written: Decodable {
+        struct Params: Decodable {
+            var name: String
+            var version: UInt64
+            var value: SpaceList
+        }
+        var id: Int
+        var method: String
+        var params: Params
+    }
+
+    private static func stored(_ id: Int, _ spaces: String, version: Int) -> String {
+        #"{"id":\#(id),"result":{"value":\#(spaces),"version":\#(version)}}"#
+    }
+
+    private static let conflict =
+        #"{"code":-32000,"message":"stale","data":{"kind":"conflict"}}"#
+
+    private static func spaces(_ names: [String]) -> String {
+        let items = names.map { #"{"id":"\#($0)","name":"\#($0)","folder":"/"}"# }
+        return #"{"spaces":[\#(items.joined(separator: ","))]}"#
+    }
+
+    /// Another window wrote between our read and our write: its change must stay, and ours must be made too.
+    @Test func anEditRefusedAsStaleIsAppliedToTheNewerList() async throws {
+        let sent = Mutex<[Written]>([])
+        let core = try FakeCore { peer in
+            try peer.welcome()
+            try peer.send(Self.stored(try peer.call("doc.get"), Self.spaces(["a"]), version: 1))
+            let first = try JSONDecoder().decode(Written.self, from: try peer.next().payload)
+            sent.withLock { $0.append(first) }
+            try peer.send(#"{"id":\#(first.id),"error":\#(Self.conflict)}"#)
+            try peer.send(Self.stored(try peer.call("doc.get"), Self.spaces(["a", "theirs"]), version: 2))
+            let second = try JSONDecoder().decode(Written.self, from: try peer.next().payload)
+            sent.withLock { $0.append(second) }
+            try peer.send(#"{"id":\#(second.id),"result":{"version":3}}"#)
+            peer.waitUntilGone()
+        }
+        let (connection, _) = try await CoreConnection.connect(to: core.endpoint)
+        let result = try await connection.editSpaces { $0.add(Space(id: "mine", name: "mine", folder: "/")) }
+        #expect(sent.withLock { $0.map(\.params.version) } == [1, 2])
+        #expect(
+            sent.withLock { $0.map { $0.params.value.spaces.map(\.id) } } == [["a", "mine"], ["a", "theirs", "mine"]])
+        #expect(sent.withLock { $0.map(\.params.name) } == [SpaceList.documentName, SpaceList.documentName])
+        #expect(result.list.spaces.map(\.id) == ["a", "theirs", "mine"])
+        #expect(result.version == 3)
+        connection.disconnect()
+    }
+
+    /// The next call is not a write: had the edit written, `call` would see a `doc.set` first.
+    @Test func anEditThatChangesNothingWritesNothing() async throws {
+        let core = try FakeCore { peer in
+            try peer.welcome()
+            try peer.send(Self.stored(try peer.call("doc.get"), Self.spaces(["a"]), version: 4))
+            try peer.send(#"{"id":\#(try peer.call("terminal.list")),"result":{"terminals":[]}}"#)
+            peer.waitUntilGone()
+        }
+        let (connection, _) = try await CoreConnection.connect(to: core.endpoint)
+        let result = try await connection.editSpaces {
+            $0.add(Space(id: "a", name: "other", folder: "/"))
+            $0.rename("gone", to: "x")
+        }
+        #expect(result.version == 4 && result.list.spaces.map(\.name) == ["a"])
+        _ = try await connection.listTerminals()
+        connection.disconnect()
+    }
+
+    @Test func aDocumentThatCannotBeReadIsNeverReplaced() async throws {
+        let core = try FakeCore { peer in
+            try peer.welcome()
+            try peer.send(Self.stored(try peer.call("doc.get"), #"{"spaces":"from the future"}"#, version: 7))
+            try peer.send(#"{"id":\#(try peer.call("terminal.list")),"result":{"terminals":[]}}"#)
+            peer.waitUntilGone()
+        }
+        let (connection, _) = try await CoreConnection.connect(to: core.endpoint)
+        await #expect(throws: DecodingError.self) {
+            try await connection.editSpaces { $0.add(Space(name: "a", folder: "/")) }
+        }
+        _ = try await connection.listTerminals()
+        connection.disconnect()
+    }
+
+    @Test func anotherRefusalIsNotRetried() async throws {
+        let core = try FakeCore { peer in
+            try peer.welcome()
+            try peer.send(Self.stored(try peer.call("doc.get"), "null", version: 0))
+            let write = try JSONDecoder().decode(Written.self, from: try peer.next().payload)
+            try peer.send(#"{"id":\#(write.id),"error":{"code":-1,"message":"full","data":{"kind":"quota"}}}"#)
+            peer.waitUntilGone()
+        }
+        let (connection, _) = try await CoreConnection.connect(to: core.endpoint)
+        await #expect(throws: CoreError.remote(kind: "quota", message: "full")) {
+            try await connection.editSpaces { $0.add(Space(name: "a", folder: "/")) }
+        }
+        connection.disconnect()
+    }
 }
