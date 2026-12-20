@@ -2,7 +2,7 @@ import HerdrCore
 import SwiftUI
 
 struct MainView: View {
-    @Bindable var model: AppModel
+    let model: AppModel
 
     var body: some View {
         NavigationSplitView {
@@ -11,11 +11,6 @@ struct MainView: View {
         } detail: {
             TerminalScreen(model: model)
                 .navigationTitle(model.selection.flatMap { model.items[$0]?.title } ?? "Pavonis")
-                .toolbar {
-                    Picker("Moteur du terminal", selection: $model.engine) {
-                        ForEach(EngineKind.allCases) { Text($0.label).tag($0) }
-                    }
-                }
         }
         .frame(minWidth: 760, minHeight: 440)
     }

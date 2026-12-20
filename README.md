@@ -33,7 +33,7 @@ command and never touch the core you use. GitHub Actions runs all of this on eve
 | Folder | Role |
 |---|---|
 | `Sources/HerdrCore` | Connection, frames, events, spaces. No UI. |
-| `Sources/Pavonis/Terminal` | Terminal engines behind one protocol, and the view that hosts them |
+| `Sources/Pavonis/Terminal` | SwiftTerm, its input and its style, and the view that hosts it |
 | `Sources/Pavonis/Model`, `UI` | Sessions, sidebar, window |
 | `Sources/pavonis-probe` | Read-only diagnostic |
 | `Tests/HerdrCoreTests` | Protocol, events and connection, against a scripted fake core |

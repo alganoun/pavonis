@@ -1,17 +1,13 @@
 import AppKit
 import HerdrCore
 
-/// Measures one engine in a real window: `Pavonis --bench ghostty [--image out.png]`.
+/// Measures the terminal in a real window: `Pavonis --bench [--image out.png]`.
 @MainActor
 struct Bench {
-    private let kind: EngineKind
     private let image: String?
 
     init?(_ arguments: [String]) {
-        guard let i = arguments.firstIndex(of: "--bench"), arguments.indices.contains(i + 1),
-            let kind = EngineKind(rawValue: arguments[i + 1])
-        else { return nil }
-        self.kind = kind
+        guard arguments.contains("--bench") else { return nil }
         image = arguments.firstIndex(of: "--image").flatMap {
             arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil
         }
@@ -37,10 +33,10 @@ struct Bench {
         window.contentView = container
 
         var creation: [Double] = []
-        var engine = kind.make()
+        var engine = TerminalEngine(metal: true)
         for _ in 0..<12 {
             let start = ContinuousClock.now
-            engine = kind.make()
+            engine = TerminalEngine(metal: true)
             container.show(engine.view)
             engine.fit(grid, in: container.contentSize)
             engine.feed(Data("ready".utf8)) { _ in }
@@ -58,7 +54,6 @@ struct Bench {
         for _ in 0..<160 {
             let turn = ContinuousClock.now
             engine.feed(piece) { _ in }
-            engine.settle()
             longest = max(longest, (ContinuousClock.now - turn) / .milliseconds(1))
             await Task.yield()
         }
@@ -76,7 +71,6 @@ struct Bench {
         let busy = (Usage.cpuTime() - busyCPU) / 5 * 100
 
         engine.feed(Self.card) { _ in }
-        engine.settle()
         try? await Task.sleep(for: .milliseconds(500))
         let idleCPU = Usage.cpuTime()
         try? await Task.sleep(for: .seconds(5))
@@ -86,8 +80,8 @@ struct Bench {
         print(
             String(
                 format:
-                    "%@: new view %.1f ms median, %.1f max | %.0f MB/s, %.2f s CPU for %.0f MB, longest 256 KB %.1f ms | 60 writes/s %.1f %% CPU | idle %.2f %% | memory %.0f MB at rest, %.0f MB after (start %.0f)",
-                kind.label, creation[creation.count / 2], creation[creation.count - 1], megabytes / seconds, used,
+                    "new view %.1f ms median, %.1f max | %.0f MB/s, %.2f s CPU for %.0f MB, longest 256 KB %.1f ms | 60 writes/s %.1f %% CPU | idle %.2f %% | memory %.0f MB at rest, %.0f MB after (start %.0f)",
+                creation[creation.count / 2], creation[creation.count - 1], megabytes / seconds, used,
                 megabytes, longest,
                 busy, idle, resting, Usage.footprint(), before))
         if let image { print("image \(WindowCapture.save(window, to: image))") }

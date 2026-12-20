@@ -29,7 +29,7 @@ final class HiddenWindow: NSWindow {
 @Suite(.enabled(if: TestCore.hc != nil, "needs the hc command")) struct AppModelTests {
     /// Runs the app's model for one test. SwiftTerm without Metal, as a pipeline may have no graphics card.
     func withModel(of core: TestCore, _ body: (AppModel) async throws -> Void) async throws {
-        let model = AppModel(endpoint: core.endpoint, engine: .swiftTerm)
+        let model = AppModel(endpoint: core.endpoint, metal: false)
         model.host.container.setFrameSize(CGSize(width: 1200, height: 800))
         let running = Task { await model.run() }
         let result: Result<Void, any Error>
@@ -163,12 +163,6 @@ final class HiddenWindow: NSWindow {
                 try type("asked\r", in: view(of: model))
                 try await eventually("typed keys") { screen(of: model).contains("[one:asked]") }
                 #expect(!screen(of: model).contains("watched"))
-
-                model.engine = .swiftTermMetal
-                #expect(model.host.access == .typing)
-                try await eventually("the other engine") { model.host.phase == .live }
-                try type("again\r", in: view(of: model))
-                try await eventually("keys from the other engine") { screen(of: model).contains("[one:again]") }
 
                 let left = view(of: model)
                 try await show(two, in: model)

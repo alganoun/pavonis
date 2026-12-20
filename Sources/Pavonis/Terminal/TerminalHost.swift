@@ -24,12 +24,15 @@ final class TerminalHost {
     private(set) var openingTime: Duration?
 
     @ObservationIgnored let container = TerminalContainer()
-    @ObservationIgnored private var engine: (any TerminalEngine)?
+    @ObservationIgnored private var engine: TerminalEngine?
     @ObservationIgnored private var attachment: Attachment?
-    @ObservationIgnored private var shown: (record: TerminalRecord, connection: CoreConnection, engine: EngineKind)?
+    @ObservationIgnored private var shown: (record: TerminalRecord, connection: CoreConnection)?
     @ObservationIgnored private var refit: Task<Void, Never>?
 
-    init() {
+    private let metal: Bool
+
+    init(metal: Bool) {
+        self.metal = metal
         container.onResize = { [weak self] in self?.containerResized() }
         container.onFocus = { [weak self] in self?.attachment?.focus($0) }
     }
@@ -37,14 +40,13 @@ final class TerminalHost {
     /// With `resumed`, the user was typing in this session when the connection was lost: the size waits for their
     /// first key, and the keyboard stays where they moved it meanwhile.
     func show(
-        _ record: TerminalRecord, on connection: CoreConnection, engine kind: EngineKind, access: Access,
-        resumed: Bool = false
+        _ record: TerminalRecord, on connection: CoreConnection, access: Access, resumed: Bool = false
     ) {
         clear()
-        shown = (record, connection, kind)
+        shown = (record, connection)
         phase = .opening
         self.access = access
-        let engine = kind.make()
+        let engine = TerminalEngine(metal: metal)
         self.engine = engine
         container.show(engine.view)
 
@@ -160,7 +162,7 @@ final class TerminalHost {
                 if size != grid { return }
             }
             guard engine.needsRefit(in: container.contentSize) else { return }
-            show(shown.record, on: shown.connection, engine: shown.engine, access: access)
+            show(shown.record, on: shown.connection, access: access)
         }
     }
 }

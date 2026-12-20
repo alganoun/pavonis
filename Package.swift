@@ -8,9 +8,7 @@ let package = Package(
     name: "Pavonis",
     platforms: [.macOS(.v15)],
     dependencies: [
-        // Both terminal engines are pinned: lot 1 compares them, then one goes away.
-        .package(url: "https://github.com/migueldeicaza/SwiftTerm.git", exact: "1.99.6"),
-        .package(url: "https://github.com/Lakr233/libghostty-spm.git", exact: "2.2.2026121401"),
+        .package(url: "https://github.com/migueldeicaza/SwiftTerm.git", exact: "1.99.6")
     ],
     targets: [
         // Speaks to Herdr Core. No UI, no terminal engine.
@@ -20,7 +18,6 @@ let package = Package(
             dependencies: [
                 "HerdrCore",
                 .product(name: "SwiftTerm", package: "SwiftTerm"),
-                .product(name: "GhosttyTerminal", package: "libghostty-spm"),
             ],
             swiftSettings: checked
         ),

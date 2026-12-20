@@ -47,7 +47,7 @@ private func keyDown(
 
 @MainActor
 @Suite struct KeyboardTests {
-    private let engine = SwiftTermEngine(metal: false)
+    private let engine = TerminalEngine(metal: false)
 
     init() { engine.fit(Grid(cols: 80, rows: 24), in: CGSize(width: 900, height: 600)) }
 
