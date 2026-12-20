@@ -1,0 +1,223 @@
+import AppKit
+import HerdrCore
+import SwiftTerm
+import Testing
+
+@testable import Pavonis
+
+/// Who decides the size of a session when Pavonis types in it, alone or in turn with another viewer such as Herdr.
+extension AppModelTests {
+    /// Starts to type in a program, with what tells the sizes it had, and lets a test open another viewer.
+    private func withTyping(
+        in script: String, _ body: (TestCore, AppModel, Recorder, CoreConnection, String) async throws -> Void
+    ) async throws {
+        try await TestCore.with { core in
+            let address = try core.run(script)
+            let (connection, _) = try await CoreConnection.connect(to: core.endpoint)
+            defer { connection.disconnect() }
+            let recorder = Recorder()
+            let stream = try await connection.observe(address, handler: recorder.onEvent)
+            defer { stream.close() }
+            try await withModel(of: core) { model in
+                try await show(address, in: model)
+                try await startTyping(in: model)
+                try await eventually("the size of the window") { recorder.grids.last == model.host.grid }
+                try await body(core, model, recorder, connection, address)
+            }
+        }
+    }
+
+    private func expectWholeScreen(in model: AppModel, sourceLocation: SourceLocation = #_sourceLocation) throws {
+        let (view, room) = (try #require(view(of: model)), model.host.container.contentSize)
+        let shown = view.terminalDimensions
+        #expect(Grid(cols: shown.cols, rows: shown.rows) == model.host.grid, sourceLocation: sourceLocation)
+        // Half a point more is kept for rounding.
+        #expect(
+            view.frame.width <= room.width + 0.5 && view.frame.height <= room.height + 0.5,
+            sourceLocation: sourceLocation)
+    }
+
+    /// The normal font, and no room for another column or row.
+    private func expectFilledWindow(in model: AppModel, sourceLocation: SourceLocation = #_sourceLocation) throws {
+        try expectWholeScreen(in: model, sourceLocation: sourceLocation)
+        let (view, room) = (try #require(view(of: model)), model.host.container.contentSize)
+        let grid = try #require(model.host.grid)
+        #expect(view.font.pointSize == 13, sourceLocation: sourceLocation)
+        #expect(view.frame.width * CGFloat(grid.cols + 1) / CGFloat(grid.cols) > room.width)
+        #expect(view.frame.height * CGFloat(grid.rows + 1) / CGFloat(grid.rows) > room.height)
+    }
+
+    private func rows(of text: String) -> [String] {
+        var rows = text.split(separator: "\n", omittingEmptySubsequences: false).map { row in
+            String(row.reversed().drop { " \r\0".contains($0) }.reversed())
+        }
+        while rows.last == "" { rows.removeLast() }
+        return rows
+    }
+
+    private static let shell = "PS1='ready> ' exec /bin/sh"
+
+    @Test func typingGivesTheProgramTheSizeOfTheWindow() async throws {
+        try await withTyping(in: Self.shell) { _, model, recorder, _, _ in
+            try expectFilledWindow(in: model)
+            let before = recorder.grids
+            try type("stty size\r", in: view(of: model))
+            let grid = try #require(model.host.grid)
+            try await eventually("the size the program sees") {
+                screen(of: model).contains("\(grid.rows) \(grid.cols)")
+            }
+
+            let (container, opened) = (model.host.container, view(of: model))
+            container.setFrameSize(CGSize(width: 1000, height: 700))
+            container.setFrameSize(CGSize(width: 800, height: 520))
+            container.setFrameSize(CGSize(width: 900, height: 600))
+            try await eventually("the new size") { model.host.grid != grid }
+            try expectFilledWindow(in: model)
+            let smaller = try #require(model.host.grid)
+            #expect(recorder.grids == before + [smaller], "only the last size counts")
+            try type("clear; stty size\r", in: view(of: model))
+            try await eventually("the new size the program sees") {
+                screen(of: model).contains("\(smaller.rows) \(smaller.cols)")
+            }
+
+            container.setFrameSize(CGSize(width: 60, height: 50))
+            try await eventually("a size one can work with") { model.host.grid == Grid(cols: 20, rows: 5) }
+            try expectWholeScreen(in: model)
+            #expect(view(of: model) === opened, "Core paints again by itself, so nothing is opened again")
+        }
+    }
+
+    @Test func aWindowResizedWhileASessionOpensCounts() async throws {
+        try await TestCore.with { core in
+            let address = try core.run(Self.shell)
+            try await withModel(of: core) { model in
+                try await show(address, in: model)
+                model.setAccess(.typing)
+                // Core is asked for a size at the next turn of the main thread, and answers later.
+                await Task.yield()
+                model.host.container.setFrameSize(CGSize(width: 700, height: 500))
+                try await eventually("the size of the window") {
+                    model.host.grid.map { $0.cols < 100 && $0.rows < 40 } == true
+                }
+                try expectFilledWindow(in: model)
+            }
+        }
+    }
+
+    @Test func typingCanBeStoppedWhileItOpens() async throws {
+        try await withTyping(in: "stty -echo; while read line; do printf \"[$line]\"; done") {
+            _, model, recorder, connection, address in
+            model.setAccess(.watching)
+            try await eventually("watching") { model.host.phase == .live }
+            let other = try await connection.attach(address, size: Grid(cols: 90, rows: 25)) { _ in }
+            try await eventually("the size of the other") { model.host.grid == Grid(cols: 90, rows: 25) }
+            let before = recorder.grids
+
+            model.setAccess(.typing)
+            #expect(!model.host.takesKeys, "Core has not answered yet")
+            model.setAccess(.watching)
+            #expect(model.host.access == .watching)
+            try await eventually("watching again") { model.host.phase == .live }
+            try type("lost\r", in: view(of: model))
+            other.send(keys: Data("end\r".utf8))
+            try await eventually("the keys of the other") { screen(of: model).contains("[end]") }
+            #expect(!screen(of: model).contains("lost"))
+            #expect(recorder.grids == before, "the session must keep its size")
+        }
+    }
+
+    @Test func theLastOneToBeActiveDecides() async throws {
+        try await withTyping(in: "stty -echo; while read line; do printf \"[$line]\"; done") {
+            _, model, recorder, connection, address in
+            let (before, mine) = (recorder.grids, try #require(model.host.grid))
+            let theirs = Grid(cols: 210, rows: 70)
+            let other = try await connection.attach(address, size: theirs) { _ in }
+            try await eventually("the size of the other") { model.host.grid == theirs }
+            try expectWholeScreen(in: model)
+            #expect(try #require(view(of: model)).font.pointSize < 13)
+            #expect(model.host.access == .typing)
+
+            other.send(keys: Data("theirs\r".utf8))
+            try await eventually("what the other types") { screen(of: model).contains("[theirs]") }
+            #expect(recorder.grids == before + [theirs], "showing a size may not change it")
+
+            try type("mine\r", in: view(of: model))
+            try await eventually("the size of the window") { model.host.grid == mine }
+            try await eventually("what is typed here") { screen(of: model).contains("[theirs][mine]") }
+            try expectFilledWindow(in: model)
+
+            other.send(keys: Data("again\r".utf8))
+            try await eventually("the size of the other again") { model.host.grid == theirs }
+            model.setAccess(.watching)
+            try await eventually("watching") { model.host.phase == .live }
+            model.host.container.setFrameSize(CGSize(width: 700, height: 500))
+            try type("lost\r", in: view(of: model))
+            try await eventually("a smaller font") { (view(of: model)?.font.pointSize ?? 13) < 6 }
+            other.send(keys: Data("last\r".utf8))
+            try await eventually("the last keys") { screen(of: model).contains("[again][last]") }
+            #expect(recorder.grids == before + [theirs, mine, theirs], "who only watches sends nothing")
+        }
+    }
+
+    /// The program draws only when its size changes: a screen broken by a turn would stay so.
+    @Test func takingTurnsLeavesARightScreen() async throws {
+        let program = """
+            stty -echo
+            draw() {
+              set -- $(stty size); printf '\\033[2J'; row=1
+              while [ $row -le $1 ]; do printf "\\033[$row;1H$row of $1x$2\\033[$row;$2H|"; row=$((row+1)); done
+            }
+            printf '\\033[?1049h'; trap draw WINCH; draw
+            while :; do sleep 0.01; done
+            """
+        try await withTyping(in: program) { core, model, _, connection, address in
+            let (mine, theirs) = (try #require(model.host.grid), Grid(cols: 170, rows: 60))
+            let other = try await connection.attach(address, size: theirs) { _ in }
+            for (turns, last) in [(1, theirs), (12, mine), (13, theirs), (20, mine)] {
+                for turn in 1...turns {
+                    let isMine = (turns - turn).isMultiple(of: 2) == (last == mine)
+                    if isMine { try type("x", in: view(of: model)) } else { other.send(keys: Data("x".utf8)) }
+                    try await Task.sleep(for: .milliseconds(turn * 7 % 30))
+                }
+                let drawn = (1...last.rows).map { row in
+                    let start = "\(row) of \(last.rows)x\(last.cols)"
+                    return start + String(repeating: " ", count: last.cols - 1 - start.count) + "|"
+                }
+                try await eventually("the screen after \(turns) turns") { rows(of: screen(of: model)) == drawn }
+                #expect(rows(of: try core.hc("read", address)) == drawn)
+                try expectWholeScreen(in: model)
+            }
+        }
+    }
+
+    /// The terminal sends these reports by itself, when it takes the size that another viewer gave.
+    @Test func sizeReportsDoNotTakeTheSize() async throws {
+        let program = """
+            stty raw -echo; printf '\\033[?2048h'
+            while :; do printf "<$(dd bs=512 count=1 2>/dev/null | tr -d '\\033[')>"; done
+            """
+        try await withTyping(in: program) { _, model, recorder, connection, address in
+            let (before, mine) = (recorder.grids, try #require(model.host.grid))
+            let theirs = Grid(cols: 90, rows: 25)
+            _ = try await connection.attach(address, size: theirs) { _ in }
+            try await eventually("a report of the new size") { recorder.text.contains("48;25;90;") }
+            #expect(recorder.grids == before + [theirs])
+            let reported = Set(recorder.text.matches(of: /48;(\d+);(\d+);/).map { "\($0.1) \($0.2)" })
+            #expect(reported == ["\(mine.rows) \(mine.cols)", "25 90"], "sizes tried on the way are nobody's business")
+        }
+    }
+
+    /// Core keeps 4 MiB for a stream that does not read. The one that carries the keys never does.
+    @Test func typingGoesOnAfterALongOutput() async throws {
+        let program = """
+            stty -echo; read line; head -c 5000000 /dev/zero | tr '\\0' 'x'; printf END
+            while read line; do printf "[$line]"; done
+            """
+        try await withTyping(in: program) { _, model, _, _, _ in
+            try type("go\r", in: view(of: model))
+            try await eventually("the end of the output") { screen(of: model).contains("END") }
+            try type("still here\r", in: view(of: model))
+            try await eventually("what is typed") { screen(of: model).contains("[still here]") }
+        }
+    }
+}

@@ -38,10 +38,15 @@ final class GhosttyEngine: TerminalEngine, TerminalSurfaceGridResizeDelegate {
             configuration: Self.configuration(points: TerminalStyle.fontSize), theme: Self.theme)
         session = InMemoryTerminalSession(
             // Ghostty puts keys and answers in one queue, then sends both from the same thread: nothing but the
-            // bytes tells them apart, so all count as keys.
-            write: { data in DispatchQueue.main.async { outlet.onInput?(.keys(data)) } },
+            // bytes tells them apart, so all count as keys while the user is here. They must not once the user is
+            // elsewhere: the mere size report of a program would take the size back.
+            write: { data in
+                guard !TerminalInput.isFocusReport(data) else { return }
+                DispatchQueue.main.async { outlet.onInput?(outlet.hasKeyboard ? .keys(data) : .reply(data)) }
+            },
             resize: { parserGrid.update(Grid(cols: Int($0.columns), rows: Int($0.rows))) }
         )
+        outlet.view = terminal
         terminal.acceptsFileDrops = false
         terminal.delegate = self
         terminal.controller = controller
@@ -85,6 +90,12 @@ final class GhosttyEngine: TerminalEngine, TerminalSurfaceGridResizeDelegate {
         isReady = false
         hasFont = false
         applyFit()
+    }
+
+    func grid(filling size: CGSize) -> Grid? {
+        Self.normalCell.map {
+            Grid(cols: Int(size.width * scale / $0.width), rows: Int(size.height * scale / $0.height))
+        }
     }
 
     func needsRefit(in size: CGSize) -> Bool {
@@ -163,6 +174,8 @@ final class GhosttyEngine: TerminalEngine, TerminalSurfaceGridResizeDelegate {
 @MainActor
 private final class InputOutlet {
     var onInput: ((TerminalInput) -> Void)?
+    weak var view: NSView?
+    var hasKeyboard: Bool { view?.window?.isKeyWindow == true && view?.window?.firstResponder === view }
 }
 
 /// The grid Ghostty's parser works with. It follows the view a little later, on another thread.

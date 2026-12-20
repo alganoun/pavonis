@@ -5,11 +5,30 @@ import Testing
 
 @testable import Pavonis
 
+/// Can be the key window without being shown, which would take the focus from the user.
+final class HiddenWindow: NSWindow {
+    var isKey = true {
+        didSet {
+            let name = isKey ? NSWindow.didBecomeKeyNotification : NSWindow.didResignKeyNotification
+            NotificationCenter.default.post(name: name, object: self)
+        }
+    }
+    override var isKeyWindow: Bool { isKey }
+
+    init(showing container: NSView) {
+        super.init(
+            contentRect: CGRect(x: 0, y: 0, width: 1200, height: 800), styleMask: [.titled], backing: .buffered,
+            defer: true)
+        isReleasedWhenClosed = false
+        contentView = container
+    }
+}
+
 /// The app without its window, on a real core: what the sidebar lists and what the terminal shows.
 @MainActor
 @Suite(.enabled(if: TestCore.hc != nil, "needs the hc command")) struct AppModelTests {
     /// Runs the app's model for one test. SwiftTerm without Metal, as a pipeline may have no graphics card.
-    private func withModel(of core: TestCore, _ body: (AppModel) async throws -> Void) async throws {
+    func withModel(of core: TestCore, _ body: (AppModel) async throws -> Void) async throws {
         let model = AppModel(endpoint: core.endpoint, engine: .swiftTerm)
         model.host.container.setFrameSize(CGSize(width: 1200, height: 800))
         let running = Task { await model.run() }
@@ -23,22 +42,22 @@ import Testing
     private func isOnline(_ model: AppModel) -> Bool { if case .online = model.link { true } else { false } }
     private func isOffline(_ model: AppModel) -> Bool { if case .offline = model.link { true } else { false } }
 
-    private func view(of model: AppModel) -> TerminalView? { model.host.container.subviews.first as? TerminalView }
+    func view(of model: AppModel) -> TerminalView? { model.host.container.subviews.first as? TerminalView }
 
-    private func screen(of model: AppModel) -> String {
+    func screen(of model: AppModel) -> String {
         String(decoding: view(of: model)?.getBufferAsData() ?? Data(), as: UTF8.self)
     }
 
     /// Ends in the same call as the keyboard.
-    private func type(_ text: String, in view: TerminalView?) throws { try #require(view).send(txt: text) }
+    func type(_ text: String, in view: TerminalView?) throws { try #require(view).send(txt: text) }
 
-    private func show(_ address: String, in model: AppModel) async throws {
+    func show(_ address: String, in model: AppModel) async throws {
         try await eventually("\(address) in the list") { model.items[address] != nil }
         model.selection = address
         try await eventually("\(address) on screen") { model.host.phase == .live }
     }
 
-    private func startTyping(in model: AppModel) async throws {
+    func startTyping(in model: AppModel) async throws {
         model.setAccess(.typing)
         #expect(model.host.access == .typing)
         try await eventually("a session to type in") { model.host.phase == .live }
@@ -274,42 +293,52 @@ import Testing
                 try await eventually("the program gave up") { recorder.text.contains("<>") }
 
                 try await startTyping(in: model)
-                #expect(model.host.grid == first)
+                let window = try #require(model.host.grid)
                 other.resize(to: then)
                 other.send(keys: Data("q".utf8))
                 try await eventually("an answer") { recorder.text.contains("R>") }
                 try type("x", in: view(of: model))
-                try await eventually("a key changes the size") { recorder.grids.last == first }
-                #expect(recorder.grids == before + [then, first], "only typing may change the size, not opening")
+                try await eventually("a key changes the size") { recorder.grids.last == window }
+                #expect(recorder.grids == before + [window, then, window], "an answer may not change the size")
             }
         }
     }
 
-    @Test func tellsTheProgramWhenItHasTheKeyboard() async throws {
-        /// Is the key window without being shown, which would take the focus from the user.
-        final class HiddenWindow: NSWindow { override var isKeyWindow: Bool { true } }
-
+    /// Core makes the reports. Those of the terminal would come twice, and count as keys.
+    @Test func tellsTheProgramOnceWhenItHasTheKeyboard() async throws {
         try await TestCore.with { core in
             let address = try core.run(
                 """
                 stty raw -echo; printf '\\033[?1004h'
                 while :; do printf "<$(dd bs=3 count=1 2>/dev/null | tr -d '\\033[')>"; done
                 """)
+            let (connection, _) = try await CoreConnection.connect(to: core.endpoint)
+            defer { connection.disconnect() }
             try await withModel(of: core) { model in
-                let window = HiddenWindow(
-                    contentRect: CGRect(x: 0, y: 0, width: 1200, height: 800), styleMask: [.titled],
-                    backing: .buffered, defer: true)
-                window.isReleasedWhenClosed = false
-                window.contentView = model.host.container
+                let window = HiddenWindow(showing: model.host.container)
                 try await show(address, in: model)
                 #expect(window.firstResponder !== view(of: model))
 
                 try await startTyping(in: model)
                 #expect(window.firstResponder === view(of: model))
+                let mine = try #require(model.host.grid)
                 try await eventually("focus") { screen(of: model).contains("<I>") }
-                #expect(!screen(of: model).contains("<O>"))
-                model.setAccess(.watching)
+
+                // The other window has the keyboard before this one knows that it lost it.
+                let theirs = Grid(cols: 90, rows: 25)
+                let other = try await connection.attach(address, size: theirs) { _ in }
+                try await eventually("the size of the other") { model.host.grid == theirs }
+                window.isKey = false
                 try await eventually("no focus any more") { screen(of: model).contains("<O>") }
+                other.send(keys: Data("abc".utf8))
+                try await eventually("keys of the other") { screen(of: model).contains("<abc>") }
+                #expect(model.host.grid == theirs, "losing the focus may not take the size")
+
+                window.isKey = true
+                try await eventually("the size of the window") { model.host.grid == mine }
+                model.setAccess(.watching)
+                try await eventually("the size of the other again") { model.host.grid == theirs }
+                try await eventually("the end") { screen(of: model).contains("<I><O><abc><I><O>") }
             }
         }
     }

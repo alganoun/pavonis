@@ -151,9 +151,9 @@ final class AppModel {
         if let selection, known[selection] == nil { self.selection = nil }
     }
 
-    /// Opens the shown session again, to type in it or only to watch it.
+    /// Opens the shown session again, to type in it or only to watch it. Typing can be stopped at any time.
     func setAccess(_ access: TerminalHost.Access) {
-        if host.phase == .live, host.access != access { openSelection(access) }
+        if host.access != access, host.phase == .live || access == .watching { openSelection(access) }
     }
 
     private func openSelection(_ access: TerminalHost.Access = .watching) {

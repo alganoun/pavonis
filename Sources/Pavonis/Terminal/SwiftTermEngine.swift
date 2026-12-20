@@ -33,6 +33,11 @@ final class SwiftTermEngine: TerminalEngine {
     }
 
     func fit(_ grid: Grid, in size: CGSize) {
+        // Every font tried gives another grid, which a program may have asked to be told. The right one is still
+        // reported in the end, because Core's paint asks for it again.
+        let onInput = terminal.onInput
+        terminal.onInput = nil
+        defer { terminal.onInput = onInput }
         self.grid = grid
         normalSize = frameSize(at: TerminalStyle.fontSize)
         proposal = TerminalStyle.fontSize(fitting: normalSize, in: size)
@@ -45,6 +50,16 @@ final class SwiftTermEngine: TerminalEngine {
         }
         // Half a point more, so that rounding never loses the last column or row.
         terminal.setFrameSize(CGSize(width: frame.width + 0.5, height: frame.height + 0.5))
+    }
+
+    func grid(filling size: CGSize) -> Grid? {
+        // Until the first fit, the view has the normal font.
+        let now = terminal.terminalDimensions
+        let shown = grid ?? Grid(cols: now.cols, rows: now.rows)
+        let needed = grid == nil ? terminal.getOptimalFrameSize().size : normalSize
+        return Grid(
+            cols: Int(size.width * CGFloat(shown.cols) / needed.width),
+            rows: Int(size.height * CGFloat(shown.rows) / needed.height))
     }
 
     func needsRefit(in size: CGSize) -> Bool {
@@ -89,9 +104,10 @@ private final class PavonisTerminalView: TerminalView {
     }
 
     /// Answers leave this way, and so do mouse reports and some pastes. Answers come while output is parsed, or
-    /// from another thread; what the user does comes from neither. Focus reports do not either, and count as keys.
+    /// from another thread; what the user does comes from neither.
     override nonisolated func send(source: Terminal, data: ArraySlice<UInt8>) {
         let data = Data(data)
+        guard !TerminalInput.isFocusReport(data) else { return }
         if Thread.isMainThread {
             MainActor.assumeIsolated { onInput?(isAnswering ? .reply(data) : .keys(data)) }
         } else {
