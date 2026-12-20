@@ -16,6 +16,9 @@ final class TerminalHost {
 
     private(set) var phase = Phase.empty
     private(set) var access = Access.watching
+    /// Keys typed before that, while Core opens the session, are dropped.
+    var takesKeys: Bool { access == .typing && phase == .live }
+    /// The one Core announced, whoever set it, also when typing: the window only asks for a size.
     private(set) var grid: Grid?
     /// From the request to the first screen handed to the engine.
     private(set) var openingTime: Duration?
@@ -45,26 +48,28 @@ final class TerminalHost {
             self?.receive(events, from: attachment, start: start)
         }
         self.attachment = attachment
-        let size = Grid(cols: record.cols, rows: record.rows)
         if access == .typing {
-            // Core announces the size only to those who watch.
-            grid = size
-            fit()
             engine.onInput = { attachment.send($0) }
             container.window?.makeFirstResponder(engine.view)
         }
         Task {
+            // Already closed: to type in it, even for a moment, would change its size.
+            guard self.attachment === attachment else { return }
             do {
-                let stream: Attachment.Stream =
-                    switch access {
-                    case .watching: .observed(try await connection.observe(record.address) { attachment.push($0) })
-                    case .typing:
-                        .interactive(
-                            try await connection.attach(record.address, size: size) { attachment.push($0) })
+                // First, so that the screen comes with the size of the window, and that answers find their way out.
+                if access == .typing {
+                    let size = windowGrid ?? Grid(cols: record.cols, rows: record.rows)
+                    // Its output is not read: without credit Core stops sending it, which holds up nothing else.
+                    let input = try await connection.attach(record.address, size: size) {
+                        if case .closed = $0 { attachment.push($0) }
                     }
+                    attachment.opened(input)
+                    guard self.attachment === attachment else { return }
+                    if container.isFocused { attachment.focus(true) }
+                    if let now = windowGrid, now != size { attachment.resize(to: now) }
+                }
                 // The user may have moved on while Core was answering.
-                attachment.opened(stream)
-                if self.attachment === attachment, container.isFocused { attachment.focus(true) }
+                attachment.opened(try await connection.observe(record.address) { attachment.push($0) })
             } catch {
                 guard self.attachment === attachment else { return }
                 end(.failed(error.localizedDescription))
@@ -124,43 +129,44 @@ final class TerminalHost {
         if size.width > 0, size.height > 0 { engine.fit(grid, in: size) }
     }
 
-    /// Another font size disturbs the screen, so the session is opened again and Core paints it afresh.
+    /// What the window asks for when typing. Nil as long as it has no size or the engine cannot tell.
+    private var windowGrid: Grid? {
+        let size = container.contentSize
+        guard size.width > 0, size.height > 0, let grid = engine?.grid(filling: size) else { return nil }
+        let least = TerminalStyle.minGrid
+        return Grid(cols: max(grid.cols, least.cols), rows: max(grid.rows, least.rows))
+    }
+
+    /// When typing, Core takes the new size and paints the screen again if that changes it.
+    /// Otherwise another font size disturbs the screen, so the session is opened again and Core paints it afresh.
     /// Once the user stops dragging: there is no point in doing it for every pixel.
     private func containerResized() {
         refit?.cancel()
-        guard let engine, phase != .ended, engine.needsRefit(in: container.contentSize) else { return }
+        guard engine != nil, phase != .ended else { return }
         refit = Task {
             try? await Task.sleep(for: .milliseconds(120))
-            guard !Task.isCancelled, let shown else { return }
+            guard !Task.isCancelled, let engine, let shown, phase != .ended else { return }
+            if access == .typing, let size = windowGrid {
+                attachment?.resize(to: size)
+                if size != grid { return }
+            }
+            guard engine.needsRefit(in: container.contentSize) else { return }
             show(shown.record, on: shown.connection, engine: shown.engine, access: access)
         }
     }
 }
 
 /// Carries a stream's events to the main thread, in order and grouped, and what is typed the other way.
+///
+/// The screen always comes from a stream that watches, also when typing: there Core announces every size in its
+/// place in the output and then paints the whole screen. A stream to type in gets neither.
 private final class Attachment: Sendable {
-    enum Stream {
-        case observed(ObservedStream), interactive(InteractiveStream)
-
-        func consumed(_ bytes: Int) {
-            switch self {
-            case .observed(let stream): stream.consumed(bytes)
-            case .interactive(let stream): stream.consumed(bytes)
-            }
-        }
-
-        func close() {
-            switch self {
-            case .observed(let stream): stream.close()
-            case .interactive(let stream): stream.close()
-            }
-        }
-    }
-
     private struct State {
         var events: [StreamEvent] = []
         var scheduled = false
-        var stream: Stream?
+        var stream: ObservedStream?
+        /// Only when typing.
+        var input: InteractiveStream?
         var closed = false
         /// Bytes taken before Core's answer gave the stream.
         var early = 0
@@ -189,7 +195,15 @@ private final class Attachment: Sendable {
         }
     }
 
-    func opened(_ stream: Stream) {
+    func opened(_ input: InteractiveStream) {
+        let closed = state.withLock { state in
+            state.input = input
+            return state.closed
+        }
+        if closed { input.close() }
+    }
+
+    func opened(_ stream: ObservedStream) {
         let (closed, early) = state.withLock { state in
             state.stream = stream
             return (state.closed, state.early)
@@ -207,25 +221,26 @@ private final class Attachment: Sendable {
 
     /// Nil when the session is only watched, and until Core has answered. What is typed then is dropped: kept, it
     /// would reach the program later, when the user no longer expects it.
-    private var interactive: InteractiveStream? {
-        if case .interactive(let stream) = state.withLock({ $0.stream }) { stream } else { nil }
-    }
+    private var input: InteractiveStream? { state.withLock { $0.input } }
 
     func send(_ input: TerminalInput) {
         switch input {
-        case .keys(let data): interactive?.send(keys: data)
-        case .reply(let data): interactive?.reply(data)
+        case .keys(let data): self.input?.send(keys: data)
+        case .reply(let data): self.input?.reply(data)
         }
     }
 
-    func focus(_ focused: Bool) { interactive?.focus(focused) }
+    func focus(_ focused: Bool) { input?.focus(focused) }
+
+    func resize(to grid: Grid) { input?.resize(to: grid) }
 
     func close() {
-        let stream = state.withLock { state in
+        let (stream, input) = state.withLock { state in
             state.closed = true
             state.events = []
-            return state.stream
+            return (state.stream, state.input)
         }
+        input?.close()
         stream?.close()
     }
 }

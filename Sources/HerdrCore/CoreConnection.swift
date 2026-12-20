@@ -269,8 +269,8 @@ public final class CoreConnection: Sendable {
     /// Opens a terminal to type in it, and gives it this size. With `resumed`, for a stream lost with its
     /// connection, the size waits until the user is active again: another viewer may have taken over.
     ///
-    /// Core announces sizes only to those who watch, so `handler` gets no `resize`. The size that another
-    /// viewer sets comes from `subscribe`.
+    /// Core announces sizes only to those who watch, so `handler` gets no `resize`, nor the paint that follows one.
+    /// To show the screen while its size changes, `observe` it too.
     public func attach(
         _ terminal: String, size: Grid, history: Int = 0, resumed: Bool = false, handler: @escaping StreamHandler
     ) async throws -> InteractiveStream {

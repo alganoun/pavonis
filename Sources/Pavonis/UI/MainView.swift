@@ -125,7 +125,7 @@ private struct TerminalScreen: View {
             .padding(.horizontal, 12)
             // Always the same: a bar that grows with its button would resize the terminal, which opens it again.
             .frame(height: 30)
-            .background(host.access == .typing ? Color.accentColor.opacity(0.3) : .clear)
+            .background(host.takesKeys ? Color.accentColor.opacity(0.3) : .clear)
         }
     }
 
@@ -133,21 +133,20 @@ private struct TerminalScreen: View {
         switch host.access {
         case .watching:
             Text("Lecture seule").foregroundStyle(.secondary)
-            accessButton("Écrire", .typing, help: "Envoyer les touches à cette session")
+            if host.phase == .live {
+                accessButton("Écrire", .typing, help: "Envoyer les touches à cette session")
+            }
         case .typing:
-            Label("Saisie active", systemImage: "keyboard").fontWeight(.semibold)
+            Label(host.takesKeys ? "Saisie active" : "Ouverture de la saisie…", systemImage: "keyboard")
+                .fontWeight(.semibold)
             accessButton("Repasser en lecture", .watching, help: "Ne plus envoyer les touches à cette session")
         }
     }
 
-    @ViewBuilder private func accessButton(
-        _ title: String, _ access: TerminalHost.Access, help: String
-    ) -> some View {
-        if host.phase == .live {
-            Button(title) { model.setAccess(access) }
-                .controlSize(.small)
-                .help(help)
-        }
+    private func accessButton(_ title: String, _ access: TerminalHost.Access, help: String) -> some View {
+        Button(title) { model.setAccess(access) }
+            .controlSize(.small)
+            .help(help)
     }
 
     @ViewBuilder private var message: some View {

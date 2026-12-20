@@ -88,6 +88,19 @@ private func record(
         #expect(engine.needsRefit(in: CGSize(width: 300, height: 200)))
     }
 
+    /// The font may be a smaller one at that time, for the grid of another viewer.
+    @Test(arguments: [nil, Grid(cols: 300, rows: 90)])
+    func findsTheGridThatFillsTheRoom(shown: Grid?) throws {
+        let engine = SwiftTermEngine(metal: false)
+        let room = CGSize(width: 901, height: 603)
+        if let shown { engine.fit(shown, in: room) }
+        let grid = try #require(engine.grid(filling: room))
+        for (cols, rows, fits) in [(0, 0, true), (1, 0, false), (0, 1, false)] {
+            engine.fit(Grid(cols: grid.cols + cols, rows: grid.rows + rows), in: CGSize(width: 9999, height: 9999))
+            #expect(!engine.needsRefit(in: room) == fits, "\(cols) more columns and \(rows) more rows")
+        }
+    }
+
     @Test func returnsCreditForEveryByte() {
         let engine = SwiftTermEngine(metal: false)
         let taken = Mutex(0)
@@ -121,6 +134,21 @@ private func record(
                     with: .leftMouseDown, location: CGPoint(x: 1, y: 1), modifierFlags: [], timestamp: 0,
                     windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
         #expect(inputs == [.keys(Data("\u{1b}[<0;1;24M".utf8))])
+    }
+
+    /// Core does it, and the program must not get it twice.
+    @Test func keepsTheFocusForItself() {
+        let engine = SwiftTermEngine(metal: false)
+        let window = HiddenWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = engine.view
+        var inputs: [TerminalInput] = []
+        engine.onInput = { inputs.append($0) }
+        engine.feed(Data("\u{1b}[?1004h".utf8)) { _ in }
+        window.makeFirstResponder(engine.view)
+        window.isKey = true
+        window.isKey = false
+        #expect(inputs == [])
     }
 
     @Test func theContainerKeepsAMarginAndOneView() {
