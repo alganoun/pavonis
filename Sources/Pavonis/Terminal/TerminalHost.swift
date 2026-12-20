@@ -34,7 +34,12 @@ final class TerminalHost {
         container.onFocus = { [weak self] in self?.attachment?.focus($0) }
     }
 
-    func show(_ record: TerminalRecord, on connection: CoreConnection, engine kind: EngineKind, access: Access) {
+    /// With `resumed`, the user was typing in this session when the connection was lost: the size waits for their
+    /// first key, and the keyboard stays where they moved it meanwhile.
+    func show(
+        _ record: TerminalRecord, on connection: CoreConnection, engine kind: EngineKind, access: Access,
+        resumed: Bool = false
+    ) {
         clear()
         shown = (record, connection, kind)
         phase = .opening
@@ -50,7 +55,11 @@ final class TerminalHost {
         self.attachment = attachment
         if access == .typing {
             engine.onInput = { attachment.send($0) }
-            container.window?.makeFirstResponder(engine.view)
+            if let window = container.window,
+                !resumed || window.firstResponder == nil || window.firstResponder === window
+            {
+                window.makeFirstResponder(engine.view)
+            }
         }
         Task {
             // Already closed: to type in it, even for a moment, would change its size.
@@ -60,7 +69,7 @@ final class TerminalHost {
                 if access == .typing {
                     let size = windowGrid ?? Grid(cols: record.cols, rows: record.rows)
                     // Its output is not read: without credit Core stops sending it, which holds up nothing else.
-                    let input = try await connection.attach(record.address, size: size) {
+                    let input = try await connection.attach(record.address, size: size, resumed: resumed) {
                         if case .closed = $0 { attachment.push($0) }
                     }
                     attachment.opened(input)
