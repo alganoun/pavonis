@@ -205,6 +205,43 @@ public final class CoreConnection: Sendable {
         try await call("terminal.list", NoParams(), as: ListResult.self).terminals
     }
 
+    /// Starts a program in a new terminal. Its `created` event may come before or after the answer.
+    public func run(_ launch: Launch) async throws -> TerminalRecord {
+        struct Params: Encodable {
+            var argv: [String]
+            var cwd: String
+            var labels: [String: String]
+            var env: [String: String]
+            var no_parent = true
+        }
+        return try await call(
+            "terminal.run",
+            Params(argv: launch.argv, cwd: launch.folder, labels: launch.labels, env: launch.environment),
+            as: TerminalRecord.self)
+    }
+
+    /// Ends the program, and answers once it has ended.
+    public func kill(_ terminal: String) async throws {
+        _ = try await call("terminal.kill", Address(terminal: terminal), as: Ignored.self)
+    }
+
+    /// Removes a terminal whose program has ended.
+    public func remove(_ terminal: String) async throws {
+        _ = try await call("terminal.rm", Address(terminal: terminal), as: Ignored.self)
+    }
+
+    /// Sets labels; an empty value removes one.
+    public func label(_ terminal: String, _ labels: [String: String]) async throws {
+        struct Params: Encodable {
+            var terminal: String
+            var labels: [String: String]
+        }
+        _ = try await call("terminal.label", Params(terminal: terminal, labels: labels), as: Ignored.self)
+    }
+
+    private struct Address: Encodable { var terminal: String }
+    private struct Ignored: Decodable {}
+
     /// The terminals as they are now; every later change goes to `handler`, in order.
     public func subscribe(_ handler: @escaping EventHandler) async throws -> Snapshot {
         struct Opened: Decodable { var channel: UInt32 }

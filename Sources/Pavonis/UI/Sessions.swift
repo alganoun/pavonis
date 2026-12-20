@@ -1,0 +1,159 @@
+import HerdrCore
+import SwiftUI
+
+/// The command of a new agent, as typed: a program and its arguments, separated by spaces.
+struct AgentCommand: Equatable {
+    static let claudeCode = "claude"
+
+    var text = claudeCode
+
+    var argv: [String] { text.split(whereSeparator: \.isWhitespace).map(String.init) }
+
+    /// What Core answers for a program it cannot start, in words for the user.
+    func explain(_ error: any Error) -> String {
+        guard case CoreError.remote("spawn_failed", _) = error, let program = argv.first else {
+            return error.localizedDescription
+        }
+        return
+            "La commande « \(program) » est introuvable. Vérifie son nom, ou que son dossier est dans le PATH de ton shell."
+    }
+}
+
+/// New sessions, from the menu bar. They go to the space of the shown session.
+struct SessionCommands: Commands {
+    let model: AppModel
+    let dialogs: Dialogs
+
+    var body: some Commands {
+        CommandGroup(replacing: .newItem) {
+            Button("Nouveau terminal") { dialogs.newTerminal(in: model.currentSpace, model: model) }
+                .keyboardShortcut("t")
+                .disabled(!model.isOnline)
+            Button("Nouvel agent…") { dialogs.sheet = .agent(in: model.currentSpace) }
+                .disabled(!model.isOnline)
+            Divider()
+            Button("Nouvel espace…") { dialogs.sheet = .create }
+                .disabled(!model.isOnline)
+        }
+    }
+}
+
+/// What can be done to one session, from its row.
+struct SessionActions: View {
+    let item: SessionItem
+    let model: AppModel
+    let dialogs: Dialogs
+
+    var body: some View {
+        Button("Renommer…") { dialogs.sheet = .rename(item) }
+        Menu("Déplacer vers") {
+            ForEach(model.spaces) { space in
+                Button(space.name) { dialogs.run { try await model.move(item.address, to: space) } }
+            }
+            Divider()
+            Button("Hors espace") { dialogs.run { try await model.move(item.address, to: nil) } }
+        }
+        Divider()
+        if item.isLive {
+            Button(item.isBusy ? "Fermer…" : "Fermer") { dialogs.close(item, model: model) }
+        } else {
+            Button("Relancer") { dialogs.run { try await model.startAgain(item.address) } }
+            Button("Supprimer") { dialogs.run { try await model.close(item.address) } }
+        }
+    }
+}
+
+struct AgentSheet: View {
+    let space: Space?
+    let model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage("agentCommand") private var lastCommand = AgentCommand.claudeCode
+    @State private var command = AgentCommand()
+    @State private var problem: String?
+    @State private var starting = false
+
+    private var canStart: Bool { !command.argv.isEmpty && !starting && model.isOnline }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Nouvel agent").font(.headline)
+            Text(place).foregroundStyle(.secondary).lineLimit(2).truncationMode(.middle)
+            Form {
+                TextField("Commande", text: $command.text, prompt: Text(AgentCommand.claudeCode))
+                    .onSubmit { Task { await start() } }
+            }
+            if let problem { Text(problem).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
+            HStack {
+                Spacer()
+                Button("Annuler", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Démarrer") { Task { await start() } }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!canStart)
+            }
+        }
+        .padding(20)
+        .frame(width: 440)
+        .onAppear { command.text = lastCommand }
+    }
+
+    private var place: String {
+        let folder = ((space?.folder ?? NSHomeDirectory()) as NSString).abbreviatingWithTildeInPath
+        return space.map { "Dans « \($0.name) », \(folder)" } ?? "Hors espace, \(folder)"
+    }
+
+    private func start() async {
+        guard canStart else { return }
+        starting = true
+        defer { starting = false }
+        do {
+            try await model.start(command.argv, in: space)
+            lastCommand = command.text
+            dismiss()
+        } catch {
+            problem = command.explain(error)
+        }
+    }
+}
+
+struct RenameSheet: View {
+    let item: SessionItem
+    let model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var name: String
+    @State private var problem: String?
+
+    init(item: SessionItem, model: AppModel) {
+        self.item = item
+        self.model = model
+        _name = State(initialValue: item.title)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Renommer la session").font(.headline)
+            Form {
+                TextField("Nom", text: $name, prompt: Text("Le titre du programme"))
+                    .onSubmit { Task { await save() } }
+            }
+            if let problem { Text(problem).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
+            HStack {
+                Spacer()
+                Button("Annuler", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Renommer") { Task { await save() } }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!model.isOnline)
+            }
+        }
+        .padding(20)
+        .frame(width: 400)
+    }
+
+    private func save() async {
+        do {
+            try await model.rename(item.address, to: name)
+            dismiss()
+        } catch {
+            problem = error.localizedDescription
+        }
+    }
+}

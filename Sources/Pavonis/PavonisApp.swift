@@ -11,6 +11,7 @@ enum Main {
 
 struct PavonisApp: App {
     @State private var model = AppModel(core: OwnCore(for: .current()))
+    @State private var dialogs = Dialogs()
     private let options = LaunchOptions()
 
     init() {
@@ -21,11 +22,12 @@ struct PavonisApp: App {
 
     var body: some Scene {
         Window("Pavonis", id: "main") {
-            MainView(model: model)
+            MainView(model: model, dialogs: dialogs)
                 .preferredColorScheme(.dark)
                 .task { await model.run() }
                 .task { await options.apply(to: model) }
         }
         .defaultSize(width: 1180, height: 760)
+        .commands { SessionCommands(model: model, dialogs: dialogs) }
     }
 }

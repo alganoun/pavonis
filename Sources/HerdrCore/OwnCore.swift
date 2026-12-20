@@ -14,7 +14,7 @@ public struct OwnCore: Sendable {
 
     public init(
         shipped: URL, folder: URL, endpoint: Endpoint,
-        environment: [String: String] = ProcessInfo.processInfo.environment, shell: String = Self.userShell
+        environment: [String: String] = ProcessInfo.processInfo.environment, shell: String = LoginShell.userShell
     ) {
         self.shipped = shipped
         self.folder = folder
@@ -55,11 +55,6 @@ public struct OwnCore: Sendable {
             result["HC_SOCKET"] = endpoint.socketPath
         }
         return result
-    }
-
-    /// The shell of the user's account.
-    public static var userShell: String {
-        getpwuid(getuid()).flatMap { $0.pointee.pw_shell }.map { String(cString: $0) } ?? "/bin/zsh"
     }
 
     // MARK: Starting
@@ -108,37 +103,6 @@ public struct OwnCore: Sendable {
             of: shell, ["-l", "-i", "-c", "/usr/bin/env"], environment, timeout: .seconds(5))
         // The last one: the user's files may print anything before.
         return result?.output.split(separator: "\n").last { $0.hasPrefix("PATH=") }.map { String($0.dropFirst(5)) }
-    }
-
-    /// The output goes through a file: a program left behind by the command could keep a pipe open for ever.
-    private func output(
-        of program: String, _ arguments: [String], _ environment: [String: String], timeout: Duration
-    ) async throws -> (status: Int32, output: String) {
-        let file = FileManager.default.temporaryDirectory.appending(path: "pavonis-\(UUID().uuidString)")
-        try Data().write(to: file)
-        defer { try? FileManager.default.removeItem(at: file) }
-        let output = try FileHandle(forWritingTo: file)
-        let process = Process()
-        process.executableURL = URL(filePath: program)
-        process.arguments = arguments
-        process.environment = environment
-        process.currentDirectoryURL = URL(filePath: Endpoint.home(environment))
-        process.standardInput = FileHandle.nullDevice
-        process.standardOutput = output
-        process.standardError = output
-        let ended = AsyncStream.makeStream(of: Never.self)
-        process.terminationHandler = { _ in ended.continuation.finish() }
-        try process.run()
-        let pid = process.processIdentifier
-        let limit = Task {
-            try await Task.sleep(for: timeout)
-            // An interactive shell ignores SIGTERM.
-            kill(pid, SIGKILL)
-        }
-        // Not in this task, whose cancellation would end the wait before the process.
-        await Task { for await _ in ended.stream {} }.value
-        limit.cancel()
-        return (process.terminationStatus, String(decoding: try Data(contentsOf: file), as: UTF8.self))
     }
 
     // MARK: Installing

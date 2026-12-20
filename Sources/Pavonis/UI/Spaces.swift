@@ -36,25 +36,49 @@ struct SpaceDraft: Equatable {
     }
 }
 
-/// What the person is doing with the spaces. One owner, so that the sidebar and the detail open the same sheet.
+/// What the person is doing with the spaces and the sessions. One owner, so that the menus, the sidebar and the
+/// detail open the same sheet.
 @MainActor
 @Observable
-final class SpaceDialogs {
+final class Dialogs {
     enum Sheet: Identifiable {
         case create
         case edit(Space)
+        /// Nil for "Hors espace".
+        case agent(in: Space?)
+        case rename(SessionItem)
 
         var id: String {
             switch self {
             case .create: "new"
             case .edit(let space): space.id
+            case .agent(let space): "agent " + (space?.id ?? "")
+            case .rename(let item): "rename " + item.address
             }
         }
     }
 
     var sheet: Sheet?
     var deleting: Space?
+    /// A session whose program works: ending it needs a yes.
+    var closing: SessionItem?
     var failure: String?
+
+    func newTerminal(in space: Space?, model: AppModel) {
+        run { try await model.start(in: space) }
+    }
+
+    /// Asks first when that would interrupt its program.
+    func close(_ item: SessionItem, model: AppModel) {
+        if item.isBusy { closing = item } else { run { try await model.close(item.address) } }
+    }
+
+    /// Shows what went wrong, if anything.
+    func run(_ action: @escaping () async throws -> Void) {
+        Task {
+            do { try await action() } catch { failure = error.localizedDescription }
+        }
+    }
 
     func move(_ space: Space, before other: String?, in model: AppModel) {
         run(on: model) { $0.move(space.id, before: other) }
@@ -65,25 +89,30 @@ final class SpaceDialogs {
     }
 
     private func run(on model: AppModel, _ edit: @escaping @Sendable (inout SpaceList) -> Void) {
-        Task {
-            do { try await model.editSpaces(edit) } catch { failure = error.localizedDescription }
-        }
+        run { try await model.editSpaces(edit) }
     }
 }
 
 extension View {
-    func spaceDialogs(_ dialogs: SpaceDialogs, model: AppModel) -> some View {
-        modifier(SpaceDialogsModifier(dialogs: dialogs, model: model))
+    func dialogs(_ dialogs: Dialogs, model: AppModel) -> some View {
+        modifier(DialogsModifier(dialogs: dialogs, model: model))
     }
 }
 
-private struct SpaceDialogsModifier: ViewModifier {
-    @Bindable var dialogs: SpaceDialogs
+private struct DialogsModifier: ViewModifier {
+    @Bindable var dialogs: Dialogs
     let model: AppModel
 
     func body(content: Content) -> some View {
         content
-            .sheet(item: $dialogs.sheet) { SpaceSheet(sheet: $0, model: model) }
+            .sheet(item: $dialogs.sheet) { sheet in
+                switch sheet {
+                case .create: SpaceSheet(editing: nil, model: model)
+                case .edit(let space): SpaceSheet(editing: space, model: model)
+                case .agent(let space): AgentSheet(space: space, model: model)
+                case .rename(let item): RenameSheet(item: item, model: model)
+                }
+            }
             .alert(
                 "Supprimer l’espace « \(dialogs.deleting?.name ?? "") » ?",
                 isPresented: Binding(get: { dialogs.deleting != nil }, set: { if !$0 { dialogs.deleting = nil } }),
@@ -100,6 +129,16 @@ private struct SpaceDialogsModifier: ViewModifier {
                 }
             }
             .alert(
+                "Fermer « \(dialogs.closing?.title ?? "") » ?",
+                isPresented: Binding(get: { dialogs.closing != nil }, set: { if !$0 { dialogs.closing = nil } }),
+                presenting: dialogs.closing
+            ) { item in
+                Button("Fermer", role: .destructive) { dialogs.run { try await model.close(item.address) } }
+                Button("Annuler", role: .cancel) {}
+            } message: { _ in
+                Text("Son programme travaille encore et sera arrêté.")
+            }
+            .alert(
                 "Le changement a échoué",
                 isPresented: Binding(get: { dialogs.failure != nil }, set: { if !$0 { dialogs.failure = nil } })
             ) {
@@ -114,7 +153,7 @@ private struct SpaceDialogsModifier: ViewModifier {
 struct SpaceHeader: View {
     let space: Space
     let model: AppModel
-    let dialogs: SpaceDialogs
+    let dialogs: Dialogs
 
     private var index: Int? { model.spaces.firstIndex { $0.id == space.id } }
     private var isFirst: Bool { index == 0 }
@@ -140,6 +179,9 @@ struct SpaceHeader: View {
     }
 
     @ViewBuilder private var actions: some View {
+        Button("Nouveau terminal") { dialogs.newTerminal(in: space, model: model) }
+        Button("Nouvel agent…") { dialogs.sheet = .agent(in: space) }
+        Divider()
         Button("Modifier…") { dialogs.sheet = .edit(space) }
         Button("Monter") {
             if let index { dialogs.move(space, before: model.spaces[index - 1].id, in: model) }
@@ -158,7 +200,8 @@ struct SpaceHeader: View {
 }
 
 private struct SpaceSheet: View {
-    let sheet: SpaceDialogs.Sheet
+    /// Nil for a new one.
+    let editing: Space?
     let model: AppModel
     @Environment(\.dismiss) private var dismiss
     @State private var draft: SpaceDraft
@@ -166,16 +209,13 @@ private struct SpaceSheet: View {
     @State private var saving = false
     @State private var choosing = false
 
-    init(sheet: SpaceDialogs.Sheet, model: AppModel) {
-        self.sheet = sheet
+    init(editing: Space?, model: AppModel) {
+        self.editing = editing
         self.model = model
-        switch sheet {
-        case .create: _draft = State(initialValue: SpaceDraft())
-        case .edit(let space): _draft = State(initialValue: SpaceDraft(name: space.name, folder: space.folder))
-        }
+        _draft = State(initialValue: editing.map { SpaceDraft(name: $0.name, folder: $0.folder) } ?? SpaceDraft())
     }
 
-    private var isNew: Bool { if case .create = sheet { true } else { false } }
+    private var isNew: Bool { editing == nil }
     private var canSave: Bool {
         !draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !saving && model.isOnline
     }
@@ -213,11 +253,7 @@ private struct SpaceSheet: View {
         defer { saving = false }
         do {
             let (name, folder) = try draft.checked()
-            switch sheet {
-            case .create:
-                let space = Space(name: name, folder: folder)
-                try await model.editSpaces { $0.add(space) }
-            case .edit(let space):
+            if let space = editing {
                 // Only what changed, so that the other window's change of the other field stays.
                 let (newName, newFolder) = (name == space.name ? nil : name, folder == space.folder ? nil : folder)
                 if newName != nil || newFolder != nil {
@@ -226,6 +262,9 @@ private struct SpaceSheet: View {
                         if let newFolder { list.setFolder(of: space.id, to: newFolder) }
                     }
                 }
+            } else {
+                let space = Space(name: name, folder: folder)
+                try await model.editSpaces { $0.add(space) }
             }
             dismiss()
         } catch {

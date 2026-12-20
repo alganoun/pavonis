@@ -37,6 +37,28 @@ public struct TerminalRecord: Codable, Equatable, Sendable, Identifiable {
     public var isLive: Bool { state == "live" }
 }
 
+/// What to start in a new terminal.
+public struct Launch: Equatable, Sendable {
+    /// Empty for the user's login shell.
+    public var argv: [String]
+    /// Absolute path.
+    public var folder: String
+    public var labels: [String: String]
+    /// In place of Core's own variables.
+    public var environment: [String: String]
+
+    public init(
+        argv: [String] = [], folder: String, labels: [String: String] = [:], environment: [String: String] = [:]
+    ) {
+        (self.argv, self.folder, self.labels, self.environment) = (argv, folder, labels, environment)
+    }
+
+    /// The same program again, in the same folder, with the same labels.
+    public init(again record: TerminalRecord) {
+        self.init(argv: record.argv, folder: record.cwd, labels: record.labels)
+    }
+}
+
 public struct CoreIdentity: Codable, Equatable, Sendable {
     public var id: String
     public var name: String

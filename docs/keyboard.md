@@ -26,11 +26,11 @@ Option+Space types what the layout says, a no-break space on many of them, as ot
 
 ## Shortcuts that Pavonis keeps
 
-All need Command or the globe key, so no shell shortcut is lost. They come from macOS and SwiftUI:
-Pavonis adds none.
+All need Command or the globe key, so no shell shortcut is lost. They come from macOS and SwiftUI, except ⌘T.
 
 | Shortcut | Action |
 |---|---|
+| ⌘T | New terminal, in the space of the shown session |
 | ⌘Q, ⌘H, ⌥⌘H, ⌘M | Quit, hide, hide the others, minimize |
 | ⌘C, ⌘V, ⌘A | Copy, paste, select all |
 | ⌘X, ⌘Z, ⇧⌘Z | Cut, undo, redo: nothing to do in a terminal |

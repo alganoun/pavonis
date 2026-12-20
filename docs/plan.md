@@ -53,6 +53,26 @@ Decided on 20 December 2026, after trying it on core 0.1.23.
   cannot be out of date, and a program can be started in its space in one step.
 - **Deleting a space ends no program.** Its sessions go to "Hors espace", like those without the label.
 
+## The sessions
+
+Decided on 20 December 2026, after trying each case on core 0.1.23.
+
+- **Started in the current space**: the one of the shown session, or the first one when none is shown, in its folder.
+  A new terminal is the user's login shell (⌘T). A new agent is a command, Claude Code by default, split at spaces and
+  started without a shell, so that Core says plainly when it is not found.
+- **A new session opens to type in**, without "Écrire": the user has just started it.
+- **Core finds the status of Claude Code by itself**, as for a session started by Herdr.
+- **Environment.** A core started as Pavonis starts it (`server status`) gives its programs the variables of
+  `.zprofile` and its PATH, not its own. So each program Pavonis starts gets every variable of a new terminal window,
+  `.zshrc` included, except those of the shell and of its terminal (`PWD`, `SHLVL`, `TERM`...). Agents run without a
+  shell and need them. The shell is asked once per launch of the app, from what macOS gives a terminal window, so
+  nothing comes from the terminal that opened Pavonis.
+- **A name given in Pavonis** is the label `pavonis.title`; it comes before the program's title. Empty, the title comes
+  back.
+- **Closing ends the program and removes the session.** Pavonis asks first unless the program says it is not working,
+  or it is a shell with nothing running in it.
+- **An ended session starts again** with the same command, folder, space and name, and the old one is removed.
+
 ## Status
 
 - [x] Lot 0: access to the core
