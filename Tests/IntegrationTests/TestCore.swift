@@ -30,7 +30,9 @@ struct TestCore {
     func stop() throws { try hc("server", "stop") }
 
     @discardableResult
-    func hc(_ arguments: String...) throws -> String {
+    func hc(_ arguments: String...) throws -> String { try hc(arguments) }
+
+    private func hc(_ arguments: [String]) throws -> String {
         let process = Process()
         process.executableURL = URL(filePath: try #require(Self.hc))
         process.arguments = arguments
@@ -47,10 +49,10 @@ struct TestCore {
         return String(decoding: data, as: UTF8.self)
     }
 
-    /// Starts a shell script in a terminal and returns its address.
-    func run(_ script: String) throws -> String {
+    /// Starts a shell script in a terminal and returns its address. A kept one comes back when the core restarts.
+    func run(_ script: String, kept: Bool = false) throws -> String {
         struct Started: Decodable { var address: String }
-        let json = try hc("run", "--bg", "--json", "--", "/bin/sh", "-c", script)
+        let json = try hc(["run", "--bg", "--json"] + (kept ? ["--keep"] : []) + ["--", "/bin/sh", "-c", script])
         return try JSONDecoder().decode(Started.self, from: Data(json.utf8)).address
     }
 

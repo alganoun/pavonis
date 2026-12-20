@@ -29,6 +29,21 @@ import Testing
         String(decoding: view(of: model)?.getBufferAsData() ?? Data(), as: UTF8.self)
     }
 
+    /// Ends in the same call as the keyboard.
+    private func type(_ text: String, in view: TerminalView?) throws { try #require(view).send(txt: text) }
+
+    private func show(_ address: String, in model: AppModel) async throws {
+        try await eventually("\(address) in the list") { model.items[address] != nil }
+        model.selection = address
+        try await eventually("\(address) on screen") { model.host.phase == .live }
+    }
+
+    private func startTyping(in model: AppModel) async throws {
+        model.setAccess(.typing)
+        #expect(model.host.access == .typing)
+        try await eventually("a session to type in") { model.host.phase == .live }
+    }
+
     @Test func listsSpacesAndFollowsTheirChanges() async throws {
         try await TestCore.with { core in
             let one = try core.run("printf '\\033]0;Build\\007'; sleep 60")
@@ -109,6 +124,141 @@ import Testing
                 #expect(after.frame.width <= container.contentSize.width + 1)
                 #expect(after.frame.height <= container.contentSize.height + 1)
                 #expect(model.host.grid == grid, "watching must not change the size of the program")
+            }
+        }
+    }
+
+    /// What must not arrive is typed before something that does, on the same connection: had it been sent, it
+    /// would be on the screen first. The terminal shows what it gets, even when no program reads it.
+    @Test func typesOnlyWhenAskedAndOnlyInTheShownSession() async throws {
+        try await TestCore.with { core in
+            let script = "while read line; do printf \"[NAME:$line]\"; done"
+            let one = try core.run(script.replacingOccurrences(of: "NAME", with: "one"))
+            let two = try core.run(script.replacingOccurrences(of: "NAME", with: "two"))
+            try await withModel(of: core) { model in
+                try await show(one, in: model)
+                #expect(model.host.access == .watching)
+                try type("watched\r", in: view(of: model))
+
+                try await startTyping(in: model)
+                try type("asked\r", in: view(of: model))
+                try await eventually("typed keys") { screen(of: model).contains("[one:asked]") }
+                #expect(!screen(of: model).contains("watched"))
+
+                model.engine = .swiftTermMetal
+                #expect(model.host.access == .typing)
+                try await eventually("the other engine") { model.host.phase == .live }
+                try type("again\r", in: view(of: model))
+                try await eventually("keys from the other engine") { screen(of: model).contains("[one:again]") }
+
+                let left = view(of: model)
+                try await show(two, in: model)
+                #expect(model.host.access == .watching)
+                try type("switched\r", in: left)
+                try type("switched\r", in: view(of: model))
+                try await startTyping(in: model)
+                try type("end\r", in: view(of: model))
+                try await eventually("keys in the second session") { screen(of: model).contains("[two:end]") }
+                #expect(!screen(of: model).contains("switched"))
+
+                try await show(one, in: model)
+                try await startTyping(in: model)
+                try type("end\r", in: view(of: model))
+                try await eventually("keys in the first session") { screen(of: model).contains("[one:end]") }
+                #expect(!screen(of: model).contains("switched"))
+
+                model.setAccess(.watching)
+                try type("stopped\r", in: view(of: model))
+                try await eventually("watching again") { model.host.phase == .live }
+                try type("stopped\r", in: view(of: model))
+                try await startTyping(in: model)
+                try type("last\r", in: view(of: model))
+                try await eventually("the last keys") { screen(of: model).contains("[one:last]") }
+                #expect(!screen(of: model).contains("stopped"))
+            }
+        }
+    }
+
+    /// Core answers most queries itself, but leaves this one (DECXCPR) to the terminal. It takes the size of
+    /// whoever typed last, so a size that stays the same shows that the answer did not count as typing.
+    @Test func answersQueriesOnlyWhenTypingAndNotAsKeys() async throws {
+        try await TestCore.with { core in
+            let address = try core.run(
+                """
+                stty raw -echo
+                while :; do
+                  [ "$(dd bs=1 count=1 2>/dev/null)" = q ] || continue
+                  stty min 0 time 10; printf '\\033[?6n'
+                  answer=$(dd bs=32 count=1 2>/dev/null | tr -dc '0-9;R')
+                  stty min 1 time 0; printf "<$answer>"
+                done
+                """)
+            let (connection, _) = try await CoreConnection.connect(to: core.endpoint)
+            defer { connection.disconnect() }
+            let recorder = Recorder()
+            _ = try await connection.observe(address, handler: recorder.onEvent)
+            let (first, then) = (Grid(cols: 100, rows: 30), Grid(cols: 90, rows: 25))
+            let other = try await connection.attach(address, size: first) { _ in }
+            try await eventually("the first size") { recorder.grids.last == first }
+            let before = recorder.grids
+
+            try await withModel(of: core) { model in
+                try await show(address, in: model)
+                other.send(keys: Data("q".utf8))
+                try await eventually("the program gave up") { recorder.text.contains("<>") }
+
+                try await startTyping(in: model)
+                #expect(model.host.grid == first)
+                other.resize(to: then)
+                other.send(keys: Data("q".utf8))
+                try await eventually("an answer") { recorder.text.contains("R>") }
+                try type("x", in: view(of: model))
+                try await eventually("a key changes the size") { recorder.grids.last == first }
+                #expect(recorder.grids == before + [then, first], "only typing may change the size, not opening")
+            }
+        }
+    }
+
+    @Test func tellsTheProgramWhenItHasTheKeyboard() async throws {
+        /// Is the key window without being shown, which would take the focus from the user.
+        final class HiddenWindow: NSWindow { override var isKeyWindow: Bool { true } }
+
+        try await TestCore.with { core in
+            let address = try core.run(
+                """
+                stty raw -echo; printf '\\033[?1004h'
+                while :; do printf "<$(dd bs=3 count=1 2>/dev/null | tr -d '\\033[')>"; done
+                """)
+            try await withModel(of: core) { model in
+                let window = HiddenWindow(
+                    contentRect: CGRect(x: 0, y: 0, width: 1200, height: 800), styleMask: [.titled],
+                    backing: .buffered, defer: true)
+                window.isReleasedWhenClosed = false
+                window.contentView = model.host.container
+                try await show(address, in: model)
+                #expect(window.firstResponder !== view(of: model))
+
+                try await startTyping(in: model)
+                #expect(window.firstResponder === view(of: model))
+                try await eventually("focus") { screen(of: model).contains("<I>") }
+                #expect(!screen(of: model).contains("<O>"))
+                model.setAccess(.watching)
+                try await eventually("no focus any more") { screen(of: model).contains("<O>") }
+            }
+        }
+    }
+
+    @Test func watchesAgainAfterTheCoreRestarts() async throws {
+        try await TestCore.with { core in
+            let address = try core.run("sleep 60", kept: true)
+            try await withModel(of: core) { model in
+                try await show(address, in: model)
+                try await startTyping(in: model)
+                try core.stop()
+                try await eventually("nothing to type in") { model.host.access == .watching }
+                try core.start()
+                try await eventually("the session again") { model.host.phase == .live }
+                #expect(model.selection == address && model.host.access == .watching)
             }
         }
     }
