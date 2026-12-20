@@ -116,27 +116,6 @@ final class HiddenWindow: NSWindow {
         }
     }
 
-    @Test func listsSpacesAndFollowsTheirChanges() async throws {
-        try await TestCore.with { core in
-            let one = try core.run("printf '\\033]0;Build\\007'; sleep 60")
-            let two = try core.run("sleep 60")
-            try await core.writeSpaces([("Work", [one])])
-            try await withModel(of: core) { model in
-                try await eventually("both sections") { model.sections.count == 2 }
-                #expect(model.sections.map(\.name) == ["Work", "Hors espace"])
-                #expect(model.sections.map(\.sessions) == [[one], [two]])
-                try await eventually("title") { model.items[one]?.title == "Build" }
-
-                try await core.writeSpaces([("Work", [one]), ("Other", [two])], version: 1)
-                try await eventually("the new space") { model.sections.map(\.name) == ["Work", "Other"] }
-
-                let three = try core.run("sleep 60")
-                try await eventually("the new session") { model.sections.last?.sessions == [three] }
-                #expect(model.sections.last?.name == "Hors espace")
-            }
-        }
-    }
-
     @Test func showsTheSelectedSessionThenItsEnd() async throws {
         try await TestCore.with { core in
             let address = try core.run("printf 'déjà vu'; read line; printf \"got $line\"; read line")

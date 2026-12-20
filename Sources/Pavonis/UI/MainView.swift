@@ -3,31 +3,49 @@ import SwiftUI
 
 struct MainView: View {
     let model: AppModel
+    @State private var dialogs = SpaceDialogs()
 
     var body: some View {
         NavigationSplitView {
-            Sidebar(model: model)
+            Sidebar(model: model, dialogs: dialogs)
                 .navigationSplitViewColumnWidth(min: 200, ideal: 250, max: 380)
         } detail: {
-            TerminalScreen(model: model)
+            TerminalScreen(model: model, dialogs: dialogs)
                 .navigationTitle(model.selection.flatMap { model.items[$0]?.title } ?? "Pavonis")
         }
         .frame(minWidth: 760, minHeight: 440)
+        .spaceDialogs(dialogs, model: model)
     }
 }
 
 private struct Sidebar: View {
     @Bindable var model: AppModel
+    let dialogs: SpaceDialogs
 
     var body: some View {
         List(selection: $model.selection) {
             ForEach(model.sections) { section in
-                Section(section.name) {
+                Section {
                     ForEach(section.sessions, id: \.self) { address in
                         if let item = model.items[address] { SessionRow(item: item) }
                     }
+                } header: {
+                    if let space = section.space {
+                        SpaceHeader(space: space, model: model, dialogs: dialogs)
+                    } else {
+                        Text("Hors espace")
+                    }
                 }
             }
+        }
+        .toolbar {
+            Button {
+                dialogs.sheet = .create
+            } label: {
+                Label("Nouvel espace", systemImage: "plus")
+            }
+            .help("Nouvel espace")
+            .disabled(!model.isOnline)
         }
         .safeAreaInset(edge: .bottom) { LinkStatus(link: model.link, session: model.endpoint.session) }
     }
@@ -99,6 +117,7 @@ private struct LinkStatus: View {
 
 private struct TerminalScreen: View {
     let model: AppModel
+    let dialogs: SpaceDialogs
     private var host: TerminalHost { model.host }
 
     var body: some View {
@@ -152,6 +171,12 @@ private struct TerminalScreen: View {
             switch model.link {
             case .starting: note("Démarrage de Herdr Core…", "hourglass")
             case .cannotStart(let reason): note("Herdr Core ne démarre pas", "exclamationmark.triangle", reason)
+            case .online where model.spaces.isEmpty:
+                note(
+                    "Crée ton premier espace", "square.stack",
+                    "Un espace réunit les sessions d’un projet, avec son dossier.",
+                    action: ("Nouvel espace…", { dialogs.sheet = .create }))
+            case .online where model.items.isEmpty: note("Aucune session", "terminal")
             case .connecting, .online, .offline: note("Choisis une session", "terminal")
             }
         case .ended:
@@ -165,13 +190,21 @@ private struct TerminalScreen: View {
         }
     }
 
-    private func note(_ text: String, _ symbol: String, _ details: String? = nil) -> some View {
-        ContentUnavailableView(text, systemImage: symbol, description: details.map { Text($0) })
-            .frame(maxWidth: 420)
-            .fixedSize(horizontal: details == nil, vertical: true)
-            .textSelection(.enabled)
-            .padding()
-            .background(.regularMaterial, in: .rect(cornerRadius: 12))
+    private func note(
+        _ text: String, _ symbol: String, _ details: String? = nil, action: (title: String, run: () -> Void)? = nil
+    ) -> some View {
+        ContentUnavailableView {
+            Label(text, systemImage: symbol)
+        } description: {
+            if let details { Text(details) }
+        } actions: {
+            if let action { Button(action.title, action: action.run) }
+        }
+        .frame(maxWidth: 420)
+        .fixedSize(horizontal: details == nil, vertical: true)
+        .textSelection(.enabled)
+        .padding()
+        .background(.regularMaterial, in: .rect(cornerRadius: 12))
     }
 }
 

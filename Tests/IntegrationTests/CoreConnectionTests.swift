@@ -118,7 +118,8 @@ import Testing
             let state = Mutex(SessionState())
             let snapshot = try await connection.subscribe { event in state.withLock { $0.apply(event) } }
             #expect(snapshot.terminals.isEmpty)
-            #expect(try await connection.spaceLayout() == SpaceLayout())
+            let spaces = try await connection.spaces()
+            #expect(spaces.list == SpaceList() && spaces.version == 0)
             let address = try core.run("printf '\\033]0;My title\\007'; read line")
             try await eventually("title") { state.withLock { $0.terminals[address]?.title == "My title" } }
             try core.hc("send", address, "bye")
@@ -164,5 +165,24 @@ import Testing
             await #expect(throws: CoreError.disconnected) { _ = try await connection.listTerminals() }
         }
         await #expect(throws: CoreError.self) { _ = try await CoreConnection.connect(to: .named("pavonis-missing")) }
+    }
+
+    @Test func keepsSpacesAcrossARestartAndNeverReplacesWhatItCannotRead() async throws {
+        try await TestCore.with { core in
+            let (connection, _) = try await CoreConnection.connect(to: core.endpoint)
+            let first = try await connection.editSpaces { $0.add(Space(id: "a", name: "A", folder: "/")) }
+            #expect(first.version == 1)
+            try core.stop()
+            try core.start()
+            let (again, _) = try await CoreConnection.connect(to: core.endpoint)
+            #expect(try await again.spaces() == first)
+
+            try await core.writeDocument(SpaceList.documentName, "from the future", version: Int(first.version))
+            await #expect(throws: DecodingError.self) {
+                try await again.editSpaces { $0.add(Space(name: "B", folder: "/")) }
+            }
+            #expect(try await core.documentVersion(SpaceList.documentName) == 2)
+            again.disconnect()
+        }
     }
 }
