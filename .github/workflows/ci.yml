@@ -40,6 +40,11 @@ jobs:
         with:
           path: .build
           key: build-${{ runner.os }}-${{ hashFiles('Package.resolved') }}
+      # Before Herdr Core is installed, so that nothing of Herdr is on the runner.
+      - name: App bundle
+        run: scripts/bundle.sh
+      - name: Demo without Herdr
+        run: scripts/standalone.sh
       - name: Install Herdr Core
         env:
           # The version Pavonis was measured with. The installer checks its checksum and signature.
@@ -53,6 +58,3 @@ jobs:
         run: swift test --skip-build --skip IntegrationTests
       - name: Integration tests
         run: swift test --skip-build --filter IntegrationTests
-      - name: App bundle
-        if: github.ref == 'refs/heads/main'
-        run: scripts/bundle.sh
