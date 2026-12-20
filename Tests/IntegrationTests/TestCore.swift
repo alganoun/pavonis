@@ -56,6 +56,13 @@ struct TestCore {
         return try JSONDecoder().decode(Started.self, from: Data(json.utf8)).address
     }
 
+    /// Another one means another program, even at the same address.
+    func pid(of address: String) async throws -> Int? {
+        let (connection, _) = try await CoreConnection.connect(to: endpoint)
+        defer { connection.disconnect() }
+        return try await connection.listTerminals().first { $0.address == address }?.pid
+    }
+
     /// Writes the spaces as Herdr does: one space per name, with its terminals side by side.
     func writeSpaces(_ spaces: [(name: String, terminals: [String])], version: Int = 0) async throws {
         struct Params: Encodable {
@@ -97,10 +104,10 @@ final class Recorder: Sendable {
 
 func eventually(
     _ what: Comment, isolation: isolated (any Actor)? = #isolation, sourceLocation: SourceLocation = #_sourceLocation,
-    _ condition: () -> Bool
+    _ condition: () async throws -> Bool
 ) async throws {
     let deadline = ContinuousClock.now + .seconds(30)
-    while !condition() {
+    while try await !condition() {
         guard ContinuousClock.now < deadline else {
             Issue.record(what, sourceLocation: sourceLocation)
             throw CancellationError()

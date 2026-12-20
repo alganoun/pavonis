@@ -127,7 +127,7 @@ extension AppModelTests {
             try await withModel(of: core) { model in
                 try await show(address, in: model)
                 try await startTyping(in: model)
-                let title = model.items[address]?.title
+                let before = try #require(try await core.pid(of: address))
 
                 var count = 0
                 let typing = Task { @MainActor in
@@ -142,7 +142,8 @@ extension AppModelTests {
                 try await eventually("watching") { model.host.access == .watching }
                 try core.start()
                 try await eventually("the new program") {
-                    model.items[address]?.title != title && model.host.phase == .live
+                    guard model.host.phase == .live, let pid = try await core.pid(of: address) else { return false }
+                    return pid != before
                 }
                 let typed = count
                 try await eventually("keys typed on") { count >= typed + 20 }
@@ -162,16 +163,10 @@ extension AppModelTests {
     @Test func theProgramKeepsRunningWhenTheAppIsClosed() async throws {
         try await TestCore.with { core in
             let address = try core.run("i=0; while :; do printf \"count $i \"; i=$((i+1)); sleep 0.02; done")
-            let (connection, _) = try await CoreConnection.connect(to: core.endpoint)
-            defer { connection.disconnect() }
             func count(_ screen: String) -> Int {
                 screen.matches(of: /count (\d+)/).compactMap { Int($0.1) }.max() ?? 0
             }
-            func pid() async throws -> Int? {
-                try await connection.listTerminals().first { $0.address == address }?.pid
-            }
-
-            let before = try await pid()
+            let before = try await core.pid(of: address)
             #expect(before != nil)
             var seen = 0
             try await withModel(of: core) { model in
@@ -185,7 +180,7 @@ extension AppModelTests {
                 #expect(model.host.access == .watching)
                 try await eventually("the count went on") { count(screen(of: model)) > seen }
             }
-            #expect(try await pid() == before)
+            #expect(try await core.pid(of: address) == before)
         }
     }
 
