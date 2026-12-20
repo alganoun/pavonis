@@ -1,10 +1,21 @@
 import AppKit
 import HerdrCore
 
+/// What a terminal emits, told apart by where it comes from: the bytes can be the same.
+enum TerminalInput: Equatable {
+    /// What the user does: keys, pastes, the mouse.
+    case keys(Data)
+    /// What the terminal answers to the program by itself.
+    case reply(Data)
+}
+
 /// What Pavonis needs from a terminal emulator. Lot 1 has two of them, to choose one on measurements.
 @MainActor
 protocol TerminalEngine: AnyObject {
     var view: NSView { get }
+    /// Called on the main thread, in order; nil drops everything. The engine may be in the middle of its work:
+    /// do not call it back from here.
+    var onInput: ((TerminalInput) -> Void)? { get set }
     /// Takes the grid Core announced and makes it fit in `size`, with a smaller font if needed.
     /// The screen may be damaged on the way: call it only when Core is about to paint again.
     func fit(_ grid: Grid, in size: CGSize)

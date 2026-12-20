@@ -4,17 +4,21 @@ import SwiftTerm
 
 @MainActor
 final class SwiftTermEngine: TerminalEngine {
-    private let terminal: WatchedTerminalView
+    private let terminal: PavonisTerminalView
     var view: NSView { terminal }
+    var onInput: ((TerminalInput) -> Void)? {
+        get { terminal.onInput }
+        set { terminal.onInput = newValue }
+    }
     private var grid: Grid?
     private var appliedGrid: Grid?
     private var proposal = TerminalStyle.fontSize
     /// What the whole grid takes with the normal font.
     private var normalSize = CGSize.zero
-    private let delegate = SilentDelegate()
+    private let delegate = KeysDelegate()
 
     init(metal: Bool) {
-        terminal = WatchedTerminalView(
+        terminal = PavonisTerminalView(
             frame: CGRect(x: 0, y: 0, width: 800, height: 480),
             font: .monospacedSystemFont(ofSize: TerminalStyle.fontSize, weight: .regular)
         )
@@ -56,15 +60,20 @@ final class SwiftTermEngine: TerminalEngine {
     }
 
     func feed(_ data: Data, done: @escaping @Sendable (Int) -> Void) {
+        terminal.isAnswering = true
         terminal.feed(byteArray: [UInt8](data)[...])
+        terminal.isAnswering = false
         done(data.count)
     }
 
     func settle() {}
 }
 
-private final class WatchedTerminalView: TerminalView {
+private final class PavonisTerminalView: TerminalView {
     var wantsMetal = false
+    var onInput: ((TerminalInput) -> Void)?
+    /// Set while program output is parsed.
+    var isAnswering = false
 
     /// Metal can only be turned on once the view is in a window.
     override func viewDidMoveToWindow() {
@@ -73,14 +82,27 @@ private final class WatchedTerminalView: TerminalView {
             do { try setUseMetal(true) } catch { NSLog("Pavonis: Metal unavailable: \(error)") }
         }
     }
+
+    /// Answers leave this way, and so do mouse reports and some pastes. Answers come while output is parsed, or
+    /// from another thread; what the user does comes from neither. Focus reports do not either, and count as keys.
+    override nonisolated func send(source: Terminal, data: ArraySlice<UInt8>) {
+        let data = Data(data)
+        if Thread.isMainThread {
+            MainActor.assumeIsolated { onInput?(isAnswering ? .reply(data) : .keys(data)) }
+        } else {
+            DispatchQueue.main.async { self.onInput?(.reply(data)) }
+        }
+    }
 }
 
-/// Drops keys, query answers and size changes: the sessions are only watched.
-private final class SilentDelegate: TerminalViewDelegate {
+/// Takes the keys, which come straight from the view, and drops the rest. Core decides the size.
+private final class KeysDelegate: TerminalViewDelegate {
     func sizeChanged(source: TerminalView, newCols: Int, newRows: Int) {}
     func setTerminalTitle(source: TerminalView, title: String) {}
     func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}
-    func send(source: TerminalView, data: ArraySlice<UInt8>) {}
+    func send(source: TerminalView, data: ArraySlice<UInt8>) {
+        (source as? PavonisTerminalView)?.onInput?(.keys(Data(data)))
+    }
     func scrolled(source: TerminalView, position: Double) {}
     func clipboardCopy(source: TerminalView, content: Data) {}
     func clipboardRead(source: TerminalView) -> Data? { nil }

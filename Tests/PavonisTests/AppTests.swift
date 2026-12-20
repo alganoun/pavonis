@@ -95,6 +95,34 @@ private func record(
         #expect(taken.withLock { $0 } == 6)
     }
 
+    /// What the user does and what the terminal answers leave SwiftTerm by two ways, which do not match the two kinds.
+    @Test func tellsWhatTheUserDoesFromAnswers() throws {
+        let engine = SwiftTermEngine(metal: false)
+        engine.fit(Grid(cols: 80, rows: 24), in: CGSize(width: 900, height: 600))
+        var inputs: [TerminalInput] = []
+        engine.onInput = { inputs.append($0) }
+
+        engine.feed(Data("\u{1b}[?6n".utf8)) { _ in }
+        #expect(inputs == [.reply(Data("\u{1b}[?1;1;1R".utf8))])
+
+        inputs = []
+        engine.view.keyDown(
+            with: try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                    characters: "a", charactersIgnoringModifiers: "a", isARepeat: false, keyCode: 0)))
+        #expect(inputs == [.keys(Data("a".utf8))])
+
+        inputs = []
+        engine.feed(Data("\u{1b}[?1000h\u{1b}[?1006h".utf8)) { _ in }
+        engine.view.mouseDown(
+            with: try #require(
+                NSEvent.mouseEvent(
+                    with: .leftMouseDown, location: CGPoint(x: 1, y: 1), modifierFlags: [], timestamp: 0,
+                    windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+        #expect(inputs == [.keys(Data("\u{1b}[<0;1;24M".utf8))])
+    }
+
     @Test func theContainerKeepsAMarginAndOneView() {
         let container = TerminalContainer()
         var resizes = 0
