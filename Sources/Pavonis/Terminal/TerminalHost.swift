@@ -3,7 +3,7 @@ import HerdrCore
 import Observation
 import Synchronization
 
-/// Shows one watched session at a time.
+/// Shows one session at a time, to watch it or to type in it.
 @MainActor
 @Observable
 final class TerminalHost {
@@ -11,7 +11,11 @@ final class TerminalHost {
         case empty, opening, live, ended, failed(String)
     }
 
+    /// What the shown session accepts. Typing is always asked for, never the result of opening a session.
+    enum Access { case watching, typing }
+
     private(set) var phase = Phase.empty
+    private(set) var access = Access.watching
     private(set) var grid: Grid?
     /// From the request to the first screen handed to the engine.
     private(set) var openingTime: Duration?
@@ -19,17 +23,19 @@ final class TerminalHost {
     @ObservationIgnored let container = TerminalContainer()
     @ObservationIgnored private var engine: (any TerminalEngine)?
     @ObservationIgnored private var attachment: Attachment?
-    @ObservationIgnored private var shown: (address: String, connection: CoreConnection, engine: EngineKind)?
+    @ObservationIgnored private var shown: (record: TerminalRecord, connection: CoreConnection, engine: EngineKind)?
     @ObservationIgnored private var refit: Task<Void, Never>?
 
     init() {
         container.onResize = { [weak self] in self?.containerResized() }
+        container.onFocus = { [weak self] in self?.attachment?.focus($0) }
     }
 
-    func show(_ address: String, on connection: CoreConnection, engine kind: EngineKind) {
+    func show(_ record: TerminalRecord, on connection: CoreConnection, engine kind: EngineKind, access: Access) {
         clear()
-        shown = (address, connection, kind)
+        shown = (record, connection, kind)
         phase = .opening
+        self.access = access
         let engine = kind.make()
         self.engine = engine
         container.show(engine.view)
@@ -39,28 +45,51 @@ final class TerminalHost {
             self?.receive(events, from: attachment, start: start)
         }
         self.attachment = attachment
+        let size = Grid(cols: record.cols, rows: record.rows)
+        if access == .typing {
+            // Core announces the size only to those who watch.
+            grid = size
+            fit()
+            engine.onInput = { attachment.send($0) }
+            container.window?.makeFirstResponder(engine.view)
+        }
         Task {
             do {
-                let stream = try await connection.observe(address) { attachment.push($0) }
+                let stream: Attachment.Stream =
+                    switch access {
+                    case .watching: .observed(try await connection.observe(record.address) { attachment.push($0) })
+                    case .typing:
+                        .interactive(
+                            try await connection.attach(record.address, size: size) { attachment.push($0) })
+                    }
                 // The user may have moved on while Core was answering.
                 attachment.opened(stream)
+                if self.attachment === attachment, container.isFocused { attachment.focus(true) }
             } catch {
                 guard self.attachment === attachment else { return }
-                phase = .failed(error.localizedDescription)
+                end(.failed(error.localizedDescription))
             }
         }
     }
 
     func clear() {
+        end(.empty)
+        // Before the stream closes: Core does not tell the program that it loses the focus with it.
+        container.show(nil)
         attachment?.close()
         attachment = nil
         refit?.cancel()
         shown = nil
         engine = nil
-        container.show(nil)
-        phase = .empty
         grid = nil
         openingTime = nil
+    }
+
+    /// From here on nothing reads what is typed.
+    private func end(_ phase: Phase) {
+        self.phase = phase
+        access = .watching
+        engine?.onInput = nil
     }
 
     private func receive(_ events: [StreamEvent], from attachment: Attachment, start: ContinuousClock.Instant) {
@@ -78,7 +107,7 @@ final class TerminalHost {
                     if isFirst { DispatchQueue.main.async { self?.firstScreenTaken(from: attachment, start: start) } }
                 }
             case .closed:
-                phase = .ended
+                end(.ended)
             }
         }
     }
@@ -103,19 +132,37 @@ final class TerminalHost {
         refit = Task {
             try? await Task.sleep(for: .milliseconds(120))
             guard !Task.isCancelled, let shown else { return }
-            show(shown.address, on: shown.connection, engine: shown.engine)
+            show(shown.record, on: shown.connection, engine: shown.engine, access: access)
         }
     }
 }
 
-/// Carries a stream's events to the main thread, in order and grouped.
+/// Carries a stream's events to the main thread, in order and grouped, and what is typed the other way.
 private final class Attachment: Sendable {
+    enum Stream {
+        case observed(ObservedStream), interactive(InteractiveStream)
+
+        func consumed(_ bytes: Int) {
+            switch self {
+            case .observed(let stream): stream.consumed(bytes)
+            case .interactive(let stream): stream.consumed(bytes)
+            }
+        }
+
+        func close() {
+            switch self {
+            case .observed(let stream): stream.close()
+            case .interactive(let stream): stream.close()
+            }
+        }
+    }
+
     private struct State {
         var events: [StreamEvent] = []
         var scheduled = false
-        var stream: ObservedStream?
+        var stream: Stream?
         var closed = false
-        /// Bytes taken before `observe` returned the stream.
+        /// Bytes taken before Core's answer gave the stream.
         var early = 0
     }
 
@@ -142,7 +189,7 @@ private final class Attachment: Sendable {
         }
     }
 
-    func opened(_ stream: ObservedStream) {
+    func opened(_ stream: Stream) {
         let (closed, early) = state.withLock { state in
             state.stream = stream
             return (state.closed, state.early)
@@ -158,6 +205,21 @@ private final class Attachment: Sendable {
         stream?.consumed(bytes)
     }
 
+    /// Nil when the session is only watched, and until Core has answered. What is typed then is dropped: kept, it
+    /// would reach the program later, when the user no longer expects it.
+    private var interactive: InteractiveStream? {
+        if case .interactive(let stream) = state.withLock({ $0.stream }) { stream } else { nil }
+    }
+
+    func send(_ input: TerminalInput) {
+        switch input {
+        case .keys(let data): interactive?.send(keys: data)
+        case .reply(let data): interactive?.reply(data)
+        }
+    }
+
+    func focus(_ focused: Bool) { interactive?.focus(focused) }
+
     func close() {
         let stream = state.withLock { state in
             state.closed = true
@@ -171,6 +233,10 @@ private final class Attachment: Sendable {
 final class TerminalContainer: NSView {
     static let margin: CGFloat = 10
     var onResize: (() -> Void)?
+    var onFocus: ((Bool) -> Void)?
+    /// Whether keys go to the terminal: its view is the first responder of the key window.
+    private(set) var isFocused = false { didSet { if isFocused != oldValue { onFocus?(isFocused) } } }
+    private var firstResponder: NSKeyValueObservation?
 
     override var isFlipped: Bool { true }
 
@@ -190,6 +256,7 @@ final class TerminalContainer: NSView {
 
     func show(_ view: NSView?) {
         subviews.forEach { $0.removeFromSuperview() }
+        updateFocus()
         guard let view else { return }
         view.setFrameOrigin(CGPoint(x: Self.margin, y: Self.margin))
         addSubview(view)
@@ -199,5 +266,23 @@ final class TerminalContainer: NSView {
         let changed = newSize != frame.size
         super.setFrameSize(newSize)
         if changed { onResize?() }
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        let center = NotificationCenter.default
+        for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
+            center.removeObserver(self, name: name, object: nil)
+            if let window { center.addObserver(self, selector: #selector(updateFocus), name: name, object: window) }
+        }
+        firstResponder = window?.observe(\.firstResponder) { [weak self] _, _ in
+            MainActor.assumeIsolated { self?.updateFocus() }
+        }
+        updateFocus()
+    }
+
+    @objc private func updateFocus() {
+        guard let window, window.isKeyWindow, let view = subviews.first else { return isFocused = false }
+        isFocused = window.firstResponder === view
     }
 }

@@ -141,6 +141,47 @@ private func record(
     }
 }
 
+/// A window that can be the key one without being shown, which would take the focus from the user.
+private final class HiddenWindow: NSWindow {
+    var isKey = false {
+        didSet {
+            let name = isKey ? NSWindow.didBecomeKeyNotification : NSWindow.didResignKeyNotification
+            NotificationCenter.default.post(name: name, object: self)
+        }
+    }
+    override var isKeyWindow: Bool { isKey }
+}
+
+@MainActor
+@Suite struct FocusTests {
+    private final class Field: NSView { override var acceptsFirstResponder: Bool { true } }
+
+    @Test func followsTheViewAndItsWindow() {
+        let window = HiddenWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        let (container, view, other) = (TerminalContainer(), Field(), Field())
+        var changes: [Bool] = []
+        container.onFocus = { changes.append($0) }
+        window.contentView = NSView()
+        window.contentView?.addSubview(container)
+        window.contentView?.addSubview(other)
+        container.show(view)
+
+        window.makeFirstResponder(view)
+        #expect(changes == [], "another window has the keyboard")
+        window.isKey = true
+        #expect(changes == [true])
+        window.makeFirstResponder(other)
+        #expect(changes == [true, false])
+        window.makeFirstResponder(view)
+        window.isKey = false
+        #expect(changes == [true, false, true, false])
+        window.isKey = true
+        container.show(nil)
+        #expect(changes == [true, false, true, false, true, false])
+    }
+}
+
 @Suite struct LaunchOptionsTests {
     @Test func aNormalLaunchHasNone() {
         let options = LaunchOptions(["Pavonis"])

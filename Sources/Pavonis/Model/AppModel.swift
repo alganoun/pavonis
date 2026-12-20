@@ -58,7 +58,7 @@ final class AppModel {
     private(set) var sections: [SidebarSection] = []
     private(set) var items: [String: SessionItem] = [:]
     var selection: String? { didSet { if selection != oldValue { openSelection() } } }
-    var engine: EngineKind { didSet { if engine != oldValue { openSelection() } } }
+    var engine: EngineKind { didSet { if engine != oldValue { openSelection(host.access) } } }
 
     let host = TerminalHost()
     let endpoint: Endpoint
@@ -151,8 +151,13 @@ final class AppModel {
         if let selection, known[selection] == nil { self.selection = nil }
     }
 
-    private func openSelection() {
-        guard let selection, let connection else { return host.clear() }
-        host.show(selection, on: connection, engine: engine)
+    /// Opens the shown session again, to type in it or only to watch it.
+    func setAccess(_ access: TerminalHost.Access) {
+        if host.phase == .live, host.access != access { openSelection(access) }
+    }
+
+    private func openSelection(_ access: TerminalHost.Access = .watching) {
+        guard let selection, let connection, let record = sessions.terminals[selection] else { return host.clear() }
+        host.show(record, on: connection, engine: engine, access: access)
     }
 }
