@@ -10,6 +10,7 @@ final class GhosttyEngine: TerminalEngine, TerminalSurfaceGridResizeDelegate {
     private let session: InMemoryTerminalSession
     private let parserGrid: ParserGrid
     private let credit = DeferredCredit()
+    private let outlet: InputOutlet
     private var points = TerminalStyle.fontSize
     private var target: (grid: Grid, size: CGSize)?
     /// Output that came before Ghostty had the right grid: parsed earlier, it would scroll away.
@@ -23,15 +24,22 @@ final class GhosttyEngine: TerminalEngine, TerminalSurfaceGridResizeDelegate {
     /// A cell with the normal font, in pixels. The same for every view, so learned once.
     private static var normalCell: CGSize?
     var view: NSView { terminal }
+    var onInput: ((TerminalInput) -> Void)? {
+        get { outlet.onInput }
+        set { outlet.onInput = newValue }
+    }
 
     init() {
         let parserGrid = ParserGrid()
         self.parserGrid = parserGrid
+        let outlet = InputOutlet()
+        self.outlet = outlet
         controller = TerminalController(
             configuration: Self.configuration(points: TerminalStyle.fontSize), theme: Self.theme)
         session = InMemoryTerminalSession(
-            // Keys and query answers are dropped: the sessions are only watched.
-            write: { _ in },
+            // Ghostty puts keys and answers in one queue, then sends both from the same thread: nothing but the
+            // bytes tells them apart, so all count as keys.
+            write: { data in DispatchQueue.main.async { outlet.onInput?(.keys(data)) } },
             resize: { parserGrid.update(Grid(cols: Int($0.columns), rows: Int($0.rows))) }
         )
         terminal.acceptsFileDrops = false
@@ -138,6 +146,12 @@ final class GhosttyEngine: TerminalEngine, TerminalSurfaceGridResizeDelegate {
     }
 
     func settle() { _ = session.waitForPendingOutput() }
+}
+
+/// Lets the session's callback, made before the engine, find where input goes.
+@MainActor
+private final class InputOutlet {
+    var onInput: ((TerminalInput) -> Void)?
 }
 
 /// The grid Ghostty's parser works with. It follows the view a little later, on another thread.

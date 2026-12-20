@@ -95,6 +95,34 @@ private func record(
         #expect(taken.withLock { $0 } == 6)
     }
 
+    /// What the user does and what the terminal answers leave SwiftTerm by two ways, which do not match the two kinds.
+    @Test func tellsWhatTheUserDoesFromAnswers() throws {
+        let engine = SwiftTermEngine(metal: false)
+        engine.fit(Grid(cols: 80, rows: 24), in: CGSize(width: 900, height: 600))
+        var inputs: [TerminalInput] = []
+        engine.onInput = { inputs.append($0) }
+
+        engine.feed(Data("\u{1b}[?6n".utf8)) { _ in }
+        #expect(inputs == [.reply(Data("\u{1b}[?1;1;1R".utf8))])
+
+        inputs = []
+        engine.view.keyDown(
+            with: try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                    characters: "a", charactersIgnoringModifiers: "a", isARepeat: false, keyCode: 0)))
+        #expect(inputs == [.keys(Data("a".utf8))])
+
+        inputs = []
+        engine.feed(Data("\u{1b}[?1000h\u{1b}[?1006h".utf8)) { _ in }
+        engine.view.mouseDown(
+            with: try #require(
+                NSEvent.mouseEvent(
+                    with: .leftMouseDown, location: CGPoint(x: 1, y: 1), modifierFlags: [], timestamp: 0,
+                    windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+        #expect(inputs == [.keys(Data("\u{1b}[<0;1;24M".utf8))])
+    }
+
     @Test func theContainerKeepsAMarginAndOneView() {
         let container = TerminalContainer()
         var resizes = 0
@@ -110,6 +138,47 @@ private func record(
         #expect(container.subviews == [two] && two.frame.origin == CGPoint(x: 10, y: 10))
         container.show(nil)
         #expect(container.subviews.isEmpty)
+    }
+}
+
+/// A window that can be the key one without being shown, which would take the focus from the user.
+private final class HiddenWindow: NSWindow {
+    var isKey = false {
+        didSet {
+            let name = isKey ? NSWindow.didBecomeKeyNotification : NSWindow.didResignKeyNotification
+            NotificationCenter.default.post(name: name, object: self)
+        }
+    }
+    override var isKeyWindow: Bool { isKey }
+}
+
+@MainActor
+@Suite struct FocusTests {
+    private final class Field: NSView { override var acceptsFirstResponder: Bool { true } }
+
+    @Test func followsTheViewAndItsWindow() {
+        let window = HiddenWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        let (container, view, other) = (TerminalContainer(), Field(), Field())
+        var changes: [Bool] = []
+        container.onFocus = { changes.append($0) }
+        window.contentView = NSView()
+        window.contentView?.addSubview(container)
+        window.contentView?.addSubview(other)
+        container.show(view)
+
+        window.makeFirstResponder(view)
+        #expect(changes == [], "another window has the keyboard")
+        window.isKey = true
+        #expect(changes == [true])
+        window.makeFirstResponder(other)
+        #expect(changes == [true, false])
+        window.makeFirstResponder(view)
+        window.isKey = false
+        #expect(changes == [true, false, true, false])
+        window.isKey = true
+        container.show(nil)
+        #expect(changes == [true, false, true, false, true, false])
     }
 }
 

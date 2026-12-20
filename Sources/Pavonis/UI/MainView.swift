@@ -9,7 +9,7 @@ struct MainView: View {
             Sidebar(model: model)
                 .navigationSplitViewColumnWidth(min: 200, ideal: 250, max: 380)
         } detail: {
-            TerminalScreen(host: model.host)
+            TerminalScreen(model: model)
                 .navigationTitle(model.selection.flatMap { model.items[$0]?.title } ?? "Pavonis")
                 .toolbar {
                     Picker("Moteur du terminal", selection: $model.engine) {
@@ -101,24 +101,52 @@ private struct LinkStatus: View {
 }
 
 private struct TerminalScreen: View {
-    let host: TerminalHost
+    let model: AppModel
+    private var host: TerminalHost { model.host }
 
     var body: some View {
         VStack(spacing: 0) {
             TerminalSurface(container: host.container).overlay { message }
             HStack {
-                Text("Lecture seule")
+                mode
                 Spacer()
-                if let grid = host.grid { Text("\(grid.cols) × \(grid.rows)") }
-                if let time = host.openingTime {
-                    Text("ouvert en \((time / .milliseconds(1)).formatted(.number.precision(.fractionLength(1)))) ms")
+                Group {
+                    if let grid = host.grid { Text("\(grid.cols) × \(grid.rows)") }
+                    if let time = host.openingTime {
+                        Text(
+                            "ouvert en \((time / .milliseconds(1)).formatted(.number.precision(.fractionLength(1)))) ms"
+                        )
+                    }
                 }
+                .foregroundStyle(.secondary)
             }
             .font(.caption)
             .monospacedDigit()
-            .foregroundStyle(.secondary)
             .padding(.horizontal, 12)
-            .padding(.vertical, 6)
+            // Always the same: a bar that grows with its button would resize the terminal, which opens it again.
+            .frame(height: 30)
+            .background(host.access == .typing ? Color.accentColor.opacity(0.3) : .clear)
+        }
+    }
+
+    @ViewBuilder private var mode: some View {
+        switch host.access {
+        case .watching:
+            Text("Lecture seule").foregroundStyle(.secondary)
+            accessButton("Écrire", .typing, help: "Envoyer les touches à cette session")
+        case .typing:
+            Label("Saisie active", systemImage: "keyboard").fontWeight(.semibold)
+            accessButton("Repasser en lecture", .watching, help: "Ne plus envoyer les touches à cette session")
+        }
+    }
+
+    @ViewBuilder private func accessButton(
+        _ title: String, _ access: TerminalHost.Access, help: String
+    ) -> some View {
+        if host.phase == .live {
+            Button(title) { model.setAccess(access) }
+                .controlSize(.small)
+                .help(help)
         }
     }
 
