@@ -150,6 +150,21 @@ private final class PavonisTerminalView: TerminalView {
             clickCount: event.clickCount, pressure: event.pressure) ?? event
     }
 
+    /// SwiftTerm keeps it to itself. If a new version renames it, the copy is one letter short again and a test fails.
+    private lazy var selected =
+        Mirror(reflecting: self).superclassMirror?.descendant("selection") as? SelectionService
+
+    /// SwiftTerm highlights the last column when a selection ends there, but copies it only with whole rows.
+    override func copy(_ sender: Any) {
+        guard let selected, !selected.isBlock, selected.highlightsLastColumn(of: terminalDimensions.cols) else {
+            return super.copy(sender)
+        }
+        let mode = selected.selectionMode
+        selected.selectionMode = .row
+        super.copy(sender)
+        selected.selectionMode = mode
+    }
+
     /// SwiftTerm's `keyDown` is not open, so keys are rewritten before it.
     func prepare(_ event: NSEvent) -> NSEvent? {
         let modifiers = event.modifierFlags.intersection([.shift, .option, .control, .command])
@@ -205,6 +220,14 @@ private final class PavonisTerminalView: TerminalView {
         } else {
             DispatchQueue.main.async { self.onInput?(.reply(data)) }
         }
+    }
+}
+
+extension SelectionService {
+    /// Whether it ends in the last column. Dragged to the left on one row, it starts there and leaves it out.
+    fileprivate func highlightsLastColumn(of cols: Int) -> Bool {
+        let last = start.row > end.row ? start : end
+        return last.col == cols - 1 && start != end
     }
 }
 

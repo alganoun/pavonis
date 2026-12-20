@@ -86,6 +86,36 @@ import Testing
         #expect(copied() == "日b")
     }
 
+    /// `full` takes the 80 columns, so the next text goes on in the row below, with or without a line end.
+    @Test func aLineThatFillsTheWidthIsCopiedWhole() throws {
+        let full = String(repeating: "abcdefghi ", count: 7) + "abcdefghiZ"
+        feed("\(full)\r\n\(full)\(full)\r\nend\u{1b}[24;1H\(full)")
+        let selections: [(from: (Double, Int), to: (Double, Int), text: String)] = [
+            ((0, 0), (79.9, 0), full),
+            ((70, 0), (79.9, 0), "abcdefghiZ"),
+            ((0, 0), (79.9, 1), "\(full)\n\(full)"),
+            ((0, 1), (79.9, 1), full),
+            ((0, 1), (79.9, 2), full + full),
+            ((79.9, 2), (0, 1), full + full),
+            ((0, 2), (3, 3), "\(full)\nend"),
+            ((0, 23), (79.9, 23), full),
+            ((0, 0), (78, 0), String(full.prefix(78))),
+        ]
+        for (start, end, text) in selections {
+            view.selectNone()
+            try drag(from: start, to: end)
+            #expect(copied() == text, "from \(start) to \(end)")
+        }
+        try drag(from: (75, 0), to: (75, 0), clicks: 2)
+        #expect(copied() == "abcdefghiZ")
+        try drag(from: (75, 1), to: (75, 1), clicks: 3)
+        #expect(copied() == full + full)
+        view.selectAll(nil)
+        #expect(copied()?.hasSuffix(full) == true)
+        try drag(from: (70, 0), to: (79.9, 1), .option)
+        #expect(copied() == "abcdefghiZ\nabcdefghiZ")
+    }
+
     @Test func aClickSelectsNothingAndADoubleClickItsWord() throws {
         feed("one two")
         try drag(from: (3.8, 0), to: (3.9, 0))
