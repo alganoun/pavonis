@@ -182,7 +182,21 @@ private struct TerminalScreen: View {
             .help(help)
     }
 
+    /// Also for a session that had ended before it was shown, which Core refuses to open.
     @ViewBuilder private var message: some View {
+        if model.isOnline, let address = model.selection, model.items[address]?.isLive == false {
+            note(
+                "Session terminée", "stop.circle",
+                actions: [
+                    ("Relancer", { dialogs.run { try await model.startAgain(address) } }),
+                    ("Supprimer", { dialogs.run { try await model.close(address) } }),
+                ])
+        } else {
+            phaseMessage
+        }
+    }
+
+    @ViewBuilder private var phaseMessage: some View {
         switch host.phase {
         case .empty:
             switch model.link {
@@ -203,13 +217,8 @@ private struct TerminalScreen: View {
             case .connecting, .online, .offline: note("Choisis une session", "terminal")
             }
         case .ended:
-            if case .online = model.link, let address = model.selection {
-                note(
-                    "Session terminée", "stop.circle",
-                    actions: [
-                        ("Relancer", { dialogs.run { try await model.startAgain(address) } }),
-                        ("Supprimer", { dialogs.run { try await model.close(address) } }),
-                    ])
+            if model.isOnline {
+                note("Session terminée", "stop.circle")
             } else {
                 note("Connexion perdue, nouvel essai…", "bolt.horizontal.circle")
             }
