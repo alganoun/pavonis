@@ -1,18 +1,26 @@
 import Foundation
 
-/// Where a Herdr Core listens. The session name separates cores: `default` is the user's own.
+/// Where a Herdr Core listens. The session name separates cores: `default` is the one Herdr uses.
 public struct Endpoint: Equatable, Sendable {
     public var socketPath: String
     public var session: String
+
+    /// The core of Pavonis, which it starts by itself.
+    public static let ownSession = "pavonis"
 
     public init(socketPath: String, session: String) {
         self.socketPath = socketPath
         self.session = session
     }
 
-    /// Follows `HC_SESSION`, like the `hc` command.
+    /// Follows `HOME` as Core does. `NSHomeDirectory` does not: it always gives the one of the account.
+    static func home(_ environment: [String: String]) -> String {
+        environment["HOME"].flatMap { $0.isEmpty ? nil : $0 } ?? NSHomeDirectory()
+    }
+
+    /// The core of Pavonis, unless `HC_SESSION` selects another one.
     public static func current(_ environment: [String: String] = ProcessInfo.processInfo.environment) -> Endpoint {
-        named(environment["HC_SESSION"].flatMap { $0.isEmpty ? nil : $0 } ?? "default", environment)
+        named(environment["HC_SESSION"].flatMap { $0.isEmpty ? nil : $0 } ?? ownSession, environment)
     }
 
     public static func named(
@@ -20,7 +28,7 @@ public struct Endpoint: Equatable, Sendable {
     ) -> Endpoint {
         let state =
             environment["XDG_STATE_HOME"].flatMap { $0.isEmpty ? nil : $0 }
-            ?? NSHomeDirectory() + "/.local/state"
+            ?? home(environment) + "/.local/state"
         return Endpoint(socketPath: "\(state)/herdr-core/\(session)/\(session).sock", session: session)
     }
 }

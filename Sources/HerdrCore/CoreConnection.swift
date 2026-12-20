@@ -3,6 +3,8 @@ import Synchronization
 
 public enum CoreError: Error, Equatable, LocalizedError {
     case cannotConnect(path: String, errno: Int32)
+    /// The core that comes with the app did not start.
+    case cannotStart(String)
     case disconnected
     case unsupported(String)
     /// An error answered by Core, with its stable kind (`not_found`, `finished`, ...).
@@ -12,6 +14,7 @@ public enum CoreError: Error, Equatable, LocalizedError {
         switch self {
         case .cannotConnect(let path, let code):
             "Cannot reach Herdr Core at \(path): \(String(cString: strerror(code)))"
+        case .cannotStart(let reason): reason
         case .disconnected: "The connection to Herdr Core was lost"
         case .unsupported(let what): "This Herdr Core does not support \(what)"
         case .remote(_, let message): message

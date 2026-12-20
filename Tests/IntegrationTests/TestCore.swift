@@ -56,6 +56,12 @@ struct TestCore {
         return try JSONDecoder().decode(Started.self, from: Data(json.utf8)).address
     }
 
+    /// The process of the core itself.
+    func pid() throws -> Int {
+        struct Status: Decodable { var pid: Int }
+        return try JSONDecoder().decode(Status.self, from: Data(try hc("server", "status").utf8)).pid
+    }
+
     /// Another one means another program, even at the same address.
     func pid(of address: String) async throws -> Int? {
         let (connection, _) = try await CoreConnection.connect(to: endpoint)

@@ -1,7 +1,22 @@
 #!/bin/sh
-# Builds build/Pavonis.app, signed for this Mac only.
+# Builds build/Pavonis.app, signed for this Mac only, with Herdr Core inside.
 set -eu
 cd "$(dirname "$0")/.."
+fail() { echo "bundle: $*" >&2; exit 1; }
+
+# The version Pavonis was measured with. The checksum is the one of its release:
+# https://releases.herdr.dev/core/<version>/manifest.json
+core_version=0.1.23
+core_sha256=42627cb9328d181b80aaa82f64e4f404fd7df12f9f8c723269d7208d5ea76d09
+[ "$(uname -m)" = arm64 ] || fail "the Herdr Core shipped in Pavonis is for Apple silicon"
+archive=".build/herdr-core/$core_version-macos-aarch64.tar.gz"
+intact() { echo "$core_sha256  $archive" | shasum -a 256 --check --status 2>/dev/null; }
+if ! intact; then
+    mkdir -p "${archive%/*}"
+    curl -fsSL "https://releases.herdr.dev/core/$core_version/herdr-core-macos-aarch64.tar.gz" -o "$archive"
+    intact || fail "the download of Herdr Core $core_version does not have the expected checksum"
+fi
+
 swift build -c release --product Pavonis
 products="$(swift build -c release --show-bin-path)"
 app="build/Pavonis.app"
@@ -26,5 +41,14 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 </dict>
 </plist>
 PLIST
+
+# As released: signing it again would take away Herdr's signature, which macOS ties permissions to.
+core="$app/Contents/Helpers/Herdr Core.app"
+licences="$app/Contents/Resources/Licenses/Herdr Core"
+mkdir -p "$app/Contents/Helpers" "$licences"
+tar -xzf "$archive" -C "$app/Contents/Helpers" "Herdr Core.app"
+tar -xzf "$archive" -C "$licences" LICENSE THIRD-PARTY-NOTICES
 codesign --force --sign - "$app"
+codesign --verify --strict --deep "$app"
+codesign --verify --strict -R '=identifier "dev.herdr.core" and anchor apple generic and certificate leaf[subject.OU] = "2W9652Q7QR"' "$core"
 echo "$app"
