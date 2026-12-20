@@ -48,6 +48,9 @@ licences="$app/Contents/Resources/Licenses/Herdr Core"
 mkdir -p "$app/Contents/Helpers" "$licences"
 tar -xzf "$archive" -C "$app/Contents/Helpers" "Herdr Core.app"
 tar -xzf "$archive" -C "$licences" LICENSE THIRD-PARTY-NOTICES
+# The only package linked into the app on macOS.
+mkdir -p "$app/Contents/Resources/Licenses/SwiftTerm"
+cp .build/checkouts/SwiftTerm/LICENSE "$app/Contents/Resources/Licenses/SwiftTerm/"
 codesign --force --sign - "$app"
 codesign --verify --strict --deep "$app"
 codesign --verify --strict -R '=identifier "dev.herdr.core" and anchor apple generic and certificate leaf[subject.OU] = "2W9652Q7QR"' "$core"

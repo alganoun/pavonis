@@ -21,11 +21,32 @@ struct MainView: View {
 private struct Sidebar: View {
     @Bindable var model: AppModel
     let dialogs: Dialogs
+    /// The ids of the folded sections, as `SpaceList.Section.id`.
+    @State private var folded: Set<String> = []
+
+    /// The selected session and its section: when it changes, a folded section that holds it opens.
+    private struct Place: Equatable {
+        var address: String
+        var section: String
+    }
+
+    private var place: Place? {
+        guard let address = model.selection,
+            let section = model.sections.first(where: { $0.sessions.contains(address) })
+        else { return nil }
+        return Place(address: address, section: section.id)
+    }
+
+    private func isExpanded(_ id: String) -> Binding<Bool> {
+        Binding(
+            get: { !folded.contains(id) },
+            set: { if $0 { folded.remove(id) } else { folded.insert(id) } })
+    }
 
     var body: some View {
         List(selection: $model.selection) {
             ForEach(model.sections) { section in
-                Section {
+                Section(isExpanded: isExpanded(section.id)) {
                     ForEach(section.sessions, id: \.self) { address in
                         if let item = model.items[address] {
                             SessionRow(item: item)
@@ -40,6 +61,9 @@ private struct Sidebar: View {
                     }
                 }
             }
+        }
+        .onChange(of: place) { _, place in
+            if let place { folded.remove(place.section) }
         }
         .toolbar {
             Button {
