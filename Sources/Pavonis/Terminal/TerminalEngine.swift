@@ -109,6 +109,45 @@ private final class PavonisTerminalView: TerminalView {
         }
     }
 
+    /// A press that selected nothing, until a drag does.
+    private var press: NSEvent?
+    /// Whether the mouse selects letter by letter, and not by word, by line, or for the program.
+    private var isSelecting = false
+
+    override func mouseDown(with event: NSEvent) {
+        // Shift extends a selection at once.
+        isSelecting = event.clickCount == 1 && event.modifierFlags.contains(.shift) && selectionActive
+        super.mouseDown(with: isSelecting ? towardsNearestEdge(event) : event)
+        press = event.clickCount == 1 && !selectionActive ? event : nil
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        super.mouseDragged(with: isSelecting ? towardsNearestEdge(event) : event)
+        guard let press, selectionActive else { return }
+        // Started again from the right edge. A mere click has to stay where it is, on a link for instance.
+        self.press = nil
+        isSelecting = true
+        super.mouseDown(with: towardsNearestEdge(press))
+        super.mouseDragged(with: towardsNearestEdge(event))
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        super.mouseUp(with: isSelecting ? towardsNearestEdge(event) : event)
+        press = nil
+        isSelecting = false
+    }
+
+    /// SwiftTerm selects from the left edge of the cell pressed to the left edge of the cell where the button is
+    /// released, which leaves out the letter there. Half a cell further, both are the edges nearest to the pointer.
+    private func towardsNearestEdge(_ event: NSEvent) -> NSEvent {
+        var place = event.locationInWindow
+        place.x += getOptimalFrameSize().width / CGFloat(terminalDimensions.cols) / 2
+        return NSEvent.mouseEvent(
+            with: event.type, location: place, modifierFlags: event.modifierFlags, timestamp: event.timestamp,
+            windowNumber: event.windowNumber, context: nil, eventNumber: event.eventNumber,
+            clickCount: event.clickCount, pressure: event.pressure) ?? event
+    }
+
     /// Answers leave this way, and so do mouse reports and some pastes. Answers come while output is parsed, or
     /// from another thread; what the user does comes from neither.
     override nonisolated func send(source: Terminal, data: ArraySlice<UInt8>) {
