@@ -24,16 +24,18 @@ import Testing
     private func startTyping() { engine.onInput = { [unowned self] in inputs.append($0) } }
     private func feed(_ text: String) { engine.feed(Data(text.utf8)) { _ in } }
 
+    /// Columns count from the left edge of the first one: 2.5 is the middle of the third.
     private func drag(
-        from start: (col: Int, row: Int), to end: (col: Int, row: Int), _ modifiers: NSEvent.ModifierFlags = []
+        from start: (col: Double, row: Int), to end: (col: Double, row: Int), _ modifiers: NSEvent.ModifierFlags = [],
+        clicks: Int = 1
     ) throws {
-        func event(_ type: NSEvent.EventType, _ cell: (col: Int, row: Int)) throws -> NSEvent {
+        func event(_ type: NSEvent.EventType, _ place: (col: Double, row: Int)) throws -> NSEvent {
             let size = try #require(view.cellDimension)
-            let (x, y) = ((CGFloat(cell.col) + 0.5) * size.width, (CGFloat(cell.row) + 0.5) * size.height)
+            let (x, y) = (place.col * size.width, (CGFloat(place.row) + 0.5) * size.height)
             return try #require(
                 NSEvent.mouseEvent(
                     with: type, location: CGPoint(x: x, y: view.frame.height - y), modifierFlags: modifiers,
-                    timestamp: 0, windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+                    timestamp: 0, windowNumber: 0, context: nil, eventNumber: 0, clickCount: clicks, pressure: 1))
         }
         view.mouseDown(with: try event(.leftMouseDown, start))
         view.mouseDragged(with: try event(.leftMouseDragged, end))
@@ -67,6 +69,31 @@ import Testing
         #expect(inputs == [])
     }
 
+    @Test(arguments: [
+        (2.2, 5.8, "cdef"), (2.2, 5.2, "cde"), (2.8, 5.8, "def"), (5.8, 2.2, "cdef"), (5.2, 2.8, "de"),
+        (2.1, 2.9, "c"),
+    ]) func aDragEndsAtTheNearestEdgeOfALetter(from start: Double, to end: Double, text: String) throws {
+        feed("abcdefghij")
+        try drag(from: (start, 0), to: (end, 0))
+        #expect(copied() == text)
+    }
+
+    @Test func aWideCharacterIsCopiedWhole() throws {
+        feed("a日b")
+        try drag(from: (0, 0), to: (2.8, 0))
+        #expect(copied() == "a日")
+        try drag(from: (3.9, 0), to: (1.2, 0))
+        #expect(copied() == "日b")
+    }
+
+    @Test func aClickSelectsNothingAndADoubleClickItsWord() throws {
+        feed("one two")
+        try drag(from: (3.8, 0), to: (3.9, 0))
+        #expect(!canCopy)
+        try drag(from: (2.8, 0), to: (2.8, 0), clicks: 2)
+        #expect(copied() == "one")
+    }
+
     @Test func aSelectionFollowsItsTextAndEndsWithIt() throws {
         feed("\u{1b}[24;1Hkeep this")
         try drag(from: (0, 23), to: (9, 23))
@@ -87,11 +114,14 @@ import Testing
 
         startTyping()
         view.selectNone()
-        try drag(from: (0, 0), to: (5, 0))
-        #expect(!canCopy && !inputs.isEmpty)
+        try drag(from: (0.8, 0), to: (5, 0))
+        #expect(!canCopy)
+        #expect(inputs == ["<0;1;1M", "<32;6;1M", "<0;6;1m"].map { .keys(Data("\u{1b}[\($0)".utf8)) })
         inputs = []
         try drag(from: (6, 0), to: (11, 0), .shift)
         #expect(copied() == "world")
+        try drag(from: (3.2, 1), to: (5.8, 1), .shift)
+        #expect(copied() == "world\nsecond", "Shift extends what is selected")
         try drag(from: (0, 0), to: (3, 1), .option)
         #expect(copied() == "hel\nsec")
         #expect(inputs == [])
