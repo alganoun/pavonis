@@ -13,9 +13,12 @@ let package = Package(
     targets: [
         // Speaks to Herdr Core. No UI, no terminal engine.
         .target(name: "HerdrCore", swiftSettings: checked),
+        // Reads what git keeps on the disk. No UI.
+        .target(name: "Git", swiftSettings: checked),
         .executableTarget(
             name: "Pavonis",
             dependencies: [
+                "Git",
                 "HerdrCore",
                 .product(name: "SwiftTerm", package: "SwiftTerm"),
             ],
@@ -28,6 +31,7 @@ let package = Package(
 
         // Unit tests: no Herdr Core needed.
         .testTarget(name: "HerdrCoreTests", dependencies: ["HerdrCore"], swiftSettings: checked),
+        .testTarget(name: "GitTests", dependencies: ["Git"], swiftSettings: checked),
         .testTarget(
             name: "PavonisTests",
             dependencies: ["HerdrCore", "Pavonis", .product(name: "SwiftTerm", package: "SwiftTerm")],

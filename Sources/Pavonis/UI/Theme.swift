@@ -108,6 +108,25 @@ enum Theme {
         static let hintHeight: CGFloat = 32
     }
 
+    /// Above and below the terminal, in points, measured on board 04.
+    enum Bar {
+        static let line: CGFloat = 1
+        /// The title bar already puts 4 before its first item.
+        static let titleInset: CGFloat = 10
+        static let titleGap: CGFloat = 11
+        /// What the longest status, the logo, the button and the space around them take of the header.
+        static let besideTitle: CGFloat = 264
+        static let windowButtons: CGFloat = 260
+        static let buttonIcon: CGFloat = 12
+        /// Between the edges of the footer and its line, its branch and its program.
+        static let inset: CGFloat = 21
+        static let footer: CGFloat = 44
+        /// Its text is in the middle of this, under the line: a bit above the middle of the footer.
+        static let footerText: CGFloat = 38
+        static let branchIcon: CGFloat = 14
+        static let branchGap: CGFloat = 9
+    }
+
     static let sidebarWidth: CGFloat = 264
     static let iconSize: CGFloat = 14
     /// Puts the title of a sidebar section 20 from the edge of the window.

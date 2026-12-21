@@ -6,6 +6,7 @@ struct MainView: View {
     let dialogs: Dialogs
     @State private var selector: SpaceSelector
     @State private var columns = NavigationSplitViewVisibility.all
+    @State private var detailWidth: CGFloat = 0
 
     init(model: AppModel, dialogs: Dialogs) {
         self.model = model
@@ -15,6 +16,12 @@ struct MainView: View {
 
     private var shown: SessionItem? { model.selection.flatMap { model.items[$0] } }
 
+    /// The buttons of the window and of the sidebar are beside the title when the sidebar is hidden.
+    private var titleWidth: CGFloat {
+        let others = Theme.Bar.besideTitle + (columns == .detailOnly ? Theme.Bar.windowButtons : 0)
+        return max(0, detailWidth - others)
+    }
+
     var body: some View {
         NavigationSplitView(columnVisibility: $columns) {
             Sidebar(model: model, dialogs: dialogs, selector: selector)
@@ -22,11 +29,9 @@ struct MainView: View {
         } detail: {
             TerminalScreen(model: model, dialogs: dialogs)
                 .navigationTitle(shown?.title ?? "Pavonis")
-                .toolbar {
-                    if let status = shown?.status {
-                        ToolbarItem(placement: .primaryAction) { StatusPill(status: status) }
-                    }
-                }
+                .toolbar(removing: .title)
+                .toolbar { SessionHeader(item: shown, titleWidth: titleWidth, model: model, dialogs: dialogs) }
+                .onGeometryChange(for: CGFloat.self, of: \.size.width) { detailWidth = $0 }
         }
         .frame(minWidth: 760, minHeight: 440)
         // Wider than the sidebar, so over all of the window.
@@ -361,47 +366,9 @@ private struct TerminalScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             TerminalSurface(container: host.container).overlay { message }
-            HStack {
-                mode
-                Spacer()
-                Group {
-                    if let grid = host.grid { Text("\(grid.cols) × \(grid.rows)") }
-                    if let time = host.openingTime {
-                        Text(
-                            "ouvert en \((time / .milliseconds(1)).formatted(.number.precision(.fractionLength(1)))) ms"
-                        )
-                    }
-                }
-                .foregroundStyle(host.takesKeys ? Theme.text : Theme.muted)
-            }
-            .font(.system(size: Theme.TextSize.secondary))
-            .monospacedDigit()
-            .padding(.horizontal, Theme.Space.x3)
-            // Always the same: a bar that grows with its button would resize the terminal, which opens it again.
-            .frame(height: 30)
-            .background(host.takesKeys ? Theme.accent.opacity(0.3) : .clear)
-            .background(Theme.surface)
+            SessionFooter(model: model)
         }
-    }
-
-    @ViewBuilder private var mode: some View {
-        switch host.access {
-        case .watching:
-            Text("Lecture seule").foregroundStyle(Theme.muted)
-            if host.phase == .live {
-                accessButton("Écrire", .typing, help: "Envoyer les touches à cette session")
-            }
-        case .typing:
-            Label(host.takesKeys ? "Saisie active" : "Ouverture de la saisie…", systemImage: "keyboard")
-                .fontWeight(.semibold)
-            accessButton("Repasser en lecture", .watching, help: "Ne plus envoyer les touches à cette session")
-        }
-    }
-
-    private func accessButton(_ title: String, _ access: TerminalHost.Access, help: String) -> some View {
-        Button(title) { model.setAccess(access) }
-            .controlSize(.small)
-            .help(help)
+        .overlay(alignment: .top) { Theme.border.frame(height: Theme.Bar.line) }
     }
 
     /// Also for a session that had ended before it was shown, which Core refuses to open.

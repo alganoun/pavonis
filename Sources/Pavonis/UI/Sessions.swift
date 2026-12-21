@@ -35,6 +35,13 @@ struct SessionCommands: Commands {
             Button("Nouvel espace…") { dialogs.sheet = .create }
                 .disabled(!model.isOnline)
         }
+        CommandMenu("Session") {
+            if let item = model.selection.flatMap({ model.items[$0] }) {
+                Group { SessionActions(item: item, model: model, dialogs: dialogs) }.disabled(dialogs.sheet != nil)
+            } else {
+                Button("Aucune session") {}.disabled(true)
+            }
+        }
         CommandMenu("Terminaux") {
             let terminals = model.shortcutTerminals
             ForEach(Array(terminals.enumerated()), id: \.element) { index, address in
@@ -47,13 +54,21 @@ struct SessionCommands: Commands {
     }
 }
 
-/// What can be done to one session, from its row.
+/// What can be done to one session, from its row, its title and the menu bar.
 struct SessionActions: View {
     let item: SessionItem
     let model: AppModel
     let dialogs: Dialogs
 
     var body: some View {
+        if item.isLive {
+            if model.isWriting(in: item.address) {
+                Button("Repasser en lecture") { model.setAccess(.watching) }
+            } else {
+                Button("Écrire") { model.write(in: item.address) }.disabled(!model.canWrite(in: item.address))
+            }
+            Divider()
+        }
         Button("Renommer…") { dialogs.sheet = .rename(item) }
         Menu("Déplacer vers") {
             ForEach(model.spaces) { space in
