@@ -37,6 +37,14 @@ import Testing
         #expect(try state(after: "restarted", Self.record).terminals["t1"]?.isLive == true)
     }
 
+    @Test func aStatusComesWithWhatElseTheProgramSaid() throws {
+        let asked = try state(
+            after: "status",
+            #"{"status":null,"records":{"startup/trust":{"app":"codex","state":"blocked"}},"reported":true}"#)
+        let record = try #require(asked.terminals["t1"])
+        #expect(record.status == nil && record.records?["startup/trust"]?.state == "blocked" && record.reported == true)
+    }
+
     @Test func readsWhatIsNotAChange() throws {
         guard case .heartbeat(seq: 7) = try decode("heartbeat", #"{"seq":7}"#) else {
             Issue.record("not a heartbeat")

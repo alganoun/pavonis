@@ -49,24 +49,42 @@ public struct SpaceList: Codable, Equatable, Sendable {
     public struct Section: Identifiable, Equatable, Sendable {
         /// Nil for the sessions that belong to no space.
         public var space: Space?
-        public var sessions: [String]
+        public var agents: [String] = []
+        public var terminals: [String] = []
         public var id: String { space?.id ?? "outside" }
+        /// In the order of the sidebar.
+        public var sessions: [String] { agents + terminals }
     }
 
-    /// Every space, even empty, then the sessions of none when there are any. Sessions are in reading order.
-    public func sections(of terminals: some Sequence<TerminalRecord>) -> [Section] {
+    /// Every space, even empty, then the sessions of none when there are any. A session keeps its place among the
+    /// agents or the terminals of `previous`. One that was not there goes last, and several of them in the order they
+    /// were started.
+    public func sections(
+        of terminals: some Sequence<TerminalRecord>, after previous: [Section] = []
+    ) -> [Section] {
         let known = Set(spaces.map(\.id))
-        var placed: [String: [String]] = [:]
-        var outside: [String] = []
-        for record in terminals.sorted(by: { $0.address.localizedStandardCompare($1.address) == .orderedAscending }) {
-            if let id = record.labels[Self.label], known.contains(id) {
-                placed[id, default: []].append(record.address)
-            } else {
-                outside.append(record.address)
-            }
+        let placed = Dictionary(grouping: terminals) { record in
+            record.labels[Self.label].flatMap { known.contains($0) ? $0 : nil }
         }
-        let sections = spaces.map { Section(space: $0, sessions: placed[$0.id] ?? []) }
-        return outside.isEmpty ? sections : sections + [Section(space: nil, sessions: outside)]
+        func section(_ space: Space?) -> Section {
+            let records = placed[space?.id] ?? []
+            let before = previous.first { $0.space?.id == space?.id }
+            return Section(
+                space: space,
+                agents: Self.order(records.filter(\.isAgent), after: before?.agents ?? []),
+                terminals: Self.order(records.filter { !$0.isAgent }, after: before?.terminals ?? []))
+        }
+        let sections = spaces.map(section)
+        return placed[nil] == nil ? sections : sections + [section(nil)]
+    }
+
+    private static func order(_ records: [TerminalRecord], after previous: [String]) -> [String] {
+        let known = Set(previous), addresses = Set(records.map(\.address))
+        let new = records.filter { !known.contains($0.address) }.sorted {
+            let (one, other) = ($0.created_ms ?? 0, $1.created_ms ?? 0)
+            return one == other ? $0.address.localizedStandardCompare($1.address) == .orderedAscending : one < other
+        }
+        return previous.filter(addresses.contains) + new.map(\.address)
     }
 }
 

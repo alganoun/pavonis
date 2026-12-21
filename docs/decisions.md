@@ -78,6 +78,21 @@ Decided on 20 December 2026, after trying each case on core 0.1.23.
   or it is a shell with nothing running in it.
 - **An ended session starts again** with the same command, folder, space and name, and the old one is removed.
 
+### Agents and terminals
+
+Decided on 21 December 2026, after watching Claude Code, Codex and OpenCode on core 0.1.23.
+
+- **A session is an agent** in one of three cases. The rule is `TerminalRecord.isAgent`.
+  - Pavonis started it with "Nouvel agent". The label `pavonis.agent` says so, before the program says anything.
+  - It reports a status now, or a record beside it: Codex asks whether to trust a folder in a record, without a status.
+  - It has reported before (`reported`) and is not a shell. The status of an agent that quits goes away before its
+    program ends, and its row must not jump to the terminals in between.
+- **A shell is an agent only while one runs in it.** Core clears the status when the shell comes back. The session changes
+  section and stays selected.
+- **A row keeps its place** when its title or status changes. One that is new in a section goes last.
+- **When Pavonis opens**, each section is in the order its sessions were started. The order seen before is
+  kept only while Pavonis is open, also through a lost connection.
+
 ## Cloud agents
 
 Decided on 19 December 2026, not built yet.

@@ -5,7 +5,7 @@ import Testing
 @testable import Pavonis
 
 private func section(_ name: String?, id: String? = nil) -> SpaceList.Section {
-    SpaceList.Section(space: name.map { Space(id: id ?? $0, name: $0, folder: "/tmp") }, sessions: [])
+    SpaceList.Section(space: name.map { Space(id: id ?? $0, name: $0, folder: "/tmp") })
 }
 
 private func names(_ sections: [SpaceList.Section]) -> [String] { sections.map(SpaceSearch.name(of:)) }
