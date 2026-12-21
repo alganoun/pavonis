@@ -5,6 +5,13 @@ enum Theme {
     // Surfaces, from the back to the front.
     static let surface = color(0x101113)
     static let rail = color(0x191A1C)
+    /// Behind the sidebar and its title bar, measured on board 04. It is lighter at the top left corner.
+    static let sidebar = LinearGradient(
+        stops: ([
+            (0.05, 0x212224), (0.13, 0x1F2022), (0.21, 0x1C1D1F), (0.27, 0x1A1B1D), (0.42, 0x17181A),
+            (0.58, 0x141517), (0.73, 0x131416), (0.88, 0x111214), (1, 0x101113),
+        ] as [(Double, UInt32)]).map { .init(color: color($0.1), location: $0.0) },
+        startPoint: .topLeading, endPoint: UnitPoint(x: 1.12, y: 0.8))
     static let raised = color(0x1D1F24)
     static let hover = color(0x22252A)
     /// A selected row of the sidebar: a gradient from its top left corner to the middle, and a border.
@@ -106,6 +113,7 @@ enum Theme {
         /// 24 below the last row, and 16 above the first row of its own.
         static let header: CGFloat = 23
         static let headerContent: CGFloat = 18
+        static let addTrailing: CGFloat = 18
         static let hintHeight: CGFloat = 32
     }
 
@@ -131,7 +139,7 @@ enum Theme {
         static let titleGap: CGFloat = 11
         /// What the longest status, the logo, the button and the space around them take of the header.
         static let besideTitle: CGFloat = 264
-        static let windowButtons: CGFloat = 260
+        static let windowButtons: CGFloat = 130
         static let buttonIcon: CGFloat = 12
         /// Between the edges of the footer and its line, its branch and its program.
         static let inset: CGFloat = 21
@@ -141,6 +149,10 @@ enum Theme {
         static let branchIcon: CGFloat = 14
         static let branchGap: CGFloat = 9
     }
+
+    /// Between the terminal and the edges of its area, measured on board 04: the text starts 21 from the edge, and
+    /// 20 under the line.
+    static let terminalInsets = NSEdgeInsets(top: 20, left: 21, bottom: 10, right: 21)
 
     static let sidebarWidth: CGFloat = 264
     static let iconSize: CGFloat = 14

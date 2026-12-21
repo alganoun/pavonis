@@ -395,12 +395,13 @@ private func record(
         container.setFrameSize(CGSize(width: 220, height: 120))
         container.setFrameSize(CGSize(width: 220, height: 120))
         #expect(resizes == 1)
-        #expect(container.contentSize == CGSize(width: 200, height: 100))
+        // The text starts 21 from the edge and 20 under the line, with 10 left under it.
+        #expect(container.contentSize == CGSize(width: 220 - 42, height: 120 - 30))
 
         let (one, two) = (NSView(), NSView())
         container.show(one)
         container.show(two)
-        #expect(container.subviews == [two] && two.frame.origin == CGPoint(x: 10, y: 10))
+        #expect(container.subviews == [two] && two.frame.origin == CGPoint(x: 21, y: 20))
         container.show(nil)
         #expect(container.subviews.isEmpty)
     }

@@ -81,7 +81,7 @@ struct StatusPill: View {
             StatusIcon(status: status)
             Text(status.label)
         }
-        .font(.system(size: Theme.TextSize.label, weight: .medium))
+        .font(Typeface.text(Theme.TextSize.label, .medium))
         .foregroundStyle(status.color)
         .fixedSize()
         .padding(.horizontal, 10)

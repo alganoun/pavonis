@@ -72,7 +72,7 @@ struct SpaceMark: View {
             .overlay {
                 if let space {
                     Text(space.name.first.map { String($0).uppercased() } ?? "")
-                        .font(.system(size: Theme.TextSize.body, weight: .semibold))
+                        .font(Typeface.text(Theme.TextSize.body, .semibold))
                         .foregroundStyle(Theme.markInk)
                 } else {
                     Image(systemName: "tray")
@@ -94,7 +94,7 @@ private struct WaitingBadge: View {
             StatusIcon(status: .waiting)
             Text("\(count)").monospacedDigit()
         }
-        .font(.system(size: Theme.TextSize.label, weight: .medium))
+        .font(Typeface.text(Theme.TextSize.label, .medium))
         .foregroundStyle(Theme.waiting)
         .padding(.horizontal, 7)
         .padding(.vertical, 1)
@@ -121,7 +121,7 @@ struct SpaceButton: View {
             HStack(spacing: 10) {
                 SpaceMark(space: section.space, in: model.spaces, size: 26)
                 Text(name)
-                    .font(.system(size: Theme.TextSize.body + 1, weight: .semibold))
+                    .font(Typeface.text(Theme.TextSize.body + 1, .semibold))
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 if activity.waiting > 0 { WaitingBadge(count: activity.waiting) }
@@ -197,7 +197,7 @@ struct SpacePanel: View {
                     Text("Espaces")
                     Text("\(results.count)").foregroundStyle(Theme.idle).monospacedDigit()
                 }
-                .font(.system(size: Theme.TextSize.secondary, weight: .medium))
+                .font(Typeface.text(Theme.TextSize.secondary, .medium))
                 .foregroundStyle(Theme.muted)
                 .padding(.horizontal, 15)
                 .padding(.bottom, 4)
@@ -235,7 +235,7 @@ struct SpacePanel: View {
             )
             .frame(maxWidth: .infinity)
             Text("Échap")
-                .font(.system(size: Theme.TextSize.secondary))
+                .font(Typeface.text(Theme.TextSize.secondary))
                 .foregroundStyle(Theme.muted)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2)
@@ -283,7 +283,7 @@ struct SpacePanel: View {
                 dialogs.sheet = .create
             } label: {
                 Label("Nouvel espace", systemImage: "plus")
-                    .font(.system(size: Theme.TextSize.label + 0.5))
+                    .font(Typeface.text(Theme.TextSize.label + 0.5))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
                     .frame(maxHeight: .infinity)
@@ -293,7 +293,7 @@ struct SpacePanel: View {
             .disabled(!model.isOnline)
             Spacer()
             Text("↑ ↓  ↵")
-                .font(.system(size: Theme.TextSize.label, design: .monospaced))
+                .font(Typeface.code(Theme.TextSize.label))
                 .foregroundStyle(Theme.muted)
                 .padding(.trailing, 15)
                 .accessibilityHidden(true)
@@ -347,7 +347,7 @@ private struct SpaceRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 8) {
                         Text(name)
-                            .font(.system(size: Theme.TextSize.body, weight: .medium))
+                            .font(Typeface.text(Theme.TextSize.body, .medium))
                             .foregroundStyle(Theme.text)
                             .lineLimit(1)
                         Spacer(minLength: 0)
@@ -412,7 +412,7 @@ private struct SpaceRow: View {
                 Text(waiting).foregroundStyle(Theme.waiting).layoutPriority(1)
             }
         }
-        .font(.system(size: Theme.TextSize.secondary))
+        .font(Typeface.text(Theme.TextSize.secondary))
         .foregroundStyle(Theme.muted)
         .lineLimit(1)
     }
@@ -475,7 +475,7 @@ private struct SearchField: NSViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeNSView(context: Context) -> Field {
-        let font = NSFont.systemFont(ofSize: Theme.TextSize.body + 1)
+        let font = Typeface.nsText(Theme.TextSize.body + 1)
         let field = Field()
         field.delegate = context.coordinator
         field.isBordered = false

@@ -10,7 +10,7 @@ struct WelcomeCard<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Card.spacing) {
             Text(title)
-                .font(.system(size: Theme.TextSize.card, weight: .semibold))
+                .font(Typeface.text(Theme.TextSize.card, .semibold))
                 .foregroundStyle(titleColor)
                 .frame(minHeight: Theme.Card.title)
                 .accessibilityAddTraits(.isHeader)
@@ -37,7 +37,7 @@ struct CardButtonStyle: ButtonStyle {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.button)
         configuration.label
             .labelStyle(CardLabelStyle())
-            .font(.system(size: Theme.TextSize.label, weight: .medium))
+            .font(Typeface.text(Theme.TextSize.label, .medium))
             .lineLimit(1)
             .foregroundStyle(isMain ? Theme.surface : Theme.text)
             .padding(.horizontal, Theme.Card.buttonInset)
