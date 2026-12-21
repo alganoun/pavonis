@@ -1,0 +1,45 @@
+# How Pavonis is made
+
+```
+Pavonis.app ── HerdrCore (Swift) ── socket ── Herdr Core, session "pavonis" ── shells and agents
+  window          connection                    runs from Application Support      outlive the app
+```
+
+- **Herdr Core** runs the programs, keeps their screens and stores the spaces. It belongs to launchd, not to the app.
+- **`Sources/HerdrCore`** speaks to it: frames, requests, events, the spaces, and installing and starting it. No UI.
+- **`Sources/Pavonis/Model`** holds what the window shows, for the main thread. `AppModel` is the only source of truth.
+- **`Sources/Pavonis/Terminal`** draws one session with SwiftTerm. The bytes go straight from the connection to it, never
+  through the model.
+- **`Sources/Pavonis/UI`** is SwiftUI. Every color, size and spacing comes from `Theme.swift`.
+- **`Sources/pavonis-probe`** prints what the core says, without a window.
+
+GitLab, cloud agents and git will each have a target of their own, without UI, with a fake server for their tests.
+
+## What the core taught
+
+- Events arrive on a channel of their own in framed mode, one JSON message per line, and that
+  channel needs credit too: without it, updates stop for good after 256 KiB.
+- A terminal must have the core's grid before it gets the first bytes. Ghostty resizes its parser
+  on another thread, so output is held until the grids match.
+- Another font size disturbs the screen, so after a window resize the session is opened again and
+  the core repaints it.
+- Without Xcode, SwiftUI's `@State` does not compile with the macOS 27 SDK (its macro plugin is
+  missing), and there is no Instruments. Pavonis is built with Xcode since #10.
+
+## The tests
+
+Each integration test runs on a core of its own: spaces and sessions in the sidebar, first screen and
+live output, 100 fast switches, a smaller window, a core that starts late or restarts. They use
+SwiftTerm without Metal and no real window, so Metal, scrolling and the mouse are still checked by hand:
+`Pavonis --select t7 --image out.png` saves a picture of one session.
+
+The 49 integration tests run in parallel. On 21 December 2026, on a MacBook Pro M5 Pro with core 0.1.23, they passed ten
+times in a row in 5.9 to 8.5 s, against 26 s before. They also passed 15 times with three whole suites at once, in 13
+to 15 s. What a new test has to respect:
+
+- **Never block the main actor.** Most tests share it, so one that waits for `hc` there stops all the others. That was
+  the 26 s.
+- **Wait with a clock that stops while the Mac sleeps** (`eventually`). With the other one, a Mac that fell asleep during
+  the tests failed 27 of them on waking.
+- **Wait until the program is ready before typing.** It prints `ready` once it has set its modes.
+- **Two connections have no order between them.** Core may read the key typed last first.

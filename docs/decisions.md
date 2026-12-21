@@ -1,0 +1,111 @@
+# Decisions
+
+What was decided, when and why. A new decision is added here in the pull request that applies it, and the one it replaces
+is removed.
+
+- **Standalone, with its own Herdr Core**, in the session `pavonis`. See [the core](#the-core).
+- **Mac only, in Swift 6** with SwiftUI and AppKit. The first measures meet the targets, so Swift is kept, unless those of
+  #21 say otherwise. Windows or Linux would mean Rust.
+- **Spaces belong to Pavonis.** It neither reads nor writes those of Herdr. See [the spaces](#the-spaces).
+- **SwiftTerm with Metal is the terminal engine.** See [the reasons](#why-swiftterm).
+- **Read-only is enforced by the type** `ObservedStream`, which has no way to send keys or a size. The same idea holds for
+  GitLab: the client that reads has no method to write.
+- **No test touches the GitLab of a real company**, not even to read.
+
+## The core
+
+Decided on 20 December 2026, after trying each case on core 0.1.23.
+
+- **Shipped as released.** `scripts/bundle.sh` puts the signed `Herdr Core.app` of the pinned version in
+  `Contents/Helpers`, and its licences in `Contents/Resources/Licenses`. It is for Apple silicon only.
+- **Run from a copy**, in `~/Library/Application Support/Pavonis/Herdr Core/<version>`. A core whose file has moved
+  keeps its programs but cannot start new ones, so it must not depend on where the app is. A version is never
+  replaced or removed, as a running core may need it: each one leaves 7 MB.
+- **Started when Pavonis opens and it is stopped**, also if it stops later. It belongs to launchd, not to Pavonis, so
+  the programs go on when Pavonis quits or is replaced.
+- **Environment.** Core reads the login shell by itself (`.zprofile`), not the files of interactive shells
+  (`.zshrc`), where many people set `PATH`. Pavonis asks the user's shell for its `PATH` and Core adds the folders it
+  lacks, after its own. Other variables set only in `.zshrc` are missing from a program started directly, not from a shell.
+  Core keeps this environment until it stops.
+- **A newer Pavonis brings a newer core:** it restarts the running one at once, with `server restart`. Programs do not
+  notice: other processes hold them, and they keep their process and their screen. Other apps connected to this core
+  have to connect again. If the restart fails, Pavonis goes on with the older core.
+- **An older Pavonis finds a newer core:** it uses it as it is, since what a newer core saved may not suit an older one.
+- **Only the session `pavonis` is started or restarted.** With `HC_SESSION`, Pavonis only connects.
+- **A restart of the core** (`server restart`) ends no program: each keeps its process, and an open Pavonis connects
+  again.
+- **A restart of the Mac** ends the core and its programs. Nothing starts the core at login; Pavonis does when it opens.
+  The spaces are kept, and each session is listed as ended (`stopped_by_restart`), ready to be started again. Measured
+  by ending every process of the core at once, not by a real restart.
+- **Shared with Herdr: Core's settings**, `~/.config/herdr-core/config.toml`, which every core reads, ours too. Nothing
+  else: `scripts/standalone.sh` runs the demo on a home folder of its own and fails if Pavonis runs or opens anything
+  that Herdr installs. Integration tests still need the `hc` command.
+
+## The spaces
+
+Decided on 20 December 2026, after trying it on core 0.1.23.
+
+- **One document in the core**, `pavonis-spaces`: the id, the name and the folder of each space, in the order of the
+  sidebar. Every window follows its changes, and it survives a restart of the app and of the core.
+- **No write is lost.** Core refuses a write made from an old version. Pavonis then reads the new one and makes the same
+  change to it: a change says "rename this space", never "here is the whole list".
+- **A session says which space it is in**, with its label `pavonis.space`, the id of the space. So a list of sessions
+  cannot be out of date, and a program can be started in its space in one step.
+- **Deleting a space ends no program.** Its sessions go to "Hors espace", like those without the label.
+- **One space is shown at a time.** A selector at the top of the sidebar changes it, with the mouse or the keyboard.
+  Choosing a space shows its first session, to watch it, and never to type in it. A shown session is always in the
+  space on screen: when it moves or its space is deleted, the sidebar follows it. With no session shown, the space
+  stays until it is deleted, then the first one comes. "Hors espace" is a row of the selector, last, only while it has
+  sessions.
+
+## The sessions
+
+Decided on 20 December 2026, after trying each case on core 0.1.23.
+
+- **Started in the current space**: the one on screen, in its folder.
+  A new terminal is the user's login shell (⌘T). A new agent is a command, Claude Code by default, split at spaces and
+  started without a shell, so that Core says plainly when it is not found.
+- **A new session opens to type in**, without "Écrire": the user has just started it.
+- **Core finds the status of Claude Code by itself**, as for a session started by Herdr.
+- **Environment.** A core started as Pavonis starts it (`server status`) gives its programs the variables of
+  `.zprofile` and its PATH, not its own. So each program Pavonis starts gets every variable of a new terminal window,
+  `.zshrc` included, except those of the shell and of its terminal (`PWD`, `SHLVL`, `TERM`...). Agents run without a
+  shell and need them. The shell is asked once per launch of the app, from what macOS gives a terminal window, so
+  nothing comes from the terminal that opened Pavonis.
+- **A name given in Pavonis** is the label `pavonis.title`; it comes before the program's title. Empty, the title comes
+  back.
+- **Closing ends the program and removes the session.** Pavonis asks first unless the program says it is not working,
+  or it is a shell with nothing running in it.
+- **An ended session starts again** with the same command, folder, space and name, and the old one is removed.
+
+## Cloud agents
+
+Decided on 19 December 2026, not built yet.
+
+- **Read through providers, and only the user's own agents.** One protocol for all, in a target without UI.
+- **Forges driven by labels first**, GitLab then GitHub. An agent is an issue where the user added the trigger label, which
+  the label events tell with their author and date. Its statuses come from labels.
+- **Everything is set per repository**: host, project, trigger label, which label means which status, mark of the bot.
+  Nothing is hard-coded.
+- **To start one, add the trigger label. To answer one, comment, then add the label again.**
+- **Cursor's API second**, for repositories where the user has a key. It has no waiting state: an idle agent is shown
+  finished, with its last message.
+- **A plain token has no live events**, so forges are asked from time to time, less often when the window is hidden.
+- **Needs input is shown only when the provider says it.** Time alone never changes a status.
+- **Tokens and keys are in the macOS Keychain.**
+- **Later, behind the same protocol:** GitHub labels, GitLab Duo, Claude Code, Codex.
+
+## Why SwiftTerm
+
+Both engines passed almost every try, so the rest decided:
+
+- **Speed and memory.** It switches sessions in 15.8 ms against 27.1 ms (p95), and the app takes 70 MB
+  against 178 MB. The target is 100 MB.
+- **Keys and answers are told apart.** Ghostty sends both the same way, so the mere answer of a terminal could
+  pass for the user and take the size from another client.
+- **No key is lost.** Ghostty lost a Return typed right after a dead key, and Ctrl+C after a selection in
+  Claude Code.
+
+Ghostty was better at one thing, the end of a drag. The throughput of both is far above what agents print.
+
+The tries and the figures are in [measurements.md](measurements.md).
