@@ -25,7 +25,7 @@ struct MainView: View {
         // Wider than the sidebar, so over all of the window.
         .overlay { if selector.isOpen { SpacePanel(selector: selector, model: model, dialogs: dialogs) } }
         .onChange(of: columns) { if columns == .detailOnly { selector.close() } }
-        .onChange(of: dialogs.sheet != nil) { _, isOpen in if isOpen { selector.close(keyboard: false) } }
+        .onChange(of: dialogs.sheet != nil) { _, isOpen in if isOpen { selector.close() } }
         .dialogs(dialogs, model: model)
         .font(.system(size: Theme.TextSize.body))
         .foregroundStyle(Theme.text)

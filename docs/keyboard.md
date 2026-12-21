@@ -58,8 +58,7 @@ selector, and none of them reaches the terminal.
 | ↵ | Show the chosen space |
 | Esc | Close it |
 
-Closing it, in any way, gives the keys back to the shown session, unless the person went to a sheet or a new
-terminal. Keys of an input method stay with the method.
+Closing it, in any way, gives the keys back to the shown session. Keys of an input method stay with the method.
 
 ## Copy and paste
 

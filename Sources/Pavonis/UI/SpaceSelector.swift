@@ -18,7 +18,8 @@ final class SpaceSelector {
         if isOpen { close() } else { isOpen = true }
     }
 
-    /// The keys go back to the terminal, unless the person went elsewhere (a sheet, a new terminal): the focus is theirs.
+    /// The keys go back to the terminal, unless something else in the window has just taken them. A sheet has its own,
+    /// and gives them back to the terminal when it closes.
     func close(keyboard: Bool = true) {
         guard isOpen else { return }
         isOpen = false
@@ -274,7 +275,7 @@ struct SpacePanel: View {
     private var newSpace: some View {
         HStack {
             Button {
-                selector.close(keyboard: false)
+                selector.close()
                 dialogs.sheet = .create
             } label: {
                 Label("Nouvel espace", systemImage: "plus")
@@ -385,7 +386,7 @@ private struct SpaceRow: View {
     }
 
     private func actions(_ space: Space) -> some View {
-        SpaceActions(space: space, model: model, dialogs: dialogs, leaving: { selector.close(keyboard: false) })
+        SpaceActions(space: space, model: model, dialogs: dialogs, leaving: { selector.close() })
     }
 
     private func stats(_ activity: SpaceActivity) -> some View {
