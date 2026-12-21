@@ -61,6 +61,7 @@ final class Dialogs {
     enum Sheet: Identifiable {
         case create
         case edit(Space)
+        case project(of: Space)
         /// Nil for "Hors espace".
         case agent(in: Space?)
         case rename(SessionItem)
@@ -69,6 +70,7 @@ final class Dialogs {
             switch self {
             case .create: "new"
             case .edit(let space): space.id
+            case .project(let space): "project " + space.id
             case .agent(let space): "agent " + (space?.id ?? "")
             case .rename(let item): "rename " + item.address
             }
@@ -129,6 +131,7 @@ private struct DialogsModifier: ViewModifier {
                 switch sheet {
                 case .create: SpaceSheet(editing: nil, model: model)
                 case .edit(let space): SpaceSheet(editing: space, model: model)
+                case .project(let space): ProjectSheet(space: space, tickets: model.tickets)
                 case .agent(let space): AgentSheet(space: space, model: model)
                 case .rename(let item): RenameSheet(item: item, model: model)
                 }
@@ -219,6 +222,10 @@ struct SpaceActions: View {
             Button("Modifier…") {
                 leaving()
                 dialogs.sheet = .edit(space)
+            }
+            Button("Projet GitLab…") {
+                leaving()
+                dialogs.sheet = .project(of: space)
             }
             Button("Monter") {
                 if let index { dialogs.move(space, before: model.spaces[index - 1].id, in: model) }

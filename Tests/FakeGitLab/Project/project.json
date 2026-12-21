@@ -1,0 +1,12 @@
+{
+ "id": 42,
+ "name": "web",
+ "path_with_namespace": "atelier/web",
+ "namespace": {
+  "id": 4,
+  "name": "Atelier",
+  "kind": "group",
+  "full_path": "atelier"
+ },
+ "web_url": "https://gitlab.example/atelier/web"
+}

@@ -1,0 +1,53 @@
+[
+ {
+  "id": 70328,
+  "iid": 328,
+  "title": "Plafond de remboursement",
+  "description": "Closes #1842",
+  "state": "opened",
+  "draft": true,
+  "source_branch": "feat/1842-refund",
+  "target_branch": "main",
+  "author": {
+   "id": 11,
+   "username": "alex",
+   "name": "Alex Laurent",
+   "state": "active",
+   "avatar_url": null,
+   "web_url": "https://gitlab.example/alex"
+  },
+  "assignees": [
+   {
+    "id": 11,
+    "username": "alex",
+    "name": "Alex Laurent",
+    "state": "active",
+    "avatar_url": null,
+    "web_url": "https://gitlab.example/alex"
+   }
+  ],
+  "updated_at": "2026-12-01T15:02:00.000Z",
+  "web_url": "https://gitlab.example/atelier/web/-/merge_requests/328"
+ },
+ {
+  "id": 70319,
+  "iid": 319,
+  "title": "Journal des remboursements",
+  "description": "Closes #1829",
+  "state": "merged",
+  "draft": false,
+  "source_branch": "feat/1829-log",
+  "target_branch": "main",
+  "author": {
+   "id": 11,
+   "username": "alex",
+   "name": "Alex Laurent",
+   "state": "active",
+   "avatar_url": null,
+   "web_url": "https://gitlab.example/alex"
+  },
+  "assignees": [],
+  "updated_at": "2026-12-09T09:40:00+01:00",
+  "web_url": "https://gitlab.example/atelier/web/-/merge_requests/319"
+ }
+]
