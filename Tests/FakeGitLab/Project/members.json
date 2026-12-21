@@ -1,0 +1,34 @@
+[
+ {
+  "id": 11,
+  "username": "alex",
+  "name": "Alex Laurent",
+  "state": "active",
+  "avatar_url": null,
+  "web_url": "https://gitlab.example/alex"
+ },
+ {
+  "id": 12,
+  "username": "jules",
+  "name": "Jules Dorval",
+  "state": "active",
+  "avatar_url": null,
+  "web_url": "https://gitlab.example/jules"
+ },
+ {
+  "id": 13,
+  "username": "camille",
+  "name": "Camille Marin",
+  "state": "active",
+  "avatar_url": null,
+  "web_url": "https://gitlab.example/camille"
+ },
+ {
+  "id": 14,
+  "username": "nour",
+  "name": "Nour Selmi",
+  "state": "active",
+  "avatar_url": null,
+  "web_url": "https://gitlab.example/nour"
+ }
+]

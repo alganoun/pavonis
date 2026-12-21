@@ -27,6 +27,16 @@ Pavonis has a core of its own, the session `pavonis`. It keeps running, with its
 with the Mac: after a restart, its programs have ended. Pavonis starts the core again when it opens. Its spaces are
 still there, and each session shows that it ended, with **Relancer** to start it again.
 
+## Connect a GitLab project
+
+1. Open the space menu and choose **Projet GitLab…**.
+2. Enter the host, the full project path and a token with `read_api`. Choose **Vérifier**.
+3. Assign meanings to labels if needed, then choose **Enregistrer**.
+
+The sidebar shows **GitLab · à jour** after a successful read. Use the arrow to refresh.
+The Mac keeps the last tickets if the next read fails. The list comes in #66.
+The Keychain holds one token per host. **Retirer** removes it for all spaces on that host.
+
 ## Run from the code
 
 ```sh

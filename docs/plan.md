@@ -15,6 +15,8 @@ footer of a session (#62), the first launch (#64), a lost connection shown as su
 space (#16), the fonts and spacing of the boards (#63), large grids that stay readable (#40), and the whole demo with the
 keyboard (#17).
 
+GitLab projects in read-only mode, with an offline cache (#65).
+
 ## 1 · Workspace
 
 The app to open every day. In this order:
@@ -23,7 +25,7 @@ The app to open every day. In this order:
 
 ## 2 · GitLab tickets
 
-#65 connection → #66 list → #67 board → #68 ticket → #69 epic → #18 ticket of a session → #19 beside its terminal →
+#66 list → #67 board → #68 ticket → #69 epic → #18 ticket of a session → #19 beside its terminal →
 #70 start an agent from it → #71 writing, last.
 
 ## 3 · Code review

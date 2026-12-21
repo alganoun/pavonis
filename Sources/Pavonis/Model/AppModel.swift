@@ -117,6 +117,7 @@ final class AppModel {
     private let lastFile: URL?
 
     let host: TerminalHost
+    let tickets: SpaceTickets
     let endpoint: Endpoint
     /// Nil when the core is not ours to start.
     private let core: OwnCore?
@@ -152,8 +153,9 @@ final class AppModel {
 
     init(
         endpoint: Endpoint = .current(), core: OwnCore? = nil, shell: LoginShell = LoginShell(), lastFile: URL? = nil,
-        metal: Bool = true
+        tickets: SpaceTickets = SpaceTickets(), metal: Bool = true
     ) {
+        self.tickets = tickets
         self.endpoint = endpoint
         self.lastFile = lastFile
         let last = LastShown(file: lastFile)
@@ -288,6 +290,7 @@ final class AppModel {
     private func adopt(_ stored: StoredSpaces) {
         guard stored.version >= spacesVersion else { return }
         spacesVersion = stored.version
+        tickets.forget(Set(tickets.entries.keys).subtracting(stored.list.spaces.map(\.id)))
         if stored.list != spaceList { spaceList = stored.list }
         refreshSections()
     }

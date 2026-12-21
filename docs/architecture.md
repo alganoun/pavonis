@@ -14,7 +14,10 @@ Pavonis.app ── HerdrCore (Swift) ── socket ── Herdr Core, session "p
 - **`Sources/Pavonis/UI`** is SwiftUI. Every color, size and spacing comes from `Theme.swift`.
 - **`Sources/pavonis-probe`** prints what the core says, without a window.
 
-GitLab and cloud agents will each have a target of their own, without UI, with a fake server for their tests.
+`Sources/GitLab` reads a project without UI. `SpaceTickets` keeps the last snapshot and the state of the
+current read for each space. Tests use a URLProtocol in `Tests/FakeGitLab`. For a window check, run
+`scripts/fake-gitlab.py 0` and use the local address it prints, the path `atelier/web` and a made-up value
+in the secure field. Enter 429 in the server terminal to simulate a rate limit, then a blank line to clear it.
 
 ## What the core taught
 
