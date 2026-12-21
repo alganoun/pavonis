@@ -85,6 +85,8 @@ final class AppModel {
     }
 
     private(set) var link = Link.connecting
+    /// When the core we were connected to went away. Nil before the first connection and once it is back.
+    private(set) var lostAt: Date?
     /// The agents found on this Mac. Nil until `findAgents` has looked for them.
     private(set) var installedAgents: [AgentProgram]?
     private(set) var sections: [SpaceList.Section] = []
@@ -168,6 +170,7 @@ final class AppModel {
             } catch {
                 link = .offline(error.localizedDescription)
             }
+            if connection != nil { noteLoss() }
             connection = nil
             let pause = Task { [delay] in _ = try? await Task.sleep(for: delay) }
             self.pause = pause
@@ -180,11 +183,16 @@ final class AppModel {
         }
     }
 
-    /// Starts our core again now, not at the end of the pause.
+    /// Tries again now, not at the end of the pause.
     func retry() {
-        guard case .cannotStart = link else { return }
-        link = .starting
+        if case .cannotStart = link { link = .starting }
         pause?.cancel()
+    }
+
+    private func noteLoss() {
+        guard lostAt == nil else { return }
+        lostAt = .now
+        host.disconnected()
     }
 
     /// Looks for the agents in the PATH that a new session gets. The shell is asked again as long as there is none:
@@ -231,6 +239,7 @@ final class AppModel {
         adopt(try await connection.spaces())
         self.connection = connection
         link = .online(version: hello.version ?? "?")
+        lostAt = nil
         connected()
         refreshAll()
         let resumes = typingIn != nil && typingIn == selection.flatMap { Program(sessions.terminals[$0]) }
@@ -240,6 +249,8 @@ final class AppModel {
             sessions.apply(event)
             switch event {
             case .heartbeat: break
+            // It ends its programs one by one before it goes, which can take seconds.
+            case .change(_, _, .finished(CoreEvent.coreStops)): noteLoss()
             case .missed:
                 adopt(try await connection.spaces())
                 refreshAll()
@@ -252,7 +263,8 @@ final class AppModel {
         }
     }
 
-    var isOnline: Bool { if case .online = link { true } else { false } }
+    /// False as soon as the core stops, although it still answers for a moment.
+    var isOnline: Bool { if case .online = link { lostAt == nil } else { false } }
 
     /// Changes the spaces for every window. The answer and an event can cross, so the older one is dropped.
     func editSpaces(_ edit: @Sendable (inout SpaceList) -> Void) async throws {

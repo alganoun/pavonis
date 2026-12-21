@@ -26,8 +26,10 @@ public enum CoreError: Error, Equatable, LocalizedError {
 public enum StreamEvent: Sendable {
     case resize(Grid)
     case output(Data)
-    /// The program ended, the stream was closed, or the connection was lost.
+    /// Core closed the stream, mostly because the program ended.
     case closed(reason: String?)
+    /// The connection was lost, or the core is stopping. Only the next connection tells what became of the program.
+    case disconnected
 }
 
 /// A terminal being watched. It has no way to type or to resize: that is what makes lot 1 safe
@@ -263,7 +265,7 @@ public final class CoreConnection: Sendable {
     ) {
         switch event {
         case .resize: break
-        case .closed: disconnect()
+        case .closed, .disconnected: disconnect()
         case .output(let data):
             for line in lines.append(data) {
                 struct Head: Decodable { var method: String }
@@ -501,7 +503,8 @@ public final class CoreConnection: Sendable {
         case .close:
             state.withLock { $0.streams[frame.channel] = nil }
             struct Reason: Decodable { var reason: String? }
-            handler(.closed(reason: try? JSONDecoder().decode(Reason.self, from: frame.payload).reason))
+            let reason = try? JSONDecoder().decode(Reason.self, from: frame.payload).reason
+            handler(reason == CoreEvent.coreStops ? .disconnected : .closed(reason: reason))
         default: break
         }
     }
@@ -529,7 +532,7 @@ public final class CoreConnection: Sendable {
             return (state.pending.values.map(\.resume), Array(state.streams.values), state.onDisconnect)
         }
         for resume in pending { resume(.failure(CoreError.disconnected)) }
-        for handler in streams { handler(.closed(reason: nil)) }
+        for handler in streams { handler(.disconnected) }
         onDisconnect?()
     }
 

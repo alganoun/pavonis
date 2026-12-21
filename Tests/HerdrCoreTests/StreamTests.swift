@@ -22,7 +22,8 @@ import Testing
         let attached = Mutex<[Call.Params]>([])
     }
 
-    /// Connects to a core that opens channels 1, 2, 3... and closes the one where `exit` is typed.
+    /// Connects to a core that opens channels 1, 2, 3... and closes the one where `exit` or `stop` is typed, as when the
+    /// program ends or when the core is stopped.
     /// `confirmed` is its word on automatic input when a stream opens, if it has one.
     private static func connect(
         features: [String] = [], confirmed: Bool? = nil
@@ -34,8 +35,10 @@ import Testing
             while let frame = try? peer.next() {
                 guard frame.channel == 0 else {
                     received.frames.withLock { $0.append(frame) }
-                    if frame.payload == Data("exit".utf8) {
-                        try peer.send(Frame(channel: frame.channel, kind: .close).encoded)
+                    let reasons = [Data("exit".utf8): "exited", Data("stop".utf8): "server_stop"]
+                    if let reason = reasons[frame.payload] {
+                        let payload = Data(#"{"reason":"\#(reason)"}"#.utf8)
+                        try peer.send(Frame(channel: frame.channel, kind: .close, payload: payload).encoded)
                     }
                     continue
                 }
@@ -136,6 +139,26 @@ import Testing
         Self.sendEverything(on: stream)
         #expect(
             try await Self.frames(received, from: connection) == [Frame(channel: 1, kind: .data, payload: exit)])
+        connection.disconnect()
+    }
+
+    enum End: CaseIterable, Sendable { case program, core, connection }
+
+    @Test(arguments: End.allCases) func tellsTheEndOfTheProgramFromALostConnection(_ end: End) async throws {
+        let (connection, _) = try await Self.connect()
+        let (events, inbox) = AsyncStream.makeStream(of: StreamEvent.self)
+        let stream = try await connection.attach("t1", size: Grid(cols: 80, rows: 24)) { inbox.yield($0) }
+        switch end {
+        case .program: stream.send(keys: Data("exit".utf8))
+        case .core: stream.send(keys: Data("stop".utf8))
+        case .connection: connection.disconnect()
+        }
+        let first = await events.first { _ in true }
+        switch first {
+        case .closed(let reason): #expect(end == .program && reason == "exited")
+        case .disconnected: #expect(end != .program)
+        default: Issue.record("\(String(describing: first))")
+        }
         connection.disconnect()
     }
 

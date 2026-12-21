@@ -162,7 +162,7 @@ import Testing
             connection.onDisconnect { gone.withLock { $0 = true } }
             connection.disconnect()
             try await eventually("disconnection") { gone.withLock { $0 } }
-            #expect(recorder.isClosed)
+            #expect(recorder.isDisconnected)
             await #expect(throws: CoreError.disconnected) { _ = try await connection.listTerminals() }
         }
         await #expect(throws: CoreError.self) { _ = try await CoreConnection.connect(to: .named("pavonis-missing")) }

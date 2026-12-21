@@ -390,6 +390,62 @@ final class HiddenWindow: NSWindow {
         }
     }
 
+    /// A core that stops ends its programs one by one and says so before it goes, which takes a second here.
+    @Test func aCoreThatStopsIsNotTheEndOfTheSession() async throws {
+        try await TestCore.with { core in
+            let ended = try await core.run("printf 'last words'; sleep 60")
+            let kept = try await core.run("sleep 60", kept: true)
+            _ = try await core.run("trap '' HUP TERM; while :; do sleep 1; done")
+            for address in [ended, kept] {
+                try await withModel(of: core) { model in
+                    try await show(address, in: model)
+                    // The kept one is a new shell by the second round.
+                    if address == ended {
+                        try await eventually("its text") { screen(of: model).contains("last words") }
+                    }
+                    async let stopped: Void = core.stop()
+                    try await eventually("offline") {
+                        #expect(model.host.phase != .ended && model.items[address]?.isLive == true)
+                        return isOffline(model)
+                    }
+                    #expect(model.lostAt != nil)
+                    try await stopped
+                    model.host.container.setFrameSize(CGSize(width: 700, height: 500))
+                    // Longer than the window waits before it opens a session again.
+                    try await Task.sleep(for: .milliseconds(300))
+                    if address == ended {
+                        #expect(screen(of: model).contains("last words"), "the last screen stays")
+                    }
+
+                    try await core.start()
+                    try await eventually("online") { isOnline(model) }
+                    #expect(model.selection == address && model.lostAt == nil)
+                    if address == kept {
+                        try await eventually("the session again") { model.host.phase == .live }
+                    } else {
+                        #expect(model.items[address]?.isLive == false, "its program did end")
+                    }
+                }
+            }
+        }
+    }
+
+    @Test func nothingIsTypedInAProgramThatOutlivesTheOthersWhenTheCoreStops() async throws {
+        try await TestCore.with { core in
+            _ = try await core.run("sleep 60")
+            let shown = try await core.run("trap '' HUP TERM; while :; do sleep 1; done")
+            try await withModel(of: core) { model in
+                try await show(shown, in: model)
+                try await startTyping(in: model)
+                async let stopped: Void = core.stop()
+                try await eventually("the loss") { model.lostAt != nil }
+                #expect(isOnline(model), "the core still answers")
+                #expect(!model.host.takesKeys && !model.canWrite(in: shown))
+                try await stopped
+            }
+        }
+    }
+
     @Test func waitsForACoreThatStartsLater() async throws {
         try await TestCore.with(started: false) { core in
             try await withModel(of: core) { model in

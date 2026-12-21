@@ -96,6 +96,12 @@ import Testing
         #expect(state.terminals.isEmpty)
     }
 
+    @Test func aCoreThatStopsEndsNoSession() throws {
+        var state = SessionState(Snapshot(seq: 0, terminals: [Self.record("t1")]))
+        state.apply(try Self.event(1, "finished", #"{"reason":"server_stop"}"#))
+        #expect(state.terminals["t1"]?.isLive == true)
+    }
+
     @Test func aMissedSnapshotReplacesEverything() throws {
         var state = SessionState(Snapshot(seq: 5, terminals: [Self.record("t1")]))
         state.apply(.missed(Snapshot(seq: 9, terminals: [Self.record("t2")])))
