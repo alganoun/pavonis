@@ -117,7 +117,7 @@ final class Recorder: Sendable {
 
     var text: String { String(decoding: bytes, as: UTF8.self) }
     var grids: [Grid] { events.withLock { $0.compactMap { if case .resize(let grid) = $0 { grid } else { nil } } } }
-    var isClosed: Bool { events.withLock { $0.contains { if case .closed = $0 { true } else { false } } } }
+    var isDisconnected: Bool { events.withLock { $0.contains { if case .disconnected = $0 { true } else { false } } } }
     var bytes: Data {
         events.withLock { $0.reduce(into: Data()) { if case .output(let data) = $1 { $0.append(data) } } }
     }

@@ -129,6 +129,9 @@ public enum CoreEvent: Sendable {
         case document(name: String, version: UInt64, machine: String?)
         case other(String)
     }
+
+    /// Why Core ends a program or closes a stream when it is itself being stopped.
+    public static let coreStops = "server_stop"
 }
 
 extension CoreEvent {

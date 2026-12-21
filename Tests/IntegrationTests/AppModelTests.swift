@@ -404,6 +404,7 @@ final class HiddenWindow: NSWindow {
                         #expect(model.host.phase != .ended && model.items[address]?.isLive == true)
                         return isOffline(model)
                     }
+                    #expect(model.lostAt != nil)
                     try await stopped
                     model.host.container.setFrameSize(CGSize(width: 700, height: 500))
                     try await Task.sleep(for: .milliseconds(200))
@@ -411,7 +412,7 @@ final class HiddenWindow: NSWindow {
 
                     try await core.start()
                     try await eventually("online") { isOnline(model) }
-                    #expect(model.selection == address)
+                    #expect(model.selection == address && model.lostAt == nil)
                     if address == kept {
                         try await eventually("the session again") { model.host.phase == .live }
                     } else {
