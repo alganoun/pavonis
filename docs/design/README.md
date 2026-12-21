@@ -60,24 +60,34 @@ in [`StatusIcon.swift`](../../Sources/Pavonis/UI/StatusIcon.swift) on a 16 x 16 
 
 The board is on the left, the window on the right. What still differs:
 
-- Other tickets bring the top buttons, the fonts and the shade of the sidebar (#63), and the "Tickets" tab (milestone 2).
+- Other tickets bring what is not there: the « Tickets » tab (milestone 2), the search (#83) and the files (#72) at the top, the
+  cloud agents (milestone 4), and the settings, the activity and the quotas at the bottom (milestone 5).
+- The boards name Geist but were drawn with the font of macOS: their « l » has no tail, and their texts are up to 5 %
+  wider. The window has the real Geist.
+- The button that hides the sidebar is the one of macOS.
+- The terminal is a real one: a cell is 8 x 18, so its lines are closer than on the board, and its letters 8 apart
+  instead of 7.8. The card « Décision requise » and its buttons are not something a terminal can show.
 - Status icons replace the dots.
 - The second terminal has ⌘2. The board says ⌘6 without a rule that would give it.
 - `refund.ts` is a terminal with that title. The board shows an open file, which the app does not have.
 - The colors of the window buttons are off because the window was in the background.
 
+## Fonts
+
+![The terminal in JetBrains Mono: accents, styles, box drawing, wide characters](terminal-font.png)
+
+Geist for the text and JetBrains Mono for the terminal, the footer and the shortcuts. `Typeface.swift` is the only place that
+names them. Both are under the SIL Open Font License 1.1, which lets an app ship them with their licence.
+
 ## Header and footer of a session
 
-![Board 04 and the window: typing, then watched](header-and-footer.png)
-
-The board is on the left, the window on the right, open to type in at the top and only watched below. What still differs:
+The picture above shows them, in a session open to type in. What still differs:
 
 - Other tickets bring the ticket number (#18), « Modifications » (#73) and the conversation view (#86).
 - « Contexte 61 % » and « Mode plan » are left out: Claude Code does not say them. See
   [decisions.md](../decisions.md#header-and-footer).
 - « Lecture seule » is not on the board, which shows a session to type in.
 - The header is 52 high, as macOS makes it, and not 44.
-- The text of the terminal starts 10 from the edge and not 21, and the fonts are those of macOS (#63).
 - A status icon replaces the dot.
 
 Sizes in points, measured on board 04. They live in `Theme.Bar`. The footer is 44 high, with a line 21 from each side.
@@ -91,7 +101,7 @@ The board is on the left, the window on the right. Sizes live in `Theme.Card`. W
 - The agents found on this Mac are above the buttons, so that one key starts the right one.
 - The board has no card for a missing space, a Mac without an agent or a core that does not start. They take the look of
   its two cards.
-- The buttons are flat, the icon of the terminal and the fonts are those of macOS (#63).
+- The buttons are flat, and the icon of the terminal is the one of macOS.
 
 ## Lost connection
 
@@ -132,7 +142,7 @@ plainly allows a bare logo in another app**, so ask them before sharing Pavonis,
 - The sidebar lists the sessions of the chosen space only. Choosing a space shows its last session, to watch it.
 - "Hors espace" is a row of the panel, last, with a grey mark and a tray. It is there only while it has sessions, and
   has no menu.
-- "Sessions" has a `+` too, for a new terminal. A section without rows is hidden, except in a space without a session.
+- "Sessions" has a `+` too, for a new terminal. Both sections are always there, even empty, so that both `+` are.
 - A space without a session says "Aucune session" in the selector.
 - Each row has a "…" menu with the actions of the space, shown on the chosen row. The button has the same menu on a
   right click.
@@ -141,7 +151,9 @@ plainly allows a bare logo in another app**, so ask them before sharing Pavonis,
 
 ## What differs from the mockup
 
-- The app uses the fonts of macOS, SF Pro and SF Mono, instead of Geist and JetBrains Mono.
+- The menus, the alerts and « À propos de Pavonis » keep the look of macOS.
+- Only the pictures of [agents and sessions](#agents-and-sessions) and of the [terminal](#fonts) have the fonts of the boards. The
+  others were taken before #63.
 - Status icons replace the colored dots.
 - The space selector says « 2 réponses attendues », like the rows, instead of « 2 en attente ».
 - The mockup has no color for an error among its foundations: `#ED9399` is the red of its code review.

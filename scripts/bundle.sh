@@ -64,6 +64,11 @@ cp .build/checkouts/SwiftTerm/LICENSE "$app/Contents/Resources/Licenses/SwiftTer
 # The logos of the agents, which are in the binary.
 mkdir -p "$app/Contents/Resources/Licenses/Lobe Icons"
 cp Sources/Pavonis/Logos/LICENSE "$app/Contents/Resources/Licenses/Lobe Icons/LICENSE"
+# The fonts, which are files of the resource bundle.
+for font in Geist "JetBrains Mono"; do
+    mkdir -p "$app/Contents/Resources/Licenses/$font"
+    cp "Sources/Pavonis/Fonts/$font/OFL.txt" "$app/Contents/Resources/Licenses/$font/OFL.txt"
+done
 codesign --force --sign - "$app"
 codesign --verify --strict --deep "$app"
 codesign --verify --strict -R '=identifier "dev.herdr.core" and anchor apple generic and certificate leaf[subject.OU] = "2W9652Q7QR"' "$core"

@@ -290,7 +290,6 @@ private final class Attachment: Sendable {
 }
 
 final class TerminalContainer: NSView {
-    static let margin: CGFloat = 10
     var onResize: (() -> Void)?
     var onFocus: ((Bool) -> Void)?
     /// Whether keys go to the terminal: its view is the first responder of the key window.
@@ -310,14 +309,16 @@ final class TerminalContainer: NSView {
     required init?(coder: NSCoder) { fatalError() }
 
     var contentSize: CGSize {
-        CGSize(width: bounds.width - 2 * Self.margin, height: bounds.height - 2 * Self.margin)
+        let insets = Theme.terminalInsets
+        return CGSize(
+            width: bounds.width - insets.left - insets.right, height: bounds.height - insets.top - insets.bottom)
     }
 
     func show(_ view: NSView?) {
         subviews.forEach { $0.removeFromSuperview() }
         updateFocus()
         guard let view else { return }
-        view.setFrameOrigin(CGPoint(x: Self.margin, y: Self.margin))
+        view.setFrameOrigin(CGPoint(x: Theme.terminalInsets.left, y: Theme.terminalInsets.top))
         addSubview(view)
     }
 

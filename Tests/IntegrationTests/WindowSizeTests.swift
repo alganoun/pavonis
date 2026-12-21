@@ -83,7 +83,7 @@ extension AppModelTests {
                 screen(of: model).contains("\(smaller.rows) \(smaller.cols)")
             }
 
-            container.setFrameSize(CGSize(width: 60, height: 50))
+            container.setFrameSize(CGSize(width: 100, height: 80))
             try await eventually("a size one can work with") { model.host.grid == Grid(cols: 20, rows: 5) }
             try expectWholeScreen(in: model)
             #expect(view(of: model) === opened, "Core paints again by itself, so nothing is opened again")
