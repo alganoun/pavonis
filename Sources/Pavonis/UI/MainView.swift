@@ -6,7 +6,10 @@ struct MainView: View {
     let dialogs: Dialogs
     @State private var selector: SpaceSelector
     @State private var columns = NavigationSplitViewVisibility.all
-    @State private var detailWidth: CGFloat = 0
+    /// In the coordinates of the window.
+    @State private var detail = CGRect.zero
+    @State private var windowWidth: CGFloat = 0
+    @State private var sidebarWidth = Theme.sidebarWidth
 
     init(model: AppModel, dialogs: Dialogs) {
         self.model = model
@@ -19,27 +22,41 @@ struct MainView: View {
     /// The buttons of the window and of the sidebar are beside the title when the sidebar is hidden.
     private var titleWidth: CGFloat {
         let others = Theme.Bar.besideTitle + (columns == .detailOnly ? Theme.Bar.windowButtons : 0)
-        return max(0, detailWidth - others)
+        // When the sidebar comes back, the title gets smaller before it: macOS puts a header that does not fit for one
+        // moment in its menu, and leaves it there.
+        let room = min(detail.width, windowWidth - (columns == .detailOnly ? 0 : sidebarWidth))
+        return max(0, room - others)
     }
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columns) {
             Sidebar(model: model, dialogs: dialogs, selector: selector)
+                .onGeometryChange(for: CGFloat.self, of: \.size.width) { if $0 > 0 { sidebarWidth = $0 } }
                 .navigationSplitViewColumnWidth(min: 200, ideal: Theme.sidebarWidth, max: 380)
         } detail: {
             TerminalScreen(model: model, dialogs: dialogs, selector: selector)
                 .navigationTitle(shown?.title ?? "Pavonis")
                 .toolbar(removing: .title)
                 .toolbar { SessionHeader(item: shown, titleWidth: titleWidth, model: model, dialogs: dialogs) }
-                .onGeometryChange(for: CGFloat.self, of: \.size.width) { detailWidth = $0 }
+                .onGeometryChange(for: CGRect.self) {
+                    $0.frame(in: .global)
+                } action: {
+                    detail = $0
+                }
         }
         .frame(minWidth: 760, minHeight: 440)
+        .onGeometryChange(for: CGFloat.self, of: \.size.width) { windowWidth = $0 }
+        // Over the black line that macOS draws between the two columns.
+        .overlay(alignment: .leading) {
+            Theme.border.frame(width: Theme.Bar.line).offset(x: detail.minX - Theme.Bar.line)
+                .ignoresSafeArea().allowsHitTesting(false)
+        }
         // Wider than the sidebar, so over all of the window.
         .overlay { if selector.isOpen { SpacePanel(selector: selector, model: model, dialogs: dialogs) } }
         .onChange(of: columns) { if columns == .detailOnly { selector.close() } }
         .onChange(of: dialogs.sheet != nil) { _, isOpen in if isOpen { selector.close() } }
         .dialogs(dialogs, model: model)
-        .font(.system(size: Theme.TextSize.body))
+        .font(Typeface.text(Theme.TextSize.body))
         .foregroundStyle(Theme.text)
         .tint(Theme.accent)
         .containerBackground(Theme.surface, for: .window)
@@ -56,7 +73,7 @@ private struct Sidebar: View {
 
     var body: some View {
         ScrollViewReader { scroller in
-            list(scroller)
+            container(scroller)
                 .onChange(of: model.selection) { _, address in
                     // A row in sight stays where it is, and so does the next one, which the arrow keys scroll to.
                     guard let address, !isNearSight(address) else { return }
@@ -74,80 +91,50 @@ private struct Sidebar: View {
         return (first - 1)...(last + 1) ~= index
     }
 
-    private func list(_ scroller: ScrollViewProxy) -> some View {
+    private func container(_ scroller: ScrollViewProxy) -> some View {
+        VStack(spacing: 0) {
+            if let section = model.current {
+                SpaceButton(section: section, model: model, dialogs: dialogs, selector: selector)
+                    .padding(.horizontal, Theme.Row.margin)
+                    .padding(.bottom, Theme.Space.x2)
+                    .frame(maxWidth: .infinity)
+            }
+            list
+                .overlay(alignment: .top) { hint(.top, scroller) }
+                .overlay(alignment: .bottom) { hint(.bottom, scroller) }
+        }
+        // Behind the title bar too.
+        .background(Theme.sidebar, ignoresSafeAreaEdges: .all)
+    }
+
+    private var list: some View {
         List(selection: $model.selection) {
             if let section = model.current {
-                // An empty space shows both, to say what goes there.
-                let isEmpty = section.sessions.isEmpty
-                if isEmpty || !section.agents.isEmpty {
-                    rows(section.agents, "Agents", add: "Nouvel agent") {
-                        dialogs.sheet = .agent(in: section.space)
-                    } row: { item, isSelected in
-                        AgentRow(item: item, isSelected: isSelected)
-                    }
+                // Both sections are always there, so that their button is.
+                rows(section.agents, "Agents", add: "Nouvel agent") {
+                    dialogs.sheet = .agent(in: section.space)
+                } row: { item, isSelected in
+                    AgentRow(item: item, isSelected: isSelected)
                 }
-                if isEmpty || !section.terminals.isEmpty {
-                    let shortcuts = model.shortcutTerminals
-                    rows(section.terminals, "Sessions", add: "Nouveau terminal") {
-                        dialogs.newTerminal(in: section.space, model: model)
-                    } row: { item, isSelected in
-                        TerminalRow(
-                            item: item, isSelected: isSelected,
-                            number: shortcuts.firstIndex(of: item.address).map { $0 + 1 })
-                    }
+                let shortcuts = model.shortcutTerminals
+                rows(section.terminals, "Sessions", add: "Nouveau terminal") {
+                    dialogs.newTerminal(in: section.space, model: model)
+                } row: { item, isSelected in
+                    TerminalRow(
+                        item: item, isSelected: isSelected,
+                        number: shortcuts.firstIndex(of: item.address).map { $0 + 1 })
                 }
             }
-        }
-        .toolbar {
-            Button {
-                dialogs.newTerminal(in: model.currentSpace, model: model)
-            } label: {
-                Label("Nouveau terminal", systemImage: "apple.terminal")
-            }
-            .help("Nouveau terminal (⌘T)")
-            .disabled(!model.isOnline)
-            Button {
-                dialogs.sheet = .agent(in: model.currentSpace)
-            } label: {
-                Label("Nouvel agent", systemImage: "sparkles")
-            }
-            .help("Nouvel agent")
-            .disabled(!model.isOnline)
-            Button {
-                dialogs.sheet = .create
-            } label: {
-                Label("Nouvel espace", systemImage: "plus")
-            }
-            .help("Nouvel espace")
-            .disabled(!model.isOnline)
         }
         .environment(\.defaultMinListRowHeight, 0)
         .environment(visible)
         .scrollContentBackground(.hidden)
-        .background(Theme.rail)
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if let section = model.current {
-                SpaceButton(section: section, model: model, dialogs: dialogs, selector: selector)
-                    .padding(.horizontal, 10)
-                    .padding(.bottom, Theme.Space.x2)
-                    .frame(maxWidth: .infinity)
-                    .background(Theme.rail)
-                    .overlay(alignment: .bottom) { hint(.top, scroller) }
-            }
-        }
-        .safeAreaInset(edge: .bottom) {
-            LinkStatus(link: model.link, session: model.endpoint.session)
-                .overlay(alignment: .top) { hint(.bottom, scroller) }
-        }
     }
 
-    /// Drawn over the list, past the edge of the inset that holds it.
+    /// Drawn over the list, at its top or its bottom edge.
     private func hint(_ edge: VerticalEdge, _ scroller: ScrollViewProxy) -> some View {
         WaitingHint(edge: edge, model: model, visible: visible) { scroller.scrollTo($0, anchor: .center) }
             .frame(height: Theme.Row.hintHeight + 2 * Theme.Row.margin)
-            .offset(
-                y: edge == .top
-                    ? Theme.Row.hintHeight + 2 * Theme.Row.margin : -(Theme.Row.hintHeight + 2 * Theme.Row.margin))
     }
 
     private func rows(
@@ -175,17 +162,19 @@ private struct Sidebar: View {
                 Text("\(addresses.count)").monospacedDigit()
                 Spacer()
                 Button(action: action) {
-                    Image(systemName: "plus").frame(width: Theme.Space.x6, height: Theme.Space.x6).contentShape(.rect)
+                    Image(systemName: "plus").font(.system(size: Theme.iconSize, weight: .medium)).frame(
+                        width: Theme.Space.x6, height: Theme.Space.x6
+                    ).contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .disabled(!model.isOnline)
                 .help(label)
                 .accessibilityLabel(label)
             }
-            .font(.system(size: Theme.TextSize.label, weight: .medium))
+            .font(Typeface.text(Theme.TextSize.label))
             .foregroundStyle(Theme.muted)
             .padding(.leading, Theme.sectionInset)
-            .padding(.trailing, Theme.Space.x5)
+            .padding(.trailing, Theme.Row.addTrailing)
             .frame(height: Theme.Row.headerContent)
             .frame(height: Theme.Row.header, alignment: .top)
         }
@@ -260,7 +249,7 @@ private struct AgentRow: View {
             VStack(alignment: .leading, spacing: Theme.Row.secondCentre - Theme.Row.titleCentre - Line.height) {
                 HStack(spacing: Theme.Space.x2) {
                     Text(item.title)
-                        .font(.system(size: Theme.TextSize.body))
+                        .font(Typeface.text(Theme.TextSize.body))
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -275,7 +264,7 @@ private struct AgentRow: View {
                     Spacer(minLength: 0)
                     if let program = item.program { Text(program).foregroundStyle(Theme.muted) }
                 }
-                .font(.system(size: Theme.TextSize.secondary))
+                .font(Typeface.text(Theme.TextSize.secondary))
                 .lineLimit(1)
                 .frame(height: Line.height)
             }
@@ -308,17 +297,17 @@ private struct TerminalRow: View {
             StatusIcon(status: item.status, size: Theme.Row.terminalIcon)
                 .padding(.leading, Theme.Row.iconCentre - Theme.Row.terminalIcon / 2)
             Text(item.title)
-                .font(.system(size: Theme.TextSize.body))
+                .font(Typeface.text(Theme.TextSize.body))
                 .foregroundStyle(isSelected ? Theme.text : Theme.rowText)
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .padding(.leading, Theme.Row.terminalTextX - Theme.Row.iconCentre - Theme.Row.terminalIcon / 2)
             Spacer(minLength: Theme.Space.x2)
             if !item.isLive {
-                Text("Session terminée").font(.system(size: Theme.TextSize.secondary)).foregroundStyle(Theme.muted)
+                Text("Session terminée").font(Typeface.text(Theme.TextSize.secondary)).foregroundStyle(Theme.muted)
                     .lineLimit(1).layoutPriority(1)
             } else if let number {
-                Text("⌘\(number)").font(.system(size: Theme.TextSize.secondary, design: .monospaced))
+                Text("⌘\(number)").font(Typeface.code(Theme.TextSize.secondary))
                     .foregroundStyle(Theme.muted)
             }
         }
@@ -331,30 +320,6 @@ private struct TerminalRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(item.spoken)
         .help("\(item.title)\n\(item.folder)")
-    }
-}
-
-private struct LinkStatus: View {
-    let link: AppModel.Link
-    let session: String
-
-    var body: some View {
-        Text(text)
-            .font(.system(size: Theme.TextSize.secondary))
-            .foregroundStyle(Theme.muted)
-            .lineLimit(3)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(Theme.Space.x3)
-    }
-
-    private var text: String {
-        switch link {
-        case .connecting: "Connexion à Herdr Core…"
-        case .online(let version): "Herdr Core \(version)" + (session == Endpoint.ownSession ? "" : " · \(session)")
-        case .starting: "Démarrage de Herdr Core…"
-        case .cannotStart: "Herdr Core ne démarre pas, nouvel essai…"
-        case .offline(let reason): "Hors ligne, nouvel essai… \(reason)"
-        }
     }
 }
 
@@ -417,8 +382,9 @@ struct TerminalScreen: View {
                 EmptySpace(model: model, dialogs: dialogs, takesKeys: !selector.isOpen).id(model.current?.id)
             case .online:
                 WelcomeCard(title: "Aucune session affichée", text: "Choisis une session dans la barre latérale.") {}
-            // The sidebar says the first one. The cards above are for the others.
-            case .connecting, .offline, .cannotStart: EmptyView()
+            case .connecting: AfterAWhile { note("Connexion à Herdr Core…", "hourglass") }
+            // The outage card above says these.
+            case .offline, .cannotStart: EmptyView()
             }
         case .ended: note("Session terminée", "stop.circle")
         case .failed(let reason): note(reason, "exclamationmark.triangle")
@@ -430,7 +396,11 @@ struct TerminalScreen: View {
         _ text: String, _ symbol: String, actions: [(title: String, run: () -> Void)] = []
     ) -> some View {
         ContentUnavailableView {
-            Label(text, systemImage: symbol)
+            Label {
+                Text(text).font(Typeface.text(Theme.TextSize.card, .semibold))
+            } icon: {
+                Image(systemName: symbol)
+            }
         } actions: {
             HStack {
                 ForEach(actions.indices, id: \.self) { Button(actions[$0].title, action: actions[$0].run).fixedSize() }
@@ -442,6 +412,20 @@ struct TerminalScreen: View {
         .padding(Theme.Space.x4)
         .background(Theme.raised, in: .rect(cornerRadius: Theme.Radius.card))
         .overlay { RoundedRectangle(cornerRadius: Theme.Radius.card).stroke(Theme.border) }
+    }
+}
+
+/// Shows its content only once it has been there for half a second, so that a normal launch does not flash it.
+private struct AfterAWhile<Content: View>: View {
+    @ViewBuilder let content: Content
+    @State private var isLate = false
+
+    var body: some View {
+        // Something to hang the task on while the content is not there.
+        Color.clear.overlay { if isLate { content } }
+            .task {
+                if (try? await Task.sleep(for: .milliseconds(500))) != nil { isLate = true }
+            }
     }
 }
 

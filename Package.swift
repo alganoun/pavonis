@@ -22,9 +22,11 @@ let package = Package(
                 "HerdrCore",
                 .product(name: "SwiftTerm", package: "SwiftTerm"),
             ],
-            // The logos are in the binary: `Bundle.module` does not find its bundle in Contents/Resources.
+            // The logos are in the binary, as they are small. The fonts are files: in the binary they took 110 s to compile.
+            // `Typeface` looks for their bundle itself, as `Bundle.module` does not find it in Contents/Resources.
             exclude: ["Logos/LICENSE"],
-            resources: ["claude", "codex", "opencode", "copilot"].map { .embedInCode("Logos/\($0).svg") },
+            resources: [.copy("Fonts")]
+                + ["claude", "codex", "opencode", "copilot"].map { .embedInCode("Logos/\($0).svg") },
             swiftSettings: checked
         ),
         .executableTarget(name: "pavonis-probe", dependencies: ["HerdrCore"], swiftSettings: checked),

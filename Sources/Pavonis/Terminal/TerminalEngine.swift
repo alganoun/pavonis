@@ -24,7 +24,7 @@ final class TerminalEngine {
     init(metal: Bool) {
         terminal = PavonisTerminalView(
             frame: CGRect(x: 0, y: 0, width: 800, height: 480),
-            font: .monospacedSystemFont(ofSize: TerminalStyle.fontSize, weight: .regular)
+            font: Typeface.nsCode(TerminalStyle.fontSize)
         )
         terminal.nativeBackgroundColor = TerminalStyle.background
         terminal.nativeForegroundColor = TerminalStyle.foreground
@@ -78,7 +78,7 @@ final class TerminalEngine {
     /// Sets the font and returns the frame that shows the whole grid with it.
     private func frameSize(at points: CGFloat) -> CGSize {
         let changesFont = terminal.font.pointSize != points
-        if changesFont { terminal.font = .monospacedSystemFont(ofSize: points, weight: .regular) }
+        if changesFont { terminal.font = Typeface.nsCode(points) }
         // Changing the font keeps the frame and so changes the grid: put Core's back.
         if let grid, changesFont || grid != appliedGrid {
             terminal.resize(cols: grid.cols, rows: grid.rows)

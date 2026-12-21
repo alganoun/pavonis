@@ -168,7 +168,7 @@ private struct DialogsModifier: ViewModifier {
 
 /// What every sheet looks like.
 extension View {
-    func sheetTitle() -> some View { font(.system(size: Theme.TextSize.body, weight: .semibold)) }
+    func sheetTitle() -> some View { font(Typeface.text(Theme.TextSize.body, .semibold)) }
 
     func sheetSurface(width: CGFloat) -> some View {
         padding(Theme.Space.x5)
@@ -183,7 +183,7 @@ struct PrimaryButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .fontWeight(.medium)
+            .font(Typeface.text(Theme.TextSize.body, .medium))
             .foregroundStyle(Theme.surface)
             .padding(.horizontal, Theme.Space.x2)
             .frame(minHeight: Theme.Space.x5)

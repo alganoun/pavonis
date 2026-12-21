@@ -20,6 +20,17 @@ SwiftTerm 1.99.6, libghostty-spm 2.2.2026121401.
 A switch is timed until the engine has taken the first screen, not until the pixels are shown.
 #20 and #21 measure the rest, with three runs of each scenario.
 
+## Grid of the terminal
+
+21 December 2026, SwiftTerm Metal, Retina screen, 13 points, in a window of 1160 x 740 with its sidebar.
+
+| | Cell | Grid |
+|---|---|---|
+| SF Mono, 10 around the text | 8 x 16 | 109 x 38 (worked out) |
+| JetBrains Mono, 21 on the sides, 20 above and 10 below | 8 x 18 | 106 x 34 (read from the core) |
+
+The smallest window, 760 x 440, has 56 columns with its sidebar and 89 without (worked out).
+
 ## Typing in a real window
 
 20 December 2026, commit cf13dca, core 0.1.23. A script sent real key, mouse and wheel events to a release
