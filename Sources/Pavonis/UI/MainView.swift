@@ -97,9 +97,18 @@ private struct Sidebar: View {
             list
                 .overlay(alignment: .top) { hint(.top, scroller) }
                 .overlay(alignment: .bottom) { hint(.bottom, scroller) }
+            if let space = model.currentSpace { GitLabLine(space: space, tickets: model.tickets, dialogs: dialogs) }
+        }
+        .task(id: model.currentSpace?.id) { readTickets() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            readTickets()
         }
         // Behind the title bar too.
         .background(Theme.sidebar, ignoresSafeAreaEdges: .all)
+    }
+
+    private func readTickets() {
+        if let space = model.currentSpace { model.tickets.readIfDue(space.id) }
     }
 
     private var list: some View {
@@ -338,7 +347,7 @@ struct TerminalScreen: View {
         if let lostAt = model.lostAt {
             return (
                 "Connexion interrompue",
-                "Dernier état reçu à \(OutageCard.time(lostAt)). Pavonis se reconnecte tout seul."
+                "Dernier état reçu à \(lostAt.clockTime). Pavonis se reconnecte tout seul."
                     + " D’ici là, rien de ce que tu tapes n’est envoyé."
             )
         }
@@ -442,12 +451,6 @@ private struct OutageCard: View {
             .buttonStyle(CardButtonStyle())
             .keyboardShortcut(takesKeys ? .defaultAction : nil)
         }
-    }
-
-    /// "14 h 32", as on board 03.
-    static func time(_ date: Date) -> String {
-        let clock = Calendar.current.dateComponents([.hour, .minute], from: date)
-        return String(format: "%d h %02d", clock.hour ?? 0, clock.minute ?? 0)
     }
 }
 

@@ -166,3 +166,18 @@ plainly allows a bare logo in another app**, so ask them before sharing Pavonis,
 - The space selector says « 2 réponses attendues », like the rows, instead of « 2 en attente ».
 - The mockup has no color for an error among its foundations: `#ED9399` is the red of its code review.
 - What a board shows and the app does not have yet comes with its milestone: see [plan.md](../plan.md).
+
+## GitLab connection
+
+| Board | Pavonis with the fake project |
+| --- | --- |
+| ![Board 07](boards/07-tickets.png) | ![Status and refresh button](gitlab-status.png) |
+| ![Board 18](boards/18-cloud-settings.png) | ![Project and label settings](gitlab-project.png) |
+
+The status sits at the bottom of the sidebar until the settings bar exists. The ticket list comes in #66.
+The space menu opens a sheet for the host, project path and Keychain item. Cloud settings come in #79.
+After a check, choose what each label means. A label starts with no special meaning.
+
+| Server rate limit | Server unreachable |
+| --- | --- |
+| ![When to retry](gitlab-rate.png) | ![Time of last successful read](gitlab-offline.png) |

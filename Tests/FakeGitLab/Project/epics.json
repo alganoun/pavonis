@@ -1,0 +1,24 @@
+[
+ {
+  "id": 61,
+  "iid": 7,
+  "group_id": 4,
+  "title": "Paiements",
+  "description": "Tout ce qui touche aux paiements.",
+  "state": "opened",
+  "labels": [],
+  "due_date": "2027-01-29",
+  "web_url": "https://gitlab.example/groups/atelier/-/epics/7"
+ },
+ {
+  "id": 62,
+  "iid": 8,
+  "group_id": 4,
+  "title": "Réservations",
+  "description": "Tout ce qui touche aux réservations.",
+  "state": "opened",
+  "labels": [],
+  "due_date": null,
+  "web_url": "https://gitlab.example/groups/atelier/-/epics/8"
+ }
+]

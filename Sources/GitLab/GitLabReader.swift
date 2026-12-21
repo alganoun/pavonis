@@ -1,0 +1,178 @@
+import Foundation
+
+/// Reads one project. It has no way to write: its only request is a GET, made in `answer`.
+public struct GitLabReader: Sendable {
+    /// Tickets closed longer ago are not read, so that an old project stays quick to read.
+    public static let closedFor = 90
+
+    private let project: GitLabProject
+    private let token: GitLabToken
+    private let session: URLSession
+    private let pageSize: Int
+
+    /// Keeps nothing on the disk: no answer, no cookie, no password.
+    public static let session: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.httpCookieStorage = nil
+        configuration.urlCredentialStorage = nil
+        configuration.timeoutIntervalForRequest = 20
+        return URLSession(configuration: configuration)
+    }()
+
+    /// 100 is the largest page that GitLab gives.
+    public init(
+        project: GitLabProject, token: GitLabToken, session: URLSession = GitLabReader.session, pageSize: Int = 100
+    ) {
+        (self.project, self.token, self.session, self.pageSize) = (project, token, session, pageSize)
+    }
+
+    private struct Facts: Decodable {
+        struct Namespace: Decodable {
+            var kind: String
+            var fullPath: String
+        }
+        var id: Int
+        var namespace: Namespace
+    }
+
+    /// Fails when the project cannot be read, and gives its labels, for the user to say what they mean.
+    public func check() async throws -> [Label] {
+        let id = try await facts().id
+        // The labels of a public project can be read by a token that may not read its tickets.
+        _ = try await page(1, of: "/projects/\(id)/issues", [:], as: Issue.self)
+        return try await labels(id)
+    }
+
+    /// Every open ticket and the ones closed lately, with what goes with them.
+    public func tickets(now: Date = .now) async throws -> Tickets {
+        let facts = try await facts()
+        let recent = ["updated_after": now.addingTimeInterval(-Double(Self.closedFor) * 86400).ISO8601Format()]
+        async let open = all("/projects/\(facts.id)/issues", ["state": "opened"], as: Issue.self)
+        async let closed = all("/projects/\(facts.id)/issues", recent + ["state": "closed"], as: Issue.self)
+        async let labels = labels(facts.id)
+        async let members = ifAny { try await all("/projects/\(facts.id)/members/all", as: Person.self) }
+        async let epics = epics(of: facts.namespace)
+        async let openRequests = ifAny {
+            try await all("/projects/\(facts.id)/merge_requests", ["state": "opened"], as: MergeRequest.self)
+        }
+        async let merged = ifAny {
+            try await all("/projects/\(facts.id)/merge_requests", recent + ["state": "merged"], as: MergeRequest.self)
+        }
+        // One that is closed while it is read is in both lists: the closed one is newer.
+        let issues = try await Self.latest(open + closed)
+        let requests: [MergeRequest]? =
+            if let open = try await openRequests, let merged = try await merged { Self.latest(open + merged) } else {
+                nil
+            }
+        return try await Tickets(
+            project: project, readAt: now, issues: issues, labels: labels, members: members, epics: epics,
+            mergeRequests: requests)
+    }
+
+    /// The comments of a ticket, the oldest first.
+    public func comments(of issue: Issue) async throws -> [Comment] {
+        try await all(
+            "\(projectPath)/issues/\(issue.iid)/notes", ["sort": "asc", "order_by": "created_at"], as: Comment.self)
+    }
+
+    private var projectPath: String { "/projects/" + Self.escape(project.path) }
+
+    private func facts() async throws -> Facts { try await decode(answer(projectPath).data) }
+
+    private func labels(_ id: Int) async throws -> [Label] { try await all("/projects/\(id)/labels", as: Label.self) }
+
+    /// Epics belong to a group, and need a paid plan.
+    private func epics(of namespace: Facts.Namespace) async throws -> [Epic]? {
+        guard namespace.kind == "group" else { return nil }
+        return try await ifAny {
+            try await all(
+                "/groups/\(Self.escape(namespace.fullPath))/epics", ["include_ancestor_groups": "true"], as: Epic.self)
+        }
+    }
+
+    /// Nil for what a project does not have, or does not show: GitLab answers both with 403 or 404.
+    private func ifAny<V>(_ read: () async throws -> V) async throws -> V? {
+        do { return try await read() } catch GitLabProblem.notAllowed, GitLabProblem.projectNotFound { return nil }
+    }
+
+    private static func latest<V: Identifiable>(_ items: [V]) -> [V] {
+        var places: [V.ID: Int] = [:]
+        return items.reduce(into: []) { kept, item in
+            if let place = places[item.id] {
+                kept[place] = item
+            } else {
+                places[item.id] = kept.count
+                kept.append(item)
+            }
+        }
+    }
+
+    // MARK: Requests
+
+    /// A list that changes while it is read can give the same item on two pages.
+    private func all<V: Decodable & Identifiable>(
+        _ path: String, _ query: [String: String] = [:], as type: V.Type
+    ) async throws -> [V] {
+        var items: [V] = []
+        var next: Int? = 1
+        while let number = next {
+            let page = try await page(number, of: path, query, as: type)
+            items += page.items
+            // A server that sends back to a page already read would never end.
+            next = page.next.flatMap { $0 > number ? $0 : nil }
+        }
+        return Self.latest(items)
+    }
+
+    private func page<V: Decodable>(
+        _ number: Int, of path: String, _ query: [String: String], as type: V.Type
+    ) async throws -> (items: [V], next: Int?) {
+        let (data, response) = try await answer(path, query + ["page": "\(number)", "per_page": "\(pageSize)"])
+        return (try decode(data), response.value(forHTTPHeaderField: "X-Next-Page").flatMap(Int.init))
+    }
+
+    private func decode<V: Decodable>(_ data: Data) throws -> V {
+        do { return try GitLabJSON.decoder().decode(V.self, from: data) } catch { throw GitLabProblem.notUnderstood }
+    }
+
+    private func answer(_ path: String, _ query: [String: String] = [:]) async throws -> (
+        data: Data, response: HTTPURLResponse
+    ) {
+        var address = project.api
+        address.percentEncodedPath = "/api/v4" + path
+        if !query.isEmpty { address.queryItems = query.map(URLQueryItem.init).sorted { $0.name < $1.name } }
+        guard let url = address.url else { throw GitLabProblem.projectNotFound }
+        var request = URLRequest(url: url)
+        request.httpMethod = "GET"
+        request.setValue(token.secret, forHTTPHeaderField: "PRIVATE-TOKEN")
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: request, delegate: StayHere())
+        } catch let error as URLError {
+            if error.code == .cancelled { throw CancellationError() }
+            throw GitLabProblem(error)
+        }
+        guard let response = response as? HTTPURLResponse else { throw GitLabProblem.notUnderstood }
+        if let problem = GitLabProblem(response, now: .now) { throw problem }
+        return (data, response)
+    }
+
+    /// `/` too: the path of a project is one part of the address.
+    private static func escape(_ path: String) -> String {
+        path.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(["-", "_", ".", "~"])) ?? path
+    }
+}
+
+/// Follows no redirection: `URLSession` would send the token to the new address, whatever its host.
+private final class StayHere: NSObject, URLSessionTaskDelegate {
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest
+    ) async -> URLRequest? { nil }
+}
+
+private func + (one: [String: String], other: [String: String]) -> [String: String] {
+    one.merging(other) { $1 }
+}
