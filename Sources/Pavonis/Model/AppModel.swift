@@ -189,7 +189,11 @@ final class AppModel {
         pause?.cancel()
     }
 
-    private func noteLoss() { if lostAt == nil { lostAt = .now } }
+    private func noteLoss() {
+        guard lostAt == nil else { return }
+        lostAt = .now
+        host.disconnected()
+    }
 
     /// Looks for the agents in the PATH that a new session gets. The shell is asked again as long as there is none:
     /// installing the first one often changes this PATH.
@@ -259,7 +263,8 @@ final class AppModel {
         }
     }
 
-    var isOnline: Bool { if case .online = link { true } else { false } }
+    /// False as soon as the core stops, although it still answers for a moment.
+    var isOnline: Bool { if case .online = link { lostAt == nil } else { false } }
 
     /// Changes the spaces for every window. The answer and an event can cross, so the older one is dropped.
     func editSpaces(_ edit: @Sendable (inout SpaceList) -> Void) async throws {
