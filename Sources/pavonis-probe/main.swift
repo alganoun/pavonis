@@ -37,6 +37,7 @@ do {
             case .resize(let grid): done.yield("grid \(grid.cols)x\(grid.rows)")
             case .output(let data): done.yield("first paint \(data.count) bytes"); done.finish()
             case .closed(let reason): done.yield("closed \(reason ?? "")"); done.finish()
+            case .disconnected: done.yield("disconnected"); done.finish()
             }
         }
         for await line in first { print("\(terminal): \(line) after \(milliseconds(clock.now - attachStart))") }

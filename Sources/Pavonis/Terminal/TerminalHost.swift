@@ -9,6 +9,8 @@ import Synchronization
 final class TerminalHost {
     enum Phase: Equatable {
         case empty, opening, live, ended, failed(String)
+        /// The connection is gone, not the program: the last screen stays.
+        case disconnected
     }
 
     /// What the shown session accepts. Typing is always asked for, never the result of opening a session.
@@ -89,7 +91,10 @@ final class TerminalHost {
                     let size = windowGrid ?? Grid(cols: record.cols, rows: record.rows)
                     // Its output is not read: without credit Core stops sending it, which holds up nothing else.
                     let input = try await connection.attach(record.address, size: size, resumed: resumed) {
-                        if case .closed = $0 { attachment.push($0) }
+                        switch $0 {
+                        case .closed, .disconnected: attachment.push($0)
+                        case .output, .resize: break
+                        }
                     }
                     attachment.opened(input)
                     guard self.attachment === attachment else { return }
@@ -100,7 +105,7 @@ final class TerminalHost {
                 attachment.opened(try await connection.observe(record.address) { attachment.push($0) })
             } catch {
                 guard self.attachment === attachment else { return }
-                end(.failed(error.localizedDescription))
+                end(error as? CoreError == .disconnected ? .disconnected : .failed(error.localizedDescription))
             }
         }
     }
@@ -123,6 +128,9 @@ final class TerminalHost {
         openingTime = nil
     }
 
+    /// The core is going away. The shown program may outlive the others for a moment, but takes no more keys.
+    func disconnected() { if phase == .opening || phase == .live { end(.disconnected) } }
+
     /// From here on nothing reads what is typed.
     private func end(_ phase: Phase) {
         self.phase = phase
@@ -144,8 +152,8 @@ final class TerminalHost {
                     attachment.consumed(taken)
                     if isFirst { DispatchQueue.main.async { self?.firstScreenTaken(from: attachment, start: start) } }
                 }
-            case .closed:
-                end(.ended)
+            case .closed: end(.ended)
+            case .disconnected: end(.disconnected)
             }
         }
     }
@@ -170,15 +178,18 @@ final class TerminalHost {
         return Grid(cols: max(grid.cols, least.cols), rows: max(grid.rows, least.rows))
     }
 
+    /// Nothing can paint the screen again.
+    private var keepsLastScreen: Bool { phase == .ended || phase == .disconnected }
+
     /// When typing, Core takes the new size and paints the screen again if that changes it.
     /// Otherwise another font size disturbs the screen, so the session is opened again and Core paints it afresh.
     /// Once the user stops dragging: there is no point in doing it for every pixel.
     private func containerResized() {
         refit?.cancel()
-        guard engine != nil, phase != .ended else { return }
+        guard engine != nil, !keepsLastScreen else { return }
         refit = Task {
             try? await Task.sleep(for: .milliseconds(120))
-            guard !Task.isCancelled, let engine, let shown, phase != .ended else { return }
+            guard !Task.isCancelled, let engine, let shown, !keepsLastScreen else { return }
             if access == .typing, let size = windowGrid {
                 attachment?.resize(to: size)
                 if size != grid { return }
