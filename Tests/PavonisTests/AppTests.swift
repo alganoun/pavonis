@@ -62,11 +62,17 @@ private func record(
 
     @Test func showsWhereTheProgramIs() {
         let item = SessionItem(record())
-        #expect(item.folder == "~/code" && item.isLive && item.state == nil)
-        var changed = record(foreground: "vim", state: "finished")
-        changed.status = ProgramStatus(state: "done")
-        item.update(changed)
-        #expect(item.folder == "/tmp" && !item.isLive && item.state == "done")
+        #expect(item.folder == "~/code" && item.isLive)
+        item.update(record(foreground: "vim", state: "finished"))
+        #expect(item.folder == "/tmp" && !item.isLive)
+    }
+
+    @Test func voiceOverReadsTheTitleTheProgramAndTheStatus() {
+        var agent = record(title: "Build", foreground: "claude")
+        #expect(SessionItem(agent).spoken == "Build, claude")
+        agent.status = ProgramStatus(state: "blocked")
+        #expect(SessionItem(agent).spoken == "Build, claude, Réponse attendue")
+        #expect(SessionItem(record()).spoken == "zsh", "the program gives the title: said once")
     }
 
     /// Agents animate their title many times a second.
@@ -74,7 +80,7 @@ private func record(
         let item = SessionItem(record(title: "⠋ Work"))
         let redraws = Mutex(0)
         withObservationTracking {
-            _ = (item.title, item.folder, item.state, item.isLive)
+            _ = (item.title, item.folder, item.program, item.status, item.isLive)
         } onChange: {
             redraws.withLock { $0 += 1 }
         }
@@ -82,6 +88,46 @@ private func record(
         #expect(redraws.withLock { $0 } == 0)
         item.update(record(title: "⠙ Rest"))
         #expect(redraws.withLock { $0 } == 1)
+    }
+}
+
+@Suite struct SessionStatusTests {
+    private func status(_ state: String?, beside records: [String]? = nil, live: Bool = true) -> SessionStatus? {
+        var agent = record(foreground: "claude", state: live ? "live" : "finished")
+        agent.status = state.map { ProgramStatus(state: $0) }
+        agent.records = records.map { Dictionary(uniqueKeysWithValues: $0.map { ($0, ProgramStatus(state: $0)) }) }
+        return SessionStatus(agent)
+    }
+
+    @Test(arguments: [
+        ("blocked", "Réponse attendue"), ("working", "Actif"), ("done", "Terminé"), ("error", "Erreur"),
+        ("idle", "Inactif"),
+    ])
+    func eachWordOfTheProgramHasItsOwn(state: String, label: String) {
+        #expect(status(state)?.label == label)
+    }
+
+    @Test func silenceIsNotAStatus() {
+        #expect(status(nil) == nil)
+        #expect(status("thinking") == nil, "a word we do not know")
+    }
+
+    @Test func aProgramThatHasEndedIsNotOneThatHasFinishedItsTurn() {
+        for state in ["done", "blocked", "working", nil] {
+            #expect(status(state, live: false)?.label == "Session terminée")
+        }
+        #expect(status(nil, beside: ["blocked"], live: false) == .ended)
+    }
+
+    /// Codex asks whether to trust a folder this way.
+    @Test func aQuestionAskedBesideTheStatusIsWaiting() {
+        #expect(status(nil, beside: ["blocked"]) == .waiting)
+        #expect(status(nil, beside: ["working"]) == nil)
+        #expect(status("working", beside: ["blocked"]) == .working, "its own status comes first")
+    }
+
+    @Test func noTwoStatusesHaveTheSameWords() {
+        #expect(Set(SessionStatus.allCases.map(\.label)).count == SessionStatus.allCases.count)
     }
 }
 
