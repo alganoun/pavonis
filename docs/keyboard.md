@@ -65,6 +65,16 @@ selector, and none of them reaches the terminal.
 
 Closing it, in any way, gives the keys back to the shown session. Keys of an input method stay with the method.
 
+## Without a session
+
+These keys are for the card in the middle of the window, and only while the space selector is closed.
+
+| Key | Action |
+|---|---|
+| ↵ | Create the first space, start the chosen agent, or try to start the core again |
+| ←, → | Choose another agent |
+| ⌘T | Terminal alone. ↵ does it too when no agent was found |
+
 ## Copy and paste
 
 This is what SwiftTerm does.

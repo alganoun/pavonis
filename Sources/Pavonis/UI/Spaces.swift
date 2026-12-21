@@ -7,6 +7,15 @@ struct SpaceDraft: Equatable {
     var name = ""
     /// As shown, with `~`.
     var folder = "~"
+    /// The name that nobody typed: it follows the folder.
+    private var suggestion = ""
+
+    /// Ready to be saved as it is.
+    static var first: SpaceDraft {
+        var draft = SpaceDraft(name: "Personnel")
+        draft.suggestion = draft.name
+        return draft
+    }
 
     enum Problem: LocalizedError, Equatable {
         case noName, notAFolder
@@ -22,6 +31,14 @@ struct SpaceDraft: Equatable {
     init(name: String = "", folder: String = NSHomeDirectory()) {
         self.name = name
         self.folder = (folder as NSString).abbreviatingWithTildeInPath
+    }
+
+    /// Takes a chosen folder, and its name unless the user has typed one.
+    mutating func choose(folder path: String) {
+        folder = (path as NSString).abbreviatingWithTildeInPath
+        guard name == suggestion else { return }
+        suggestion = (path as NSString).lastPathComponent
+        name = suggestion
     }
 
     func checked() throws -> (name: String, folder: String) {
@@ -226,25 +243,49 @@ private struct SpaceSheet: View {
     let editing: Space?
     let model: AppModel
     @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.x3) {
+            Text(editing == nil ? "Nouvel espace" : "Modifier l’espace").sheetTitle()
+            SpaceForm(
+                editing: editing, model: model,
+                draft: editing.map { SpaceDraft(name: $0.name, folder: $0.folder) } ?? SpaceDraft(),
+                close: { dismiss() })
+        }
+        .sheetSurface(width: 440)
+    }
+}
+
+/// The name and the folder of a space, with the button that saves them. In a sheet, and in the first window.
+struct SpaceForm: View {
+    /// Nil for a new one.
+    let editing: Space?
+    let model: AppModel
+    let takesReturn: Bool
+    /// Nil outside a sheet, where there is nothing to cancel.
+    let close: (() -> Void)?
     @State private var draft: SpaceDraft
     @State private var problem: String?
     @State private var saving = false
     @State private var choosing = false
 
-    init(editing: Space?, model: AppModel) {
+    init(
+        editing: Space? = nil, model: AppModel, draft: SpaceDraft, takesReturn: Bool = true,
+        close: (() -> Void)? = nil
+    ) {
         self.editing = editing
         self.model = model
-        _draft = State(initialValue: editing.map { SpaceDraft(name: $0.name, folder: $0.folder) } ?? SpaceDraft())
+        self.takesReturn = takesReturn
+        self.close = close
+        _draft = State(initialValue: draft)
     }
 
-    private var isNew: Bool { editing == nil }
     private var canSave: Bool {
         !draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !saving && model.isOnline
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.x3) {
-            Text(isNew ? "Nouvel espace" : "Modifier l’espace").sheetTitle()
+        Group {
             Form {
                 TextField("Nom", text: $draft.name)
                 HStack {
@@ -253,20 +294,26 @@ private struct SpaceSheet: View {
                 }
             }
             .onSubmit { Task { await save() } }
+            .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder]) { result in
+                if case .success(let url) = result { draft.choose(folder: url.path) }
+            }
             if let problem { Text(problem).foregroundStyle(Theme.error).fixedSize(horizontal: false, vertical: true) }
-            HStack {
-                Spacer()
-                Button("Annuler", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button(isNew ? "Créer" : "Enregistrer") { Task { await save() } }
-                    .keyboardShortcut(.defaultAction)
-                    .buttonStyle(PrimaryButtonStyle())
-                    .disabled(!canSave)
+            if let close {
+                HStack {
+                    Spacer()
+                    Button("Annuler", role: .cancel) { close() }.keyboardShortcut(.cancelAction)
+                    saveButton(editing == nil ? "Créer" : "Enregistrer").buttonStyle(PrimaryButtonStyle())
+                }
+            } else {
+                saveButton("Créer l’espace").buttonStyle(CardButtonStyle(isMain: true))
             }
         }
-        .sheetSurface(width: 440)
-        .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder]) { result in
-            if case .success(let url) = result { draft.folder = (url.path as NSString).abbreviatingWithTildeInPath }
-        }
+    }
+
+    private func saveButton(_ title: String) -> some View {
+        Button(title) { Task { await save() } }
+            .keyboardShortcut(takesReturn ? .defaultAction : nil)
+            .disabled(!canSave)
     }
 
     private func save() async {
@@ -290,7 +337,7 @@ private struct SpaceSheet: View {
                 // Otherwise the new space would be somewhere else than on screen.
                 model.show(section: space.id)
             }
-            dismiss()
+            close?()
         } catch {
             problem = error.localizedDescription
         }

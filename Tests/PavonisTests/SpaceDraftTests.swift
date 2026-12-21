@@ -17,6 +17,26 @@ import Testing
         #expect(checked.folder == NSHomeDirectory())
     }
 
+    @Test func theFirstSpaceIsReadyToBeSaved() throws {
+        let checked = try SpaceDraft.first.checked()
+        #expect(checked.name == "Personnel" && checked.folder == NSHomeDirectory())
+    }
+
+    @Test func aChosenFolderGivesItsNameUntilOneIsTyped() {
+        var draft = SpaceDraft.first
+        draft.choose(folder: "/work/shop")
+        #expect(draft.name == "shop" && draft.folder == "/work/shop")
+        draft.choose(folder: "/work/blog")
+        #expect(draft.name == "blog")
+        draft.name = "Mine"
+        draft.choose(folder: "/work/shop")
+        #expect(draft.name == "Mine" && draft.folder == "/work/shop")
+
+        var known = SpaceDraft(name: "Work", folder: "/work")
+        known.choose(folder: "/work/shop")
+        #expect(known.name == "Work", "the name of a space that exists")
+    }
+
     @Test func needsAName() {
         #expect(throws: SpaceDraft.Problem.noName) { try SpaceDraft(name: " \t").checked() }
     }

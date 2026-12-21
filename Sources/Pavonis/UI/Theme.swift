@@ -51,6 +51,7 @@ enum Theme {
     enum TextSize {
         static let page: CGFloat = 26
         static let section: CGFloat = 20
+        static let card: CGFloat = 15
         static let body: CGFloat = 13
         static let label: CGFloat = 12
         static let secondary: CGFloat = 11.5
@@ -106,6 +107,20 @@ enum Theme {
         static let header: CGFloat = 23
         static let headerContent: CGFloat = 18
         static let hintHeight: CGFloat = 32
+    }
+
+    /// The card of a window without a session, in points, measured on board 03.
+    enum Card {
+        static let width: CGFloat = 528
+        static let padding: CGFloat = 17
+        /// Between two lines, and between two buttons.
+        static let spacing: CGFloat = 9
+        static let title: CGFloat = 23
+        static let button: CGFloat = 30
+        static let buttonInset: CGFloat = 11
+        static let iconGap: CGFloat = 5
+        /// Around the logo and the name of an agent.
+        static let choiceInset: CGFloat = 8
     }
 
     /// Above and below the terminal, in points, measured on board 04.
