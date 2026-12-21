@@ -262,8 +262,8 @@ private func record(
     @Test(
         arguments: [
             (CGSize(width: 1000, height: 500), 13), (CGSize(width: 100, height: 50), 13),
-            (CGSize(width: 2000, height: 500), 6.5), (CGSize(width: 1000, height: 1000), 6.5),
-            (CGSize(width: 1010, height: 500), 12.5), (CGSize(width: 100_000, height: 500), 3), (CGSize.zero, 13),
+            (CGSize(width: 1200, height: 500), 10.5), (CGSize(width: 1000, height: 600), 10.5),
+            (CGSize(width: 1010, height: 500), 12.5), (CGSize(width: 2000, height: 500), 10), (CGSize.zero, 13),
         ] as [(CGSize, CGFloat)])
     func findsTheLargestFontThatFits(needed: CGSize, points: CGFloat) {
         #expect(TerminalStyle.fontSize(fitting: needed, in: Self.room) == points)
@@ -272,7 +272,7 @@ private func record(
 
 @MainActor
 @Suite struct TerminalViewTests {
-    @Test(arguments: [Grid(cols: 80, rows: 24), Grid(cols: 300, rows: 50), Grid(cols: 120, rows: 120)])
+    @Test(arguments: [Grid(cols: 80, rows: 24), Grid(cols: 130, rows: 30), Grid(cols: 100, rows: 40)])
     func theWholeGridFits(grid: Grid) throws {
         let engine = TerminalEngine(metal: false)
         let room = CGSize(width: 900, height: 600)
@@ -401,9 +401,10 @@ private func record(
         let (one, two) = (NSView(), NSView())
         container.show(one)
         container.show(two)
-        #expect(container.subviews == [two] && two.frame.origin == CGPoint(x: 21, y: 20))
+        #expect(container.shownView === two && one.superview == nil)
+        #expect(two.convert(two.bounds, to: container).origin == CGPoint(x: 21, y: 20))
         container.show(nil)
-        #expect(container.subviews.isEmpty)
+        #expect(container.shownView == nil && two.superview == nil)
     }
 }
 

@@ -155,6 +155,19 @@ Decided on 21 December 2026, on core 0.1.23 and Claude Code 2.1.353.
 - **The header is in the title bar of macOS**, which is 52 high. The board has 44.
 - **The title gets the room that is left**, since macOS puts a whole item that does not fit in a menu.
 
+### Large grids
+
+Decided on 21 December 2026, on core 0.1.23. A session that is only watched keeps the size its last active client gave it, or
+200 x 120.
+
+- **The text never gets smaller than 10**, the least that Apple advises on a Mac. Down to there a grid is shown whole.
+  Beyond, it is scrolled, also while another viewer decides the size of a session one types in.
+- **The view follows the cursor**, with five lines under it, since an agent draws the rest of its input box there. Sideways, it
+  shows the start of the line whenever the cursor allows it.
+- **Whoever scrolls away keeps the text they read**, even when new lines push it up, until the cursor is in view again. Each
+  direction is apart: the end of long lines can be read while the output goes on.
+- **The wheel scrolls the grid first**, then the lines that the terminal keeps above it.
+
 ### First launch
 
 Decided on 21 December 2026.
