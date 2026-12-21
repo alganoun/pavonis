@@ -106,6 +106,19 @@ Decided on 21 December 2026, after watching Claude Code, Codex and OpenCode on c
   « Session terminée », whatever it said last.
 - **The space selector counts two statuses**, active and waiting, as on its board. The others are in the rows.
 
+### Rows
+
+Decided on 21 December 2026, after the board of the agents.
+
+- **A program is known by what it says, then by what runs, then by how it was started**, from a table of four:
+  Claude Code, Codex, OpenCode and Copilot (`AgentProgram`). Any other keeps the name the core gives, and a robot.
+- **Logos are in the binary** (`.embedInCode`), as `Bundle.module` does not find its bundle in `Contents/Resources`.
+- **⌘1 to ⌘9 show the first nine terminals of the space**, to watch them, from a menu "Terminaux". A program that asked for
+  every key of the kitty protocol gets them while the user types in it.
+- **A waiting answer out of sight is hinted, never scrolled to.** Rows in sight are read from the table of the list, since
+  SwiftUI does not say. A selected row out of sight is scrolled to, except one next to those in sight, which the arrow
+  keys already scroll to.
+
 ## Cloud agents
 
 Decided on 19 December 2026, not built yet.

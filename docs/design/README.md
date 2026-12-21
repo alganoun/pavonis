@@ -40,7 +40,8 @@ in [`StatusIcon.swift`](../../Sources/Pavonis/UI/StatusIcon.swift) on a 16 x 16 
 
 - In a row, only waiting, done and error have words in color. In the header, all have.
 - « Session terminée » is not on the board: the program itself has ended. A plain terminal has no words.
-- The folder stays on the right of the words until the program takes its place (#61).
+- An agent row has two lines: its title with the icon of its status, then the words of the status and the program on the
+  right. The folder is in the tooltip.
 
 ## Space selector
 
@@ -57,9 +58,39 @@ in [`StatusIcon.swift`](../../Sources/Pavonis/UI/StatusIcon.swift) on a 16 x 16 
 
 ![Board 04 and the window, with the same content](agents-and-sessions.png)
 
-The board is on the left, the window on the right. What still differs comes with other tickets: the logo and
-the program of a row (#61), the top buttons (#63) and the "Tickets" tab (milestone 2). The colors of the window
-buttons are off because the window was in the background.
+The board is on the left, the window on the right. What still differs:
+
+- Other tickets bring the top buttons, the fonts and the shade of the sidebar (#63), and the "Tickets" tab (milestone 2).
+- Status icons replace the dots.
+- The second terminal has ⌘2. The board says ⌘6 without a rule that would give it.
+- `refund.ts` is a terminal with that title. The board shows an open file, which the app does not have.
+- The colors of the window buttons are off because the window was in the background.
+
+## Rows of the sidebar
+
+Sizes in points, measured on board 04, for a sidebar 264 wide. They live in `Theme.Row`, and a test checks them in a window
+that is not shown.
+
+- A row is 10 from each edge. An agent row is 50.5 high and a terminal row 32, 4 apart. Corners are 10.
+- A section title is 16 above its first row and 24 under the last row of the section before.
+- A program that is not one of the four with a logo gets a small robot.
+- A terminal has ⌘1 to ⌘9 on the right, for the first nine of the space. An ended one says « Session terminée » instead.
+- An answer that waits in a row out of sight is shown by a hint over the top or bottom edge of the list. It never moves a row.
+
+![The hint, then the list after a click on it](waiting-out-of-sight.png)
+
+### Terms of the logos
+
+Read on 21 December 2026, for #25. The files come from [Lobe Icons](https://github.com/lobehub/lobe-icons), under the MIT
+licence, which is shipped in `Licenses/Lobe Icons`. That licence covers the drawings, not the trademarks. **No owner
+plainly allows a bare logo in another app**, so ask them before sharing Pavonis, or use the robot for all.
+
+| Logo | What its owner says |
+|---|---|
+| Claude Code | The name in plain text is fine. Any other use of names and logos [needs written permission](https://code.claude.com/docs/en/legal-and-compliance). |
+| Codex | Only under [OpenAI's terms](https://openai.com/brand/) or with its permission, and never to imply an endorsement. |
+| Copilot | [GitHub](https://brand.github.com/foundations/logo) lets a permitted logo show an integration, but not in another color. Ours is in another color. |
+| OpenCode | [Badges](https://opencode.ai/brand) are for a README, docs or a website. An icon in an app is not mentioned. |
 
 ## What the app does beyond the mockup
 
