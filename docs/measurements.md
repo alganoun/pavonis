@@ -1,0 +1,43 @@
+# Measurements
+
+The protocol of the next ones is in [plan.md](plan.md#6--solid-and-shareable).
+
+## Speed and memory
+
+18 December 2026, MacBook Pro M5 Pro, release build, one run per engine, core 0.1.23,
+SwiftTerm 1.99.6, libghostty-spm 2.2.2026121401.
+
+| | Target | SwiftTerm | SwiftTerm Metal | Ghostty |
+|---|---|---|---|---|
+| Session switch, p95 of 100 | < 50 ms | 24.6 ms | 15.8 ms | 27.1 ms |
+| CPU at rest | < 0.5 % | 0.01 % | 0.02 % | 0.35 % |
+| Memory of the app | < 100 MB | 55 MB | 70 MB | 178 MB |
+| 60 small writes a second | | 15.3 % CPU | 8.6 % CPU | 8.1 % CPU |
+| Throughput | | 201 MB/s | 282 MB/s | 254 MB/s |
+| Switch p95, 31 sessions, 28 changing every second | < 50 ms | | 17.1 ms | 26.9 ms |
+| CPU at rest, same 31 sessions | | | 2.7 % | 2.3 % |
+
+A switch is timed until the engine has taken the first screen, not until the pixels are shown.
+#20 and #21 measure the rest, with three runs of each scenario.
+
+## Typing in a real window
+
+20 December 2026, commit cf13dca, core 0.1.23. A script sent real key, mouse and wheel events to a release
+build, and read the result from the core and from pictures of the window.
+
+| | SwiftTerm Metal | Ghostty |
+|---|---|---|
+| zsh: history, Ctrl+R, completion, a long line edited at both ends | works | works |
+| A paste of several lines waits as one block, in zsh and in Claude Code | works | works |
+| Copy: a word, a wrapped line, several lines, while output arrives | works | works |
+| End of a drag | leaves out the letter under the pointer (#39) | works |
+| `less`, `top`, `vim`: keys, wheel, click, drag, screen given back | works | works |
+| Claude Code: prompt, dead keys, question answered with the arrows, Escape | works | works |
+| Ctrl+C in Claude Code | works | first one lost after a selection, seen twice |
+| Two clients in turn on one session, each at its own size | works | works |
+
+- The other client was `hc attach` in 90 x 25, not the Herdr window, which only opens the user's own core.
+- `top` stood in for `htop`, and the wheel was a mouse's, not a trackpad.
+- The test app stayed in the background and was made to believe that it was active.
+- Claude Code takes the mouse and copies by itself what is selected in it. Hold Shift to select with Pavonis.
+- A watched session can be too small to read (#40).

@@ -1,14 +1,32 @@
 # Design
 
-The boards that lot 3 needs, taken from the mockup approved on 20 December 2026. Their texts are made up.
+The 19 boards of the mockup approved on 20 December 2026. Their names, tickets and texts are made up.
 The values live in [`Theme.swift`](../../Sources/Pavonis/UI/Theme.swift): a view never writes a color itself.
 
-| Board | Shows |
+| Board | Milestone |
 |---|---|
-| [Foundations](foundations.png) | Colors, text sizes, spacing, corners |
-| [States](states.png) | What each status looks like and when to use it |
-| [Agents](agents.png) | The window: space selector closed, agents, other sessions, terminal |
-| [Spaces](spaces.png) | The space selector, open |
+| [01 · Foundations](boards/01-foundations.png) | 1 |
+| [02 · Components](boards/02-components.png) | 1 |
+| [03 · States and interactions](boards/03-states.png) | 1 |
+| [04 · Agents](boards/04-agents.png) | 1 |
+| [05 · Conversation](boards/05-conversation.png) | 5 |
+| [06 · Activity](boards/06-activity.png) | 5 |
+| [07 · Tickets](boards/07-tickets.png) | 2 |
+| [08 · Board](boards/08-board.png) | 2 |
+| [09 · Ticket](boards/09-ticket.png) | 2 |
+| [10 · Epic](boards/10-epic.png) | 2 |
+| [11 · Inbox](boards/11-inbox.png) | 5 |
+| [12 · Files](boards/12-files.png) | 3 |
+| [13 · Code review](boards/13-code-review.png) | 3 |
+| [14 · Merge request](boards/14-merge-request.png) | 3 |
+| [15 · Settings](boards/15-settings.png) | 5 |
+| [16 · Ticket beside its terminal](boards/16-ticket-terminal.png) | 2 |
+| [17 · Cloud agent](boards/17-cloud-agent.png) | 4 |
+| [18 · Cloud settings](boards/18-cloud-settings.png) | 4 |
+| [19 · Cloud states](boards/19-cloud-states.png) | 4 |
+
+The boards still say "Herdr / Deck" in places: the app is called Pavonis. The bar "Simulation" of boards 16 to 19 belongs
+to the mockup, not to the app.
 
 ![The space selector, open](spaces.png)
 
@@ -46,5 +64,4 @@ Each icon has its own outline, so that it can be told without its color. They ar
 - The app uses the fonts of macOS, SF Pro and SF Mono, instead of Geist and JetBrains Mono.
 - Status icons replace the colored dots.
 - The mockup has no color for an error among its foundations: `#ED9399` is the red of its code review.
-- Left out: tickets, cloud agents, quotas and the names of agents. The buttons about diffs are still on the boards,
-  but come after lot 3.
+- What a board shows and the app does not have yet comes with its milestone: see [plan.md](../plan.md).
