@@ -33,7 +33,7 @@ live output, 100 fast switches, a smaller window, a core that starts late or res
 SwiftTerm without Metal and no real window, so Metal, scrolling and the mouse are still checked by hand:
 `Pavonis --select t7 --image out.png` saves a picture of one session.
 
-The 49 integration tests run in parallel. On 21 December 2026, on a MacBook Pro M5 Pro with core 0.1.23, they passed ten
+The integration tests run in parallel. On 21 December 2026, on a MacBook Pro M5 Pro with core 0.1.23, the 49 of then passed ten
 times in a row in 5.9 to 8.5 s, against 26 s before. They also passed 15 times with three whole suites at once, in 13
 to 15 s. What a new test has to respect:
 

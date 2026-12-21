@@ -48,11 +48,20 @@ Each icon has its own outline, so that it can be told without its color. They ar
 - Nothing found: “Aucun espace trouvé”. No agent running: “Aucun agent actif”, or “Terminal seul” without any agent.
 - “Nouvel espace” opens the sheet that the app already has.
 
+## Agents and sessions
+
+![Board 04 and the window, with the same content](agents-and-sessions.png)
+
+The board is on the left, the window on the right. What still differs comes with other tickets: the logo, the words and
+the program of a row (#14, #61), the top buttons (#63) and the "Tickets" tab (milestone 2). The colors of the window
+buttons are off because the window was in the background.
+
 ## What the app does beyond the mockup
 
 - The sidebar lists the sessions of the chosen space only. Choosing a space shows its first session, to watch it.
 - "Hors espace" is a row of the panel, last, with a grey mark and a tray. It is there only while it has sessions, and
   has no menu.
+- "Sessions" has a `+` too, for a new terminal. A section without rows is hidden, except in a space without a session.
 - A space without a session says "Aucune session", and the window offers a new terminal or a new agent.
 - Each row has a "…" menu with the actions of the space, shown on the chosen row. The button has the same menu on a
   right click.
