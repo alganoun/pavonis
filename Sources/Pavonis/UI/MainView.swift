@@ -4,19 +4,14 @@ import SwiftUI
 struct MainView: View {
     let model: AppModel
     let dialogs: Dialogs
-    @State private var selector: SpaceSelector
-    @State private var columns = NavigationSplitViewVisibility.all
+    @Bindable var sidebar: SidebarState
     /// In the coordinates of the window.
     @State private var detail = CGRect.zero
     @State private var windowWidth: CGFloat = 0
     @State private var sidebarWidth = Theme.sidebarWidth
 
-    init(model: AppModel, dialogs: Dialogs) {
-        self.model = model
-        self.dialogs = dialogs
-        _selector = State(initialValue: SpaceSelector(model: model))
-    }
-
+    private var selector: SpaceSelector { sidebar.selector }
+    private var columns: NavigationSplitViewVisibility { sidebar.columns }
     private var shown: SessionItem? { model.selection.flatMap { model.items[$0] } }
 
     /// The buttons of the window and of the sidebar are beside the title when the sidebar is hidden.
@@ -29,7 +24,7 @@ struct MainView: View {
     }
 
     var body: some View {
-        NavigationSplitView(columnVisibility: $columns) {
+        NavigationSplitView(columnVisibility: $sidebar.columns) {
             Sidebar(model: model, dialogs: dialogs, selector: selector)
                 .onGeometryChange(for: CGFloat.self, of: \.size.width) { if $0 > 0 { sidebarWidth = $0 } }
                 .navigationSplitViewColumnWidth(min: 200, ideal: Theme.sidebarWidth, max: 380)

@@ -29,7 +29,9 @@ private struct FakeShell {
 /// The first screens in a window that is not shown, on a real core, with the keys of the user.
 extension AppModelTests {
     private func window(on model: AppModel) -> HiddenWindow {
-        let window = HiddenWindow(showing: NSHostingView(rootView: MainView(model: model, dialogs: Dialogs())))
+        let window = HiddenWindow(
+            showing: NSHostingView(
+                rootView: MainView(model: model, dialogs: Dialogs(), sidebar: SidebarState(model: model))))
         window.setContentSize(CGSize(width: 1180, height: 760))
         return window
     }

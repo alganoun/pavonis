@@ -337,6 +337,28 @@ final class AppModel {
         return true
     }
 
+    /// Shows the session `step` rows further in the current section, and goes round at both ends. False without any.
+    func showSession(_ step: Int) -> Bool {
+        let sessions = current?.sessions ?? []
+        guard !sessions.isEmpty else { return false }
+        let shown = selection.flatMap { sessions.firstIndex(of: $0) }
+        selection =
+            sessions[shown.map { ($0 + step + sessions.count) % sessions.count } ?? (step > 0 ? 0 : sessions.count - 1)]
+        return true
+    }
+
+    /// Shows the next session that waits for an answer, to watch it. It looks in every section, from the shown session
+    /// down, then from the top. False when no other one waits.
+    func showNextWaiting() -> Bool {
+        let sessions = sections.flatMap(\.sessions)
+        let shown = selection.flatMap { sessions.firstIndex(of: $0) }
+        let start = shown ?? current?.sessions.first.flatMap { sessions.firstIndex(of: $0) } ?? 0
+        let next = (sessions[start...] + sessions[..<start]).first { $0 != selection && items[$0]?.status == .waiting }
+        guard let next else { return false }
+        selection = next
+        return true
+    }
+
     private static func section(holding address: String, in sections: [SpaceList.Section]) -> SpaceList.Section? {
         sections.first { $0.sessions.contains(address) }
     }
@@ -448,6 +470,18 @@ final class AppModel {
         if address == selection { return setAccess(.typing) }
         typeOnSelect = address
         selection = address
+    }
+
+    /// Sends the keys to the shown session, opened to type in if it is not yet. False when it cannot be.
+    func typeInShown() -> Bool {
+        guard let selection else { return false }
+        if isWriting(in: selection) {
+            host.takeKeyboard()
+            return true
+        }
+        guard canWrite(in: selection) else { return false }
+        write(in: selection)
+        return true
     }
 
     /// Opens the shown session again, to type in it or only to watch it. Typing can be stopped at any time.

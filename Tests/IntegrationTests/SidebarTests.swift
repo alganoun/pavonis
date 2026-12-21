@@ -51,7 +51,8 @@ extension AppModelTests {
 
     /// Rows of the list once it has drawn them, in a window that is not shown.
     private func expectRows(of model: AppModel, _ count: Int) async throws {
-        let hosting = NSHostingView(rootView: MainView(model: model, dialogs: Dialogs()))
+        let hosting = NSHostingView(
+            rootView: MainView(model: model, dialogs: Dialogs(), sidebar: SidebarState(model: model)))
         let window = HiddenWindow(showing: hosting)
         window.setContentSize(CGSize(width: 1180, height: 760))
         try await eventually("the list") {
@@ -87,7 +88,8 @@ extension AppModelTests {
                     try await eventually("\(count) terminals") { model.current?.terminals.count == count }
                 }
                 try await eventually("two agents") { model.current?.agents.count == 2 }
-                let hosting = NSHostingView(rootView: MainView(model: model, dialogs: Dialogs()))
+                let hosting = NSHostingView(
+                    rootView: MainView(model: model, dialogs: Dialogs(), sidebar: SidebarState(model: model)))
                 let window = HiddenWindow(showing: hosting)
                 window.setContentSize(CGSize(width: 1180, height: 760))
                 var table: NSTableView?

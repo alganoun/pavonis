@@ -143,7 +143,7 @@ struct SpaceButton: View {
         } action: {
             selector.anchor = $0
         }
-        .help("Changer d’espace")
+        .help("Changer d’espace (⇧⌘S)")
         .accessibilityLabel(
             ["Changer d’espace", name, activity.waitingText].compactMap(\.self).joined(separator: ", ")
         )

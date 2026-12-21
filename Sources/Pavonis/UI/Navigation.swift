@@ -1,0 +1,81 @@
+import AppKit
+import SwiftUI
+
+/// The sidebar and its selector, for the menus and the window.
+@MainActor
+@Observable
+final class SidebarState {
+    var columns = NavigationSplitViewVisibility.all
+    let selector: SpaceSelector
+    private let model: AppModel
+
+    init(model: AppModel) {
+        self.model = model
+        selector = SpaceSelector(model: model)
+    }
+
+    func toggleSelector() {
+        columns = .all
+        selector.toggle()
+    }
+
+    /// Sends the keys to the list. The session on screen stays as it is, also when it is open to type in.
+    func takeKeyboard() {
+        columns = .all
+        // A hidden sidebar is not back yet.
+        DispatchQueue.main.async { [self] in
+            guard let window = model.host.container.window, let list = window.contentView?.firstTable else { return }
+            window.makeFirstResponder(list)
+        }
+    }
+}
+
+extension NSView {
+    /// The window has one table, the list of the sessions.
+    fileprivate var firstTable: NSTableView? {
+        (self as? NSTableView) ?? subviews.lazy.compactMap(\.firstTable).first
+    }
+}
+
+/// The menus that make the mouse optional. A shortcut that has nothing to do beeps: its item is not disabled, since
+/// macOS would then hand the key to the terminal, which sends it to a program that uses the kitty protocol.
+struct NavigationCommands: Commands {
+    let model: AppModel
+    let dialogs: Dialogs
+    let sidebar: SidebarState
+
+    var body: some Commands {
+        CommandMenu("Aller") {
+            Group {
+                Button("Changer d’espace") { sidebar.toggleSelector() }
+                    .keyboardShortcut("s", modifiers: [.command, .shift])
+                Button("Prochaine réponse attendue") { go { model.showNextWaiting() } }
+                    .keyboardShortcut("r", modifiers: [.command, .shift])
+                Divider()
+                Button("Session précédente") { go { model.showSession(-1) } }
+                    .keyboardShortcut(.upArrow, modifiers: [.command, .option])
+                Button("Session suivante") { go { model.showSession(1) } }
+                    .keyboardShortcut(.downArrow, modifiers: [.command, .option])
+                Divider()
+                Button("Liste des sessions") { sidebar.takeKeyboard() }
+                    .keyboardShortcut(.leftArrow, modifiers: [.command, .option])
+                Button("Écrire dans la session") { go { model.typeInShown() } }
+                    .keyboardShortcut(.rightArrow, modifiers: [.command, .option])
+            }
+            .disabled(dialogs.isAsking)
+        }
+        CommandMenu("Espace") {
+            if let space = model.currentSpace {
+                SpaceActions(space: space, model: model, dialogs: dialogs, leaving: { sidebar.selector.close() })
+                    .disabled(dialogs.isAsking)
+            } else {
+                Button("Aucun espace") {}.disabled(true)
+            }
+        }
+    }
+
+    private func go(_ move: () -> Bool) {
+        sidebar.selector.close()
+        if !move() { NSSound.beep() }
+    }
+}
