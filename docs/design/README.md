@@ -93,6 +93,14 @@ The board is on the left, the window on the right. Sizes live in `Theme.Card`. W
   its two cards.
 - The buttons are flat, the icon of the terminal and the fonts are those of macOS (#63).
 
+## Lost connection
+
+![Board 03, then the window: no session shown, core that does not answer, lost connection](lost-connection.png)
+
+The board is on the left, the window on the right. The last screen stays under « Connexion interrompue ». « Ouvrir les
+réglages » is left out until there are settings (#85). When each card shows is in
+[decisions.md](../decisions.md#lost-connection).
+
 ## Rows of the sidebar
 
 Sizes in points, measured on board 04, for a sidebar 264 wide. They live in `Theme.Row`, and a test checks them in a window

@@ -128,6 +128,9 @@ final class TerminalHost {
         openingTime = nil
     }
 
+    /// The core is going away. The shown program may outlive the others for a moment, but takes no more keys.
+    func disconnected() { if phase == .opening || phase == .live { end(.disconnected) } }
+
     /// From here on nothing reads what is typed.
     private func end(_ phase: Phase) {
         self.phase = phase

@@ -153,11 +153,11 @@ import Testing
         case .core: stream.send(keys: Data("stop".utf8))
         case .connection: connection.disconnect()
         }
-        let last = await events.first { _ in true }
-        switch last {
+        let first = await events.first { _ in true }
+        switch first {
         case .closed(let reason): #expect(end == .program && reason == "exited")
         case .disconnected: #expect(end != .program)
-        default: Issue.record("\(String(describing: last))")
+        default: Issue.record("\(String(describing: first))")
         }
         connection.disconnect()
     }

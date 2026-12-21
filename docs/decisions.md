@@ -163,7 +163,8 @@ Decided on 21 December 2026, on core 0.1.23.
 - **Three cards, in the tone of board 03.** « Aucune session affichée » when nothing is chosen, « Herdr Core ne répond pas » when
   it has not answered since Pavonis opened, « Connexion interrompue » with the time when it was lost. « Herdr Core ne
   démarre pas » is still for our own core, now also over a session.
-- **The last screen stays under the card.** Nothing typed then is kept or sent later.
+- **The last screen stays under the card.** Nothing typed then is sent, even to a program that outlives the others for a
+  moment, nor kept for later.
 - **« Réessayer » tries at once.** Pavonis also tries by itself, at most 5 s apart, or 30 s when our own core cannot start.
 
 ## Cloud agents
