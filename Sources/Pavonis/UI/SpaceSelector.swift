@@ -45,6 +45,8 @@ private enum Measure {
     static let bottomHeight: CGFloat = 46
     static let rowHeight: CGFloat = 54
     static let rowGap: CGFloat = 4
+    /// Kept free on the right of a name for the menu.
+    static let menuWidth: CGFloat = 26
     static let listPadding = EdgeInsets(top: 2, leading: 6, bottom: 6, trailing: 6)
     static let listMaxHeight: CGFloat = 302
 }
@@ -337,43 +339,35 @@ private struct SpaceRow: View {
     var body: some View {
         let activity = model.activity(of: section)
         let name = SpaceSearch.name(of: section)
-        HStack(spacing: 8) {
-            Button(action: choose) {
-                HStack(spacing: 11) {
-                    SpaceMark(space: section.space, in: model.spaces, size: 29)
-                    VStack(alignment: .leading, spacing: 2) {
+        Button(action: choose) {
+            HStack(spacing: 11) {
+                SpaceMark(space: section.space, in: model.spaces, size: 29)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 8) {
                         Text(name)
                             .font(.system(size: Theme.TextSize.body, weight: .medium))
                             .foregroundStyle(Theme.text)
                             .lineLimit(1)
-                        stats(activity)
+                        Spacer(minLength: 0)
+                        if isCurrent {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: Theme.TextSize.body, weight: .semibold))
+                                .foregroundStyle(Theme.text)
+                        }
                     }
-                    Spacer(minLength: 0)
-                    if isCurrent {
-                        Image(systemName: "checkmark")
-                            .font(.system(size: Theme.TextSize.body + 1, weight: .semibold))
-                            .foregroundStyle(Theme.text)
-                    }
+                    .padding(.trailing, section.space == nil ? 0 : Measure.menuWidth)
+                    // On a line of its own: next to the check mark and the menu, its text would be cut.
+                    stats(activity)
                 }
-                .contentShape(.rect)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(name + ", " + activity.text + (activity.waitingText.map { ", " + $0 } ?? ""))
-            .accessibilityAddTraits(isCurrent ? .isSelected : [])
-            if let space = section.space {
-                // Hidden by its opacity, not removed: the accessibility tools must always find it.
-                Menu {
-                    actions(space)
-                } label: {
-                    Image(systemName: "ellipsis")
-                }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .fixedSize()
-                .disabled(!model.isOnline)
-                .opacity(isPointed ? 1 : 0)
-                .accessibilityLabel("Actions de l’espace « \(space.name) »")
-            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel([name, activity.text, activity.waitingText].compactMap(\.self).joined(separator: ", "))
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
+        .overlay(alignment: .topTrailing) {
+            if let space = section.space { menu(space) }
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
@@ -383,6 +377,24 @@ private struct SpaceRow: View {
         .contextMenu {
             if let space = section.space { actions(space) }
         }
+    }
+
+    private func menu(_ space: Space) -> some View {
+        Menu {
+            actions(space)
+        } label: {
+            // Transparent rather than hidden, which would also hide the menu from VoiceOver.
+            Image(systemName: "ellipsis")
+                .foregroundStyle(isPointed ? Theme.muted : .clear)
+                .frame(width: Measure.menuWidth, height: 20, alignment: .trailing)
+                .contentShape(.rect)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .disabled(!model.isOnline)
+        .accessibilityLabel("Actions de l’espace « \(space.name) »")
     }
 
     private func actions(_ space: Space) -> some View {
