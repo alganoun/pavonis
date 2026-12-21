@@ -8,13 +8,19 @@ struct MainView: View {
     var body: some View {
         NavigationSplitView {
             Sidebar(model: model, dialogs: dialogs)
-                .navigationSplitViewColumnWidth(min: 200, ideal: 250, max: 380)
+                .navigationSplitViewColumnWidth(min: 200, ideal: Theme.sidebarWidth, max: 380)
         } detail: {
             TerminalScreen(model: model, dialogs: dialogs)
                 .navigationTitle(model.selection.flatMap { model.items[$0]?.title } ?? "Pavonis")
         }
         .frame(minWidth: 760, minHeight: 440)
         .dialogs(dialogs, model: model)
+        .font(.system(size: Theme.TextSize.body))
+        .foregroundStyle(Theme.text)
+        .tint(Theme.accent)
+        .containerBackground(Theme.surface, for: .window)
+        // The title bar shows the background of each column.
+        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
     }
 }
 
@@ -51,14 +57,19 @@ private struct Sidebar: View {
                         if let item = model.items[address] {
                             SessionRow(item: item)
                                 .contextMenu { SessionActions(item: item, model: model, dialogs: dialogs) }
+                                .listRowBackground(RowBackground(isSelected: address == model.selection))
                         }
                     }
                 } header: {
-                    if let space = section.space {
-                        SpaceHeader(space: space, model: model, dialogs: dialogs)
-                    } else {
-                        Text("Hors espace")
+                    Group {
+                        if let space = section.space {
+                            SpaceHeader(space: space, model: model, dialogs: dialogs)
+                        } else {
+                            Text("Hors espace")
+                        }
                     }
+                    .font(.system(size: Theme.TextSize.label, weight: .medium))
+                    .foregroundStyle(Theme.muted)
                 }
             }
         }
@@ -88,19 +99,55 @@ private struct Sidebar: View {
             .help("Nouvel espace")
             .disabled(!model.isOnline)
         }
+        .scrollContentBackground(.hidden)
+        .background(Theme.rail)
         .safeAreaInset(edge: .bottom) { LinkStatus(link: model.link, session: model.endpoint.session) }
     }
+}
+
+private struct RowBackground: View {
+    let isSelected: Bool
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: Theme.Radius.row)
+            .fill(isSelected ? Theme.selected : .clear)
+            .strokeBorder(isSelected ? Theme.edge : .clear)
+            .padding(.horizontal, Theme.Space.x2)
+            .background(SystemHighlightRemover())
+    }
+}
+
+/// The list draws its selection in the accent color of the system, above our background, and SwiftUI cannot turn that off.
+private struct SystemHighlightRemover: NSViewRepresentable {
+    final class Finder: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            var view = superview
+            while let current = view, !(current is NSTableView) { view = current.superview }
+            (view as? NSTableView)?.selectionHighlightStyle = .none
+        }
+    }
+
+    func makeNSView(context: Context) -> Finder { Finder() }
+    func updateNSView(_ view: Finder, context: Context) {}
 }
 
 private struct SessionRow: View {
     let item: SessionItem
 
     var body: some View {
-        HStack(spacing: 8) {
-            Circle().fill(color).frame(width: 7, height: 7)
+        HStack(spacing: Theme.Space.x2) {
+            StatusIcon(status: status)
             VStack(alignment: .leading, spacing: 1) {
-                Text(item.title).lineLimit(1)
-                Text(item.folder).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                Text(item.title)
+                    .font(.system(size: Theme.TextSize.body, weight: .medium))
+                    .foregroundStyle(Theme.text)
+                    .lineLimit(1)
+                Text(item.folder)
+                    .font(.system(size: Theme.TextSize.secondary))
+                    .foregroundStyle(Theme.muted)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
             }
         }
         .opacity(item.isLive ? 1 : 0.5)
@@ -109,27 +156,8 @@ private struct SessionRow: View {
         .help(label)
     }
 
-    private var color: Color {
-        switch item.state {
-        case "working": .blue
-        case "blocked": .orange
-        case "done": .green
-        case "error": .red
-        default: .secondary.opacity(0.4)
-        }
-    }
-
-    private var label: String {
-        guard item.isLive else { return "Terminé" }
-        return switch item.state {
-        case "working": "Au travail"
-        case "blocked": "Attend une réponse"
-        case "done": "A fini"
-        case "error": "En erreur"
-        case "idle": "Au repos"
-        default: "Terminal"
-        }
-    }
+    private var status: SessionStatus? { item.state.flatMap(SessionStatus.init) }
+    private var label: String { item.isLive ? status?.label ?? "Terminal" : "Terminé" }
 }
 
 private struct LinkStatus: View {
@@ -138,11 +166,11 @@ private struct LinkStatus: View {
 
     var body: some View {
         Text(text)
-            .font(.caption)
-            .foregroundStyle(.secondary)
+            .font(.system(size: Theme.TextSize.secondary))
+            .foregroundStyle(Theme.muted)
             .lineLimit(3)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(10)
+            .padding(Theme.Space.x3)
     }
 
     private var text: String {
@@ -175,21 +203,22 @@ private struct TerminalScreen: View {
                         )
                     }
                 }
-                .foregroundStyle(.secondary)
+                .foregroundStyle(host.takesKeys ? Theme.text : Theme.muted)
             }
-            .font(.caption)
+            .font(.system(size: Theme.TextSize.secondary))
             .monospacedDigit()
-            .padding(.horizontal, 12)
+            .padding(.horizontal, Theme.Space.x3)
             // Always the same: a bar that grows with its button would resize the terminal, which opens it again.
             .frame(height: 30)
-            .background(host.takesKeys ? Color.accentColor.opacity(0.3) : .clear)
+            .background(host.takesKeys ? Theme.accent.opacity(0.3) : .clear)
+            .background(Theme.surface)
         }
     }
 
     @ViewBuilder private var mode: some View {
         switch host.access {
         case .watching:
-            Text("Lecture seule").foregroundStyle(.secondary)
+            Text("Lecture seule").foregroundStyle(Theme.muted)
             if host.phase == .live {
                 accessButton("Écrire", .typing, help: "Envoyer les touches à cette session")
             }
@@ -257,17 +286,18 @@ private struct TerminalScreen: View {
         ContentUnavailableView {
             Label(text, systemImage: symbol)
         } description: {
-            if let details { Text(details) }
+            if let details { Text(details).foregroundStyle(Theme.muted) }
         } actions: {
             HStack {
-                ForEach(actions.indices, id: \.self) { Button(actions[$0].title, action: actions[$0].run) }
+                ForEach(actions.indices, id: \.self) { Button(actions[$0].title, action: actions[$0].run).fixedSize() }
             }
         }
         .frame(maxWidth: 420)
         .fixedSize(horizontal: details == nil, vertical: true)
         .textSelection(.enabled)
-        .padding()
-        .background(.regularMaterial, in: .rect(cornerRadius: 12))
+        .padding(Theme.Space.x4)
+        .background(Theme.raised, in: .rect(cornerRadius: Theme.Radius.card))
+        .overlay { RoundedRectangle(cornerRadius: Theme.Radius.card).stroke(Theme.border) }
     }
 }
 

@@ -80,3 +80,4 @@ command and never touch the core you use. GitHub Actions runs all of this on eve
 
 The plan, the decisions and the measurements are in [docs/plan.md](docs/plan.md).
 What each key does is in [docs/keyboard.md](docs/keyboard.md).
+The boards of the design and its rules are in [docs/design](docs/design/README.md).
