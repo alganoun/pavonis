@@ -82,6 +82,17 @@ The board is on the left, the window on the right, open to type in at the top an
 
 Sizes in points, measured on board 04. They live in `Theme.Bar`. The footer is 44 high, with a line 21 from each side.
 
+## First launch and empty space
+
+![Board 03, then the window: empty space, no space, no agent found, core that does not start](first-launch.png)
+
+The board is on the left, the window on the right. Sizes live in `Theme.Card`. What still differs:
+
+- The agents found on this Mac are above the buttons, so that one key starts the right one.
+- The board has no card for a missing space, a Mac without an agent or a core that does not start. They take the look of
+  its two cards.
+- The buttons are flat, the icon of the terminal and the fonts are those of macOS (#63).
+
 ## Rows of the sidebar
 
 Sizes in points, measured on board 04, for a sidebar 264 wide. They live in `Theme.Row`, and a test checks them in a window
@@ -114,7 +125,7 @@ plainly allows a bare logo in another app**, so ask them before sharing Pavonis,
 - "Hors espace" is a row of the panel, last, with a grey mark and a tray. It is there only while it has sessions, and
   has no menu.
 - "Sessions" has a `+` too, for a new terminal. A section without rows is hidden, except in a space without a session.
-- A space without a session says "Aucune session", and the window offers a new terminal or a new agent.
+- A space without a session says "Aucune session" in the selector.
 - Each row has a "…" menu with the actions of the space, shown on the chosen row. The button has the same menu on a
   right click.
 - The color of a mark comes from the position of the space in the list, so two neighbours never share one.

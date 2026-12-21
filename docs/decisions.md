@@ -140,6 +140,19 @@ Decided on 21 December 2026, on core 0.1.23 and Claude Code 2.1.353.
 - **The header is in the title bar of macOS**, which is 52 high. The board has 44.
 - **The title gets the room that is left**, since macOS puts a whole item that does not fit in a menu.
 
+### First launch
+
+Decided on 21 December 2026.
+
+- **Two keys lead from nothing to an agent:** Return creates the space "Personnel" in the home folder, Return starts the agent.
+  Both can be changed before. A chosen folder gives its name to the space, unless the user has typed one, also in the sheet.
+- **The agents offered are the four of `AgentProgram` that the PATH of the user's shell leads to.** Any other is started with
+  "Nouvel agent". They are looked for again each time Pavonis comes to the front. While there is none, the shell is asked
+  again too, since installing the first one often changes this PATH.
+- **The agent proposed first** is the one of the last command typed in "Nouvel agent", else the first of the table.
+- **« Premier lancement » is said only while the core has no session.** Another empty space says « Aucune session ».
+- **Return starts nothing when a session ends.** It may be meant for the program that has just stopped.
+
 ## Cloud agents
 
 Decided on 19 December 2026, not built yet.

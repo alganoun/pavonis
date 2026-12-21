@@ -27,7 +27,7 @@ struct MainView: View {
             Sidebar(model: model, dialogs: dialogs, selector: selector)
                 .navigationSplitViewColumnWidth(min: 200, ideal: Theme.sidebarWidth, max: 380)
         } detail: {
-            TerminalScreen(model: model, dialogs: dialogs)
+            TerminalScreen(model: model, dialogs: dialogs, selector: selector)
                 .navigationTitle(shown?.title ?? "Pavonis")
                 .toolbar(removing: .title)
                 .toolbar { SessionHeader(item: shown, titleWidth: titleWidth, model: model, dialogs: dialogs) }
@@ -358,9 +358,10 @@ private struct LinkStatus: View {
     }
 }
 
-private struct TerminalScreen: View {
+struct TerminalScreen: View {
     let model: AppModel
     let dialogs: Dialogs
+    let selector: SpaceSelector
     private var host: TerminalHost { model.host }
 
     var body: some View {
@@ -390,19 +391,21 @@ private struct TerminalScreen: View {
         case .empty:
             switch model.link {
             case .starting: note("Démarrage de Herdr Core…", "hourglass")
-            case .cannotStart(let reason): note("Herdr Core ne démarre pas", "exclamationmark.triangle", reason)
+            case .cannotStart(let reason):
+                WelcomeCard(title: "Herdr Core ne démarre pas", text: reason, titleColor: Theme.waiting) {
+                    Button {
+                        model.retry()
+                    } label: {
+                        Label("Réessayer", systemImage: "arrow.clockwise")
+                    }
+                    .buttonStyle(CardButtonStyle())
+                    .keyboardShortcut(.defaultAction)
+                }
             case .online where model.spaces.isEmpty:
-                note(
-                    "Crée ton premier espace", "square.stack",
-                    "Un espace réunit les sessions d’un projet, avec son dossier.",
-                    actions: [("Nouvel espace…", { dialogs.sheet = .create })])
+                FirstSpace(model: model, takesKeys: !selector.isOpen)
             case .online where model.current?.sessions.isEmpty ?? true:
-                note(
-                    "Aucune session", "terminal",
-                    actions: [
-                        ("Nouveau terminal", { dialogs.newTerminal(in: model.currentSpace, model: model) }),
-                        ("Nouvel agent…", { dialogs.sheet = .agent(in: model.currentSpace) }),
-                    ])
+                // Another space is another choice.
+                EmptySpace(model: model, dialogs: dialogs, takesKeys: !selector.isOpen).id(model.current?.id)
             case .connecting, .online, .offline: note("Choisis une session", "terminal")
             }
         case .ended:
@@ -417,19 +420,17 @@ private struct TerminalScreen: View {
     }
 
     private func note(
-        _ text: String, _ symbol: String, _ details: String? = nil, actions: [(title: String, run: () -> Void)] = []
+        _ text: String, _ symbol: String, actions: [(title: String, run: () -> Void)] = []
     ) -> some View {
         ContentUnavailableView {
             Label(text, systemImage: symbol)
-        } description: {
-            if let details { Text(details).foregroundStyle(Theme.muted) }
         } actions: {
             HStack {
                 ForEach(actions.indices, id: \.self) { Button(actions[$0].title, action: actions[$0].run).fixedSize() }
             }
         }
         .frame(maxWidth: 420)
-        .fixedSize(horizontal: details == nil, vertical: true)
+        .fixedSize()
         .textSelection(.enabled)
         .padding(Theme.Space.x4)
         .background(Theme.raised, in: .rect(cornerRadius: Theme.Radius.card))
