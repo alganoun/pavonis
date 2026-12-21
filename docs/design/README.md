@@ -158,6 +158,7 @@ plainly allows a bare logo in another app**, so ask them before sharing Pavonis,
 
 ## What differs from the mockup
 
+- The boards write ⇧S for the spaces. It is ⇧⌘S: a terminal needs the letter.
 - The menus, the alerts and « À propos de Pavonis » keep the look of macOS.
 - Only the pictures of [agents and sessions](#agents-and-sessions) and of the [terminal](#fonts) have the fonts of the boards. The
   others were taken before #63.
