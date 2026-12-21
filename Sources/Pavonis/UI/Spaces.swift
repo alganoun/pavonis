@@ -149,6 +149,32 @@ private struct DialogsModifier: ViewModifier {
     }
 }
 
+/// What every sheet looks like.
+extension View {
+    func sheetTitle() -> some View { font(.system(size: Theme.TextSize.body, weight: .semibold)) }
+
+    func sheetSurface(width: CGFloat) -> some View {
+        padding(Theme.Space.x5)
+            .frame(width: width)
+            .presentationBackground(Theme.raised)
+    }
+}
+
+/// The main button of a sheet, in the accent of the theme: the system draws its own in its own color.
+struct PrimaryButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .fontWeight(.medium)
+            .foregroundStyle(Theme.surface)
+            .padding(.horizontal, Theme.Space.x2)
+            .frame(minHeight: Theme.Space.x5)
+            .background(Theme.accent, in: .rect(cornerRadius: Theme.Radius.button))
+            .opacity(!isEnabled ? 0.4 : configuration.isPressed ? 0.8 : 1)
+    }
+}
+
 /// The header of a space in the sidebar, with the actions on it.
 struct SpaceHeader: View {
     let space: Space
@@ -221,8 +247,8 @@ private struct SpaceSheet: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(isNew ? "Nouvel espace" : "Modifier l’espace").font(.headline)
+        VStack(alignment: .leading, spacing: Theme.Space.x3) {
+            Text(isNew ? "Nouvel espace" : "Modifier l’espace").sheetTitle()
             Form {
                 TextField("Nom", text: $draft.name)
                 HStack {
@@ -231,17 +257,17 @@ private struct SpaceSheet: View {
                 }
             }
             .onSubmit { Task { await save() } }
-            if let problem { Text(problem).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
+            if let problem { Text(problem).foregroundStyle(Theme.error).fixedSize(horizontal: false, vertical: true) }
             HStack {
                 Spacer()
                 Button("Annuler", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(isNew ? "Créer" : "Enregistrer") { Task { await save() } }
                     .keyboardShortcut(.defaultAction)
+                    .buttonStyle(PrimaryButtonStyle())
                     .disabled(!canSave)
             }
         }
-        .padding(20)
-        .frame(width: 440)
+        .sheetSurface(width: 440)
         .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder]) { result in
             if case .success(let url) = result { draft.folder = (url.path as NSString).abbreviatingWithTildeInPath }
         }

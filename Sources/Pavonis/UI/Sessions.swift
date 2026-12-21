@@ -75,24 +75,24 @@ struct AgentSheet: View {
     private var canStart: Bool { !command.argv.isEmpty && !starting && model.isOnline }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Nouvel agent").font(.headline)
-            Text(place).foregroundStyle(.secondary).lineLimit(2).truncationMode(.middle)
+        VStack(alignment: .leading, spacing: Theme.Space.x3) {
+            Text("Nouvel agent").sheetTitle()
+            Text(place).foregroundStyle(Theme.muted).lineLimit(2).truncationMode(.middle)
             Form {
                 TextField("Commande", text: $command.text, prompt: Text(AgentCommand.claudeCode))
                     .onSubmit { Task { await start() } }
             }
-            if let problem { Text(problem).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
+            if let problem { Text(problem).foregroundStyle(Theme.error).fixedSize(horizontal: false, vertical: true) }
             HStack {
                 Spacer()
                 Button("Annuler", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Démarrer") { Task { await start() } }
                     .keyboardShortcut(.defaultAction)
+                    .buttonStyle(PrimaryButtonStyle())
                     .disabled(!canStart)
             }
         }
-        .padding(20)
-        .frame(width: 440)
+        .sheetSurface(width: 440)
         .onAppear { command.text = lastCommand }
     }
 
@@ -129,23 +129,23 @@ struct RenameSheet: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Renommer la session").font(.headline)
+        VStack(alignment: .leading, spacing: Theme.Space.x3) {
+            Text("Renommer la session").sheetTitle()
             Form {
                 TextField("Nom", text: $name, prompt: Text("Le titre du programme"))
                     .onSubmit { Task { await save() } }
             }
-            if let problem { Text(problem).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
+            if let problem { Text(problem).foregroundStyle(Theme.error).fixedSize(horizontal: false, vertical: true) }
             HStack {
                 Spacer()
                 Button("Annuler", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Renommer") { Task { await save() } }
                     .keyboardShortcut(.defaultAction)
+                    .buttonStyle(PrimaryButtonStyle())
                     .disabled(!model.isOnline)
             }
         }
-        .padding(20)
-        .frame(width: 400)
+        .sheetSurface(width: 400)
     }
 
     private func save() async {
