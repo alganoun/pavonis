@@ -19,6 +19,8 @@ GitLab projects in read-only mode, with an offline cache (#65), their tickets as
 page for each ticket (#68), the epics or milestones with their progress (#69), the ticket of each session (#18), also beside
 its terminal (#19), and an agent started from a ticket in a git worktree of its own (#70).
 
+The model of cloud agents and the protocol of their providers (#26), not used by the app yet.
+
 ## 1 · Workspace
 
 In the background window on an isolated core (b5b3d53), a fake agent echoed the full text on all 20 tries.
@@ -51,7 +53,7 @@ Manual checks still open:
 
 ## 4 · Cloud agents
 
-#26 model → #27 GitLab labels → #28 updates → #29 sidebar and page → #79 settings → #30 start and answer → #31 Cursor →
+#27 GitLab labels → #28 updates → #29 sidebar and page → #79 settings → #30 start and answer → #31 Cursor →
 #80 error cases.
 
 ## 5 · Oversight
