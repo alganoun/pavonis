@@ -390,6 +390,38 @@ final class HiddenWindow: NSWindow {
         }
     }
 
+    /// A core that stops ends its programs one by one and says so before it goes, which takes a second here.
+    @Test func aCoreThatStopsIsNotTheEndOfTheSession() async throws {
+        try await TestCore.with { core in
+            let ended = try await core.run("sleep 60")
+            let kept = try await core.run("sleep 60", kept: true)
+            _ = try await core.run("trap '' HUP TERM; while :; do sleep 1; done")
+            for address in [ended, kept] {
+                try await withModel(of: core) { model in
+                    try await show(address, in: model)
+                    async let stopped: Void = core.stop()
+                    try await eventually("offline") {
+                        #expect(model.host.phase != .ended && model.items[address]?.isLive == true)
+                        return isOffline(model)
+                    }
+                    try await stopped
+                    model.host.container.setFrameSize(CGSize(width: 700, height: 500))
+                    try await Task.sleep(for: .milliseconds(200))
+                    #expect(view(of: model) != nil, "the last screen stays, also in a window that changed")
+
+                    try await core.start()
+                    try await eventually("online") { isOnline(model) }
+                    #expect(model.selection == address)
+                    if address == kept {
+                        try await eventually("the session again") { model.host.phase == .live }
+                    } else {
+                        #expect(model.items[address]?.isLive == false, "its program did end")
+                    }
+                }
+            }
+        }
+    }
+
     @Test func waitsForACoreThatStartsLater() async throws {
         try await TestCore.with(started: false) { core in
             try await withModel(of: core) { model in
