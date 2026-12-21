@@ -97,6 +97,11 @@ final class TerminalHost {
         }
     }
 
+    /// Sends the keys of the window here, if a session is shown. Only the user can ask for typing.
+    func takeKeyboard() {
+        if let engine { container.window?.makeFirstResponder(engine.view) }
+    }
+
     func clear() {
         end(.empty)
         // Before the stream closes: Core does not tell the program that it loses the focus with it.

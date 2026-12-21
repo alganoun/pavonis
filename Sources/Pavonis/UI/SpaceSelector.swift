@@ -1,0 +1,493 @@
+import AppKit
+import HerdrCore
+import SwiftUI
+
+/// Whether the panel is open, and where its button is. The window owns it: the panel is wider than the sidebar,
+/// so it is drawn over the whole window.
+@MainActor
+@Observable
+final class SpaceSelector {
+    private(set) var isOpen = false
+    /// The button, in the coordinates of the window.
+    var anchor = CGRect.zero
+    private let model: AppModel
+
+    init(model: AppModel) { self.model = model }
+
+    func toggle() {
+        if isOpen { close() } else { isOpen = true }
+    }
+
+    /// The keys go back to the terminal, unless something else in the window has just taken them. A sheet has its own,
+    /// and gives them back to the terminal when it closes.
+    func close(keyboard: Bool = true) {
+        guard isOpen else { return }
+        isOpen = false
+        if keyboard { model.host.takeKeyboard() }
+    }
+}
+
+extension AppModel {
+    func activity(of section: SpaceList.Section) -> SpaceActivity {
+        SpaceActivity(section.sessions.compactMap { items[$0] })
+    }
+}
+
+private enum Measure {
+    static let buttonHeight: CGFloat = 42
+    static let panelWidth: CGFloat = 318
+    /// Between the button and the panel.
+    static let gap: CGFloat = 5
+    /// Left below the panel in the smallest window.
+    static let bottomMargin: CGFloat = 10
+    static let searchHeight: CGFloat = 46
+    static let groupHeight: CGFloat = 33
+    static let bottomHeight: CGFloat = 46
+    static let rowHeight: CGFloat = 54
+    static let rowGap: CGFloat = 4
+    /// Kept free on the right of a name for the menu.
+    static let menuWidth: CGFloat = 26
+    static let listPadding = EdgeInsets(top: 2, leading: 6, bottom: 6, trailing: 6)
+    static let listMaxHeight: CGFloat = 302
+}
+
+/// The square with the first letter of a space. "Hors espace" has a tray on grey.
+struct SpaceMark: View {
+    let space: Space?
+    let color: Color
+    let size: CGFloat
+
+    /// The color comes from the position in the list, so that two neighbours never look alike.
+    init(space: Space?, in spaces: [Space], size: CGFloat) {
+        self.space = space
+        self.size = size
+        let position = space.flatMap { space in spaces.firstIndex { $0.id == space.id } }
+        color = position.map { Theme.marks[$0 % Theme.marks.count] } ?? Theme.neutralMark
+    }
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: size * 0.3)
+            .fill(color)
+            .strokeBorder(Theme.markEdge)
+            .overlay {
+                if let space {
+                    Text(space.name.first.map { String($0).uppercased() } ?? "")
+                        .font(.system(size: Theme.TextSize.body, weight: .semibold))
+                        .foregroundStyle(Theme.markInk)
+                } else {
+                    Image(systemName: "tray")
+                        .font(.system(size: Theme.TextSize.body))
+                        .foregroundStyle(Theme.muted)
+                }
+            }
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The waiting answers of a space.
+private struct WaitingBadge: View {
+    let count: Int
+
+    var body: some View {
+        HStack(spacing: 6) {
+            StatusIcon(status: .waiting)
+            Text("\(count)").monospacedDigit()
+        }
+        .font(.system(size: Theme.TextSize.label, weight: .medium))
+        .foregroundStyle(Theme.waiting)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 1)
+        .background(Theme.waiting.opacity(0.1), in: .rect(cornerRadius: 6))
+    }
+}
+
+/// The current space, at the top of the sidebar. It opens the panel.
+struct SpaceButton: View {
+    let section: SpaceList.Section
+    let model: AppModel
+    let dialogs: Dialogs
+    let selector: SpaceSelector
+    @State private var isHovered = false
+
+    private var name: String { SpaceSearch.name(of: section) }
+    private var waiting: Int { model.activity(of: section).waiting }
+
+    var body: some View {
+        let isLit = isHovered || selector.isOpen
+        Button {
+            selector.toggle()
+        } label: {
+            HStack(spacing: 10) {
+                SpaceMark(space: section.space, in: model.spaces, size: 26)
+                Text(name)
+                    .font(.system(size: Theme.TextSize.body + 1, weight: .semibold))
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                if waiting > 0 { WaitingBadge(count: waiting) }
+                Image(systemName: "chevron.down")
+                    .font(.system(size: Theme.TextSize.label, weight: .semibold))
+                    .foregroundStyle(Theme.muted)
+                    .rotationEffect(selector.isOpen ? .degrees(180) : .zero)
+            }
+            .padding(7)
+            .frame(height: Measure.buttonHeight)
+            .background(isLit ? Theme.hover : .clear, in: .rect(cornerRadius: Theme.Radius.row))
+            .overlay { RoundedRectangle(cornerRadius: Theme.Radius.row).strokeBorder(isLit ? Theme.edge : .clear) }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .onGeometryChange(for: CGRect.self) {
+            $0.frame(in: .global)
+        } action: {
+            selector.anchor = $0
+        }
+        .help("Changer d’espace")
+        .accessibilityLabel("Changer d’espace, \(name)" + (waiting > 0 ? ", \(waiting) en attente" : ""))
+        .contextMenu {
+            if let space = section.space { SpaceActions(space: space, model: model, dialogs: dialogs) }
+        }
+    }
+}
+
+/// The panel with its search field, drawn over the window under the button. A click anywhere else closes it.
+struct SpacePanel: View {
+    let selector: SpaceSelector
+    let model: AppModel
+    let dialogs: Dialogs
+    @State private var search: SpaceSearch
+    /// The last place of the mouse that moved a choice. Scrolling, or opening under a still mouse, also makes
+    /// rows pass under it: they must not take the choice.
+    @State private var mouse = NSEvent.mouseLocation
+
+    init(selector: SpaceSelector, model: AppModel, dialogs: Dialogs) {
+        self.selector = selector
+        self.model = model
+        self.dialogs = dialogs
+        _search = State(initialValue: SpaceSearch(current: model.current?.id))
+    }
+
+    private var results: [SpaceList.Section] { search.results(in: model.sections) }
+
+    var body: some View {
+        GeometryReader { window in
+            let origin = window.frame(in: .global).origin
+            let top = selector.anchor.maxY - origin.y + Measure.gap
+            ZStack(alignment: .topLeading) {
+                Color.clear.contentShape(.rect).onTapGesture { selector.close() }
+                panel(room: window.size.height - top - Measure.bottomMargin)
+                    .frame(width: Measure.panelWidth)
+                    .offset(x: selector.anchor.minX - origin.x, y: top)
+            }
+        }
+        .onChange(of: model.current?.id) { _, id in search.current = id }
+    }
+
+    /// `room` is what is left under the button: the list gives way first.
+    private func panel(room: CGFloat) -> some View {
+        let fixed = Measure.searchHeight + Measure.groupHeight + Measure.bottomHeight + 2
+        return ScrollViewReader { scroller in
+            VStack(spacing: 0) {
+                searchRow(scroller)
+                line
+                HStack(spacing: 7) {
+                    Text("Espaces")
+                    Text("\(results.count)").foregroundStyle(Theme.idle).monospacedDigit()
+                }
+                .font(.system(size: Theme.TextSize.secondary, weight: .medium))
+                .foregroundStyle(Theme.muted)
+                .padding(.horizontal, 15)
+                .padding(.bottom, 4)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: Measure.groupHeight, alignment: .bottom)
+                list(room: room - fixed)
+                line
+                newSpace
+            }
+            .background(Theme.raised, in: .rect(cornerRadius: Theme.Radius.panel))
+            .overlay { RoundedRectangle(cornerRadius: Theme.Radius.panel).strokeBorder(Theme.panelEdge) }
+            .clipShape(.rect(cornerRadius: Theme.Radius.panel))
+            .shadow(color: Theme.shadow, radius: 20, y: 14)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
+    }
+
+    private var line: some View { Rectangle().fill(Theme.border).frame(height: 1) }
+
+    private func searchRow(_ scroller: ScrollViewProxy) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: Theme.TextSize.body + 2))
+                .foregroundStyle(Theme.muted)
+            SearchField(
+                onChange: { search.search($0, in: model.sections) },
+                onMove: { move($0, scroller) },
+                onChoose: {
+                    if let target = search.target(in: model.sections) { choose(target.id) }
+                },
+                onCancel: { selector.close() },
+                // Someone else took the keyboard, for instance a new terminal: it stays there.
+                onLostKeyboard: { selector.close(keyboard: false) }
+            )
+            .frame(maxWidth: .infinity)
+            Text("Échap")
+                .font(.system(size: Theme.TextSize.secondary))
+                .foregroundStyle(Theme.muted)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.border) }
+        }
+        .padding(.horizontal, 14)
+        .frame(height: Measure.searchHeight)
+    }
+
+    @ViewBuilder private func list(room: CGFloat) -> some View {
+        if results.isEmpty {
+            Text("Aucun espace trouvé")
+                .foregroundStyle(Theme.muted)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 28)
+                .padding(.bottom, 32)
+        } else {
+            let count = CGFloat(results.count)
+            let content =
+                count * Measure.rowHeight + (count - 1) * Measure.rowGap + Measure.listPadding.top
+                + Measure.listPadding.bottom
+            let target = search.target(in: model.sections)?.id
+            ScrollView {
+                VStack(spacing: Measure.rowGap) {
+                    ForEach(results) { section in
+                        SpaceRow(
+                            section: section, model: model, dialogs: dialogs, selector: selector,
+                            isPointed: section.id == target, isCurrent: section.id == model.current?.id,
+                            choose: { choose(section.id) }, hover: { hover(section.id) }
+                        )
+                        .id(section.id)
+                    }
+                }
+                .padding(Measure.listPadding)
+            }
+            .frame(height: max(0, min(content, Measure.listMaxHeight, room)))
+            .accessibilityLabel("Espaces")
+        }
+    }
+
+    private var newSpace: some View {
+        HStack {
+            Button {
+                selector.close()
+                dialogs.sheet = .create
+            } label: {
+                Label("Nouvel espace", systemImage: "plus")
+                    .font(.system(size: Theme.TextSize.label + 0.5))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .frame(maxHeight: .infinity)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .disabled(!model.isOnline)
+            Spacer()
+            Text("↑ ↓  ↵")
+                .font(.system(size: Theme.TextSize.label, design: .monospaced))
+                .foregroundStyle(Theme.muted)
+                .padding(.trailing, 15)
+                .accessibilityHidden(true)
+        }
+        .padding(6)
+        .frame(height: Measure.bottomHeight)
+    }
+
+    private func choose(_ id: String) {
+        // First: closing hands the keys to the terminal that this opens.
+        model.show(section: id)
+        selector.close()
+    }
+
+    private func hover(_ id: String) {
+        let now = NSEvent.mouseLocation
+        guard now != mouse else { return }
+        mouse = now
+        search.point(id)
+    }
+
+    private func move(_ step: Int, _ scroller: ScrollViewProxy) {
+        search.move(step, in: model.sections)
+        guard let target = search.target(in: model.sections) else { return }
+        scroller.scrollTo(target.id)
+        NSAccessibility.post(
+            element: NSApp as Any, notification: .announcementRequested,
+            userInfo: [
+                .announcement: SpaceSearch.name(of: target),
+                .priority: NSAccessibilityPriorityLevel.high.rawValue,
+            ])
+    }
+}
+
+private struct SpaceRow: View {
+    let section: SpaceList.Section
+    let model: AppModel
+    let dialogs: Dialogs
+    let selector: SpaceSelector
+    let isPointed: Bool
+    let isCurrent: Bool
+    let choose: () -> Void
+    let hover: () -> Void
+
+    var body: some View {
+        let activity = model.activity(of: section)
+        let name = SpaceSearch.name(of: section)
+        Button(action: choose) {
+            HStack(spacing: 11) {
+                SpaceMark(space: section.space, in: model.spaces, size: 29)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 8) {
+                        Text(name)
+                            .font(.system(size: Theme.TextSize.body, weight: .medium))
+                            .foregroundStyle(Theme.text)
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                        if isCurrent {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: Theme.TextSize.body, weight: .semibold))
+                                .foregroundStyle(Theme.text)
+                        }
+                    }
+                    .padding(.trailing, section.space == nil ? 0 : Measure.menuWidth)
+                    // On a line of its own: next to the check mark and the menu, its text would be cut.
+                    stats(activity)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel([name, activity.text, activity.waitingText].compactMap(\.self).joined(separator: ", "))
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
+        .overlay(alignment: .topTrailing) {
+            if let space = section.space { menu(space) }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .frame(height: Measure.rowHeight)
+        .background(isPointed ? Theme.pointed : .clear, in: .rect(cornerRadius: Theme.Radius.row))
+        .onContinuousHover { if case .active = $0 { hover() } }
+        .contextMenu {
+            if let space = section.space { actions(space) }
+        }
+    }
+
+    private func menu(_ space: Space) -> some View {
+        Menu {
+            actions(space)
+        } label: {
+            // Transparent rather than hidden, which would also hide the menu from VoiceOver.
+            Image(systemName: "ellipsis")
+                .foregroundStyle(isPointed ? Theme.muted : .clear)
+                .frame(width: Measure.menuWidth, height: 20, alignment: .trailing)
+                .contentShape(.rect)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .disabled(!model.isOnline)
+        .accessibilityLabel("Actions de l’espace « \(space.name) »")
+    }
+
+    private func actions(_ space: Space) -> some View {
+        SpaceActions(space: space, model: model, dialogs: dialogs, leaving: { selector.close() })
+    }
+
+    private func stats(_ activity: SpaceActivity) -> some View {
+        HStack(spacing: 6) {
+            if activity.working > 0 { StatusIcon(status: .working) }
+            Text(activity.text)
+            if let waiting = activity.waitingText {
+                StatusIcon(status: .waiting).padding(.leading, 7)
+                Text(waiting).foregroundStyle(Theme.waiting)
+            }
+        }
+        .font(.system(size: Theme.TextSize.secondary))
+        .foregroundStyle(Theme.muted)
+        .lineLimit(1)
+    }
+}
+
+/// A field for typing the name of a space. The keys that move the choice come from the field itself, as commands of
+/// the text system, so that an input method keeps the ones it uses.
+private struct SearchField: NSViewRepresentable {
+    var onChange: (String) -> Void
+    var onMove: (Int) -> Void
+    var onChoose: () -> Void
+    var onCancel: () -> Void
+    var onLostKeyboard: () -> Void
+
+    final class Field: NSTextField {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard window != nil else { return }
+            // The view is not in place yet: SwiftUI is still putting the panel together.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let window = self.window else { return }
+                window.makeFirstResponder(self)
+            }
+        }
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, NSTextFieldDelegate {
+        var field: SearchField
+
+        init(_ field: SearchField) { self.field = field }
+
+        func controlTextDidChange(_ note: Notification) {
+            if let text = note.object as? NSTextField { field.onChange(text.stringValue) }
+        }
+
+        func controlTextDidEndEditing(_ note: Notification) {
+            // A click in the panel takes the focus for a moment. That is not leaving it.
+            if NSEvent.pressedMouseButtons != 0 {
+                if let text = note.object as? NSTextField {
+                    DispatchQueue.main.async { text.window?.makeFirstResponder(text) }
+                }
+                return
+            }
+            field.onLostKeyboard()
+        }
+
+        func control(_ control: NSControl, textView: NSTextView, doCommandBy command: Selector) -> Bool {
+            switch command {
+            case #selector(NSResponder.moveUp(_:)): field.onMove(-1)
+            case #selector(NSResponder.moveDown(_:)): field.onMove(1)
+            case #selector(NSResponder.insertNewline(_:)): field.onChoose()
+            case #selector(NSResponder.cancelOperation(_:)): field.onCancel()
+            default: return false
+            }
+            return true
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeNSView(context: Context) -> Field {
+        let font = NSFont.systemFont(ofSize: Theme.TextSize.body + 1)
+        let field = Field()
+        field.delegate = context.coordinator
+        field.isBordered = false
+        field.drawsBackground = false
+        field.focusRingType = .none
+        field.font = font
+        field.textColor = NSColor(Theme.text)
+        field.placeholderAttributedString = NSAttributedString(
+            string: "Rechercher un espace…", attributes: [.font: font, .foregroundColor: NSColor(Theme.muted)])
+        field.usesSingleLineMode = true
+        field.lineBreakMode = .byTruncatingTail
+        field.setAccessibilityLabel("Rechercher un espace")
+        return field
+    }
+
+    func updateNSView(_ view: Field, context: Context) { context.coordinator.field = self }
+}

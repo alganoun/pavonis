@@ -30,6 +30,17 @@ Each icon has its own outline, so that it can be told without its color. They ar
 - Nothing found: “Aucun espace trouvé”. No agent running: “Aucun agent actif”, or “Terminal seul” without any agent.
 - “Nouvel espace” opens the sheet that the app already has.
 
+## What the app does beyond the mockup
+
+- The sidebar lists the sessions of the chosen space only. Choosing a space shows its first session, to watch it.
+- "Hors espace" is a row of the panel, last, with a grey mark and a tray. It is there only while it has sessions, and
+  has no menu.
+- A space without a session says "Aucune session", and the window offers a new terminal or a new agent.
+- Each row has a "…" menu with the actions of the space, shown on the chosen row. The button has the same menu on a
+  right click.
+- The color of a mark comes from the position of the space in the list, so two neighbours never share one.
+- Hovering chooses a row only when the mouse really moves, so that the keys can scroll under a still mouse.
+
 ## What differs from the mockup
 
 - The app uses the fonts of macOS, SF Pro and SF Mono, instead of Geist and JetBrains Mono.

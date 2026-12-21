@@ -60,12 +60,17 @@ Decided on 20 December 2026, after trying it on core 0.1.23.
 - **A session says which space it is in**, with its label `pavonis.space`, the id of the space. So a list of sessions
   cannot be out of date, and a program can be started in its space in one step.
 - **Deleting a space ends no program.** Its sessions go to "Hors espace", like those without the label.
+- **One space is shown at a time.** A selector at the top of the sidebar changes it, with the mouse or the keyboard.
+  Choosing a space shows its first session, to watch it, and never to type in it. A shown session is always in the
+  space on screen: when it moves or its space is deleted, the sidebar follows it. With no session shown, the space
+  stays until it is deleted, then the first one comes. "Hors espace" is a row of the selector, last, only while it has
+  sessions.
 
 ## The sessions
 
 Decided on 20 December 2026, after trying each case on core 0.1.23.
 
-- **Started in the current space**: the one of the shown session, or the first one when none is shown, in its folder.
+- **Started in the current space**: the one on screen, in its folder.
   A new terminal is the user's login shell (⌘T). A new agent is a command, Claude Code by default, split at spaces and
   started without a shell, so that Core says plainly when it is not found.
 - **A new session opens to type in**, without "Écrire": the user has just started it.
@@ -188,7 +193,7 @@ closing then opening the app keeps the work running.
 
 ## Lot 3: the Pavonis flow
 
-- [ ] Space selector, closed and open: search, active agents, waiting answers, keyboard control.
+- [x] Space selector, closed and open: search, active agents, waiting answers, keyboard control.
 - [ ] Agents and other sessions in two sections, in a stable order.
 - [ ] Waiting, active, done, idle, error and no status are distinct. Silence is never read as waiting.
 - [ ] No terminal, core unavailable and reconnecting states. Last valid selection restored per space.
