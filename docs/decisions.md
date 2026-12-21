@@ -57,6 +57,8 @@ Decided on 20 December 2026, after trying it on core 0.1.23.
   space on screen: when it moves or its space is deleted, the sidebar follows it. With no session shown, the space
   stays until it is deleted, then the first one comes. "Hors espace" is a row of the selector, last, only while it has
   sessions.
+- **A new session is shown when the core announces it**, not when the start returns. Until then the sidebar keeps the
+  space it had, for the time of one event. Tests wait for the same event.
 
 ## The sessions
 
