@@ -1,4 +1,5 @@
 import Foundation
+import Git
 import HerdrCore
 import Observation
 
@@ -28,7 +29,7 @@ final class SessionItem: Identifiable {
 
     func update(_ record: TerminalRecord) {
         set(\.title, Self.title(of: record))
-        set(\.folder, ((record.foreground?.cwd ?? record.cwd) as NSString).abbreviatingWithTildeInPath)
+        set(\.folder, (Self.folder(of: record) as NSString).abbreviatingWithTildeInPath)
         let agent = AgentProgram(record)
         set(\.agent, agent)
         set(\.program, agent?.name ?? Self.program(of: record))
@@ -56,6 +57,9 @@ final class SessionItem: Identifiable {
     private func set<V: Equatable>(_ path: ReferenceWritableKeyPath<SessionItem, V>, _ value: V) {
         if self[keyPath: path] != value { self[keyPath: path] = value }
     }
+
+    /// Where its program works now: a shell changes it.
+    nonisolated static func folder(of record: TerminalRecord) -> String { record.foreground?.cwd ?? record.cwd }
 
     nonisolated static func title(of record: TerminalRecord) -> String {
         if let given = record.labels[titleLabel], !given.isEmpty { return given }
@@ -91,10 +95,16 @@ final class AppModel {
                 // A shown session is always in the current section.
                 if let selection, let section = Self.section(holding: selection, in: sections) { shown = section.id }
                 openSelection(selection == typeOnSelect ? .typing : .watching)
+                followBranch()
             }
             typeOnSelect = nil
         }
     }
+    /// The git branch of the folder of the shown session. Nil when it has none, and until it is read.
+    private(set) var branch: String?
+    @ObservationIgnored private var branchFolder: String?
+    @ObservationIgnored private var branchReader: Task<Void, Never>?
+
     /// The id of the section on screen. Use `current`: this one can name a section that is gone.
     private var shown: String?
 
@@ -241,6 +251,7 @@ final class AppModel {
         } else {
             refreshAll()
         }
+        if address == selection { followBranch() }
         // A lost program closes its stream and comes back as a new shell.
         if case .restarted = change, address == selection { openSelection() }
     }
@@ -252,6 +263,7 @@ final class AppModel {
         }
         for address in items.keys where terminals[address] == nil { items[address] = nil }
         refreshSections()
+        followBranch()
         if let started, terminals[started] != nil { select(started: started) }
     }
 
@@ -349,6 +361,21 @@ final class AppModel {
         }
     }
 
+    /// Whether the user can ask to type in it now. The shown one must be open first.
+    func canWrite(in address: String) -> Bool {
+        isOnline && items[address]?.isLive == true && (address != selection || host.phase == .live)
+    }
+
+    func isWriting(in address: String) -> Bool { address == selection && host.access == .typing }
+
+    /// Shows a session to type in it.
+    func write(in address: String) {
+        guard canWrite(in: address) else { return }
+        if address == selection { return setAccess(.typing) }
+        typeOnSelect = address
+        selection = address
+    }
+
     /// Opens the shown session again, to type in it or only to watch it. Typing can be stopped at any time.
     func setAccess(_ access: TerminalHost.Access) {
         // Also while the connection is lost, when the host is already back to watching.
@@ -362,5 +389,22 @@ final class AppModel {
         typingIn = access == .typing ? Program(record) : nil
         guard let connection, let record else { return host.clear() }
         host.show(record, on: connection, access: access, resumed: resumed)
+    }
+
+    /// Reads the branch away from the main thread, again only when the folder is another one.
+    private func followBranch() {
+        let folder = selection.flatMap { sessions.terminals[$0] }.map(SessionItem.folder)
+        guard folder != branchFolder else { return }
+        branchFolder = folder
+        branchReader?.cancel()
+        branch = nil
+        branchReader = folder.map { folder in
+            Task { [weak self] in
+                for await branch in GitBranch.changes(in: folder) {
+                    guard !Task.isCancelled else { return }
+                    self?.branch = branch
+                }
+            }
+        }
     }
 }
