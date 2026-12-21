@@ -175,53 +175,49 @@ struct PrimaryButtonStyle: ButtonStyle {
     }
 }
 
-/// The header of a space in the sidebar, with the actions on it.
-struct SpaceHeader: View {
+/// What can be done to one space, from its row in the selector or from its button.
+struct SpaceActions: View {
     let space: Space
     let model: AppModel
     let dialogs: Dialogs
+    /// Called before an action that goes elsewhere than the selector. "Monter" and "Descendre" stay in it.
+    var leaving: () -> Void = {}
 
     private var index: Int? { model.spaces.firstIndex { $0.id == space.id } }
-    private var isFirst: Bool { index == 0 }
-    private var isLast: Bool { index == model.spaces.count - 1 }
 
     var body: some View {
-        HStack {
-            Text(space.name).lineLimit(1)
-            Spacer()
-            Menu {
-                actions
-            } label: {
-                Image(systemName: "ellipsis")
+        Group {
+            Button("Nouveau terminal") {
+                leaving()
+                dialogs.newTerminal(in: space, model: model)
             }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .accessibilityLabel("Actions de l’espace « \(space.name) »")
+            Button("Nouvel agent…") {
+                leaving()
+                dialogs.sheet = .agent(in: space)
+            }
+            Divider()
+            Button("Modifier…") {
+                leaving()
+                dialogs.sheet = .edit(space)
+            }
+            Button("Monter") {
+                if let index { dialogs.move(space, before: model.spaces[index - 1].id, in: model) }
+            }
+            .disabled(index == 0)
+            Button("Descendre") {
+                if let index {
+                    let after = index + 2 < model.spaces.count ? model.spaces[index + 2].id : nil
+                    dialogs.move(space, before: after, in: model)
+                }
+            }
+            .disabled(index == model.spaces.count - 1)
+            Divider()
+            Button("Supprimer…", role: .destructive) {
+                leaving()
+                dialogs.deleting = space
+            }
         }
-        .help((space.folder as NSString).abbreviatingWithTildeInPath)
-        .contextMenu { actions }
         .disabled(!model.isOnline)
-    }
-
-    @ViewBuilder private var actions: some View {
-        Button("Nouveau terminal") { dialogs.newTerminal(in: space, model: model) }
-        Button("Nouvel agent…") { dialogs.sheet = .agent(in: space) }
-        Divider()
-        Button("Modifier…") { dialogs.sheet = .edit(space) }
-        Button("Monter") {
-            if let index { dialogs.move(space, before: model.spaces[index - 1].id, in: model) }
-        }
-        .disabled(isFirst)
-        Button("Descendre") {
-            if let index {
-                let after = index + 2 < model.spaces.count ? model.spaces[index + 2].id : nil
-                dialogs.move(space, before: after, in: model)
-            }
-        }
-        .disabled(isLast)
-        Divider()
-        Button("Supprimer…", role: .destructive) { dialogs.deleting = space }
     }
 }
 
@@ -291,6 +287,8 @@ private struct SpaceSheet: View {
             } else {
                 let space = Space(name: name, folder: folder)
                 try await model.editSpaces { $0.add(space) }
+                // Otherwise the new space would be somewhere else than on screen.
+                model.show(section: space.id)
             }
             dismiss()
         } catch {

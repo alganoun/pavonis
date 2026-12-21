@@ -4,16 +4,28 @@ import SwiftUI
 struct MainView: View {
     let model: AppModel
     let dialogs: Dialogs
+    @State private var selector: SpaceSelector
+    @State private var columns = NavigationSplitViewVisibility.all
+
+    init(model: AppModel, dialogs: Dialogs) {
+        self.model = model
+        self.dialogs = dialogs
+        _selector = State(initialValue: SpaceSelector(model: model))
+    }
 
     var body: some View {
-        NavigationSplitView {
-            Sidebar(model: model, dialogs: dialogs)
+        NavigationSplitView(columnVisibility: $columns) {
+            Sidebar(model: model, dialogs: dialogs, selector: selector)
                 .navigationSplitViewColumnWidth(min: 200, ideal: Theme.sidebarWidth, max: 380)
         } detail: {
             TerminalScreen(model: model, dialogs: dialogs)
                 .navigationTitle(model.selection.flatMap { model.items[$0]?.title } ?? "Pavonis")
         }
         .frame(minWidth: 760, minHeight: 440)
+        // Wider than the sidebar, so over all of the window.
+        .overlay { if selector.isOpen { SpacePanel(selector: selector, model: model, dialogs: dialogs) } }
+        .onChange(of: columns) { if columns == .detailOnly { selector.close() } }
+        .onChange(of: dialogs.sheet != nil) { _, isOpen in if isOpen { selector.close(keyboard: false) } }
         .dialogs(dialogs, model: model)
         .font(.system(size: Theme.TextSize.body))
         .foregroundStyle(Theme.text)
@@ -27,54 +39,17 @@ struct MainView: View {
 private struct Sidebar: View {
     @Bindable var model: AppModel
     let dialogs: Dialogs
-    /// The ids of the folded sections, as `SpaceList.Section.id`.
-    @State private var folded: Set<String> = []
-
-    /// The selected session and its section: when it changes, a folded section that holds it opens.
-    private struct Place: Equatable {
-        var address: String
-        var section: String
-    }
-
-    private var place: Place? {
-        guard let address = model.selection,
-            let section = model.sections.first(where: { $0.sessions.contains(address) })
-        else { return nil }
-        return Place(address: address, section: section.id)
-    }
-
-    private func isExpanded(_ id: String) -> Binding<Bool> {
-        Binding(
-            get: { !folded.contains(id) },
-            set: { if $0 { folded.remove(id) } else { folded.insert(id) } })
-    }
+    let selector: SpaceSelector
 
     var body: some View {
         List(selection: $model.selection) {
-            ForEach(model.sections) { section in
-                Section(isExpanded: isExpanded(section.id)) {
-                    ForEach(section.sessions, id: \.self) { address in
-                        if let item = model.items[address] {
-                            SessionRow(item: item)
-                                .contextMenu { SessionActions(item: item, model: model, dialogs: dialogs) }
-                                .listRowBackground(RowBackground(isSelected: address == model.selection))
-                        }
-                    }
-                } header: {
-                    Group {
-                        if let space = section.space {
-                            SpaceHeader(space: space, model: model, dialogs: dialogs)
-                        } else {
-                            Text("Hors espace")
-                        }
-                    }
-                    .font(.system(size: Theme.TextSize.label, weight: .medium))
-                    .foregroundStyle(Theme.muted)
+            ForEach(model.current?.sessions ?? [], id: \.self) { address in
+                if let item = model.items[address] {
+                    SessionRow(item: item)
+                        .contextMenu { SessionActions(item: item, model: model, dialogs: dialogs) }
+                        .listRowBackground(RowBackground(isSelected: address == model.selection))
                 }
             }
-        }
-        .onChange(of: place) { _, place in
-            if let place { folded.remove(place.section) }
         }
         .toolbar {
             Button {
@@ -101,6 +76,15 @@ private struct Sidebar: View {
         }
         .scrollContentBackground(.hidden)
         .background(Theme.rail)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if let section = model.current {
+                SpaceButton(section: section, model: model, dialogs: dialogs, selector: selector)
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, Theme.Space.x2)
+                    .frame(maxWidth: .infinity)
+                    .background(Theme.rail)
+            }
+        }
         .safeAreaInset(edge: .bottom) { LinkStatus(link: model.link, session: model.endpoint.session) }
     }
 }
@@ -260,7 +244,7 @@ private struct TerminalScreen: View {
                     "Crée ton premier espace", "square.stack",
                     "Un espace réunit les sessions d’un projet, avec son dossier.",
                     actions: [("Nouvel espace…", { dialogs.sheet = .create })])
-            case .online where model.items.isEmpty:
+            case .online where model.current?.sessions.isEmpty ?? true:
                 note(
                     "Aucune session", "terminal",
                     actions: [

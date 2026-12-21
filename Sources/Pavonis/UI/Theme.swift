@@ -8,6 +8,8 @@ enum Theme {
     static let raised = color(0x1D1F24)
     static let hover = color(0x22252A)
     static let selected = color(0x25292F)
+    /// The row of the space selector that Enter takes: the muted color at 12 % over `raised`.
+    static let pointed = color(0x2D2F35)
     static let border = color(0x2B2E33)
     /// Around what is selected or open.
     static let edge = text.opacity(0.14)
@@ -21,6 +23,18 @@ enum Theme {
     static let done = color(0x5AB0FF)
     static let idle = color(0x858C98)
     static let error = color(0xED9399)
+
+    /// The marks of the spaces, handed out by position in the list: neighbours never share a color.
+    static let marks = ([0xEFB1DC, 0xF0B78C, 0x9ABDFA, 0x85CEB9, 0xBBACF3, 0xF1CD83, 0x89CDD1] as [UInt32]).map {
+        color($0)
+    }
+    /// The mark of "Hors espace", and the ink of the others.
+    static let neutralMark = color(0x3A3D44)
+    static let markInk = color(0x19191D)
+    static let markEdge = Color.white.opacity(0.125)
+    /// The edge of the space selector, which floats over the window: the muted color at 24 % over `raised`.
+    static let panelEdge = color(0x3D4046)
+    static let shadow = Color.black.opacity(0.4)
 
     enum TextSize {
         static let page: CGFloat = 26
@@ -47,6 +61,7 @@ enum Theme {
         static let button: CGFloat = 7
         static let card: CGFloat = 9
         static let row: CGFloat = 10
+        static let panel: CGFloat = 12
         static let window: CGFloat = 13
     }
 
