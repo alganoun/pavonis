@@ -13,10 +13,8 @@ struct SpaceActivity: Equatable {
         for item in items {
             hasSession = true
             if item.isAgent { hasAgent = true }
-            // What an ended program last said no longer holds.
-            guard item.isLive else { continue }
-            if item.state == "working" { working += 1 }
-            if item.state == "blocked" { waiting += 1 }
+            if item.status == .working { working += 1 }
+            if item.status == .waiting { waiting += 1 }
         }
     }
 
@@ -27,7 +25,13 @@ struct SpaceActivity: Equatable {
     }
 
     /// Nil when no answer is expected.
-    var waitingText: String? { waiting > 0 ? "\(waiting) en attente" : nil }
+    var waitingText: String? {
+        switch waiting {
+        case 0: nil
+        case 1: "1 réponse attendue"
+        default: "\(waiting) réponses attendues"
+        }
+    }
 }
 
 /// What the person typed in the selector and which space it points at, kept apart from the views.

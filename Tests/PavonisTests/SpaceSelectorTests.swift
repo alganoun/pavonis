@@ -147,9 +147,10 @@ private func names(_ sections: [SpaceList.Section]) -> [String] { sections.map(S
         let activity = SpaceActivity([
             item("a", status: "blocked"), item("b", status: "blocked"), item("c", status: "working"),
         ])
-        #expect(activity.waitingText == "2 en attente" && activity.waiting == 2)
+        #expect(activity.waitingText == "2 réponses attendues" && activity.waiting == 2)
         #expect(activity.text == "1 agent actif")
-        #expect(SpaceActivity([item("a", status: "blocked")]).text == "Aucun agent actif")
+        let one = SpaceActivity([item("a", status: "blocked")])
+        #expect(one.waitingText == "1 réponse attendue" && one.text == "Aucun agent actif")
     }
 
     @Test func anEndedAgentCountsAsNeitherWorkingNorWaiting() {

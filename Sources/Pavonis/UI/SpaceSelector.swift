@@ -111,9 +111,9 @@ struct SpaceButton: View {
     @State private var isHovered = false
 
     private var name: String { SpaceSearch.name(of: section) }
-    private var waiting: Int { model.activity(of: section).waiting }
 
     var body: some View {
+        let activity = model.activity(of: section)
         let isLit = isHovered || selector.isOpen
         Button {
             selector.toggle()
@@ -124,7 +124,7 @@ struct SpaceButton: View {
                     .font(.system(size: Theme.TextSize.body + 1, weight: .semibold))
                     .lineLimit(1)
                 Spacer(minLength: 0)
-                if waiting > 0 { WaitingBadge(count: waiting) }
+                if activity.waiting > 0 { WaitingBadge(count: activity.waiting) }
                 Image(systemName: "chevron.down")
                     .font(.system(size: Theme.TextSize.label, weight: .semibold))
                     .foregroundStyle(Theme.muted)
@@ -144,7 +144,9 @@ struct SpaceButton: View {
             selector.anchor = $0
         }
         .help("Changer d’espace")
-        .accessibilityLabel("Changer d’espace, \(name)" + (waiting > 0 ? ", \(waiting) en attente" : ""))
+        .accessibilityLabel(
+            ["Changer d’espace", name, activity.waitingText].compactMap(\.self).joined(separator: ", ")
+        )
         .contextMenu {
             if let space = section.space { SpaceActions(space: space, model: model, dialogs: dialogs) }
         }
@@ -407,7 +409,7 @@ private struct SpaceRow: View {
             Text(activity.text)
             if let waiting = activity.waitingText {
                 StatusIcon(status: .waiting).padding(.leading, 7)
-                Text(waiting).foregroundStyle(Theme.waiting)
+                Text(waiting).foregroundStyle(Theme.waiting).layoutPriority(1)
             }
         }
         .font(.system(size: Theme.TextSize.secondary))

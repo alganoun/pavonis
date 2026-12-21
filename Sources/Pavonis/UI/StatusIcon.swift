@@ -1,17 +1,38 @@
+import HerdrCore
 import SwiftUI
 
-/// What an agent says about itself, in the core's words.
-enum SessionStatus: String, CaseIterable {
-    case waiting = "blocked"
-    case working, done, error, idle
+/// What the program of a session says about itself, or that it has ended. This is the only place that decides it.
+enum SessionStatus: CaseIterable {
+    case waiting, working, done, error, idle
+    /// The program is gone. `done` is the end of a turn, in a program that still runs.
+    case ended
+
+    /// Nil when the program says nothing: silence is never read as waiting.
+    init?(_ record: TerminalRecord) {
+        guard record.isLive else {
+            self = .ended
+            return
+        }
+        switch record.status?.state {
+        case "blocked": self = .waiting
+        case "working": self = .working
+        case "done": self = .done
+        case "error": self = .error
+        case "idle": self = .idle
+        // Codex asks whether to trust a folder in a record, before it has a status.
+        case nil where record.records?.values.contains { $0.state == "blocked" } == true: self = .waiting
+        default: return nil
+        }
+    }
 
     var label: String {
         switch self {
-        case .waiting: "Attend une réponse"
-        case .working: "Au travail"
-        case .done: "A fini"
-        case .error: "En erreur"
-        case .idle: "Au repos"
+        case .waiting: "Réponse attendue"
+        case .working: "Actif"
+        case .done: "Terminé"
+        case .error: "Erreur"
+        case .idle: "Inactif"
+        case .ended: "Session terminée"
         }
     }
 
@@ -22,6 +43,15 @@ enum SessionStatus: String, CaseIterable {
         case .done: Theme.done
         case .error: Theme.error
         case .idle: Theme.idle
+        case .ended: Theme.muted
+        }
+    }
+
+    /// In a row, only what asks for the user has a color.
+    var rowColor: Color {
+        switch self {
+        case .waiting, .done, .error: color
+        case .working, .idle, .ended: Theme.muted
         }
     }
 }
@@ -37,6 +67,25 @@ struct StatusIcon: View {
                 style: StrokeStyle(lineWidth: 1.55 * Theme.iconSize / 16, lineCap: .round, lineJoin: .round)
             )
             .frame(width: Theme.iconSize, height: Theme.iconSize)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The status of the shown session, above its terminal.
+struct StatusPill: View {
+    let status: SessionStatus
+
+    var body: some View {
+        HStack(spacing: 6) {
+            StatusIcon(status: status)
+            Text(status.label)
+        }
+        .font(.system(size: Theme.TextSize.label, weight: .medium))
+        .foregroundStyle(status.color)
+        .fixedSize()
+        .padding(.horizontal, 10)
+        .padding(.vertical, Theme.Space.x1)
+        .background(status.color.opacity(0.1), in: .capsule)
     }
 }
 
@@ -70,6 +119,10 @@ private struct StatusShape: Shape {
             line((8, 11.5), (8.01, 11.5))
         case .idle:  // an empty ring
             path.addEllipse(in: CGRect(x: 4, y: 4, width: 8, height: 8))
+        case .ended:  // a crossed-out square
+            path.addRoundedRect(in: CGRect(x: 2, y: 2, width: 12, height: 12), cornerSize: CGSize(width: 2, height: 2))
+            line((5.5, 5.5), (10.5, 10.5))
+            line((10.5, 5.5), (5.5, 10.5))
         case nil:  // a prompt in a window
             path.addRoundedRect(
                 in: CGRect(x: 1.5, y: 2.5, width: 13, height: 11), cornerSize: CGSize(width: 2, height: 2))

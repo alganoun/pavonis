@@ -13,13 +13,20 @@ struct MainView: View {
         _selector = State(initialValue: SpaceSelector(model: model))
     }
 
+    private var shown: SessionItem? { model.selection.flatMap { model.items[$0] } }
+
     var body: some View {
         NavigationSplitView(columnVisibility: $columns) {
             Sidebar(model: model, dialogs: dialogs, selector: selector)
                 .navigationSplitViewColumnWidth(min: 200, ideal: Theme.sidebarWidth, max: 380)
         } detail: {
             TerminalScreen(model: model, dialogs: dialogs)
-                .navigationTitle(model.selection.flatMap { model.items[$0]?.title } ?? "Pavonis")
+                .navigationTitle(shown?.title ?? "Pavonis")
+                .toolbar {
+                    if let status = shown?.status {
+                        ToolbarItem(placement: .primaryAction) { StatusPill(status: status) }
+                    }
+                }
         }
         .frame(minWidth: 760, minHeight: 440)
         // Wider than the sidebar, so over all of the window.
@@ -158,27 +165,28 @@ private struct SessionRow: View {
 
     var body: some View {
         HStack(spacing: Theme.Space.x2) {
-            StatusIcon(status: status)
+            StatusIcon(status: item.status)
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.title)
                     .font(.system(size: Theme.TextSize.body, weight: .medium))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
-                Text(item.folder)
-                    .font(.system(size: Theme.TextSize.secondary))
-                    .foregroundStyle(Theme.muted)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                HStack(spacing: Theme.Space.x2) {
+                    if let status = item.status {
+                        Text(status.label).foregroundStyle(status.rowColor).layoutPriority(1)
+                        Spacer(minLength: 0)
+                    }
+                    Text(item.folder).foregroundStyle(Theme.muted).truncationMode(.middle)
+                }
+                .font(.system(size: Theme.TextSize.secondary))
+                .lineLimit(1)
             }
         }
         .opacity(item.isLive ? 1 : 0.5)
-        .accessibilityElement(children: .combine)
-        .accessibilityValue(label)
-        .help(label)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(item.spoken)
+        .help(item.folder)
     }
-
-    private var status: SessionStatus? { item.state.flatMap(SessionStatus.init) }
-    private var label: String { item.isLive ? status?.label ?? "Terminal" : "Terminé" }
 }
 
 private struct LinkStatus: View {
