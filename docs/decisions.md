@@ -53,12 +53,27 @@ Decided on 20 December 2026, after trying it on core 0.1.23.
   cannot be out of date, and a program can be started in its space in one step.
 - **Deleting a space ends no program.** Its sessions go to "Hors espace", like those without the label.
 - **One space is shown at a time.** A selector at the top of the sidebar changes it, with the mouse or the keyboard.
-  Choosing a space shows its first session, to watch it, and never to type in it. A shown session is always in the
+  Choosing a space shows [its last session](#the-last-session), to watch it, and never to type in it. A shown session is always in the
   space on screen: when it moves or its space is deleted, the sidebar follows it. With no session shown, the space
   stays until it is deleted, then the first one comes. "Hors espace" is a row of the selector, last, only while it has
   sessions.
 - **A new session is shown when the core announces it**, not when the start returns. Until then the sidebar keeps the
   space it had, for the time of one event. Tests wait for the same event.
+
+### The last session
+
+Decided on 21 December 2026, on core 0.1.23.
+
+- **Pavonis opens on the space and the session that were there.** Each space also comes back to its own last session. A
+  space that never showed one shows its first when it is chosen, and nothing when Pavonis opens.
+- **A last session that is gone, or in another space now, leaves its space with nothing shown**, until the user picks one.
+  An ended session is still in the list, so it is shown, with "Relancer".
+- **It is always opened to watch it**, even if the user was typing in it.
+- **Kept on this Mac, in a file for each core:** `~/Library/Application Support/Pavonis/Last shown/<session>.json`. It is not in
+  `pavonis-spaces`, which every window shares, nor in the preferences of macOS, which ignore `HOME`: a check with a home
+  folder of its own would change the user's.
+- **A session is known by its address and its start time.** Core never gives an address twice, but starts again at `t1` once
+  its files are deleted. Both stay the same when the core restarts and gives a kept session a new process.
 
 ## The sessions
 
