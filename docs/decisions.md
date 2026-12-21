@@ -93,6 +93,19 @@ Decided on 21 December 2026, after watching Claude Code, Codex and OpenCode on c
 - **When Pavonis opens**, each section is in the order its sessions were started. The order seen before is
   kept only while Pavonis is open, also through a lost connection.
 
+### Statuses
+
+Decided on 21 December 2026, after watching Claude Code, Codex and OpenCode on core 0.1.23.
+
+- **A status is what the program says**, and `SessionStatus` is the only place that reads it: `blocked` is
+  « Réponse attendue », `working` « Actif », `done` « Terminé », `error` « Erreur », `idle` « Inactif ».
+- **Silence is no status**, and neither is a word we do not know. Time alone never changes a status.
+- **Codex asks whether to trust a folder in a record**, `startup/trust`, with the word `blocked` and no status. Without a
+  status, a record that says `blocked` is read as « Réponse attendue ». With one, the status comes first.
+- **« Terminé » is the end of a turn**, in a program that still runs. When the program itself has ended, the session is
+  « Session terminée », whatever it said last.
+- **The space selector counts two statuses**, active and waiting, as on its board. The others are in the rows.
+
 ## Cloud agents
 
 Decided on 19 December 2026, not built yet.

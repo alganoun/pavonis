@@ -30,12 +30,17 @@ to the mockup, not to the app.
 
 ![The space selector, open](spaces.png)
 
-## Status icons
+## Statuses
 
-![The six icons, in color and in grey](status-icons.png)
+![Board 03, then the window in color and in grey](statuses.png)
 
-Each icon has its own outline, so that it can be told without its color. They are drawn in
-[`StatusIcon.swift`](../../Sources/Pavonis/UI/StatusIcon.swift) on a 16 x 16 grid.
+Each status has its words and an icon with its own outline, so that it can be told without its color. The icons are drawn
+in [`StatusIcon.swift`](../../Sources/Pavonis/UI/StatusIcon.swift) on a 16 x 16 grid. The rule that chooses a status is in
+[decisions.md](../decisions.md#statuses).
+
+- In a row, only waiting, done and error have words in color. In the header, all have.
+- « Session terminée » is not on the board: the program itself has ended. A plain terminal has no words.
+- The folder stays on the right of the words until the program takes its place (#61).
 
 ## Space selector
 
@@ -52,8 +57,8 @@ Each icon has its own outline, so that it can be told without its color. They ar
 
 ![Board 04 and the window, with the same content](agents-and-sessions.png)
 
-The board is on the left, the window on the right. What still differs comes with other tickets: the logo, the words and
-the program of a row (#14, #61), the top buttons (#63) and the "Tickets" tab (milestone 2). The colors of the window
+The board is on the left, the window on the right. What still differs comes with other tickets: the logo and
+the program of a row (#61), the top buttons (#63) and the "Tickets" tab (milestone 2). The colors of the window
 buttons are off because the window was in the background.
 
 ## What the app does beyond the mockup
@@ -72,5 +77,6 @@ buttons are off because the window was in the background.
 
 - The app uses the fonts of macOS, SF Pro and SF Mono, instead of Geist and JetBrains Mono.
 - Status icons replace the colored dots.
+- The space selector says « 2 réponses attendues », like the rows, instead of « 2 en attente ».
 - The mockup has no color for an error among its foundations: `#ED9399` is the red of its code review.
 - What a board shows and the app does not have yet comes with its milestone: see [plan.md](../plan.md).
