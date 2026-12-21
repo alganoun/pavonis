@@ -92,6 +92,13 @@ The picture above shows them, in a session open to type in. What still differs:
 
 Sizes in points, measured on board 04. They live in `Theme.Bar`. The footer is 44 high, with a line 21 from each side.
 
+## Large grids
+
+A grid too large for the window is shown at 10 points and scrolled, with the cursor in view (#40). No board shows one. This
+is a watched session of 200 x 120 in a window of the default size:
+
+![A watched session of 200 x 120, at the end of its output](large-grid.png)
+
 ## First launch and empty space
 
 ![Board 03, then the window: empty space, no space, no agent found, core that does not start](first-launch.png)

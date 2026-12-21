@@ -146,6 +146,7 @@ final class TerminalHost {
             case .resize(let grid):
                 self.grid = grid
                 fit()
+                container.scroll.restart()
             case .output(let data):
                 let isFirst = phase == .opening
                 engine.feed(data) { [weak self] taken in
@@ -156,6 +157,11 @@ final class TerminalHost {
             case .disconnected: end(.disconnected)
             }
         }
+        followCursor()
+    }
+
+    private func followCursor() {
+        if let engine, container.scroll.hidesSome { container.scroll.follow(engine.cursor) }
     }
 
     private func firstScreenTaken(from attachment: Attachment, start: ContinuousClock.Instant) {
@@ -185,6 +191,7 @@ final class TerminalHost {
     /// Otherwise another font size disturbs the screen, so the session is opened again and Core paints it afresh.
     /// Once the user stops dragging: there is no point in doing it for every pixel.
     private func containerResized() {
+        followCursor()
         refit?.cancel()
         guard engine != nil, !keepsLastScreen else { return }
         refit = Task {
@@ -295,6 +302,8 @@ final class TerminalContainer: NSView {
     /// Whether keys go to the terminal: its view is the first responder of the key window.
     private(set) var isFocused = false { didSet { if isFocused != oldValue { onFocus?(isFocused) } } }
     private var firstResponder: NSKeyValueObservation?
+    let scroll = TerminalScroll()
+    var shownView: NSView? { scroll.documentView }
 
     override var isFlipped: Bool { true }
 
@@ -303,6 +312,7 @@ final class TerminalContainer: NSView {
         wantsLayer = true
         layer?.backgroundColor = TerminalStyle.background.cgColor
         clipsToBounds = true
+        addSubview(scroll)
     }
 
     @available(*, unavailable)
@@ -315,16 +325,17 @@ final class TerminalContainer: NSView {
     }
 
     func show(_ view: NSView?) {
-        subviews.forEach { $0.removeFromSuperview() }
+        scroll.show(view)
         updateFocus()
-        guard let view else { return }
-        view.setFrameOrigin(CGPoint(x: Theme.terminalInsets.left, y: Theme.terminalInsets.top))
-        addSubview(view)
     }
 
     override func setFrameSize(_ newSize: NSSize) {
         let changed = newSize != frame.size
         super.setFrameSize(newSize)
+        // The terminal takes half a point more than it needs, which is nothing to scroll.
+        scroll.frame = CGRect(
+            x: Theme.terminalInsets.left, y: Theme.terminalInsets.top, width: max(0, contentSize.width + 1),
+            height: max(0, contentSize.height + 1))
         if changed { onResize?() }
     }
 
@@ -342,7 +353,7 @@ final class TerminalContainer: NSView {
     }
 
     @objc private func updateFocus() {
-        guard let window, window.isKeyWindow, let view = subviews.first else { return isFocused = false }
+        guard let window, window.isKeyWindow, let view = shownView else { return isFocused = false }
         isFocused = window.firstResponder === view
     }
 }
