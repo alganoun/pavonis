@@ -14,7 +14,7 @@ public struct Endpoint: Equatable, Sendable {
     }
 
     /// Follows `HOME` as Core does. `NSHomeDirectory` does not: it always gives the one of the account.
-    static func home(_ environment: [String: String]) -> String {
+    public static func home(_ environment: [String: String]) -> String {
         environment["HOME"].flatMap { $0.isEmpty ? nil : $0 } ?? NSHomeDirectory()
     }
 
