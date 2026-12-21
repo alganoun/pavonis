@@ -1,6 +1,6 @@
 #!/bin/sh
 # Runs the demo with a home folder of its own, as on a Mac without Herdr, and fails if Pavonis uses anything of
-# Herdr's: its app, its hc command, its files or its cores. Never touches the user's core.
+# Herdr's: its app, its hc command, its files or its cores. Never touches the user's core, nor their settings of Pavonis.
 # usage: scripts/standalone.sh [Pavonis.app]      default: build/Pavonis.app, made by scripts/bundle.sh
 #   The pictures of the window are kept in build/standalone/.
 set -eu
@@ -25,6 +25,12 @@ $HOME/.config/herdr-app/"
 # Short: the core's socket path must fit in 103 bytes. Processes show it as /tmp or /private/tmp.
 home="$(mktemp -d /tmp/pavonis-alone.XXXXXX)"
 core_files="$home/Library/Application Support/Pavonis/Herdr Core"
+# macOS keeps the settings of an app by account and identifier, whatever HOME says. A copy of the app under another
+# identifier has its own. Outside the home folder, whose processes are ended as those of the core.
+copy="$(cd "$(mktemp -d /tmp/pavonis-copy.XXXXXX)" && pwd -P)"
+settings="dev.pavonis.standalone.${copy##*.}"
+given="$app"
+app="$copy/Pavonis.app"
 # As launchd gives it to an app opened from the Finder: no variable of this terminal, nor its PATH.
 alone() { env -i HOME="$home" USER="$USER" LOGNAME="$USER" SHELL=/bin/zsh TMPDIR="$TMPDIR" PATH=/usr/bin:/bin:/usr/sbin:/sbin "$@"; }
 # The command of the core that Pavonis installed, not Herdr's hc.
@@ -36,14 +42,14 @@ json() { /usr/bin/python3 -I -c "import json, sys; print(json.load(sys.stdin)$1)
 
 apps() { ps -axo pid=,comm= | awk -v exe="$app/Contents/MacOS/Pavonis" '{ pid = $1; sub(/^ *[0-9]+ /, "") } $0 == exe { print pid }'; }
 ours() { ps -axo pid=,comm= | awk -v home="$home/" '{ pid = $1; sub(/^ *[0-9]+ /, "") } index($0, home) == 1 || index($0, "/private" home) == 1 { print pid }'; }
-before_apps="$(apps)"
-new_apps() { apps | grep -vxF "${before_apps:-none}" || true; }
 
 cleanup() {
-    for pid in $(new_apps); do kill "$pid" 2>/dev/null || true; done
+    for pid in $(apps); do kill "$pid" 2>/dev/null || true; done
     [ -d "$core_files" ] && core server stop >/dev/null 2>&1 || true
     for pid in $(ours); do kill -9 "$pid" 2>/dev/null || true; done
-    rm -rf "$home"
+    # macOS leaves an empty file behind.
+    defaults delete "$settings" >/dev/null 2>&1 || true
+    rm -rf "$home" "$copy" "$HOME/Library/Preferences/$settings.plist"
 }
 trap cleanup EXIT
 trap 'exit 1' INT TERM
@@ -59,10 +65,10 @@ wait_for() { # <what> <seconds> <command...>
     done
 }
 socket_up() { [ -S "$home/.local/state/herdr-core/pavonis/pavonis.sock" ] && core server status >/dev/null; }
-open_app() { alone open -n -g "$app"; wait_for "Pavonis did not open" 10 test -n "$(new_apps)"; }
+open_app() { alone open -n -g "$app"; wait_for "Pavonis did not open" 10 test -n "$(apps)"; }
 quit_app() {
-    for pid in $(new_apps); do kill "$pid"; done
-    wait_for "Pavonis did not quit" 10 test -z "$(new_apps)"
+    for pid in $(apps); do kill "$pid"; done
+    wait_for "Pavonis did not quit" 10 test -z "$(apps)"
 }
 # Opens the agent in a window and takes a picture of it, then quits. A locked screen gives a blank picture.
 picture() {
@@ -74,7 +80,7 @@ picture() {
 
 # Nothing Herdr installed is running for us, nor open in any of our processes.
 check_theirs() {
-    pids="$(new_apps; ours; echo "${agent_pid:-}")"
+    pids="$(apps; ours; echo "${agent_pid:-}")"
     for pid in $pids; do
         exe="$(ps -o comm= -p "$pid" || true)"
         echo "$theirs" | while read -r path; do
@@ -98,7 +104,10 @@ check_theirs() {
     say "$1: nothing of Herdr's used"
 }
 
-say "home $home"
+cp -R "$given" "$app"
+plutil -replace CFBundleIdentifier -string "$settings" "$app/Contents/Info.plist"
+codesign --force --sign - "$app" 2>/dev/null || fail "the copy of the app cannot be signed"
+say "home $home, settings $settings"
 open_app
 wait_for "Pavonis did not start its core" 40 socket_up
 core_exe="$(ps -o comm= -p "$(core server status | json '["pid"]')")"

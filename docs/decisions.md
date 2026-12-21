@@ -40,6 +40,9 @@ Decided on 20 December 2026, after trying each case on core 0.1.23.
 - **Shared with Herdr: Core's settings**, `~/.config/herdr-core/config.toml`, which every core reads, ours too. Nothing
   else: `scripts/standalone.sh` runs the demo on a home folder of its own and fails if Pavonis runs or opens anything
   that Herdr installs. Integration tests still need the `hc` command.
+- **That check runs a copy of the app under another identifier.** macOS finds the settings of an app by account and
+  identifier, not by `HOME` nor `CFFIXED_USER_HOME`. With the real identifier, the check read the agent that the user had
+  chosen and started it.
 
 ## The spaces
 
