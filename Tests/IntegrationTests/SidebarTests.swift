@@ -78,8 +78,9 @@ extension AppModelTests {
                     let cell = try #require(list.view(atColumn: 0, row: row, makeIfNecessary: false))
                     let content = try #require(contentFrame(of: cell, in: list))
                     #expect(content.minX == Theme.Row.margin && content.maxX == width - Theme.Row.margin, "row \(row)")
-                    #expect(
-                        content.height == (isAgent ? Theme.Row.agentHeight : Theme.Row.terminalHeight), "row \(row)")
+                    // Half a point is no whole pixel on a screen that is not Retina, as on the pipeline.
+                    let height = isAgent ? Theme.Row.agentHeight : Theme.Row.terminalHeight
+                    #expect(abs(content.height - height) <= (window.backingScaleFactor < 2 ? 0.5 : 0), "row \(row)")
                     // Two rows are 4 apart.
                     #expect(list.rect(ofRow: row).height == content.height + Theme.Row.spacing, "row \(row)")
                 }
