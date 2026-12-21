@@ -119,6 +119,25 @@ Decided on 21 December 2026, after the board of the agents.
   SwiftUI does not say. A selected row out of sight is scrolled to, except one next to those in sight, which the arrow
   keys already scroll to.
 
+### Header and footer
+
+Decided on 21 December 2026, on core 0.1.23 and Claude Code 2.1.353.
+
+- **« Contexte 61 % » is left out.** Claude Code gives it only to the command of its status line. The core does not have it, and
+  neither the status nor the title that Claude Code sends holds it. To get it, Pavonis would have to replace the user's own
+  status line, and only for the agents it starts.
+- **« Mode plan » is left out** for the same reason: Claude Code only draws it on its screen. The option it was started with
+  does not tell, since Shift+Tab changes the mode. Codex and the others were not watched for this.
+- **The branch is read from `HEAD`**, away from the main thread, for the shown session only. Pavonis watches the git folder,
+  or the folder itself while it has no git. Without a branch, the footer shows the start of the commit, as git does. A repository
+  that keeps its references in the newer "reftable" format shows nothing: its `HEAD` does not hold the branch.
+- **"Écrire" and "Repasser en lecture" are in the menu of the session**: a right click on its row or on its title, and the menu
+  "Session" of the menu bar. On a row that is not shown, "Écrire" shows it to type in it.
+- **"Lecture seule" stays in the footer, in the color of the text and with an eye**, as long as keys do not go to the session.
+  When they do, nothing is said, as on the board.
+- **The header is in the title bar of macOS**, which is 52 high. The board has 44.
+- **The title gets the room that is left**, since macOS puts a whole item that does not fit in a menu.
+
 ## Cloud agents
 
 Decided on 19 December 2026, not built yet.

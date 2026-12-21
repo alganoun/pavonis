@@ -1,0 +1,143 @@
+import AppKit
+import SwiftUI
+
+/// Above the terminal: which session it is and what it is doing. In the title bar of the window.
+struct SessionHeader: ToolbarContent {
+    let item: SessionItem?
+    /// The room for the title. macOS never makes an item smaller: it puts those that do not fit in a menu.
+    let titleWidth: CGFloat
+    let model: AppModel
+    let dialogs: Dialogs
+
+    var body: some ToolbarContent {
+        if let item {
+            ToolbarItem(placement: .navigation) {
+                HStack(spacing: Theme.Bar.titleGap) {
+                    if item.isAgent {
+                        AgentLogo(program: item.agent, isSelected: false)
+                    } else {
+                        StatusIcon(status: item.status, size: Theme.Row.terminalIcon)
+                    }
+                    Text(item.title)
+                        .font(.system(size: Theme.TextSize.body, weight: .medium))
+                        .foregroundStyle(Theme.text)
+                        .lineLimit(1)
+                        .frame(maxWidth: titleWidth, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.leading, Theme.Bar.titleInset)
+                .contentShape(.rect)
+                .contextMenu { SessionActions(item: item, model: model, dialogs: dialogs) }
+                .help("\(item.title)\n\(item.folder)")
+            }
+            .withoutGlass()
+        }
+        // The title of the window did this, and is not shown.
+        ToolbarItem(placement: .primaryAction) { Spacer() }.withoutGlass()
+        if let item {
+            if let status = item.status {
+                ToolbarItem(placement: .primaryAction) { StatusPill(status: status) }.withoutGlass()
+            }
+        }
+        ToolbarItem(placement: .primaryAction) { FullScreenButton(window: { model.host.container.window }) }
+            .withoutGlass()
+    }
+}
+
+extension ToolbarContent {
+    /// macOS 26 puts glass behind each item, which the boards do not have.
+    @ToolbarContentBuilder fileprivate func withoutGlass() -> some ToolbarContent {
+        if #available(macOS 26, *) { sharedBackgroundVisibility(.hidden) } else { self }
+    }
+}
+
+private struct FullScreenButton: View {
+    let window: () -> NSWindow?
+    @State private var isFull = false
+
+    var body: some View {
+        let label = isFull ? "Quitter le plein écran" : "Plein écran"
+        Button {
+            window()?.toggleFullScreen(nil)
+        } label: {
+            // A `Label` would get the size of the toolbar.
+            Image(systemName: isFull ? "arrow.up.right.and.arrow.down.left" : "arrow.down.left.and.arrow.up.right")
+                .font(.system(size: Theme.Bar.buttonIcon, weight: .medium))
+                .imageScale(.medium)
+                .foregroundStyle(Theme.muted)
+        }
+        .help(label)
+        .accessibilityLabel(label)
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { _ in
+            isFull = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { _ in
+            isFull = false
+        }
+    }
+}
+
+/// Below the terminal: where the session works, which program it is, and whether it can only be watched.
+/// Its height never changes: that would resize the terminal, which opens it again.
+struct SessionFooter: View {
+    let model: AppModel
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if let item = model.selection.flatMap({ model.items[$0] }) {
+                Theme.border.frame(height: Theme.Bar.line)
+                HStack(spacing: Theme.Space.x4) {
+                    if let branch = model.branch {
+                        HStack(spacing: Theme.Bar.branchGap) {
+                            BranchShape()
+                                .stroke(style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
+                                .frame(width: Theme.Bar.branchIcon, height: Theme.Bar.branchIcon)
+                            Text(branch).truncationMode(.middle)
+                        }
+                        .help(branch)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Branche \(branch)")
+                    }
+                    Spacer(minLength: 0)
+                    HStack(spacing: Theme.Space.x3) {
+                        if let program = item.program { Text(program) }
+                        if let access = access(to: item) {
+                            if item.program != nil { Text("·").accessibilityHidden(true) }
+                            Label(access, systemImage: "eye").foregroundStyle(Theme.text)
+                        }
+                    }
+                    .layoutPriority(1)
+                }
+                .lineLimit(1)
+                .frame(height: Theme.Bar.footerText)
+            }
+            Spacer(minLength: 0)
+        }
+        .font(.system(size: Theme.TextSize.secondary, design: .monospaced))
+        .foregroundStyle(Theme.muted)
+        .padding(.horizontal, Theme.Bar.inset)
+        .frame(height: Theme.Bar.footer)
+        .background(Theme.surface)
+    }
+
+    /// Nil when keys go to the session, and when it has ended.
+    private func access(to item: SessionItem) -> String? {
+        guard item.isLive, !model.host.takesKeys else { return nil }
+        return model.host.access == .typing ? "Ouverture de la saisie…" : "Lecture seule"
+    }
+}
+
+/// The branch of board 04, on the same 16 x 16 grid as `StatusShape`.
+private struct BranchShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        for (x, y) in [(3.5, 3.0), (3.5, 13.0), (11.5, 5.0)] {
+            path.addEllipse(in: CGRect(x: x - 1.8, y: y - 1.8, width: 3.6, height: 3.6))
+        }
+        path.move(to: CGPoint(x: 3.5, y: 4.8))
+        path.addLine(to: CGPoint(x: 3.5, y: 11.2))
+        path.move(to: CGPoint(x: 11.2, y: 6.8))
+        path.addQuadCurve(to: CGPoint(x: 3.5, y: 11.2), control: CGPoint(x: 10.5, y: 9.4))
+        return path.applying(CGAffineTransform(scaleX: rect.width / 16, y: rect.height / 16))
+    }
+}

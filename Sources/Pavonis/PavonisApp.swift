@@ -27,6 +27,7 @@ struct PavonisApp: App {
                 .task { await model.run() }
                 .task { await options.apply(to: model) }
         }
+        .windowToolbarStyle(.unified)
         .defaultSize(width: 1180, height: 760)
         .commands { SessionCommands(model: model, dialogs: dialogs) }
     }
