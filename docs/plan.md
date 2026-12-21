@@ -13,15 +13,31 @@ sessions (#50 to #52), reliable tests (#56), colors, icons and app icon (#11), t
 terminal sections (#13), the statuses in words and shape (#14), the sidebar rows of the mockup (#61), the header and
 footer of a session (#62), the first launch (#64), a lost connection shown as such (#15), the last session of each
 space (#16), the fonts and spacing of the boards (#63), large grids that stay readable (#40), and the whole demo with the
-keyboard (#17).
+keyboard (#17). See the workspace checks below (#53).
 
 GitLab projects in read-only mode, with an offline cache (#65).
 
 ## 1 · Workspace
 
-The app to open every day. In this order:
+In the background window on an isolated core (b5b3d53), a fake agent echoed the full text on all 20 tries.
+Each time, the next action after pressing “Relancer” was to type a different word. With two agents showing different
+statuses, the local `dot` check read green on the unselected row, then orange on the other row after switching sessions.
+Neither check reproduced the reported fault.
 
-1. #53 Last checks in the real window
+The space search took the text in one trial. After Escape and Return the agent echoed an empty line. The search field
+asks for focus on the next turn of the main queue. #115 tracks whether the terminal can still receive keys in that gap.
+
+The standalone run on 775035e used a temporary `-agentCommand claude` override for the fake agent (#103).
+The agent survived quitting the app and restarting the core. After simulated process loss, the space remained and
+the session was marked finished.
+
+Manual checks still open:
+
+- Mouse and foreground window: folder picker and space menus (#106), search after cancelling a sheet (#108),
+  sidebar hover, tooltips and AZERTY shortcuts (#109), full screen and back (#110).
+- Real agents: typing after “Nouvel agent” in the installed app (#107), first launch with a keyboard (#111),
+  and trackpad scrolling in a large grid with scroll bars always visible (#112).
+- On the Mac: Finder and Dock icons (#113), and a restart by the owner only (#114).
 
 ## 2 · GitLab tickets
 
