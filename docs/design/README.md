@@ -66,6 +66,22 @@ The board is on the left, the window on the right. What still differs:
 - `refund.ts` is a terminal with that title. The board shows an open file, which the app does not have.
 - The colors of the window buttons are off because the window was in the background.
 
+## Header and footer of a session
+
+![Board 04 and the window: typing, then watched](header-and-footer.png)
+
+The board is on the left, the window on the right, open to type in at the top and only watched below. What still differs:
+
+- Other tickets bring the ticket number (#18), « Modifications » (#73) and the conversation view (#86).
+- « Contexte 61 % » and « Mode plan » are left out: Claude Code does not say them. See
+  [decisions.md](../decisions.md#header-and-footer).
+- « Lecture seule » is not on the board, which shows a session to type in.
+- The header is 52 high, as macOS makes it, and not 44.
+- The text of the terminal starts 10 from the edge and not 21, and the fonts are those of macOS (#63).
+- A status icon replaces the dot.
+
+Sizes in points, measured on board 04. They live in `Theme.Bar`. The footer is 44 high, with a line 21 from each side.
+
 ## Rows of the sidebar
 
 Sizes in points, measured on board 04, for a sidebar 264 wide. They live in `Theme.Row`, and a test checks them in a window
