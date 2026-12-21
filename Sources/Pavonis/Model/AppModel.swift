@@ -100,6 +100,7 @@ final class AppModel {
                 if let selection, let section = Self.section(holding: selection, in: sections) { shown = section.id }
                 openSelection(selection == typeOnSelect ? .typing : .watching)
                 followBranch()
+                remember()
             }
             typeOnSelect = nil
         }
@@ -111,6 +112,9 @@ final class AppModel {
 
     /// The id of the section on screen. Use `current`: this one can name a section that is gone.
     private var shown: String?
+    @ObservationIgnored private var last: LastShown
+    /// Nil to forget everything with the app.
+    private let lastFile: URL?
 
     let host: TerminalHost
     let endpoint: Endpoint
@@ -146,8 +150,15 @@ final class AppModel {
         }
     }
 
-    init(endpoint: Endpoint = .current(), core: OwnCore? = nil, shell: LoginShell = LoginShell(), metal: Bool = true) {
+    init(
+        endpoint: Endpoint = .current(), core: OwnCore? = nil, shell: LoginShell = LoginShell(), lastFile: URL? = nil,
+        metal: Bool = true
+    ) {
         self.endpoint = endpoint
+        self.lastFile = lastFile
+        let last = LastShown(file: lastFile)
+        self.last = last
+        shown = last.section
         self.core = core
         self.shell = shell
         host = TerminalHost(metal: metal)
@@ -237,6 +248,8 @@ final class AppModel {
         sessions = SessionState(try await connection.subscribe { inbox.yield($0) })
         spacesVersion = 0
         adopt(try await connection.spaces())
+        // Only when the app opens, and before `connection` is set: the session is opened once, below, to watch it.
+        if lostAt == nil, let current { selection = lastSession(in: current) }
         self.connection = connection
         link = .online(version: hello.version ?? "?")
         lostAt = nil
@@ -328,12 +341,31 @@ final class AppModel {
         sections.first { $0.sessions.contains(address) }
     }
 
-    /// Lists another section, and shows its first session to watch it, or none when it has none.
+    /// The session that a section showed last. Nil when it is gone or in another section now.
+    private func lastSession(in section: SpaceList.Section) -> String? {
+        guard let session = last.sessions[section.id], section.sessions.contains(session.address),
+            sessions.terminals[session.address].map(LastShown.Session.init) == session
+        else { return nil }
+        return session.address
+    }
+
+    /// A session that goes away stays the last one of its section: no other takes its place.
+    private func remember() {
+        var new = last
+        new.section = shown
+        if let shown, let record = selection.flatMap({ sessions.terminals[$0] }) { new.sessions[shown] = .init(record) }
+        guard new != last else { return }
+        last = new
+        if let lastFile { new.save(to: lastFile) }
+    }
+
+    /// Lists another section, to watch the session it showed last, or its first one when it never showed any.
     /// Picking the current one changes nothing: it must not open its session again.
     func show(section id: String) {
         guard id != current?.id, let section = sections.first(where: { $0.id == id }) else { return }
         shown = id
-        selection = section.sessions.first
+        selection = last.sessions[id] == nil ? section.sessions.first : lastSession(in: section)
+        remember()
     }
 
     /// Starts an agent in a space, or the user's shell with no `argv`, then shows it to type in.
@@ -399,6 +431,7 @@ final class AppModel {
             // A stale id would make the list jump later, when a section of that id comes back.
             shown = new.first?.id
         }
+        remember()
     }
 
     /// Whether the user can ask to type in it now. The shown one must be open first.

@@ -10,7 +10,8 @@ enum Main {
 }
 
 struct PavonisApp: App {
-    @State private var model = AppModel(core: OwnCore(for: .current()))
+    @State private var model = AppModel(
+        core: OwnCore(for: .current()), lastFile: LastShown.file(for: .current()))
     @State private var dialogs = Dialogs()
     private let options = LaunchOptions()
 
