@@ -67,6 +67,8 @@ enum Theme {
 
     static let sidebarWidth: CGFloat = 264
     static let iconSize: CGFloat = 14
+    /// Puts the title of a sidebar section 20 from the edge of the window.
+    static let sectionInset: CGFloat = 6
 
     private static func color(_ hex: UInt32) -> Color {
         func part(_ shift: UInt32) -> Double { Double((hex >> shift) & 0xFF) / 255 }

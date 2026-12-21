@@ -1,7 +1,7 @@
 import Foundation
 import HerdrCore
 
-/// What a space is doing, counted from its sessions. An agent is a program that reports a status.
+/// What a space is doing, counted from its sessions. `TerminalRecord.isAgent` says what an agent is.
 struct SpaceActivity: Equatable {
     private(set) var working = 0
     private(set) var waiting = 0
@@ -12,12 +12,11 @@ struct SpaceActivity: Equatable {
     init(_ items: some Sequence<SessionItem>) {
         for item in items {
             hasSession = true
-            guard let state = item.state else { continue }
-            hasAgent = true
+            if item.isAgent { hasAgent = true }
             // What an ended program last said no longer holds.
             guard item.isLive else { continue }
-            if state == "working" { working += 1 }
-            if state == "blocked" { waiting += 1 }
+            if item.state == "working" { working += 1 }
+            if item.state == "blocked" { waiting += 1 }
         }
     }
 

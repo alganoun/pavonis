@@ -12,6 +12,7 @@ final class SessionItem: Identifiable {
     private(set) var folder = ""
     private(set) var state: String?
     private(set) var isLive = true
+    private(set) var isAgent = false
     /// Ending it would interrupt something. Only an idle shell, or a program that says it is not working, is not.
     private(set) var isBusy = false
 
@@ -27,6 +28,7 @@ final class SessionItem: Identifiable {
         set(\.folder, ((record.foreground?.cwd ?? record.cwd) as NSString).abbreviatingWithTildeInPath)
         set(\.state, record.status?.state)
         set(\.isLive, record.isLive)
+        set(\.isAgent, record.isAgent)
         set(\.isBusy, Self.isBusy(record))
     }
 
@@ -37,8 +39,7 @@ final class SessionItem: Identifiable {
         guard record.isLive else { return false }
         if let status = record.status { return status.state == "working" }
         guard let foreground = record.foreground else { return true }
-        let shells: Set = ["zsh", "bash", "fish", "sh", "dash", "ksh", "tcsh", "csh", "nu"]
-        return Int(foreground.pid) != record.pid || !shells.contains(foreground.name)
+        return Int(foreground.pid) != record.pid || !TerminalRecord.shells.contains(foreground.name)
     }
 
     private func set<V: Equatable>(_ path: ReferenceWritableKeyPath<SessionItem, V>, _ value: V) {
@@ -215,8 +216,13 @@ final class AppModel {
 
     private func refresh(_ address: String, after change: CoreEvent.Change) {
         if let record = sessions.terminals[address], let item = items[address] {
+            let wasAgent = item.isAgent
             item.update(record)
-            if case .labels = change { refreshSections() }
+            switch change {
+            case .labels, .restarted: refreshSections()
+            case .status where wasAgent != item.isAgent: refreshSections()
+            default: break
+            }
         } else {
             refreshAll()
         }
@@ -254,9 +260,10 @@ final class AppModel {
         selection = section.sessions.first
     }
 
-    /// Starts a program in a space, or the user's shell with no `argv`, then shows it to type in.
+    /// Starts an agent in a space, or the user's shell with no `argv`, then shows it to type in.
     func start(_ argv: [String] = [], in space: Space?) async throws {
-        let labels = space.map { [SpaceList.label: $0.id] } ?? [:]
+        var labels = space.map { [SpaceList.label: $0.id] } ?? [:]
+        if !argv.isEmpty { labels[TerminalRecord.agentLabel] = "yes" }
         try await start(Launch(argv: argv, folder: space?.folder ?? NSHomeDirectory(), labels: labels))
     }
 
@@ -307,11 +314,11 @@ final class AppModel {
     }
 
     private func refreshSections() {
-        let new = spaceList.sections(of: sessions.terminals.values)
+        let new = spaceList.sections(of: sessions.terminals.values, after: sections)
         if new != sections { sections = new }
         if let selection, sessions.terminals[selection] == nil { self.selection = nil }
         if let selection, let section = Self.section(holding: selection, in: new) {
-            shown = section.id
+            if shown != section.id { shown = section.id }
         } else if !new.contains(where: { $0.id == shown }) {
             // A stale id would make the list jump later, when a section of that id comes back.
             shown = new.first?.id

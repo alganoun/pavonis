@@ -28,13 +28,38 @@ public struct TerminalRecord: Codable, Equatable, Sendable, Identifiable {
     public var labels: [String: String]
     public var title: String?
     public var status: ProgramStatus?
+    /// What the program says beside its status. Codex asks its first question there.
+    public var records: [String: ProgramStatus]?
+    /// It has said something at least once, even if it says nothing now.
+    public var reported: Bool?
     public var foreground: Foreground?
     public var pid: Int?
     public var turn: Int?
     public var reason: String?
+    /// When it was started, in milliseconds. Addresses do not tell: `t1b` comes after `t19` and before `t20`.
+    public var created_ms: Int?
 
     public var id: String { address }
     public var isLive: Bool { state == "live" }
+
+    /// Set on what the user started as an agent, which is one before it says anything.
+    public static let agentLabel = "pavonis.agent"
+
+    /// An agent is started as one, or it reports what it does. One that quits stops reporting before it ends, and stays
+    /// an agent. A shell is one only while an agent runs in it.
+    public var isAgent: Bool {
+        if labels[Self.agentLabel]?.isEmpty == false || status != nil || records?.isEmpty == false { return true }
+        return reported == true && !isShell
+    }
+
+    /// A shell to type in, not one that runs a command or a script.
+    private var isShell: Bool {
+        guard let program = argv.first else { return true }
+        return Self.shells.contains((program as NSString).lastPathComponent)
+            && argv.dropFirst().allSatisfy { $0.hasPrefix("-") }
+    }
+
+    public static let shells: Set = ["zsh", "bash", "fish", "sh", "dash", "ksh", "tcsh", "csh", "nu"]
 }
 
 /// What to start in a new terminal.
@@ -97,7 +122,8 @@ public enum CoreEvent: Sendable {
     public enum Change: Sendable {
         case created(TerminalRecord), restarted(TerminalRecord)
         case lost(reason: String?), finished(reason: String?), removed
-        case status(ProgramStatus?), turn(Int), title(String), size(Grid)
+        case status(ProgramStatus?, records: [String: ProgramStatus]?, reported: Bool?)
+        case turn(Int), title(String), size(Grid)
         case labels([String: String], record: TerminalRecord?)
         case foreground(Foreground?)
         case document(name: String, version: UInt64, machine: String?)
@@ -125,7 +151,11 @@ extension CoreEvent {
             return envelope.params.data
         }
         struct End: Decodable { var reason: String? }
-        struct StatusData: Decodable { var status: ProgramStatus? }
+        struct StatusData: Decodable {
+            var status: ProgramStatus?
+            var records: [String: ProgramStatus]?
+            var reported: Bool?
+        }
         struct TurnData: Decodable { var turn: Int }
         struct TitleData: Decodable { var title: String }
         struct SizeData: Decodable { var cols: Int; var rows: Int }
@@ -140,7 +170,11 @@ extension CoreEvent {
             case "lost": .lost(reason: try data(End.self).reason)
             case "finished": .finished(reason: try data(End.self).reason)
             case "removed": .removed
-            case "status": .status(try data(StatusData.self).status)
+            case "status":
+                try {
+                    let d = try data(StatusData.self)
+                    return .status(d.status, records: d.records, reported: d.reported)
+                }()
             case "turn": .turn(try data(TurnData.self).turn)
             case "title": .title(try data(TitleData.self).title)
             case "labels":
