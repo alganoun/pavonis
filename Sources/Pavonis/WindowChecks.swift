@@ -94,7 +94,10 @@ struct LaunchOptions {
         }
         pressReturn(in: await step("first-space") { model.isOnline && model.spaces.isEmpty })
         pressReturn(in: await step("empty-space") { !model.spaces.isEmpty && model.installedAgents != nil })
-        _ = await step("first-agent") { model.selection != nil && model.host.phase == .live }
+        print("agents found: \((model.installedAgents ?? []).map(\.command))")
+        _ = await step("first-agent") {
+            model.selection.flatMap { model.items[$0] }?.isAgent == true && model.host.phase == .live
+        }
         print("agent \(model.selection ?? "-") \(model.host.access)")
         exit(0)
     }

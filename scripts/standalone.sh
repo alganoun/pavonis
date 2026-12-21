@@ -107,9 +107,9 @@ say "Pavonis started its own core: $core_exe"
 check_theirs "core started"
 
 # The demo, as a new user starts it: no space yet, then Return creates one and Return starts the agent of this Mac.
-# This agent waits for an answer. Only .zshrc knows where it is, as for many people.
+# This agent waits for an answer. Only the files of the account's shell, zsh or bash, know where it is.
 mkdir "$home/bin"
-echo "path=($home/bin \$path)" >"$home/.zshrc"
+echo "export PATH=\"$home/bin:\$PATH\"" | tee "$home/.zshrc" >"$home/.bash_profile"
 cat >"$home/bin/claude" <<'AGENT'
 #!/bin/sh
 printf "\033]0;Agent de démo\007\033]7501;state=blocked\007On continue ? "
@@ -120,7 +120,7 @@ AGENT
 chmod +x "$home/bin/claude"
 # The variable gives the new space this home folder: macOS would say the one of the account.
 alone CFFIXED_USER_HOME="$home" "$app/Contents/MacOS/Pavonis" --first-launch "$proof" >"$proof/first-launch.log" 2>&1 ||
-    fail "the first launch did not lead to an agent, see $proof/first-launch.log"
+    fail "the first launch did not lead to an agent: $(cat "$proof/first-launch.log")"
 address="$(sed -n 's/^agent \([^ ]*\) typing$/\1/p' "$proof/first-launch.log")"
 [ -n "$address" ] || fail "the first agent is not open to type in, see $proof/first-launch.log"
 say "two keys led from no space to an agent: $proof/first-space.png, empty-space.png, first-agent.png"
