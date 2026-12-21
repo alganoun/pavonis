@@ -9,23 +9,23 @@ put beside the boards, and the user tries it. Their remarks come before the next
 ## Done
 
 Reading and typing in a real terminal (#1 to #9, #39, #43, #45), the standalone app with its own core, spaces and
-sessions (#50 to #52), reliable tests (#56), colors, icons and app icon (#11), the space selector (#12).
+sessions (#50 to #52), reliable tests (#56), colors, icons and app icon (#11), the space selector (#12), and the agent
+and terminal sections (#13).
 
 ## 1 · Workspace
 
 The app to open every day. In this order:
 
-1. #13 Agents and terminals in two sections
-2. #14 Each status in words and shape
-3. #61 Sidebar rows of the mockup
-4. #62 Header and footer of a session
-5. #64 First launch and empty space
-6. #15 A lost connection shown as such
-7. #16 Back to the last session of each space
-8. #63 Fonts, spacing and top buttons
-9. #40 A watched session stays readable
-10. #17 The whole demo with the keyboard
-11. #53 Last checks in the real window
+1. #14 Each status in words and shape
+2. #61 Sidebar rows of the mockup
+3. #62 Header and footer of a session
+4. #64 First launch and empty space
+5. #15 A lost connection shown as such
+6. #16 Back to the last session of each space
+7. #63 Fonts, spacing and top buttons
+8. #40 A watched session stays readable
+9. #17 The whole demo with the keyboard
+10. #53 Last checks in the real window
 
 ## 2 · GitLab tickets
 
