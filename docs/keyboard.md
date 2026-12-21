@@ -30,7 +30,7 @@ All need Command or the globe key, so no shell shortcut is lost. They come from 
 
 | Shortcut | Action |
 |---|---|
-| ⌘T | New terminal, in the space of the shown session |
+| ⌘T | New terminal, in the space on screen |
 | ⌘Q, ⌘H, ⌥⌘H, ⌘M | Quit, hide, hide the others, minimize |
 | ⌘C, ⌘V, ⌘A | Copy, paste, select all |
 | ⌘X, ⌘Z, ⇧⌘Z | Cut, undo, redo: nothing to do in a terminal |
@@ -45,6 +45,21 @@ SwiftTerm, the terminal engine, keeps a few keys too:
 - ⌥⌘O makes Option Meta on every key, until it is pressed again or the session is opened again.
 
 macOS can take other keys before any app sees them, such as Ctrl+arrows for Mission Control.
+
+## Space selector
+
+The button at the top of the sidebar opens it, with the keyboard on its search field. It has no shortcut yet.
+Typing keeps the spaces whose name contains the text, ignoring case and accents. These keys are only for the open
+selector, and none of them reaches the terminal.
+
+| Key | Action |
+|---|---|
+| ↑, ↓ | Move the choice, and go round at both ends |
+| ↵ | Show the chosen space |
+| Esc | Close it |
+
+Closing it, in any way, gives the keys back to the shown session, unless the person went to a sheet or a new
+terminal. Keys of an input method stay with the method.
 
 ## Copy and paste
 
