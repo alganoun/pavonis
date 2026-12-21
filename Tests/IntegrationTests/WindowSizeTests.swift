@@ -30,19 +30,19 @@ extension AppModelTests {
         }
     }
 
-    private func expectWholeScreen(in model: AppModel, sourceLocation: SourceLocation = #_sourceLocation) throws {
+    /// The grid of the core, whole in the window unless its text would be too small to read.
+    private func expectReadableScreen(in model: AppModel, sourceLocation: SourceLocation = #_sourceLocation) throws {
         let (view, room) = (try #require(view(of: model)), model.host.container.contentSize)
         let shown = view.terminalDimensions
         #expect(Grid(cols: shown.cols, rows: shown.rows) == model.host.grid, sourceLocation: sourceLocation)
         // Half a point more is kept for rounding.
-        #expect(
-            view.frame.width <= room.width + 0.5 && view.frame.height <= room.height + 0.5,
-            sourceLocation: sourceLocation)
+        let isWhole = view.frame.width <= room.width + 0.5 && view.frame.height <= room.height + 0.5
+        #expect(isWhole || view.font.pointSize == 10, sourceLocation: sourceLocation)
     }
 
     /// The normal font, and no room for another column or row.
     private func expectFilledWindow(in model: AppModel, sourceLocation: SourceLocation = #_sourceLocation) throws {
-        try expectWholeScreen(in: model, sourceLocation: sourceLocation)
+        try expectReadableScreen(in: model, sourceLocation: sourceLocation)
         let (view, room) = (try #require(view(of: model)), model.host.container.contentSize)
         let grid = try #require(model.host.grid)
         #expect(view.font.pointSize == 13, sourceLocation: sourceLocation)
@@ -85,7 +85,7 @@ extension AppModelTests {
 
             container.setFrameSize(CGSize(width: 100, height: 80))
             try await eventually("a size one can work with") { model.host.grid == Grid(cols: 20, rows: 5) }
-            try expectWholeScreen(in: model)
+            try expectReadableScreen(in: model)
             #expect(view(of: model) === opened, "Core paints again by itself, so nothing is opened again")
         }
     }
@@ -136,7 +136,7 @@ extension AppModelTests {
             let theirs = Grid(cols: 210, rows: 70)
             let other = try await connection.attach(address, size: theirs) { _ in }
             try await eventually("the size of the other") { model.host.grid == theirs }
-            try expectWholeScreen(in: model)
+            try expectReadableScreen(in: model)
             #expect(try #require(view(of: model)).font.pointSize < 13)
             #expect(model.host.access == .typing)
 
@@ -155,10 +155,35 @@ extension AppModelTests {
             try await eventually("watching") { model.host.phase == .live }
             model.host.container.setFrameSize(CGSize(width: 700, height: 500))
             try type("lost\r", in: view(of: model))
-            try await eventually("a smaller font") { (view(of: model)?.font.pointSize ?? 13) < 6 }
+            #expect(view(of: model)?.font.pointSize == 10)
             other.send(keys: Data("last\r".utf8))
             try await eventually("the last keys") { screen(of: model).contains("[again][last]") }
             #expect(recorder.grids == before + [theirs, mine, theirs], "who only watches sends nothing")
+        }
+    }
+
+    /// The size of a session that no one types in, in a window of the default size.
+    @Test func aLargeWatchedSessionShowsTheEndOfItsOutput() async throws {
+        let script = "i=1; while [ $i -le 300 ]; do echo line $i; i=$((i+1)); done; read go; echo more; read go"
+        try await TestCore.with { core in
+            let address = try await core.run(script)
+            try await withModel(of: core) { model in
+                let container = model.host.container
+                container.setFrameSize(CGSize(width: 916, height: 664))
+                try await show(address, in: model)
+                try await eventually("the output") { screen(of: model).contains("line 300") }
+                let view = try #require(view(of: model))
+                #expect(model.host.grid == Grid(cols: 200, rows: 120))
+                #expect(view.font.pointSize == 10)
+                // The cursor is on the last row.
+                let seen = container.scroll.contentView.bounds
+                #expect(seen.minX == 0 && abs(seen.maxY - view.frame.height) <= 1)
+
+                container.setFrameSize(CGSize(width: 800, height: 500))
+                let smaller = container.scroll.contentView.bounds
+                #expect(smaller.minX == 0 && abs(smaller.maxY - view.frame.height) <= 1)
+                #expect(try await core.terminal(address).map { Grid(cols: $0.cols, rows: $0.rows) } == model.host.grid)
+            }
         }
     }
 
@@ -198,7 +223,7 @@ extension AppModelTests {
                     let read = try await core.hc("read", address)
                     return rows(of: read) == drawn && rows(of: screen(of: model)) == drawn
                 }
-                try expectWholeScreen(in: model)
+                try expectReadableScreen(in: model)
             }
         }
     }

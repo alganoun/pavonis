@@ -4,9 +4,9 @@ import SwiftUI
 
 enum TerminalStyle {
     static let fontSize = Theme.TextSize.terminal
-    /// Hard to read, but a very tall grid stays whole: what is cut off is often where the program writes.
-    static let minFontSize: CGFloat = 3
-    /// What a program gets in a window that is too small for it; the font shrinks instead.
+    /// The smallest text one can read. A grid that does not fit at this size is scrolled.
+    static let minFontSize: CGFloat = 10
+    /// What a program gets in a window that is too small for it.
     static let minGrid = Grid(cols: 20, rows: 5)
     static let background = NSColor(Theme.surface)
     static let foreground = NSColor(Theme.text)
