@@ -181,6 +181,19 @@ Decided on 21 December 2026.
 - **« Premier lancement » is said only while the core has no session.** Another empty space says « Aucune session ».
 - **Return starts nothing when a session ends.** It may be meant for the program that has just stopped.
 
+### Keyboard
+
+Decided on 21 December 2026.
+
+- **Every shortcut has Command.** The boards write ⇧S and ⇧R, which a terminal needs to type S and R. They are ⇧⌘S and ⇧⌘R.
+- **The arrows with ⌥⌘ follow the window:** up and down in the list, left to the list, right to the terminal. They are at the same
+  place on every layout.
+- **⇧⌘R looks in every space**, from the shown session down, then from the top. It opens the session to watch it, as any other
+  choice does: ⌥⌘→ is the second key.
+- **A shortcut that has nothing to do beeps, and its menu item stays enabled.** macOS hands the key of a disabled item to the
+  terminal, which sends it to a program that uses the kitty protocol, as Claude Code does.
+- **"Espace" is a menu of the menu bar too**, since the actions of a space were only behind the mouse.
+
 ### Lost connection
 
 Decided on 21 December 2026, on core 0.1.23.
