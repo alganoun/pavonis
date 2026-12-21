@@ -56,7 +56,9 @@ struct LaunchOptions {
         try? await Task.sleep(for: .milliseconds(700))
         let window = NSApplication.shared.windows.first { $0.isVisible && $0.contentView != nil }
         let saved = window.map { WindowCapture.save($0, to: image) } ?? false
-        print("phase \(model.host.phase), opened in \(model.host.openingTime.map { "\($0)" } ?? "-"), image \(saved)")
+        let grid = model.host.grid.map { "\($0.cols) x \($0.rows)" } ?? "-"
+        let time = model.host.openingTime.map { "\($0)" } ?? "-"
+        print("phase \(model.host.phase), grid \(grid), opened in \(time), image \(saved)")
         exit(saved ? 0 : 1)
     }
 
