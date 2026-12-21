@@ -10,7 +10,9 @@ final class SessionItem: Identifiable {
     let address: String
     private(set) var title = ""
     private(set) var folder = ""
-    private(set) var state: String?
+    /// Nil when the core does not say what runs.
+    private(set) var program: String?
+    private(set) var status: SessionStatus?
     private(set) var isLive = true
     private(set) var isAgent = false
     /// Ending it would interrupt something. Only an idle shell, or a program that says it is not working, is not.
@@ -26,10 +28,16 @@ final class SessionItem: Identifiable {
     func update(_ record: TerminalRecord) {
         set(\.title, Self.title(of: record))
         set(\.folder, ((record.foreground?.cwd ?? record.cwd) as NSString).abbreviatingWithTildeInPath)
-        set(\.state, record.status?.state)
+        set(\.program, Self.program(of: record))
+        set(\.status, SessionStatus(record))
         set(\.isLive, record.isLive)
         set(\.isAgent, record.isAgent)
         set(\.isBusy, Self.isBusy(record))
+    }
+
+    /// What VoiceOver reads for its row.
+    var spoken: String {
+        [title, program == title ? nil : program, status?.label].compactMap(\.self).joined(separator: ", ")
     }
 
     /// The name the user gave it, in place of the program's title.
@@ -52,8 +60,11 @@ final class SessionItem: Identifiable {
         let title = (record.title ?? "").drop { !$0.isLetter && !$0.isNumber && !"~/.([".contains($0) }
         if !title.isEmpty { return String(title) }
         if let name = record.name, !name.isEmpty { return name }
-        let program = record.foreground?.name ?? record.argv.first.map { ($0 as NSString).lastPathComponent }
-        return program ?? record.address
+        return program(of: record) ?? record.address
+    }
+
+    private nonisolated static func program(of record: TerminalRecord) -> String? {
+        record.foreground?.name ?? record.argv.first.map { ($0 as NSString).lastPathComponent }
     }
 }
 

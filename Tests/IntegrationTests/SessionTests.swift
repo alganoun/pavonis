@@ -39,7 +39,7 @@ extension AppModelTests {
                 let work = try await space(model, "Work")
                 try await model.start(["/bin/sh", "-c", #"printf '\033]7501;state=working\007'; sleep 60"#], in: work)
                 let address = try #require(await selected(model))
-                try await eventually("working") { model.items[address]?.state == "working" }
+                try await eventually("working") { model.items[address]?.status == .working }
                 #expect(model.items[address]?.isBusy == true)
             }
         }
