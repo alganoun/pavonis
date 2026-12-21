@@ -7,13 +7,14 @@ Pavonis.app ── HerdrCore (Swift) ── socket ── Herdr Core, session "p
 
 - **Herdr Core** runs the programs, keeps their screens and stores the spaces. It belongs to launchd, not to the app.
 - **`Sources/HerdrCore`** speaks to it: frames, requests, events, the spaces, and installing and starting it. No UI.
+- **`Sources/Git`** reads the branch of a folder from git's own files and follows it. No UI, and no git program runs.
 - **`Sources/Pavonis/Model`** holds what the window shows, for the main thread. `AppModel` is the only source of truth.
 - **`Sources/Pavonis/Terminal`** draws one session with SwiftTerm. The bytes go straight from the connection to it, never
   through the model.
 - **`Sources/Pavonis/UI`** is SwiftUI. Every color, size and spacing comes from `Theme.swift`.
 - **`Sources/pavonis-probe`** prints what the core says, without a window.
 
-GitLab, cloud agents and git will each have a target of their own, without UI, with a fake server for their tests.
+GitLab and cloud agents will each have a target of their own, without UI, with a fake server for their tests.
 
 ## What the core taught
 
