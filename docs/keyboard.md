@@ -26,18 +26,33 @@ Option+Space types what the layout says, a no-break space on many of them, as ot
 
 ## Shortcuts that Pavonis keeps
 
-All need Command or the globe key, so no shell shortcut is lost. They come from macOS and SwiftUI, except ⌘T.
+All need Command or the globe key, so no shell shortcut is lost. Those of the first table are ours, and are in the menus
+"Fichier", "Aller" and "Terminaux". The others come from macOS and SwiftUI.
 
 | Shortcut | Action |
 |---|---|
+| ⇧⌘S | Open or close the [space selector](#space-selector) |
+| ⇧⌘R | Show the next agent that waits for an answer, in any space, to watch it |
+| ⌥⌘↑, ⌥⌘↓ | Show the previous or next session of the space, to watch it. They go round at both ends |
+| ⌥⌘→ | Type in the shown session |
+| ⌥⌘← | Go to the list of sessions, where ↑ and ↓ choose |
 | ⌘T | New terminal, in the space on screen |
-| ⌘1 to ⌘9 | Show the first nine terminals of the space, to watch them (menu "Terminaux") |
+| ⌘1 to ⌘9 | Show the first nine terminals of the space, to watch them |
+
+| Shortcut | Action |
+|---|---|
 | ⌘Q, ⌘H, ⌥⌘H, ⌘M | Quit, hide, hide the others, minimize |
 | ⌘C, ⌘V, ⌘A | Copy, paste, select all |
 | ⌘X, ⌘Z, ⇧⌘Z | Cut, undo, redo: nothing to do in a terminal |
 | ⌥⌘S | Show or hide the sidebar |
 | ⌘? | Help |
 | ⌃⌘Space, 🌐E, 🌐D | Emoji, dictation |
+
+So ⇧⌘R then ⌥⌘→ leads to the answer that an agent waits for, wherever the keyboard was. ⌥⌘← leaves a session open to type in,
+and ⌥⌘→ comes back to it. A shortcut of the menu "Aller" that has nothing to do beeps, and never reaches the program.
+
+Every other action is in the menu bar, which ⌃F2 opens and ⌘? searches: "Session" for the shown session, "Espace" for the
+space on screen.
 
 ⌘1 to ⌘9 go by the place of the key, so they need no Shift on an AZERTY keyboard. A program gets them instead when it asked
 the kitty keyboard protocol for every key (flag 8) and its session is open for typing. No program says which keys it
@@ -53,7 +68,7 @@ macOS can take other keys before any app sees them, such as Ctrl+arrows for Miss
 
 ## Space selector
 
-The button at the top of the sidebar opens it, with the keyboard on its search field. It has no shortcut yet.
+⇧⌘S or the button at the top of the sidebar opens it, with the keyboard on its search field.
 Typing keeps the spaces whose name contains the text, ignoring case and accents. These keys are only for the open
 selector, and none of them reaches the terminal.
 
