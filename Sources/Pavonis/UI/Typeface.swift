@@ -1,0 +1,84 @@
+import AppKit
+import CoreText
+import SwiftUI
+
+/// The fonts of Pavonis: Geist for the text, JetBrains Mono for what is code. The only place that names them.
+/// Sizes are fixed, as in the boards.
+enum Typeface {
+    static func text(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        isInstalled ? .custom(textName(weight), fixedSize: size) : .system(size: size, weight: weight)
+    }
+
+    static func code(_ size: CGFloat) -> Font {
+        isInstalled ? .custom(codeName, fixedSize: size) : .system(size: size, design: .monospaced)
+    }
+
+    static func nsText(_ size: CGFloat) -> NSFont {
+        guard isInstalled, let font = NSFont(name: textName(.regular), size: size) else {
+            return .systemFont(ofSize: size)
+        }
+        return font
+    }
+
+    /// Its bold and italic are found by name, as the terminal asks the font manager for them.
+    static func nsCode(_ size: CGFloat) -> NSFont {
+        guard isInstalled, let font = NSFont(name: codeName, size: size) else {
+            return .monospacedSystemFont(ofSize: size, weight: .regular)
+        }
+        return font
+    }
+
+    /// The named instances of the one variable file of Geist.
+    static func textName(_ weight: Font.Weight) -> String {
+        switch weight {
+        case .medium: "Geist-Medium"
+        case .semibold: "Geist-SemiBold"
+        default: "Geist-Regular"
+        }
+    }
+
+    static let codeName = "JetBrainsMonoNL-Regular"
+
+    /// Registers the files for this process, once. Without them the system fonts do the work.
+    private static let isInstalled: Bool = {
+        guard let folder = fontsFolder() else {
+            NSLog("Pavonis: fonts not found, using the system fonts")
+            return false
+        }
+        let files = ["Geist", "JetBrains Mono"].flatMap {
+            (try? FileManager.default.contentsOfDirectory(
+                at: folder.appending(path: $0), includingPropertiesForKeys: nil))
+                ?? []
+        }.filter { $0.pathExtension == "ttf" }
+        var failed = files.isEmpty
+        for file in files {
+            var error: Unmanaged<CFError>?
+            if !CTFontManagerRegisterFontsForURL(file as CFURL, .process, &error) {
+                // Already registered counts as installed.
+                let code = error.map { CFErrorGetCode($0.takeRetainedValue()) }
+                if code != CTFontManagerError.alreadyRegistered.rawValue { failed = true }
+            }
+        }
+        if failed { NSLog("Pavonis: fonts could not be registered, using the system fonts") }
+        return !failed
+    }()
+
+    private final class Anchor {}
+
+    /// `Bundle.module` stops the program when its bundle is not there, and it is not in Contents/Resources.
+    private static func fontsFolder() -> URL? {
+        let main = Bundle.main
+        let own = Bundle(for: Anchor.self).bundleURL
+        let places = [main.resourceURL, main.bundleURL, own.deletingLastPathComponent(), own]
+        for case let place? in places {
+            let resources = place.appending(path: "Pavonis_Pavonis.bundle")
+            guard let bundle = Bundle(url: resources) else { continue }
+            if let folder = bundle.resourceURL?.appending(path: "Fonts"),
+                FileManager.default.fileExists(atPath: folder.path)
+            {
+                return folder
+            }
+        }
+        return nil
+    }
+}

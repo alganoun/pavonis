@@ -182,6 +182,19 @@ Decided on 21 December 2026, on core 0.1.23.
   moment, nor kept for later.
 - **« Réessayer » tries at once.** Pavonis also tries by itself, at most 5 s apart, or 30 s when our own core cannot start.
 
+### Fonts and sidebar
+
+Decided on 21 December 2026.
+
+- **Geist and JetBrains Mono are shipped as files**, unmodified, with their licences. In the binary, as the logos are, they took
+  110 s to compile. Pavonis registers them for itself only, and uses the fonts of macOS if it does not find them.
+- **JetBrains Mono is the version without ligatures** ("NL"): in a terminal, `!=` stays two characters.
+- **A line of the terminal is as high as the font says**, 18, and not 22 as on the board, to keep more lines on screen.
+- **No button at the top of the sidebar until there is a feature for it.** A new agent and a new terminal are the `+` of
+  their sections, a new space is in the selector, and all three are in the menu bar.
+- **The core is named in « À propos de Pavonis » only**, with the technical reason when it does not answer. The window says
+  that in French, in a card. « Connexion à Herdr Core… » shows after half a second, so that it does not flash.
+
 ## Cloud agents
 
 Decided on 19 December 2026, not built yet.

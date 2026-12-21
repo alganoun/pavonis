@@ -79,14 +79,14 @@ struct WaitingHint: View {
                         .foregroundStyle(Theme.muted)
                     StatusIcon(status: .waiting)
                     Text(item.title)
-                        .font(.system(size: Theme.TextSize.label, weight: .medium))
+                        .font(Typeface.text(Theme.TextSize.label, .medium))
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
                         .truncationMode(.tail)
                     Spacer(minLength: 0)
                     if addresses.count > 1 {
                         Text("+\(addresses.count - 1)")
-                            .font(.system(size: Theme.TextSize.secondary))
+                            .font(Typeface.text(Theme.TextSize.secondary))
                             .foregroundStyle(Theme.muted)
                             .monospacedDigit()
                     }
@@ -112,7 +112,7 @@ extension View {
 }
 
 /// Reads where a row is in the table of the list: SwiftUI does not say which rows of a `List` are in sight. The
-/// space button above and the status line below cover the list, so a row under them is not in sight.
+/// hints at both ends of the list cover its rows, so a row under one is in sight but `isCovered`.
 private struct RowVisibility: NSViewRepresentable {
     let address: String
     let rows: VisibleRows

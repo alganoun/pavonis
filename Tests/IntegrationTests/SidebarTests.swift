@@ -49,6 +49,34 @@ extension AppModelTests {
         }
     }
 
+    /// Rows of the list once it has drawn them, in a window that is not shown.
+    private func expectRows(of model: AppModel, _ count: Int) async throws {
+        let hosting = NSHostingView(rootView: MainView(model: model, dialogs: Dialogs()))
+        let window = HiddenWindow(showing: hosting)
+        window.setContentSize(CGSize(width: 1180, height: 760))
+        try await eventually("the list") {
+            window.layoutIfNeeded()
+            window.displayIfNeeded()
+            return tableView(in: hosting)?.numberOfRows == count
+        }
+    }
+
+    @Test func bothSectionsAreThereWhateverTheSpaceHolds() async throws {
+        try await TestCore.with { core in
+            try await withModel(of: core) { model in
+                try await eventually("online") { isOnline(model) }
+                let space = Space(name: "Atelier", folder: "/tmp")
+                try await model.editSpaces { $0.add(space) }
+                try await eventually("the space") { model.current?.space?.id == space.id }
+                // Their titles hold the buttons to add an agent and a terminal.
+                try await expectRows(of: model, 2)
+                try await model.start(in: space)
+                try await eventually("a terminal") { model.current?.terminals.count == 1 }
+                try await expectRows(of: model, 3)
+            }
+        }
+    }
+
     @Test func theRowsHaveTheSizesOfTheBoard() async throws {
         try await TestCore.with { core in
             try await withModel(of: core) { model in

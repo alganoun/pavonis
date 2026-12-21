@@ -19,7 +19,7 @@ struct SessionHeader: ToolbarContent {
                         StatusIcon(status: item.status, size: Theme.Row.terminalIcon)
                     }
                     Text(item.title)
-                        .font(.system(size: Theme.TextSize.body, weight: .medium))
+                        .font(Typeface.text(Theme.TextSize.body, .medium))
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
                         .frame(maxWidth: titleWidth, alignment: .leading)
@@ -113,7 +113,7 @@ struct SessionFooter: View {
             }
             Spacer(minLength: 0)
         }
-        .font(.system(size: Theme.TextSize.secondary, design: .monospaced))
+        .font(Typeface.code(Theme.TextSize.secondary))
         .foregroundStyle(Theme.muted)
         .padding(.horizontal, Theme.Bar.inset)
         .frame(height: Theme.Bar.footer)
