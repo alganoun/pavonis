@@ -15,10 +15,13 @@ let package = Package(
         .target(name: "HerdrCore", swiftSettings: checked),
         // Reads what git keeps on the disk. No UI.
         .target(name: "Git", swiftSettings: checked),
+        // Reads the tickets of a GitLab project, and keeps them on this Mac. No UI.
+        .target(name: "GitLab", swiftSettings: checked),
         .executableTarget(
             name: "Pavonis",
             dependencies: [
                 "Git",
+                "GitLab",
                 "HerdrCore",
                 .product(name: "SwiftTerm", package: "SwiftTerm"),
             ],
@@ -34,15 +37,24 @@ let package = Package(
         // Unit tests: no Herdr Core needed.
         .testTarget(name: "HerdrCoreTests", dependencies: ["HerdrCore"], swiftSettings: checked),
         .testTarget(name: "GitTests", dependencies: ["Git"], swiftSettings: checked),
+        // A made-up project and the server that gives it, for every test that needs a GitLab.
+        .target(
+            name: "FakeGitLab", dependencies: ["GitLab"], path: "Tests/FakeGitLab", resources: [.copy("Project")],
+            swiftSettings: checked),
+        .testTarget(name: "GitLabTests", dependencies: ["FakeGitLab", "GitLab"], swiftSettings: checked),
         .testTarget(
             name: "PavonisTests",
-            dependencies: ["HerdrCore", "Pavonis", .product(name: "SwiftTerm", package: "SwiftTerm")],
+            dependencies: [
+                "FakeGitLab", "GitLab", "HerdrCore", "Pavonis", .product(name: "SwiftTerm", package: "SwiftTerm"),
+            ],
             swiftSettings: checked
         ),
         // Every test starts a Herdr Core of its own.
         .testTarget(
             name: "IntegrationTests",
-            dependencies: ["HerdrCore", "Pavonis", .product(name: "SwiftTerm", package: "SwiftTerm")],
+            dependencies: [
+                "FakeGitLab", "GitLab", "HerdrCore", "Pavonis", .product(name: "SwiftTerm", package: "SwiftTerm"),
+            ],
             swiftSettings: checked
         ),
     ]

@@ -252,3 +252,15 @@ Both engines passed almost every try, so the rest decided:
 Ghostty was better at one thing, the end of a drag. The throughput of both is far above what agents print.
 
 The tries and the figures are in [measurements.md](measurements.md).
+
+## GitLab projects
+
+- Each space has its own project and label rules. Spaces on the same host share one Keychain item.
+  Removing the project clears its cache. Removing the token affects every space on that host.
+- The client sends GET requests over HTTPS and refuses redirects to keep the token on the chosen host.
+  Loopback also works over HTTP for the fake server.
+- Read all open issues and merge requests. Limit closed issues and merged requests to those updated in the
+  last 90 days to bound the first download. Read comments on demand.
+- Keep the last successful snapshot under Application Support, separate for each core and space. Load it
+  before asking GitLab. A failed refresh leaves it intact. On space selection or app activation, refresh after
+  five minutes, or after 30 seconds for a failure. Respect a longer server delay for automatic retries.
