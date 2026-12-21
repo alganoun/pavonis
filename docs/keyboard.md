@@ -31,12 +31,17 @@ All need Command or the globe key, so no shell shortcut is lost. They come from 
 | Shortcut | Action |
 |---|---|
 | ⌘T | New terminal, in the space on screen |
+| ⌘1 to ⌘9 | Show the first nine terminals of the space, to watch them (menu "Terminaux") |
 | ⌘Q, ⌘H, ⌥⌘H, ⌘M | Quit, hide, hide the others, minimize |
 | ⌘C, ⌘V, ⌘A | Copy, paste, select all |
 | ⌘X, ⌘Z, ⇧⌘Z | Cut, undo, redo: nothing to do in a terminal |
 | ⌥⌘S | Show or hide the sidebar |
 | ⌘? | Help |
 | ⌃⌘Space, 🌐E, 🌐D | Emoji, dictation |
+
+⌘1 to ⌘9 go by the place of the key, so they need no Shift on an AZERTY keyboard. A program gets them instead when it asked
+the kitty keyboard protocol for every key (flag 8) and its session is open for typing. No program says which keys it
+uses, and Claude Code and Codex ask for less than that, so there the shortcuts work.
 
 SwiftTerm, the terminal engine, keeps a few keys too:
 

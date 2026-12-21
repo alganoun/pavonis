@@ -61,6 +61,9 @@ tar -xzf "$archive" -C "$licences" LICENSE THIRD-PARTY-NOTICES
 # The only package linked into the app on macOS.
 mkdir -p "$app/Contents/Resources/Licenses/SwiftTerm"
 cp .build/checkouts/SwiftTerm/LICENSE "$app/Contents/Resources/Licenses/SwiftTerm/"
+# The logos of the agents, which are in the binary.
+mkdir -p "$app/Contents/Resources/Licenses/Lobe Icons"
+cp Sources/Pavonis/Logos/LICENSE "$app/Contents/Resources/Licenses/Lobe Icons/LICENSE"
 codesign --force --sign - "$app"
 codesign --verify --strict --deep "$app"
 codesign --verify --strict -R '=identifier "dev.herdr.core" and anchor apple generic and certificate leaf[subject.OU] = "2W9652Q7QR"' "$core"

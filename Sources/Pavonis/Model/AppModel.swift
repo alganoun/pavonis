@@ -10,8 +10,9 @@ final class SessionItem: Identifiable {
     let address: String
     private(set) var title = ""
     private(set) var folder = ""
-    /// Nil when the core does not say what runs.
+    /// The program to show: its name when we know it, else what the core says runs. Nil when it does not say.
     private(set) var program: String?
+    private(set) var agent: AgentProgram?
     private(set) var status: SessionStatus?
     private(set) var isLive = true
     private(set) var isAgent = false
@@ -28,7 +29,9 @@ final class SessionItem: Identifiable {
     func update(_ record: TerminalRecord) {
         set(\.title, Self.title(of: record))
         set(\.folder, ((record.foreground?.cwd ?? record.cwd) as NSString).abbreviatingWithTildeInPath)
-        set(\.program, Self.program(of: record))
+        let agent = AgentProgram(record)
+        set(\.agent, agent)
+        set(\.program, agent?.name ?? Self.program(of: record))
         set(\.status, SessionStatus(record))
         set(\.isLive, record.isLive)
         set(\.isAgent, record.isAgent)
@@ -132,6 +135,7 @@ final class AppModel {
         self.core = core
         self.shell = shell
         host = TerminalHost(metal: metal)
+        host.onCommandNumber = { [weak self] in self?.showTerminal(number: $0) ?? false }
     }
 
     /// Stays connected for as long as the app runs.
@@ -258,6 +262,15 @@ final class AppModel {
 
     /// Nil for "Hors espace".
     var currentSpace: Space? { current?.space }
+
+    /// The terminals that ⌘1 to ⌘9 show, the first nine of the current space. The rows and the menu both read it.
+    var shortcutTerminals: [String] { Array((current?.terminals ?? []).prefix(9)) }
+
+    private func showTerminal(number: Int) -> Bool {
+        guard shortcutTerminals.indices.contains(number - 1) else { return false }
+        selection = shortcutTerminals[number - 1]
+        return true
+    }
 
     private static func section(holding address: String, in sections: [SpaceList.Section]) -> SpaceList.Section? {
         sections.first { $0.sessions.contains(address) }

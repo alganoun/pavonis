@@ -35,6 +35,15 @@ struct SessionCommands: Commands {
             Button("Nouvel espace…") { dialogs.sheet = .create }
                 .disabled(!model.isOnline)
         }
+        CommandMenu("Terminaux") {
+            let terminals = model.shortcutTerminals
+            ForEach(Array(terminals.enumerated()), id: \.element) { index, address in
+                Button(model.items[address]?.title ?? address) { model.selection = address }
+                    .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
+                    .disabled(dialogs.sheet != nil)
+            }
+            if terminals.isEmpty { Button("Aucun terminal") {}.disabled(true) }
+        }
     }
 }
 

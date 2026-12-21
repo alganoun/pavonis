@@ -1,0 +1,98 @@
+import AppKit
+import HerdrCore
+import SwiftUI
+
+/// The agent programs that Pavonis knows by name and logo.
+enum AgentProgram: CaseIterable {
+    case claudeCode, codex, openCode, copilot
+
+    private struct Facts {
+        let name: String
+        /// What the program calls itself in its status, and the name it runs under.
+        let names: Set<String>
+        let ink: Color
+        let logo: [UInt8]
+    }
+
+    private static let table: [AgentProgram: Facts] = [
+        .claudeCode: Facts(
+            name: "Claude Code", names: ["claude-code", "claude"], ink: Theme.claudeInk,
+            logo: PackageResources.claude_svg),
+        .codex: Facts(name: "Codex", names: ["codex"], ink: Theme.codexInk, logo: PackageResources.codex_svg),
+        .openCode: Facts(
+            name: "OpenCode", names: ["opencode"], ink: Theme.openCodeInk, logo: PackageResources.opencode_svg),
+        .copilot: Facts(name: "Copilot", names: ["copilot"], ink: Theme.copilotInk, logo: PackageResources.copilot_svg),
+    ]
+
+    /// What the program says it is, then the program that runs, then the one that was started.
+    init?(_ record: TerminalRecord) {
+        let names = [
+            record.status?.app, record.foreground?.name, record.argv.first.map { ($0 as NSString).lastPathComponent },
+        ]
+        for case let name? in names {
+            if let found = Self.allCases.first(where: { Self.table[$0]?.names.contains(name) == true }) {
+                self = found
+                return
+            }
+        }
+        return nil
+    }
+
+    var name: String { Self.table[self]?.name ?? "" }
+    var ink: Color { Self.table[self]?.ink ?? Theme.muted }
+
+    /// A template image, made once: the ink is chosen where it is drawn.
+    @MainActor var logo: NSImage { Self.logos[self] ?? NSImage() }
+
+    @MainActor private static let logos: [AgentProgram: NSImage] = Dictionary(
+        uniqueKeysWithValues: allCases.compactMap { program in
+            guard let facts = table[program], let image = NSImage(data: Data(facts.logo)) else { return nil }
+            image.isTemplate = true
+            return (program, image)
+        })
+}
+
+/// The logo of an agent in its tile. Without a program that we know, a small robot.
+struct AgentLogo: View {
+    let program: AgentProgram?
+    let isSelected: Bool
+
+    var body: some View {
+        let ink = program?.ink ?? Theme.muted
+        RoundedRectangle(cornerRadius: Theme.Row.tileRadius)
+            .fill(ink.opacity(0.1))
+            .frame(width: Theme.Row.tile, height: Theme.Row.tile)
+            .overlay { glyph.foregroundStyle(isSelected ? Theme.text : ink) }
+            .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private var glyph: some View {
+        if let program {
+            Image(nsImage: program.logo)
+                .renderingMode(.template)
+                .resizable()
+                .scaledToFit()
+                .frame(width: Theme.Row.glyph, height: Theme.Row.glyph)
+        } else {
+            BotShape()
+                .stroke(style: StrokeStyle(lineWidth: 1.55 * Theme.Row.glyph / 16, lineCap: .round, lineJoin: .round))
+                .frame(width: Theme.Row.glyph, height: Theme.Row.glyph)
+        }
+    }
+}
+
+/// The first icon of the navigation icons of board 02, on the same 16 x 16 grid as `StatusShape`.
+private struct BotShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.addRoundedRect(in: CGRect(x: 2, y: 4.5, width: 12, height: 10), cornerSize: CGSize(width: 3, height: 3))
+        for (from, to) in [
+            ((8.0, 2.0), (8.0, 4.5)), ((6.0, 8.5), (6.01, 8.5)), ((10.0, 8.5), (10.01, 8.5)),
+            ((6.0, 11.5), (10.0, 11.5)),
+        ] {
+            path.move(to: CGPoint(x: from.0, y: from.1))
+            path.addLine(to: CGPoint(x: to.0, y: to.1))
+        }
+        return path.applying(CGAffineTransform(scaleX: rect.width / 16, y: rect.height / 16))
+    }
+}

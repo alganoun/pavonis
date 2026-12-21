@@ -7,7 +7,9 @@ enum Theme {
     static let rail = color(0x191A1C)
     static let raised = color(0x1D1F24)
     static let hover = color(0x22252A)
-    static let selected = color(0x25292F)
+    /// A selected row of the sidebar: a gradient from its top left corner to the middle, and a border.
+    static let rowSelected = [color(0x2E3136), color(0x23262B)]
+    static let rowEdge = [color(0x494C50), color(0x3E4146)]
     /// The row of the space selector that Enter takes: the muted color at 12 % over `raised`.
     static let pointed = color(0x2D2F35)
     static let border = color(0x2B2E33)
@@ -17,8 +19,18 @@ enum Theme {
     static let text = color(0xE8EAED)
     static let muted = color(0xA1A7B2)
     static let accent = color(0xC4C8CE)
+    /// The title of a terminal in the sidebar.
+    static let rowText = color(0xCCCFD5)
+
+    /// The ink of the logo of each agent program.
+    static let claudeInk = color(0xFF9369)
+    static let codexInk = color(0x89A6FF)
+    static let openCodeInk = color(0xD2D7E1)
+    static let copilotInk = color(0xD9C8FF)
 
     static let waiting = color(0xFF8966)
+    /// The border of the hint of an answer that waits out of sight.
+    static let waitingEdge = waiting.opacity(0.35)
     static let working = color(0x86C989)
     static let done = color(0x5AB0FF)
     static let idle = color(0x858C98)
@@ -63,6 +75,37 @@ enum Theme {
         static let row: CGFloat = 10
         static let panel: CGFloat = 12
         static let window: CGFloat = 13
+    }
+
+    /// The rows of the sidebar, in points, measured on board 04.
+    enum Row {
+        /// Between the edge of the sidebar and a row.
+        static let margin: CGFloat = 10
+        /// Between a cell of the list and the edge of the sidebar, which the list decides.
+        static let cellInset: CGFloat = 16
+        static let spacing: CGFloat = 4
+        static let agentHeight: CGFloat = 50.5
+        static let terminalHeight: CGFloat = 32
+        /// An agent row: the logo, then the title and the line under it.
+        static let tileX: CGFloat = 8
+        static let tileY: CGFloat = 6
+        static let tile: CGFloat = 19
+        static let tileRadius: CGFloat = 5
+        static let glyph: CGFloat = 16
+        static let textX: CGFloat = 36.5
+        static let trailing: CGFloat = 8.5
+        static let titleCentre: CGFloat = 16
+        static let secondCentre: CGFloat = 36.5
+        /// A terminal row: the centre of its icon and the left side of its title.
+        static let iconCentre: CGFloat = 17.5
+        static let terminalIcon: CGFloat = 16
+        static let terminalTextX: CGFloat = 36
+        static let shortcutTrailing: CGFloat = 10
+        /// The title of a section is 9 from the top of its header, which is 13 under the section before: that puts it
+        /// 24 below the last row, and 16 above the first row of its own.
+        static let header: CGFloat = 23
+        static let headerContent: CGFloat = 18
+        static let hintHeight: CGFloat = 32
     }
 
     static let sidebarWidth: CGFloat = 264
