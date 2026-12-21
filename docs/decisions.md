@@ -153,6 +153,19 @@ Decided on 21 December 2026.
 - **« Premier lancement » is said only while the core has no session.** Another empty space says « Aucune session ».
 - **Return starts nothing when a session ends.** It may be meant for the program that has just stopped.
 
+### Lost connection
+
+Decided on 21 December 2026, on core 0.1.23.
+
+- **A core that stops is a lost connection, not the end of the sessions.** It ends its programs one by one before it goes,
+  with the reason `server_stop`, for a second or more when one of them resists. Pavonis does not believe these ends: the
+  sidebar stays as it was last seen, and the next connection tells which programs ended.
+- **Three cards, in the tone of board 03.** « Aucune session affichée » when nothing is chosen, « Herdr Core ne répond pas » when
+  it has not answered since Pavonis opened, « Connexion interrompue » with the time when it was lost. « Herdr Core ne
+  démarre pas » is still for our own core, now also over a session.
+- **The last screen stays under the card.** Nothing typed then is kept or sent later.
+- **« Réessayer » tries at once.** Pavonis also tries by itself, at most 5 s apart, or 30 s when our own core cannot start.
+
 ## Cloud agents
 
 Decided on 19 December 2026, not built yet.

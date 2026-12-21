@@ -32,6 +32,8 @@ public struct SessionState: Sendable {
             terminals[address]?.reason = reason
             terminals[address]?.pid = nil
             terminals[address]?.foreground = nil
+        // The core is going away: until it is back, the session is as it was last seen.
+        case .finished(CoreEvent.coreStops): break
         case .finished(let reason):
             terminals[address]?.state = "finished"
             terminals[address]?.reason = reason

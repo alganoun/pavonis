@@ -372,9 +372,28 @@ struct TerminalScreen: View {
         .overlay(alignment: .top) { Theme.border.frame(height: Theme.Bar.line) }
     }
 
+    /// Before anything about the session: what is known of it is what the core said last.
+    private var outage: (title: String, text: String)? {
+        if case .cannotStart(let reason) = model.link { return ("Herdr Core ne démarre pas", reason) }
+        if let lostAt = model.lostAt {
+            return (
+                "Connexion interrompue",
+                "Dernier état reçu à \(OutageCard.time(lostAt)). Pavonis se reconnecte tout seul."
+                    + " D’ici là, rien de ce que tu tapes n’est envoyé."
+            )
+        }
+        guard case .offline = model.link else { return nil }
+        return (
+            "Herdr Core ne répond pas",
+            "Pavonis réessaie tout seul. Tes sessions s’afficheront dès qu’il répondra."
+        )
+    }
+
     /// Also for a session that had ended before it was shown, which Core refuses to open.
     @ViewBuilder private var message: some View {
-        if model.isOnline, let address = model.selection, model.items[address]?.isLive == false {
+        if let outage {
+            OutageCard(title: outage.title, text: outage.text, model: model, takesKeys: !selector.isOpen)
+        } else if model.isOnline, let address = model.selection, model.items[address]?.isLive == false {
             note(
                 "Session terminée", "stop.circle",
                 actions: [
@@ -391,31 +410,19 @@ struct TerminalScreen: View {
         case .empty:
             switch model.link {
             case .starting: note("Démarrage de Herdr Core…", "hourglass")
-            case .cannotStart(let reason):
-                WelcomeCard(title: "Herdr Core ne démarre pas", text: reason, titleColor: Theme.waiting) {
-                    Button {
-                        model.retry()
-                    } label: {
-                        Label("Réessayer", systemImage: "arrow.clockwise")
-                    }
-                    .buttonStyle(CardButtonStyle())
-                    .keyboardShortcut(.defaultAction)
-                }
             case .online where model.spaces.isEmpty:
                 FirstSpace(model: model, takesKeys: !selector.isOpen)
             case .online where model.current?.sessions.isEmpty ?? true:
                 // Another space is another choice.
                 EmptySpace(model: model, dialogs: dialogs, takesKeys: !selector.isOpen).id(model.current?.id)
-            case .connecting, .online, .offline: note("Choisis une session", "terminal")
+            case .online:
+                WelcomeCard(title: "Aucune session affichée", text: "Choisis une session dans la barre latérale.") {}
+            // The sidebar says the first one. The cards above are for the others.
+            case .connecting, .offline, .cannotStart: EmptyView()
             }
-        case .ended:
-            if model.isOnline {
-                note("Session terminée", "stop.circle")
-            } else {
-                note("Connexion perdue, nouvel essai…", "bolt.horizontal.circle")
-            }
+        case .ended: note("Session terminée", "stop.circle")
         case .failed(let reason): note(reason, "exclamationmark.triangle")
-        case .opening, .live: EmptyView()
+        case .opening, .live, .disconnected: EmptyView()
         }
     }
 
@@ -435,6 +442,33 @@ struct TerminalScreen: View {
         .padding(Theme.Space.x4)
         .background(Theme.raised, in: .rect(cornerRadius: Theme.Radius.card))
         .overlay { RoundedRectangle(cornerRadius: Theme.Radius.card).stroke(Theme.border) }
+    }
+}
+
+/// The core is not there. Pavonis tries again by itself, and at once with the button.
+private struct OutageCard: View {
+    let title: String
+    let text: String
+    let model: AppModel
+    /// False while something else in the window has the keyboard, such as the space selector.
+    let takesKeys: Bool
+
+    var body: some View {
+        WelcomeCard(title: title, text: text, titleColor: Theme.waiting) {
+            Button {
+                model.retry()
+            } label: {
+                Label("Réessayer", systemImage: "arrow.clockwise")
+            }
+            .buttonStyle(CardButtonStyle())
+            .keyboardShortcut(takesKeys ? .defaultAction : nil)
+        }
+    }
+
+    /// "14 h 32", as on board 03.
+    static func time(_ date: Date) -> String {
+        let clock = Calendar.current.dateComponents([.hour, .minute], from: date)
+        return String(format: "%d h %02d", clock.hour ?? 0, clock.minute ?? 0)
     }
 }
 

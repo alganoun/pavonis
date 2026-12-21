@@ -11,18 +11,17 @@ put beside the boards, and the user tries it. Their remarks come before the next
 Reading and typing in a real terminal (#1 to #9, #39, #43, #45), the standalone app with its own core, spaces and
 sessions (#50 to #52), reliable tests (#56), colors, icons and app icon (#11), the space selector (#12), the agent and
 terminal sections (#13), the statuses in words and shape (#14), the sidebar rows of the mockup (#61), the header and
-footer of a session (#62), and the first launch (#64).
+footer of a session (#62), the first launch (#64), and a lost connection shown as such (#15).
 
 ## 1 · Workspace
 
 The app to open every day. In this order:
 
-1. #15 A lost connection shown as such
-2. #16 Back to the last session of each space
-3. #63 Fonts, spacing and top buttons
-4. #40 A watched session stays readable
-5. #17 The whole demo with the keyboard
-6. #53 Last checks in the real window
+1. #16 Back to the last session of each space
+2. #63 Fonts, spacing and top buttons
+3. #40 A watched session stays readable
+4. #17 The whole demo with the keyboard
+5. #53 Last checks in the real window
 
 ## 2 · GitLab tickets
 
