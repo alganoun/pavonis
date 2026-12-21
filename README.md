@@ -55,6 +55,13 @@ scripts/standalone.sh                         # the demo on a home folder of its
 agent that waits for an answer through a quit of the app, a restart of the core and the end of every process. It fails
 if Pavonis runs or opens anything that Herdr installs. The pipeline runs it before it installs Herdr Core.
 
+All integration tests take about 7 s. To run a part of them, give `--filter` a suite or a piece of a test's name:
+
+```sh
+swift test --filter CoreConnectionTests       # the connection alone, without the app
+swift test --filter 'IntegrationTests.*Paste' # every integration test with Paste in its name
+```
+
 The linter comes with Swift; its rules are in `.swift-format`. Integration tests need the `hc`
 command and never touch the core you use. GitHub Actions runs all of this on every push
 (`.github/workflows/ci.yml`).

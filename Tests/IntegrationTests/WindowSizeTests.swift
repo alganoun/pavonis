@@ -7,17 +7,20 @@ import Testing
 
 /// Who decides the size of a session when Pavonis types in it, alone or in turn with another viewer such as Herdr.
 extension AppModelTests {
-    /// Starts to type in a program, with what tells the sizes it had, and lets a test open another viewer.
+    /// Starts to type in a program once it has printed `ready`, with what tells the sizes it had, and lets a test open
+    /// another viewer.
     private func withTyping(
-        in script: String, _ body: (TestCore, AppModel, Recorder, CoreConnection, String) async throws -> Void
+        in script: String, ready: String = "ready",
+        _ body: (TestCore, AppModel, Recorder, CoreConnection, String) async throws -> Void
     ) async throws {
         try await TestCore.with { core in
-            let address = try core.run(script)
+            let address = try await core.run(script)
             let (connection, _) = try await CoreConnection.connect(to: core.endpoint)
             defer { connection.disconnect() }
             let recorder = Recorder()
             let stream = try await connection.observe(address, handler: recorder.onEvent)
             defer { stream.close() }
+            try await eventually("a program ready to read") { recorder.text.contains(ready) }
             try await withModel(of: core) { model in
                 try await show(address, in: model)
                 try await startTyping(in: model)
@@ -89,7 +92,7 @@ extension AppModelTests {
 
     @Test func aWindowResizedWhileASessionOpensCounts() async throws {
         try await TestCore.with { core in
-            let address = try core.run(Self.shell)
+            let address = try await core.run(Self.shell)
             try await withModel(of: core) { model in
                 try await show(address, in: model)
                 model.setAccess(.typing)
@@ -105,7 +108,7 @@ extension AppModelTests {
     }
 
     @Test func typingCanBeStoppedWhileItOpens() async throws {
-        try await withTyping(in: "stty -echo; while read line; do printf \"[$line]\"; done") {
+        try await withTyping(in: "stty -echo; printf ready; while read line; do printf \"[$line]\"; done") {
             _, model, recorder, connection, address in
             model.setAccess(.watching)
             try await eventually("watching") { model.host.phase == .live }
@@ -127,7 +130,7 @@ extension AppModelTests {
     }
 
     @Test func theLastOneToBeActiveDecides() async throws {
-        try await withTyping(in: "stty -echo; while read line; do printf \"[$line]\"; done") {
+        try await withTyping(in: "stty -echo; printf ready; while read line; do printf \"[$line]\"; done") {
             _, model, recorder, connection, address in
             let (before, mine) = (recorder.grids, try #require(model.host.grid))
             let theirs = Grid(cols: 210, rows: 70)
@@ -170,12 +173,18 @@ extension AppModelTests {
             printf '\\033[?1049h'; trap draw WINCH; draw
             while :; do sleep 0.01; done
             """
-        try await withTyping(in: program) { core, model, _, connection, address in
+        try await withTyping(in: program, ready: "1 of") { core, model, _, connection, address in
             let (mine, theirs) = (try #require(model.host.grid), Grid(cols: 170, rows: 60))
             let other = try await connection.attach(address, size: theirs) { _ in }
             for (turns, last) in [(1, theirs), (12, mine), (13, theirs), (20, mine)] {
                 for turn in 1...turns {
                     let isMine = (turns - turn).isMultiple(of: 2) == (last == mine)
+                    if turn == turns {
+                        // Each types on its own connection, and Core reads them in any order: the last key counts as
+                        // the last one only once those before have arrived.
+                        _ = try await connection.listTerminals()
+                        try await model.rename(address, to: "")
+                    }
                     if isMine { try type("x", in: view(of: model)) } else { other.send(keys: Data("x".utf8)) }
                     try await Task.sleep(for: .milliseconds(turn * 7 % 30))
                 }
@@ -183,8 +192,12 @@ extension AppModelTests {
                     let start = "\(row) of \(last.rows)x\(last.cols)"
                     return start + String(repeating: " ", count: last.cols - 1 - start.count) + "|"
                 }
-                try await eventually("the screen after \(turns) turns") { rows(of: screen(of: model)) == drawn }
-                #expect(rows(of: try core.hc("read", address)) == drawn)
+                // Core may still be busy with the last keys while the screen shows the same size from a turn before.
+                try await eventually("the screen after \(turns) turns") {
+                    guard rows(of: screen(of: model)) == drawn else { return false }
+                    let read = try await core.hc("read", address)
+                    return rows(of: read) == drawn && rows(of: screen(of: model)) == drawn
+                }
                 try expectWholeScreen(in: model)
             }
         }
@@ -193,12 +206,15 @@ extension AppModelTests {
     /// The terminal sends these reports by itself, when it takes the size that another viewer gave.
     @Test func sizeReportsDoNotTakeTheSize() async throws {
         let program = """
-            stty raw -echo; printf '\\033[?2048h'
+            stty raw -echo; printf '\\033[?2048hready'
             while :; do printf "<$(dd bs=512 count=1 2>/dev/null | tr -d '\\033[')>"; done
             """
         try await withTyping(in: program) { _, model, recorder, connection, address in
             let (before, mine) = (recorder.grids, try #require(model.host.grid))
             let theirs = Grid(cols: 90, rows: 25)
+            try await eventually("a report of the size of the window") {
+                recorder.text.contains("48;\(mine.rows);\(mine.cols);")
+            }
             _ = try await connection.attach(address, size: theirs) { _ in }
             try await eventually("a report of the new size") { recorder.text.contains("48;25;90;") }
             #expect(recorder.grids == before + [theirs])
@@ -210,7 +226,7 @@ extension AppModelTests {
     /// Core keeps 4 MiB for a stream that does not read. The one that carries the keys never does.
     @Test func typingGoesOnAfterALongOutput() async throws {
         let program = """
-            stty -echo; read line; head -c 5000000 /dev/zero | tr '\\0' 'x'; printf END
+            stty -echo; printf ready; read line; head -c 5000000 /dev/zero | tr '\\0' 'x'; printf END
             while read line; do printf "[$line]"; done
             """
         try await withTyping(in: program) { _, model, _, _, _ in

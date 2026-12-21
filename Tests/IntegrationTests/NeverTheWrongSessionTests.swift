@@ -55,10 +55,12 @@ extension AppModelTests {
 
         try await TestCore.with { core in
             let names = ["one", "two"]
-            let addresses = try names.map {
-                try core.run(
-                    "stty -echo; : > '\(folder.path)/\($0)'; while read line; do echo \"$line\" >> '\(folder.path)/\($0)'; done"
-                )
+            var addresses: [String] = []
+            for name in names {
+                addresses.append(
+                    try await core.run(
+                        "stty -echo; : > '\(folder.path)/\(name)'; while read line; do echo \"$line\" >> '\(folder.path)/\(name)'; done"
+                    ))
             }
             try await withModel(of: core) { model in
                 try await eventually("both programs") {
@@ -123,7 +125,7 @@ extension AppModelTests {
     /// A kept program comes back as a shell: what it receives is shown on its screen, with the keys.
     @Test func theProgramThatComesBackReceivesNothing() async throws {
         try await TestCore.with { core in
-            let address = try core.run(Self.reader, kept: true)
+            let address = try await core.run(Self.reader, kept: true)
             try await withModel(of: core) { model in
                 try await show(address, in: model)
                 try await startTyping(in: model)
@@ -138,9 +140,9 @@ extension AppModelTests {
                     }
                 }
                 try await eventually("keys arriving") { screen(of: model).contains("<<zq7-") }
-                try core.stop()
+                try await core.stop()
                 try await eventually("watching") { model.host.access == .watching }
-                try core.start()
+                try await core.start()
                 try await eventually("the new program") {
                     guard model.host.phase == .live, let pid = try await core.pid(of: address) else { return false }
                     return pid != before
@@ -162,7 +164,7 @@ extension AppModelTests {
 
     @Test func theProgramKeepsRunningWhenTheAppIsClosed() async throws {
         try await TestCore.with { core in
-            let address = try core.run("i=0; while :; do printf \"count $i \"; i=$((i+1)); sleep 0.02; done")
+            let address = try await core.run("i=0; while :; do printf \"count $i \"; i=$((i+1)); sleep 0.02; done")
             func count(_ screen: String) -> Int {
                 screen.matches(of: /count (\d+)/).compactMap { Int($0.1) }.max() ?? 0
             }
@@ -187,7 +189,7 @@ extension AppModelTests {
     /// Core goes on, so the program is the same one and may be typed in again, but only when asked for before.
     @Test func typingComesBackAfterALostConnectionWithoutTakingTheSize() async throws {
         try await TestCore.with { core in
-            let address = try core.run(Self.reader)
+            let address = try await core.run(Self.reader)
             let (connection, _) = try await CoreConnection.connect(to: core.endpoint)
             defer { connection.disconnect() }
             let recorder = Recorder()
@@ -228,7 +230,7 @@ extension AppModelTests {
 
     @Test(arguments: Leaving.allCases) func nothingResumesOnceTheUserLeft(_ leaving: Leaving) async throws {
         try await TestCore.with { core in
-            let (one, two) = (try core.run(Self.reader), try core.run(Self.reader))
+            let (one, two) = (try await core.run(Self.reader), try await core.run(Self.reader))
             let known = sockets(to: core.endpoint)
             try await withModel(of: core) { model in
                 try await show(one, in: model)

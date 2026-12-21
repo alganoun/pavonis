@@ -18,21 +18,22 @@ struct TestCore {
         started: Bool = true, isolation: isolated (any Actor)? = #isolation, _ body: (TestCore) async throws -> Void
     ) async throws {
         let core = TestCore(endpoint: .named("pavonis-test-\(UUID().uuidString.prefix(8).lowercased())"))
-        if started { try core.start() }
+        if started { try await core.start() }
         let result: Result<Void, any Error>
         do { result = .success(try await body(core)) } catch { result = .failure(error) }
-        try core.stop()
+        try await core.stop()
         try? FileManager.default.removeItem(atPath: (core.endpoint.socketPath as NSString).deletingLastPathComponent)
         try result.get()
     }
 
-    func start() throws { try hc("server", "start") }
-    func stop() throws { try hc("server", "stop") }
+    func start() async throws { try await hc("server", "start") }
+    func stop() async throws { try await hc("server", "stop") }
 
     @discardableResult
-    func hc(_ arguments: String...) throws -> String { try hc(arguments) }
+    func hc(_ arguments: String...) async throws -> String { try await hc(arguments) }
 
-    private func hc(_ arguments: [String]) throws -> String {
+    /// Waits for `hc` on a thread of its own: most tests run on the main actor, which it would block for all of them.
+    private func hc(_ arguments: [String]) async throws -> String {
         let process = Process()
         process.executableURL = URL(filePath: try #require(Self.hc))
         process.arguments = arguments
@@ -42,36 +43,48 @@ struct TestCore {
         let output = Pipe()
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
+        // `waitUntilExit` sometimes never returns, although the process has ended.
+        let exited = DispatchSemaphore(value: 0)
+        process.terminationHandler = { _ in exited.signal() }
         try process.run()
-        let data = output.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
+        let data = await withCheckedContinuation { finished in
+            DispatchQueue.global().async {
+                let data = output.fileHandleForReading.readDataToEndOfFile()
+                exited.wait()
+                finished.resume(returning: data)
+            }
+        }
         #expect(process.terminationStatus == 0, "hc \(arguments.joined(separator: " "))")
         return String(decoding: data, as: UTF8.self)
     }
 
     /// Starts a shell script in a terminal and returns its address. A kept one comes back when the core restarts.
-    func run(_ script: String, kept: Bool = false) throws -> String {
+    func run(_ script: String, kept: Bool = false) async throws -> String {
         struct Started: Decodable { var address: String }
-        let json = try hc(["run", "--bg", "--json"] + (kept ? ["--keep"] : []) + ["--", "/bin/sh", "-c", script])
+        let json = try await hc(
+            ["run", "--bg", "--json"] + (kept ? ["--keep"] : []) + ["--", "/bin/sh", "-c", script])
         return try JSONDecoder().decode(Started.self, from: Data(json.utf8)).address
     }
 
     /// The process of the core itself.
-    func pid() throws -> Int {
+    func pid() async throws -> Int {
         struct Status: Decodable { var pid: Int }
-        return try JSONDecoder().decode(Status.self, from: Data(try hc("server", "status").utf8)).pid
+        return try JSONDecoder().decode(Status.self, from: Data(try await hc("server", "status").utf8)).pid
+    }
+
+    /// What the core itself says of a terminal.
+    func terminal(_ address: String) async throws -> TerminalRecord? {
+        let (connection, _) = try await CoreConnection.connect(to: endpoint)
+        defer { connection.disconnect() }
+        return try await connection.listTerminals().first { $0.address == address }
     }
 
     /// Another one means another program, even at the same address.
-    func pid(of address: String) async throws -> Int? {
-        let (connection, _) = try await CoreConnection.connect(to: endpoint)
-        defer { connection.disconnect() }
-        return try await connection.listTerminals().first { $0.address == address }?.pid
-    }
+    func pid(of address: String) async throws -> Int? { try await terminal(address)?.pid }
 
     /// Puts a terminal in a space, or outside any with nil.
-    func place(_ address: String, in space: String?) throws {
-        try hc("label", address, "\(SpaceList.label)=\(space ?? "")")
+    func place(_ address: String, in space: String?) async throws {
+        try await hc("label", address, "\(SpaceList.label)=\(space ?? "")")
     }
 
     private struct Write<V: Encodable>: Encodable {
@@ -114,9 +127,10 @@ func eventually(
     _ what: Comment, isolation: isolated (any Actor)? = #isolation, sourceLocation: SourceLocation = #_sourceLocation,
     _ condition: () async throws -> Bool
 ) async throws {
-    let deadline = ContinuousClock.now + .seconds(30)
+    // This clock stops while the Mac sleeps: on waking, the others would be past the deadline in every test at once.
+    let deadline = SuspendingClock.now + .seconds(30)
     while try await !condition() {
-        guard ContinuousClock.now < deadline else {
+        guard SuspendingClock.now < deadline else {
             Issue.record(what, sourceLocation: sourceLocation)
             throw CancellationError()
         }
