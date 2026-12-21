@@ -10,12 +10,15 @@ enum Main {
 }
 
 struct PavonisApp: App {
-    @State private var model = AppModel(
-        core: OwnCore(for: .current()), lastFile: LastShown.file(for: .current()))
+    @State private var model: AppModel
     @State private var dialogs = Dialogs()
+    @State private var sidebar: SidebarState
     private let options = LaunchOptions()
 
     init() {
+        let model = AppModel(core: OwnCore(for: .current()), lastFile: LastShown.file(for: .current()))
+        _model = State(initialValue: model)
+        _sidebar = State(initialValue: SidebarState(model: model))
         // Needed when the program runs outside its .app bundle (`swift run`).
         // A check must not take the focus, nor end up as a tilted Stage Manager thumbnail.
         NSApplication.shared.setActivationPolicy(options.isCheck ? .accessory : .regular)
@@ -23,13 +26,16 @@ struct PavonisApp: App {
 
     var body: some Scene {
         Window("Pavonis", id: "main") {
-            MainView(model: model, dialogs: dialogs)
+            MainView(model: model, dialogs: dialogs, sidebar: sidebar)
                 .preferredColorScheme(.dark)
                 .task { await model.run() }
                 .task { await options.apply(to: model) }
         }
         .windowToolbarStyle(.unified)
         .defaultSize(width: 1180, height: 760)
-        .commands { SessionCommands(model: model, dialogs: dialogs) }
+        .commands {
+            SessionCommands(model: model, dialogs: dialogs)
+            NavigationCommands(model: model, dialogs: dialogs, sidebar: sidebar)
+        }
     }
 }

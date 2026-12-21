@@ -81,6 +81,9 @@ final class Dialogs {
     var closing: SessionItem?
     var failure: String?
 
+    /// A sheet or an alert is open.
+    var isAsking: Bool { sheet != nil || deleting != nil || closing != nil || failure != nil }
+
     func newTerminal(in space: Space?, model: AppModel) {
         run { try await model.start(in: space) }
     }
