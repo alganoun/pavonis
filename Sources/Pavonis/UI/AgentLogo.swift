@@ -8,6 +8,8 @@ enum AgentProgram: CaseIterable {
 
     private struct Facts {
         let name: String
+        /// What starts it, in a folder of the PATH.
+        let command: String
         /// What the program calls itself in its status, and the name it runs under.
         let names: Set<String>
         let ink: Color
@@ -16,12 +18,16 @@ enum AgentProgram: CaseIterable {
 
     private static let table: [AgentProgram: Facts] = [
         .claudeCode: Facts(
-            name: "Claude Code", names: ["claude-code", "claude"], ink: Theme.claudeInk,
+            name: "Claude Code", command: "claude", names: ["claude-code", "claude"], ink: Theme.claudeInk,
             logo: PackageResources.claude_svg),
-        .codex: Facts(name: "Codex", names: ["codex"], ink: Theme.codexInk, logo: PackageResources.codex_svg),
+        .codex: Facts(
+            name: "Codex", command: "codex", names: ["codex"], ink: Theme.codexInk, logo: PackageResources.codex_svg),
         .openCode: Facts(
-            name: "OpenCode", names: ["opencode"], ink: Theme.openCodeInk, logo: PackageResources.opencode_svg),
-        .copilot: Facts(name: "Copilot", names: ["copilot"], ink: Theme.copilotInk, logo: PackageResources.copilot_svg),
+            name: "OpenCode", command: "opencode", names: ["opencode"], ink: Theme.openCodeInk,
+            logo: PackageResources.opencode_svg),
+        .copilot: Facts(
+            name: "Copilot", command: "copilot", names: ["copilot"], ink: Theme.copilotInk,
+            logo: PackageResources.copilot_svg),
     ]
 
     /// What the program says it is, then the program that runs, then the one that was started.
@@ -39,6 +45,16 @@ enum AgentProgram: CaseIterable {
     }
 
     var name: String { Self.table[self]?.name ?? "" }
+    var command: String { Self.table[self]?.command ?? "" }
+
+    /// The programs that a PATH leads to.
+    static func installed(in path: String) -> [AgentProgram] {
+        let folders = path.split(separator: ":")
+        return allCases.filter { program in
+            folders.contains { FileManager.default.isExecutableFile(atPath: "\($0)/\(program.command)") }
+        }
+    }
+
     var ink: Color { Self.table[self]?.ink ?? Theme.muted }
 
     /// A template image, made once: the ink is chosen where it is drawn.

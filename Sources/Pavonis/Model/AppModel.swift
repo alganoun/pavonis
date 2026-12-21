@@ -85,6 +85,8 @@ final class AppModel {
     }
 
     private(set) var link = Link.connecting
+    /// The agents found on this Mac. Nil until `findAgents` has looked for them.
+    private(set) var installedAgents: [AgentProgram]?
     private(set) var sections: [SpaceList.Section] = []
     private(set) var spaceList = SpaceList()
     var spaces: [Space] { spaceList.spaces }
@@ -121,6 +123,8 @@ final class AppModel {
     @ObservationIgnored private var spacesVersion: UInt64 = 0
     @ObservationIgnored private var connection: CoreConnection?
     @ObservationIgnored private var triedToReplace = false
+    /// Between two tries to connect.
+    @ObservationIgnored private var pause: Task<Void, Never>?
     /// The program the user asked to type in, nil when nobody did. The host cannot say: it is back to watching as
     /// soon as the stream closes, which can come before or after we learn that the connection is lost.
     @ObservationIgnored private var typingIn: Program?
@@ -165,9 +169,33 @@ final class AppModel {
                 link = .offline(error.localizedDescription)
             }
             connection = nil
-            try? await Task.sleep(for: delay)
+            let pause = Task { [delay] in _ = try? await Task.sleep(for: delay) }
+            self.pause = pause
+            await withTaskCancellationHandler {
+                await pause.value
+            } onCancel: {
+                pause.cancel()
+            }
             delay = min(delay * 2, .seconds(5))
         }
+    }
+
+    /// Starts our core again now, not at the end of the pause.
+    func retry() {
+        guard case .cannotStart = link else { return }
+        link = .starting
+        pause?.cancel()
+    }
+
+    /// Looks for the agents in the PATH that a new session gets. The shell is asked again as long as there is none:
+    /// installing the first one often changes this PATH.
+    func findAgents() async {
+        if installedAgents?.isEmpty == true {
+            let shell = shell
+            shellVariables = Task { await shell.variables() }
+        }
+        guard let variables = await shellVariables?.value else { return }
+        installedAgents = AgentProgram.installed(in: variables["PATH"] ?? "")
     }
 
     /// Starts our own core when it is stopped, and replaces it when the app brings a newer one.

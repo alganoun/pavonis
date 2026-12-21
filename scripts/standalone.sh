@@ -106,29 +106,31 @@ case "$core_exe" in "$core_files"/* | /private"$core_files"/*) ;; *) fail "the c
 say "Pavonis started its own core: $core_exe"
 check_theirs "core started"
 
-# The demo: a space with an agent in it that waits for an answer. In 100 x 30, to be read in the pictures.
-printf '%s\n' "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"doc.set\",\"params\":{\"name\":\"pavonis-spaces\",\"version\":0,\
-\"value\":{\"spaces\":[{\"id\":\"demo\",\"name\":\"Démo\",\"folder\":\"$home\"}]}}}" | core connect | grep -q '"result"' ||
-    fail "the space could not be written"
-# shellcheck disable=SC2016 # run by the agent's shell
-agent='printf "\033]0;Agent de démo\007\033]7501;state=blocked\007On continue ? "
+# The demo, as a new user starts it: no space yet, then Return creates one and Return starts the agent of this Mac.
+# This agent waits for an answer. Only .zshrc knows where it is, as for many people.
+mkdir "$home/bin"
+echo "path=($home/bin \$path)" >"$home/.zshrc"
+cat >"$home/bin/claude" <<'AGENT'
+#!/bin/sh
+printf "\033]0;Agent de démo\007\033]7501;state=blocked\007On continue ? "
 read -r answer
 printf "\033]7501;state=done\007\nreçu %s\n" "$answer"
-exec sleep 86400'
-/usr/bin/python3 -I -c '
-import json, sys
-params = {"name": "agent", "cwd": sys.argv[1], "argv": ["/bin/sh", "-c", sys.argv[2]], "labels": {"pavonis.space": "demo"},
-          "size": {"cols": 100, "rows": 30}}
-print(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "terminal.run", "params": params}))' "$home" "$agent" |
-    core connect | grep -q '"result"' || fail "the agent could not be started"
-agent_is() { [ "$(core get agent --json | json '["status"]["state"]')" = "$1" ]; }
+exec sleep 86400
+AGENT
+chmod +x "$home/bin/claude"
+# The variable gives the new space this home folder: macOS would say the one of the account.
+alone CFFIXED_USER_HOME="$home" "$app/Contents/MacOS/Pavonis" --first-launch "$proof" >"$proof/first-launch.log" 2>&1 ||
+    fail "the first launch did not lead to an agent, see $proof/first-launch.log"
+address="$(sed -n 's/^agent \([^ ]*\) typing$/\1/p' "$proof/first-launch.log")"
+[ -n "$address" ] || fail "the first agent is not open to type in, see $proof/first-launch.log"
+say "two keys led from no space to an agent: $proof/first-space.png, empty-space.png, first-agent.png"
+agent_is() { [ "$(core get "$address" --json | json '["status"]["state"]')" = "$1" ]; }
 wait_for "the agent does not wait for an answer" 10 agent_is blocked
-address="$(core get agent --json | json '["address"]')"
-agent_pid="$(core get agent --json | json '["pid"]')"
+agent_pid="$(core get "$address" --json | json '["pid"]')"
 picture 1-waiting
 check_theirs "an agent waits"
 
-core send --force agent oui >/dev/null
+core send --force "$address" oui >/dev/null
 wait_for "the agent did not get its answer" 10 agent_is "done"
 picture 2-answered
 
@@ -146,7 +148,7 @@ check_theirs "opened again"
 # As after a restart of the Mac: the core and its programs end at once. The open Pavonis starts a new core.
 for pid in $(ours) $agent_pid; do kill -9 "$pid" 2>/dev/null || true; done
 wait_for "Pavonis did not start its core again" 40 socket_up
-echo '{"jsonrpc":"2.0","id":1,"method":"doc.get","params":{"name":"pavonis-spaces"}}' | core connect | grep -qF Démo ||
+echo '{"jsonrpc":"2.0","id":1,"method":"doc.get","params":{"name":"pavonis-spaces"}}' | core connect | grep -qF Personnel ||
     fail "the space was lost"
 say "after the end of every process: the space is kept; the agent: $(core ls --all --json | tr -d '\n' | cut -c1-200)"
 check_theirs "core started again"

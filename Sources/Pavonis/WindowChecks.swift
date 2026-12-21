@@ -24,12 +24,14 @@ enum WindowCapture {
 
 /// Checks of the real window, which then quits:
 /// `Pavonis --select t7 --image out.png` saves a picture of a session;
+/// `Pavonis --first-launch folder` goes from no space to an agent with the keys of the user, and saves each screen;
 /// `Pavonis --select t7 --switch-with t8` measures 100 switches between two, then rest.
 struct LaunchOptions {
     var select: String?
     var image: String?
     var switchWith: String?
-    var isCheck: Bool { image != nil || switchWith != nil }
+    var firstLaunch: String?
+    var isCheck: Bool { image != nil || switchWith != nil || firstLaunch != nil }
 
     init(_ arguments: [String] = CommandLine.arguments) {
         func value(_ name: String) -> String? {
@@ -38,10 +40,12 @@ struct LaunchOptions {
         select = value("--select")
         image = value("--image")
         switchWith = value("--switch-with")
+        firstLaunch = value("--first-launch")
     }
 
     @MainActor
     func apply(to model: AppModel) async {
+        if let firstLaunch { return await startFirstAgent(model, firstLaunch) }
         guard let select else { return }
         let deadline = ContinuousClock.now + .seconds(10)
         func wait(_ condition: () -> Bool) async {
@@ -60,6 +64,39 @@ struct LaunchOptions {
         let time = model.host.openingTime.map { "\($0)" } ?? "-"
         print("phase \(model.host.phase), grid \(grid), opened in \(time), image \(saved)")
         exit(saved ? 0 : 1)
+    }
+
+    /// Two keys: Return creates the space, Return starts the agent. They go to our own window, not through macOS.
+    @MainActor
+    private func startFirstAgent(_ model: AppModel, _ folder: String) async {
+        @MainActor func step(_ name: String, until isThere: () -> Bool) async -> NSWindow {
+            let deadline = ContinuousClock.now + .seconds(15)
+            while !isThere() {
+                guard ContinuousClock.now < deadline else {
+                    print("\(name) did not come: \(model.link), \(model.spaces.count) spaces, \(model.host.phase)")
+                    exit(1)
+                }
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+            // Leaves the window server the time to show the last frames.
+            try? await Task.sleep(for: .milliseconds(700))
+            guard let window = NSApplication.shared.windows.first(where: { $0.isVisible && $0.contentView != nil }),
+                WindowCapture.save(window, to: "\(folder)/\(name).png")
+            else { print("no picture of \(name)"); exit(1) }
+            return window
+        }
+        @MainActor func pressReturn(in window: NSWindow) {
+            let key = NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, characters: "\r", charactersIgnoringModifiers: "\r",
+                isARepeat: false, keyCode: 36)
+            if let key, !window.performKeyEquivalent(with: key) { window.sendEvent(key) }
+        }
+        pressReturn(in: await step("first-space") { model.isOnline && model.spaces.isEmpty })
+        pressReturn(in: await step("empty-space") { !model.spaces.isEmpty && model.installedAgents != nil })
+        _ = await step("first-agent") { model.selection != nil && model.host.phase == .live }
+        print("agent \(model.selection ?? "-") \(model.host.access)")
+        exit(0)
     }
 
     @MainActor
