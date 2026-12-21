@@ -45,7 +45,7 @@ final class HiddenWindow: NSWindow {
     func isOnline(_ model: AppModel) -> Bool { if case .online = model.link { true } else { false } }
     func isOffline(_ model: AppModel) -> Bool { if case .offline = model.link { true } else { false } }
 
-    func view(of model: AppModel) -> TerminalView? { model.host.container.subviews.first as? TerminalView }
+    func view(of model: AppModel) -> TerminalView? { model.host.container.shownView as? TerminalView }
 
     func screen(of model: AppModel) -> String {
         String(decoding: view(of: model)?.getBufferAsData() ?? Data(), as: UTF8.self)
@@ -160,16 +160,20 @@ final class HiddenWindow: NSWindow {
     @Test func aSmallerWindowShowsTheWholeScreenAgain() async throws {
         try await TestCore.with { core in
             let address = try await core.run("printf 'still here'; sleep 60")
+            // Another viewer gives it a size that both windows can show whole.
+            let grid = Grid(cols: 100, rows: 30)
+            let (connection, _) = try await CoreConnection.connect(to: core.endpoint)
+            defer { connection.disconnect() }
+            _ = try await connection.attach(address, size: grid) { _ in }
             try await withModel(of: core) { model in
                 try await eventually("the session") { model.items[address] != nil }
                 model.selection = address
-                try await eventually("first screen") { screen(of: model).contains("still here") }
+                try await eventually("first screen") {
+                    model.host.grid == grid && screen(of: model).contains("still here")
+                }
                 let before = try #require(view(of: model))
-                let grid = try #require(model.host.grid)
 
                 let container = model.host.container
-                // Large enough for the 120 rows Core gives a program nobody has opened yet, at the smallest font.
-                #expect(grid.rows <= 120)
                 container.setFrameSize(CGSize(width: 800, height: 560))
                 try await eventually("a new view") { view(of: model) !== before }
                 try await eventually("the screen again") { screen(of: model).contains("still here") }

@@ -37,7 +37,7 @@ final class TerminalEngine {
         terminal.shouldSendCommandKeyToTerminal = { [unowned terminal] in terminal.takesCommandNumber($0) }
     }
 
-    /// Takes the grid Core announced and makes it fit in `size`, with a smaller font if needed.
+    /// Takes the grid Core announced and makes it fit in `size`, with a smaller font if needed, as long as it can be read.
     /// The screen may be damaged on the way: call it only when Core is about to paint again.
     func fit(_ grid: Grid, in size: CGSize) {
         // Every font tried gives another grid, which a program may have asked to be told. The right one is still
@@ -57,6 +57,21 @@ final class TerminalEngine {
         }
         // Half a point more, so that rounding never loses the last column or row.
         terminal.setFrameSize(CGSize(width: frame.width + 0.5, height: frame.height + 0.5))
+    }
+
+    var cursor: TerminalCursor {
+        // Its own `caretFrame` is the one of the last frame drawn. No row is copied.
+        guard let now = terminal.terminalContentSnapshot(region: .rows(0..<0)) else { return TerminalCursor() }
+        let whole = terminal.getOptimalFrameSize().size
+        let cell = CGSize(
+            width: whole.width / CGFloat(now.dimensions.cols), height: whole.height / CGFloat(now.dimensions.rows))
+        // After a full line, the cursor waits past the last column.
+        let col = min(now.cursorColumn, now.dimensions.cols - 1)
+        return TerminalCursor(
+            cell: CGRect(
+                x: CGFloat(col) * cell.width, y: CGFloat(now.cursorRow - now.liveTopRow) * cell.height,
+                width: cell.width, height: cell.height),
+            linesGone: now.bufferKind == .normal ? now.liveTopRow : nil)
     }
 
     /// The grid that fills `size` with the normal font.
@@ -130,6 +145,9 @@ private final class PavonisTerminalView: TerminalView {
     }
 
     override func mouseDragged(with event: NSEvent) {
+        // Past the edge of what is in view, to select more than that.
+        let pointer = CGRect(origin: convert(event.locationInWindow, from: nil), size: CGSize(width: 1, height: 1))
+        if scrollToVisible(pointer) { (enclosingScrollView as? TerminalScroll)?.userScrolled() }
         super.mouseDragged(with: selectsByLetter ? towardsNearestEdge(event) : event)
         if let press = pendingPress, selectionActive { restartSelection(from: press, to: event) }
     }
