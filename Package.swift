@@ -19,6 +19,8 @@ let package = Package(
         .target(name: "Git", dependencies: ["Programs"], swiftSettings: checked),
         // Reads the tickets of a GitLab project, and keeps them on this Mac. No UI.
         .target(name: "GitLab", swiftSettings: checked),
+        // Talks to cloud agents, through labels on a forge or the API of a vendor. No UI.
+        .target(name: "CloudAgents", swiftSettings: checked),
         .executableTarget(
             name: "Pavonis",
             dependencies: [
@@ -44,6 +46,7 @@ let package = Package(
             name: "FakeGitLab", dependencies: ["GitLab"], path: "Tests/FakeGitLab", resources: [.copy("Project")],
             swiftSettings: checked),
         .testTarget(name: "GitLabTests", dependencies: ["FakeGitLab", "GitLab"], swiftSettings: checked),
+        .testTarget(name: "CloudAgentsTests", dependencies: ["CloudAgents"], swiftSettings: checked),
         .testTarget(
             name: "PavonisTests",
             dependencies: [

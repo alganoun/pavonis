@@ -1,0 +1,49 @@
+/// How the agents of one repository are started and followed through the labels of its issues.
+///
+/// ```json
+/// {
+///   "host": "gitlab.com", "project": "group/project",
+///   "triggerLabel": "agent::start",
+///   "statuses": { "agent::working": "running", "agent::question": "needsInput" },
+///   "botMarker": "my-agent"
+/// }
+/// ```
+public struct LabelConfig: Equatable, Decodable, Sendable {
+    public let repository: Repository
+    /// Starts an agent when it is added to an issue.
+    public let triggerLabel: String
+    public let statuses: StatusMap
+    /// Tells the comments of the agent from those of people.
+    public let botMarker: String
+
+    private enum CodingKeys: CodingKey { case host, project, triggerLabel, statuses, botMarker }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        repository = try Repository(from: decoder)
+        triggerLabel = try container.decode(String.self, forKey: .triggerLabel)
+        statuses = try container.decode(StatusMap.self, forKey: .statuses)
+        botMarker = try container.decode(String.self, forKey: .botMarker)
+
+        func reject(_ key: CodingKeys, _ reason: String) -> DecodingError {
+            .dataCorrupted(.init(codingPath: decoder.codingPath + [key], debugDescription: reason))
+        }
+        for (key, value) in [
+            (CodingKeys.host, repository.host), (.project, repository.project), (.triggerLabel, triggerLabel),
+            (.botMarker, botMarker),
+        ] where value.allSatisfy(\.isWhitespace) {
+            throw reject(key, "Must not be blank")
+        }
+        if repository.host.contains("/") { throw reject(.host, "Must be a host name, without a scheme or a path") }
+        if repository.project.hasPrefix("/") || repository.project.hasSuffix("/") {
+            throw reject(.project, "Must not start or end with a slash")
+        }
+    }
+
+    /// A trigger label alone means queued, however long the agent stays silent.
+    /// Known labels that contradict each other are not that: they mean unknown.
+    public func status(of labels: some Collection<String>) -> CloudAgentStatus {
+        if labels.contains(triggerLabel) && !labels.contains(where: statuses.knows) { return .queued }
+        return statuses.status(of: labels)
+    }
+}
