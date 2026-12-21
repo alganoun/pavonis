@@ -12,8 +12,8 @@ Reading and typing in a real terminal (#1 to #9, #39, #43, #45), the standalone 
 sessions (#50 to #52), reliable tests (#56), colors, icons and app icon (#11), the space selector (#12), the agent and
 terminal sections (#13), the statuses in words and shape (#14), the sidebar rows of the mockup (#61), the header and
 footer of a session (#62), the first launch (#64), a lost connection shown as such (#15), the last session of each
-space (#16), the fonts and spacing of the boards (#63), large grids that stay readable (#40), and the whole demo with the
-keyboard (#17).
+space (#16), the fonts and spacing of the boards (#63), large grids that stay readable (#40), the whole demo with the
+keyboard (#17), and a standalone check that leaves the user's settings alone (#103).
 
 ## 1 · Workspace
 
