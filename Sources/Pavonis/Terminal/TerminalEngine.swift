@@ -34,6 +34,7 @@ final class TerminalEngine {
         terminal.optionAsMetaKey = false
         terminal.optionAsMetaKeyForFunctionalKeys = true
         terminal.allowMouseReporting = false
+        terminal.shouldSendCommandKeyToTerminal = { [unowned terminal] in terminal.takesCommandNumber($0) }
     }
 
     /// Takes the grid Core announced and makes it fit in `size`, with a smaller font if needed.
@@ -87,6 +88,7 @@ final class TerminalEngine {
     }
 
     func prepare(_ event: NSEvent) -> NSEvent? { terminal.prepare(event) }
+    func takesCommandNumber(_ event: NSEvent) -> Bool { terminal.takesCommandNumber(event) }
 
     /// Takes raw program output. `done` runs once the bytes are taken, so that Core may send more.
     func feed(_ data: Data, done: @escaping @Sendable (Int) -> Void) {
@@ -171,6 +173,12 @@ private final class PavonisTerminalView: TerminalView {
         selected.selectionMode = mode
     }
 
+    /// ⌘1 to ⌘9 choose a terminal, unless the user types in a program that asked for every key.
+    func takesCommandNumber(_ event: NSEvent) -> Bool {
+        onInput != nil && event.commandNumber != nil
+            && terminalInputStateSnapshot()?.keyboardEnhancementFlags.contains(.reportAllKeys) == true
+    }
+
     /// SwiftTerm's `keyDown` is not open, so keys are rewritten before it.
     func prepare(_ event: NSEvent) -> NSEvent? {
         let modifiers = event.modifierFlags.intersection([.shift, .option, .control, .command])
@@ -238,6 +246,16 @@ extension SelectionService {
 }
 
 extension NSEvent {
+    private static let numberKeys = [
+        kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5, kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8, kVK_ANSI_9,
+    ]
+
+    /// 1 to 9 for ⌘1 to ⌘9, by the place of the key: on an AZERTY keyboard it types `&` without Shift.
+    var commandNumber: Int? {
+        guard modifierFlags.intersection([.shift, .option, .control, .command]) == .command else { return nil }
+        return Self.numberKeys.firstIndex(of: Int(keyCode)).map { $0 + 1 }
+    }
+
     fileprivate func replacing(characters: String, ignoringModifiers: String, keyCode: Int) -> NSEvent {
         NSEvent.keyEvent(
             with: type, location: locationInWindow, modifierFlags: modifierFlags.subtracting(.numericPad),

@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import Observation
 import Synchronization
 import Testing
@@ -69,9 +70,10 @@ private func record(
 
     @Test func voiceOverReadsTheTitleTheProgramAndTheStatus() {
         var agent = record(title: "Build", foreground: "claude")
-        #expect(SessionItem(agent).spoken == "Build, claude")
+        #expect(SessionItem(agent).spoken == "Build, Claude Code")
         agent.status = ProgramStatus(state: "blocked")
-        #expect(SessionItem(agent).spoken == "Build, claude, Réponse attendue")
+        #expect(SessionItem(agent).spoken == "Build, Claude Code, Réponse attendue")
+        #expect(SessionItem(record(title: "Build", foreground: "vim")).spoken == "Build, vim", "an unknown program")
         #expect(SessionItem(record()).spoken == "zsh", "the program gives the title: said once")
     }
 
@@ -80,7 +82,7 @@ private func record(
         let item = SessionItem(record(title: "⠋ Work"))
         let redraws = Mutex(0)
         withObservationTracking {
-            _ = (item.title, item.folder, item.program, item.status, item.isLive)
+            _ = (item.title, item.folder, item.program, item.agent, item.status, item.isLive)
         } onChange: {
             redraws.withLock { $0 += 1 }
         }
@@ -88,6 +90,129 @@ private func record(
         #expect(redraws.withLock { $0 } == 0)
         item.update(record(title: "⠙ Rest"))
         #expect(redraws.withLock { $0 } == 1)
+    }
+}
+
+@MainActor
+@Suite struct AgentProgramTests {
+    private func program(
+        app: String? = nil, foreground: String? = nil, argv: [String] = ["/bin/zsh"]
+    ) -> AgentProgram? {
+        var agent = record(argv: argv, foreground: foreground)
+        agent.status = app.map { ProgramStatus(state: "idle", app: $0) }
+        return AgentProgram(agent)
+    }
+
+    @Test(arguments: [
+        ("claude-code", "claude", AgentProgram.claudeCode), ("codex", "codex", .codex),
+        ("opencode", "opencode", .openCode), ("copilot", "copilot", .copilot),
+    ])
+    func knowsEachProgramByWhatItSaysByItsNameAndByHowItWasStarted(
+        app: String, command: String, expected: AgentProgram
+    ) {
+        #expect(program(app: app, foreground: "node") == expected, "what its status says comes first")
+        #expect(program(app: "other", foreground: command) == expected, "the program that runs")
+        #expect(program(argv: ["/usr/local/bin/\(command)", "--resume"]) == expected, "how it was started")
+        #expect(program(foreground: command) == expected, "an agent run in a shell")
+    }
+
+    @Test func theProgramThatRunsComesBeforeTheOneThatWasStarted() {
+        #expect(program(foreground: "codex", argv: ["/bin/zsh"]) == .codex)
+    }
+
+    @Test func doesNotKnowOtherPrograms() {
+        #expect(program(app: "aider", foreground: "python", argv: ["/bin/zsh"]) == nil)
+        #expect(program() == nil)
+    }
+
+    @Test func showsTheNameOfTheProgramAndKeepsTheRawNameAsTitle() {
+        let item = SessionItem(record(foreground: "claude"))
+        #expect(item.agent == .claudeCode && item.program == "Claude Code")
+        #expect(SessionItem.title(of: record(foreground: "claude")) == "claude")
+        let other = SessionItem(record(foreground: "vim"))
+        #expect(other.agent == nil && other.program == "vim")
+    }
+
+    private func drawing(of program: AgentProgram) throws -> NSBitmapImageRep {
+        let rep = try #require(
+            NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: 24, pixelsHigh: 24, bitsPerSample: 8, samplesPerPixel: 4,
+                hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        program.logo.draw(in: CGRect(x: 0, y: 0, width: 24, height: 24))
+        NSGraphicsContext.restoreGraphicsState()
+        return rep
+    }
+
+    /// The system stops in the middle of a path that it misreads, which leaves a part of the logo out.
+    @Test(arguments: [
+        (AgentProgram.claudeCode, 0...23, 0...23), (.codex, 0...23, 0...23), (.openCode, 4...19, 2...21),
+        (.copilot, 0...23, 2...21),
+    ])
+    func everyLogoIsWhole(program: AgentProgram, columns: ClosedRange<Int>, rows: ClosedRange<Int>) throws {
+        let drawing = try drawing(of: program)
+        let inked = (0..<576).filter { (drawing.colorAt(x: $0 % 24, y: $0 / 24)?.alphaComponent ?? 0) > 0.05 }
+        let (x, y) = (inked.map { $0 % 24 }, inked.map { $0 / 24 })
+        #expect(x.min() == columns.lowerBound && x.max() == columns.upperBound)
+        #expect(y.min() == rows.lowerBound && y.max() == rows.upperBound)
+    }
+
+    /// The lower half of its inner square is 40 % opaque, and must not vanish.
+    @Test func openCodeKeepsItsFainterHalf() throws {
+        let rep = try drawing(of: .openCode)
+        // Row 0 is the top. A frame from 4 to 20 holds a square from 8 to 16, whose lower half is the fainter one.
+        func alpha(_ x: Int, _ y: Int) throws -> CGFloat { try #require(rep.colorAt(x: x, y: y)).alphaComponent }
+        #expect(try alpha(5, 12) > 0.9, "the frame")
+        #expect(try alpha(12, 8) < 0.1 && alpha(2, 12) < 0.1, "the empty upper half, and outside")
+        let lower = try alpha(12, 15)
+        #expect(lower > 0.3 && lower < 0.5, "the fainter lower half")
+    }
+}
+
+@Suite struct WaitingOutOfSightTests {
+    private let rows = ["a", "b", "c", "d", "e", "f"]
+
+    private func hidden(visible: Set<String>, waiting: Set<String>) -> WaitingOutOfSight {
+        WaitingOutOfSight(sessions: rows, visible: visible, waiting: waiting)
+    }
+
+    @Test func listsTheNearestFirst() {
+        let found = hidden(visible: ["c", "d"], waiting: ["a", "b", "e", "f"])
+        #expect(found.above == ["b", "a"] && found.below == ["e", "f"])
+    }
+
+    @Test func tellsAboveAndBelowApart() {
+        let above = hidden(visible: ["c", "d"], waiting: ["a"])
+        #expect(above.above == ["a"] && above.below.isEmpty)
+        let below = hidden(visible: ["c", "d"], waiting: ["f"])
+        #expect(below.above.isEmpty && below.below == ["f"])
+    }
+
+    @Test func aRowInSightIsNotOutOfSight() {
+        let found = hidden(visible: ["b", "c"], waiting: ["b", "c", "e"])
+        #expect(found.above.isEmpty && found.below == ["e"])
+    }
+
+    @Test func nothingIsOutOfSightBeforeAnyRowIsKnownToBeInSight() {
+        let found = hidden(visible: [], waiting: ["a", "f"])
+        #expect(found.above.isEmpty && found.below.isEmpty)
+    }
+
+    @Test func aHintCountsTheAnswersThatItCovers() {
+        let below = WaitingOutOfSight(
+            sessions: rows, visible: ["b", "c", "d"], covered: ["b", "d"], waiting: ["d", "f"])
+        #expect(below.above.isEmpty && below.below == ["d", "f"])
+        let above = WaitingOutOfSight(
+            sessions: rows, visible: ["c", "d", "e"], covered: ["c", "e"], waiting: ["a", "c"])
+        #expect(above.above == ["c", "a"] && above.below.isEmpty)
+        let none = WaitingOutOfSight(sessions: rows, visible: ["b", "c"], covered: ["b", "c"], waiting: ["b", "c"])
+        #expect(none.above.isEmpty && none.below.isEmpty, "no hint, so nothing is covered")
+    }
+
+    @Test func ignoresRowsOfOtherSections() {
+        let found = hidden(visible: ["z"], waiting: ["a"])
+        #expect(found.above.isEmpty && found.below.isEmpty)
     }
 }
 
@@ -219,6 +344,48 @@ private func record(
         window.isKey = true
         window.isKey = false
         #expect(inputs == [])
+    }
+
+    /// Whether ⌘ and a key is taken by the program, or left to the menu.
+    private func goesToProgram(
+        _ mode: String, typing: Bool = true, key: Int = kVK_ANSI_1, characters: String = "1",
+        modifiers: NSEvent.ModifierFlags = .command
+    ) throws -> Bool {
+        let engine = TerminalEngine(metal: false)
+        engine.fit(Grid(cols: 80, rows: 24), in: CGSize(width: 900, height: 600))
+        let window = HiddenWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = engine.view
+        var inputs: [TerminalInput] = []
+        if typing { engine.onInput = { inputs.append($0) } }
+        engine.feed(Data(mode.utf8)) { _ in }
+        window.makeFirstResponder(engine.view)
+        window.isKey = true
+        let event = try #require(
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: 0,
+                context: nil, characters: characters, charactersIgnoringModifiers: characters, isARepeat: false,
+                keyCode: UInt16(key)))
+        let taken = engine.view.performKeyEquivalent(with: event)
+        #expect(taken == !inputs.isEmpty, "the key is taken exactly when the program gets it")
+        return taken
+    }
+
+    @Test(arguments: [("\u{1b}[>8u", true), ("\u{1b}[>5u", false), ("\u{1b}[>1u", false), ("", false)])
+    func commandNumberGoesToAProgramThatAskedForEveryKey(mode: String, goes: Bool) throws {
+        #expect(try goesToProgram(mode) == goes)
+    }
+
+    @Test func commandNumberGoesByThePlaceOfTheKey() throws {
+        #expect(try goesToProgram("\u{1b}[>8u", key: kVK_ANSI_1, characters: "&"), "AZERTY")
+        #expect(try goesToProgram("\u{1b}[>8u", key: kVK_ANSI_9, characters: "9"))
+        #expect(try !goesToProgram("\u{1b}[>8u", key: kVK_ANSI_0, characters: "0"))
+    }
+
+    @Test func commandNumberStaysWithTheMenuInOtherCases() throws {
+        #expect(try !goesToProgram("\u{1b}[>8u", typing: false), "a session that is only watched")
+        #expect(try !goesToProgram("\u{1b}[>8u", modifiers: [.command, .shift]))
+        #expect(try !goesToProgram("\u{1b}[>8u", key: kVK_ANSI_A, characters: "a"))
     }
 
     @Test func theContainerKeepsAMarginAndOneView() {

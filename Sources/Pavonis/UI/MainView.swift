@@ -47,18 +47,48 @@ private struct Sidebar: View {
     @Bindable var model: AppModel
     let dialogs: Dialogs
     let selector: SpaceSelector
+    @State private var visible = VisibleRows()
 
     var body: some View {
+        ScrollViewReader { scroller in
+            list(scroller)
+                .onChange(of: model.selection) { _, address in
+                    // A row in sight stays where it is, and so does the next one, which the arrow keys scroll to.
+                    guard let address, !isNearSight(address) else { return }
+                    scroller.scrollTo(address, anchor: .center)
+                }
+        }
+    }
+
+    private func isNearSight(_ address: String) -> Bool {
+        let sessions = model.current?.sessions ?? []
+        let seen = sessions.indices.filter { visible.addresses.contains(sessions[$0]) }
+        guard let first = seen.first, let last = seen.last, let index = sessions.firstIndex(of: address) else {
+            return false
+        }
+        return (first - 1)...(last + 1) ~= index
+    }
+
+    private func list(_ scroller: ScrollViewProxy) -> some View {
         List(selection: $model.selection) {
             if let section = model.current {
                 // An empty space shows both, to say what goes there.
                 let isEmpty = section.sessions.isEmpty
                 if isEmpty || !section.agents.isEmpty {
-                    rows(section.agents, "Agents", add: "Nouvel agent") { dialogs.sheet = .agent(in: section.space) }
+                    rows(section.agents, "Agents", add: "Nouvel agent") {
+                        dialogs.sheet = .agent(in: section.space)
+                    } row: { item, isSelected in
+                        AgentRow(item: item, isSelected: isSelected)
+                    }
                 }
                 if isEmpty || !section.terminals.isEmpty {
+                    let shortcuts = model.shortcutTerminals
                     rows(section.terminals, "Sessions", add: "Nouveau terminal") {
                         dialogs.newTerminal(in: section.space, model: model)
+                    } row: { item, isSelected in
+                        TerminalRow(
+                            item: item, isSelected: isSelected,
+                            number: shortcuts.firstIndex(of: item.address).map { $0 + 1 })
                     }
                 }
             }
@@ -86,6 +116,8 @@ private struct Sidebar: View {
             .help("Nouvel espace")
             .disabled(!model.isOnline)
         }
+        .environment(\.defaultMinListRowHeight, 0)
+        .environment(visible)
         .scrollContentBackground(.hidden)
         .background(Theme.rail)
         .safeAreaInset(edge: .top, spacing: 0) {
@@ -95,20 +127,41 @@ private struct Sidebar: View {
                     .padding(.bottom, Theme.Space.x2)
                     .frame(maxWidth: .infinity)
                     .background(Theme.rail)
+                    .overlay(alignment: .bottom) { hint(.top, scroller) }
             }
         }
-        .safeAreaInset(edge: .bottom) { LinkStatus(link: model.link, session: model.endpoint.session) }
+        .safeAreaInset(edge: .bottom) {
+            LinkStatus(link: model.link, session: model.endpoint.session)
+                .overlay(alignment: .top) { hint(.bottom, scroller) }
+        }
+    }
+
+    /// Drawn over the list, past the edge of the inset that holds it.
+    private func hint(_ edge: VerticalEdge, _ scroller: ScrollViewProxy) -> some View {
+        WaitingHint(edge: edge, model: model, visible: visible) { scroller.scrollTo($0, anchor: .center) }
+            .frame(height: Theme.Row.hintHeight + 2 * Theme.Row.margin)
+            .offset(
+                y: edge == .top
+                    ? Theme.Row.hintHeight + 2 * Theme.Row.margin : -(Theme.Row.hintHeight + 2 * Theme.Row.margin))
     }
 
     private func rows(
-        _ addresses: [String], _ title: String, add label: String, action: @escaping () -> Void
+        _ addresses: [String], _ title: String, add label: String, action: @escaping () -> Void,
+        @ViewBuilder row: @escaping (SessionItem, Bool) -> some View
     ) -> some View {
         Section {
             ForEach(addresses, id: \.self) { address in
                 if let item = model.items[address] {
-                    SessionRow(item: item)
+                    row(item, address == model.selection)
                         .contextMenu { SessionActions(item: item, model: model, dialogs: dialogs) }
-                        .listRowBackground(RowBackground(isSelected: address == model.selection))
+                        // The space between two rows is the insets of both. The list puts a cell 16 from the edge,
+                        // and a row is 10 from it: the content goes out of the cell by the difference.
+                        .listRowInsets(
+                            EdgeInsets(
+                                top: Theme.Row.spacing / 2, leading: Theme.Row.margin - Theme.Row.cellInset,
+                                bottom: Theme.Row.spacing / 2, trailing: Theme.Row.margin - Theme.Row.cellInset)
+                        )
+                        .listRowSeparator(.hidden)
                 }
             }
         } header: {
@@ -128,20 +181,50 @@ private struct Sidebar: View {
             .foregroundStyle(Theme.muted)
             .padding(.leading, Theme.sectionInset)
             .padding(.trailing, Theme.Space.x5)
+            .frame(height: Theme.Row.headerContent)
+            .frame(height: Theme.Row.header, alignment: .top)
         }
         .collapsible(false)
     }
 }
 
-private struct RowBackground: View {
+/// What a row of the sidebar has in common: its height, and its background when it is hovered or selected.
+private struct RowStyle: ViewModifier {
+    let address: String
+    let height: CGFloat
+    let alignment: Alignment
     let isSelected: Bool
+    @Environment(VisibleRows.self) private var visible
+    @State private var isHovered = false
 
-    var body: some View {
-        RoundedRectangle(cornerRadius: Theme.Radius.row)
-            .fill(isSelected ? Theme.selected : .clear)
-            .strokeBorder(isSelected ? Theme.edge : .clear)
-            .padding(.horizontal, Theme.Space.x2)
+    func body(content: Content) -> some View {
+        content
+            .frame(height: height, alignment: alignment)
             .background(SystemHighlightRemover())
+            .background { background }
+            .tracksVisibility(of: address, in: visible)
+            .onHover { isHovered = $0 }
+            .contentShape(.rect)
+    }
+
+    @ViewBuilder private var background: some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.row)
+        if isSelected {
+            shape
+                .fill(
+                    LinearGradient(
+                        stops: [
+                            .init(color: Theme.rowSelected[0], location: 0),
+                            .init(color: Theme.rowSelected[1], location: 0.5),
+                        ],
+                        startPoint: .topLeading, endPoint: .bottomTrailing)
+                )
+                .overlay {
+                    shape.strokeBorder(LinearGradient(colors: Theme.rowEdge, startPoint: .top, endPoint: .bottom))
+                }
+        } else {
+            shape.fill(isHovered ? Theme.hover : .clear)
+        }
     }
 }
 
@@ -160,32 +243,89 @@ private struct SystemHighlightRemover: NSViewRepresentable {
     func updateNSView(_ view: Finder, context: Context) {}
 }
 
-private struct SessionRow: View {
+/// An agent: its logo, its title, and under it what it is doing and which program it is.
+private struct AgentRow: View {
     let item: SessionItem
+    let isSelected: Bool
 
     var body: some View {
-        HStack(spacing: Theme.Space.x2) {
-            StatusIcon(status: item.status)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(item.title)
-                    .font(.system(size: Theme.TextSize.body, weight: .medium))
-                    .foregroundStyle(Theme.text)
-                    .lineLimit(1)
+        HStack(alignment: .top, spacing: 0) {
+            AgentLogo(program: item.agent, isSelected: isSelected)
+                .padding(.top, Theme.Row.tileY)
+            VStack(alignment: .leading, spacing: Theme.Row.secondCentre - Theme.Row.titleCentre - Line.height) {
+                HStack(spacing: Theme.Space.x2) {
+                    Text(item.title)
+                        .font(.system(size: Theme.TextSize.body))
+                        .foregroundStyle(Theme.text)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    Spacer(minLength: 0)
+                    if let status = item.status { StatusIcon(status: status) }
+                }
+                .frame(height: Line.height)
                 HStack(spacing: Theme.Space.x2) {
                     if let status = item.status {
                         Text(status.label).foregroundStyle(status.rowColor).layoutPriority(1)
-                        Spacer(minLength: 0)
                     }
-                    Text(item.folder).foregroundStyle(Theme.muted).truncationMode(.middle)
+                    Spacer(minLength: 0)
+                    if let program = item.program { Text(program).foregroundStyle(Theme.muted) }
                 }
                 .font(.system(size: Theme.TextSize.secondary))
                 .lineLimit(1)
+                .frame(height: Line.height)
             }
+            .padding(.top, Theme.Row.titleCentre - Line.height / 2)
+            .padding(.leading, Theme.Row.textX - Theme.Row.tileX - Theme.Row.tile)
         }
+        .padding(.leading, Theme.Row.tileX)
+        .padding(.trailing, Theme.Row.trailing)
+        .modifier(
+            RowStyle(address: item.address, height: Theme.Row.agentHeight, alignment: .top, isSelected: isSelected)
+        )
         .opacity(item.isLive ? 1 : 0.5)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(item.spoken)
-        .help(item.folder)
+        .help("\(item.title)\n\(item.folder)")
+    }
+
+    private enum Line { static let height: CGFloat = 20 }
+}
+
+/// A terminal: one line, with its shortcut on the right.
+private struct TerminalRow: View {
+    let item: SessionItem
+    let isSelected: Bool
+    /// 1 to 9, for the first nine terminals of the space.
+    let number: Int?
+
+    var body: some View {
+        HStack(spacing: 0) {
+            StatusIcon(status: item.status, size: Theme.Row.terminalIcon)
+                .padding(.leading, Theme.Row.iconCentre - Theme.Row.terminalIcon / 2)
+            Text(item.title)
+                .font(.system(size: Theme.TextSize.body))
+                .foregroundStyle(isSelected ? Theme.text : Theme.rowText)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .padding(.leading, Theme.Row.terminalTextX - Theme.Row.iconCentre - Theme.Row.terminalIcon / 2)
+            Spacer(minLength: Theme.Space.x2)
+            if !item.isLive {
+                Text("Session terminée").font(.system(size: Theme.TextSize.secondary)).foregroundStyle(Theme.muted)
+                    .lineLimit(1).layoutPriority(1)
+            } else if let number {
+                Text("⌘\(number)").font(.system(size: Theme.TextSize.secondary, design: .monospaced))
+                    .foregroundStyle(Theme.muted)
+            }
+        }
+        .padding(.trailing, Theme.Row.shortcutTrailing)
+        .modifier(
+            RowStyle(
+                address: item.address, height: Theme.Row.terminalHeight, alignment: .center, isSelected: isSelected)
+        )
+        .opacity(item.isLive ? 1 : 0.5)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(item.spoken)
+        .help("\(item.title)\n\(item.folder)")
     }
 }
 

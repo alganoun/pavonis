@@ -59,14 +59,15 @@ enum SessionStatus: CaseIterable {
 /// Pavonis' own icons, each with its own outline, so that none needs its color. Without a status, a plain terminal.
 struct StatusIcon: View {
     let status: SessionStatus?
+    var size = Theme.iconSize
 
     var body: some View {
         StatusShape(status: status)
             .stroke(
                 status?.color ?? Theme.muted,
-                style: StrokeStyle(lineWidth: 1.55 * Theme.iconSize / 16, lineCap: .round, lineJoin: .round)
+                style: StrokeStyle(lineWidth: 1.55 * size / 16, lineCap: .round, lineJoin: .round)
             )
-            .frame(width: Theme.iconSize, height: Theme.iconSize)
+            .frame(width: size, height: size)
             .accessibilityHidden(true)
     }
 }
