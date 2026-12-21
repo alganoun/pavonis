@@ -129,7 +129,7 @@ plainly allows a bare logo in another app**, so ask them before sharing Pavonis,
 
 ## What the app does beyond the mockup
 
-- The sidebar lists the sessions of the chosen space only. Choosing a space shows its first session, to watch it.
+- The sidebar lists the sessions of the chosen space only. Choosing a space shows its last session, to watch it.
 - "Hors espace" is a row of the panel, last, with a grey mark and a tray. It is there only while it has sessions, and
   has no menu.
 - "Sessions" has a `+` too, for a new terminal. A section without rows is hidden, except in a space without a session.

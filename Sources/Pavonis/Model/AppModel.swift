@@ -113,7 +113,7 @@ final class AppModel {
     /// The id of the section on screen. Use `current`: this one can name a section that is gone.
     private var shown: String?
     @ObservationIgnored private var last: LastShown
-    /// Nil to forget everything with the app.
+    /// Nil to save nothing.
     private let lastFile: URL?
 
     let host: TerminalHost
@@ -248,7 +248,7 @@ final class AppModel {
         sessions = SessionState(try await connection.subscribe { inbox.yield($0) })
         spacesVersion = 0
         adopt(try await connection.spaces())
-        // Only when the app opens, and before `connection` is set: the session is opened once, below, to watch it.
+        // Only at the first connection, and before `connection` is set: the session is opened once, below, to watch it.
         if lostAt == nil, let current { selection = lastSession(in: current) }
         self.connection = connection
         link = .online(version: hello.version ?? "?")
@@ -341,7 +341,8 @@ final class AppModel {
         sections.first { $0.sessions.contains(address) }
     }
 
-    /// The session that a section showed last. Nil when it is gone or in another section now.
+    /// The session that a section showed last. Nil when it is gone, even if another one has its
+    /// address, or in another section now.
     private func lastSession(in section: SpaceList.Section) -> String? {
         guard let session = last.sessions[section.id], section.sessions.contains(session.address),
             sessions.terminals[session.address].map(LastShown.Session.init) == session
