@@ -72,10 +72,16 @@ final class AppModel {
     private(set) var items: [String: SessionItem] = [:]
     var selection: String? {
         didSet {
-            if selection != oldValue { openSelection(selection == typeOnSelect ? .typing : .watching) }
+            if selection != oldValue {
+                // A shown session is always in the current section.
+                if let selection, let section = Self.section(holding: selection, in: sections) { shown = section.id }
+                openSelection(selection == typeOnSelect ? .typing : .watching)
+            }
             typeOnSelect = nil
         }
     }
+    /// The id of the section on screen. Use `current`: this one can name a section that is gone.
+    private var shown: String?
 
     let host: TerminalHost
     let endpoint: Endpoint
@@ -230,11 +236,22 @@ final class AppModel {
 
     // MARK: Sessions
 
-    /// The space of the shown session, or the first one when none is shown. Nil for "Hors espace".
-    var currentSpace: Space? {
-        guard let selection else { return spaces.first }
-        let id = sessions.terminals[selection]?.labels[SpaceList.label]
-        return spaces.first { $0.id == id }
+    /// The section that the sidebar lists: the one of the shown session, else the last one chosen, else the first.
+    var current: SpaceList.Section? { sections.first { $0.id == shown } ?? sections.first }
+
+    /// Nil for "Hors espace".
+    var currentSpace: Space? { current?.space }
+
+    private static func section(holding address: String, in sections: [SpaceList.Section]) -> SpaceList.Section? {
+        sections.first { $0.sessions.contains(address) }
+    }
+
+    /// Lists another section, and shows its first session to watch it, or none when it has none.
+    /// Picking the current one changes nothing: it must not open its session again.
+    func show(section id: String) {
+        guard id != current?.id, let section = sections.first(where: { $0.id == id }) else { return }
+        shown = id
+        selection = section.sessions.first
     }
 
     /// Starts a program in a space, or the user's shell with no `argv`, then shows it to type in.
@@ -293,6 +310,12 @@ final class AppModel {
         let new = spaceList.sections(of: sessions.terminals.values)
         if new != sections { sections = new }
         if let selection, sessions.terminals[selection] == nil { self.selection = nil }
+        if let selection, let section = Self.section(holding: selection, in: new) {
+            shown = section.id
+        } else if !new.contains(where: { $0.id == shown }) {
+            // A stale id would make the list jump later, when a section of that id comes back.
+            shown = new.first?.id
+        }
     }
 
     /// Opens the shown session again, to type in it or only to watch it. Typing can be stopped at any time.
