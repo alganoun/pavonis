@@ -84,12 +84,16 @@ extension AppModelTests {
                 let address = try #require(await selected(model))
                 let item = try #require(model.items[address])
                 try await eventually("an idle shell") { !item.isBusy && item.title != "" }
-                let programTitle = item.title
 
                 try await model.rename(address, to: "  Serveur  ")
                 try await eventually("its new name") { item.title == "Serveur" }
                 try await model.rename(address, to: "")
-                try await eventually("the program's title again") { item.title == programTitle }
+                // Asked now: a shell that starts changes its title more than once.
+                try await eventually("the program's title again") {
+                    let record = try #require(try await core.terminal(address))
+                    return record.labels[SessionItem.titleLabel, default: ""].isEmpty
+                        && item.title == SessionItem.title(of: record)
+                }
 
                 try await model.move(address, to: play)
                 try await eventually("in Play") { sessions(of: model, in: play) == [address] }

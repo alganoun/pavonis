@@ -108,6 +108,17 @@ live output, 100 fast switches, a smaller window, a core that starts late or res
 SwiftTerm without Metal and no real window, so Metal, scrolling and the mouse are still checked by hand:
 `Pavonis --select t7 --image out.png` saves a picture of one session.
 
+The 49 integration tests run in parallel. On 21 December 2026, on a MacBook Pro M5 Pro with core 0.1.23, they passed ten
+times in a row in 5.9 to 8.5 s, against 26 s before. They also passed 15 times with three whole suites at once, in 13
+to 15 s. What a new test has to respect:
+
+- **Never block the main actor.** Most tests share it, so one that waits for `hc` there stops all the others. That was
+  the 26 s.
+- **Wait with a clock that stops while the Mac sleeps** (`eventually`). With the other one, a Mac that fell asleep during
+  the tests failed 27 of them on waking.
+- **Wait until the program is ready before typing.** It prints `ready` once it has set its modes.
+- **Two connections have no order between them.** Core may read the key typed last first.
+
 ### Measurements
 
 18 December 2026, MacBook Pro M5 Pro, release build, one run per engine, core 0.1.23,

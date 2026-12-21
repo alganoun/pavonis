@@ -78,7 +78,7 @@ final class HiddenWindow: NSWindow {
         try files.createDirectory(
             at: shipped.appending(path: "Contents/MacOS"), withIntermediateDirectories: true)
         try files.copyItem(at: hc, to: shipped.appending(path: "Contents/MacOS/herdr-core"))
-        let real = try core.hc("--version").split(separator: " ").last.map(String.init)
+        let real = try await core.hc("--version").split(separator: " ").last.map(String.init)
         let number = try #require(version ?? real).trimmingCharacters(in: .whitespacesAndNewlines)
         try PropertyListEncoder().encode(["CFBundleShortVersionString": number])
             .write(to: shipped.appending(path: "Contents/Info.plist"))
@@ -92,7 +92,7 @@ final class HiddenWindow: NSWindow {
                 try await withModel(of: core, own: own) { model in
                     try await eventually("online") { isOnline(model) }
                 }
-                let program = try core.run("sleep 60")
+                let program = try await core.run("sleep 60")
                 let pid = try await core.pid(of: program)
                 try await withModel(of: core, own: own) { model in
                     try await eventually("the program of before") { model.items[program]?.isLive == true }
@@ -104,9 +104,9 @@ final class HiddenWindow: NSWindow {
 
     @Test func replacesAnOlderCoreWithoutEndingItsPrograms() async throws {
         try await TestCore.with { core in
-            let program = try core.run("sleep 60")
+            let program = try await core.run("sleep 60")
             let pid = try #require(try await core.pid(of: program))
-            let before = try core.pid()
+            let before = try await core.pid()
             try await withOwnCore(of: core, version: "999.0.0") { own in
                 try await withModel(of: core, own: own) { model in
                     try await eventually("online with the program") {
@@ -114,14 +114,14 @@ final class HiddenWindow: NSWindow {
                     }
                 }
             }
-            #expect(try core.pid() != before)
+            #expect(try await core.pid() != before)
             #expect(try await core.pid(of: program) == pid)
         }
     }
 
     @Test func showsTheSelectedSessionThenItsEnd() async throws {
         try await TestCore.with { core in
-            let address = try core.run("printf 'déjà vu'; read line; printf \"got $line\"; read line")
+            let address = try await core.run("printf 'déjà vu'; read line; printf \"got $line\"; read line")
             try await withModel(of: core) { model in
                 try await eventually("the session") { model.items[address] != nil }
                 model.selection = address
@@ -129,9 +129,9 @@ final class HiddenWindow: NSWindow {
                 try await eventually("live") { model.host.phase == .live }
                 #expect(model.host.grid != nil)
 
-                try core.hc("send", address, "hello")
+                try await core.hc("send", address, "hello")
                 try await eventually("live output") { screen(of: model).contains("got hello") }
-                try core.hc("send", address, "bye")
+                try await core.hc("send", address, "bye")
                 try await eventually("end") { model.host.phase == .ended && model.items[address]?.isLive != true }
             }
         }
@@ -141,8 +141,8 @@ final class HiddenWindow: NSWindow {
     @Test func fastSwitchesEndOnTheRightSession() async throws {
         try await TestCore.with { core in
             let loop = "while :; do printf 'NAME '; sleep 0.01; done"
-            let one = try core.run(loop.replacingOccurrences(of: "NAME", with: "one"))
-            let two = try core.run(loop.replacingOccurrences(of: "NAME", with: "two"))
+            let one = try await core.run(loop.replacingOccurrences(of: "NAME", with: "one"))
+            let two = try await core.run(loop.replacingOccurrences(of: "NAME", with: "two"))
             try await withModel(of: core) { model in
                 try await eventually("both sessions") { model.items.count == 2 }
                 for turn in 0..<100 {
@@ -159,7 +159,7 @@ final class HiddenWindow: NSWindow {
 
     @Test func aSmallerWindowShowsTheWholeScreenAgain() async throws {
         try await TestCore.with { core in
-            let address = try core.run("printf 'still here'; sleep 60")
+            let address = try await core.run("printf 'still here'; sleep 60")
             try await withModel(of: core) { model in
                 try await eventually("the session") { model.items[address] != nil }
                 model.selection = address
@@ -187,8 +187,8 @@ final class HiddenWindow: NSWindow {
     @Test func typesOnlyWhenAskedAndOnlyInTheShownSession() async throws {
         try await TestCore.with { core in
             let script = "while read line; do printf \"[NAME:$line]\"; done"
-            let one = try core.run(script.replacingOccurrences(of: "NAME", with: "one"))
-            let two = try core.run(script.replacingOccurrences(of: "NAME", with: "two"))
+            let one = try await core.run(script.replacingOccurrences(of: "NAME", with: "one"))
+            let two = try await core.run(script.replacingOccurrences(of: "NAME", with: "two"))
             try await withModel(of: core) { model in
                 try await show(one, in: model)
                 #expect(model.host.access == .watching)
@@ -241,8 +241,8 @@ final class HiddenWindow: NSWindow {
         }
 
         try await TestCore.with { core in
-            let shell = try core.run("LC_ALL=en_US.UTF-8 PS1='ready> ' exec zsh -f")
-            let keys = try core.run("stty raw -echo; printf '\\033[?1hready'; cat -v")
+            let shell = try await core.run("LC_ALL=en_US.UTF-8 PS1='ready> ' exec zsh -f")
+            let keys = try await core.run("stty raw -echo; printf '\\033[?1hready'; cat -v")
             try await withModel(of: core) { model in
                 try await show(shell, in: model)
                 try await startTyping(in: model)
@@ -257,6 +257,7 @@ final class HiddenWindow: NSWindow {
                 try await eventually("the line has run") { screen(of: model).contains("é ê") }
 
                 try await show(keys, in: model)
+                try await eventually("its modes") { screen(of: model).contains("ready") }
                 try await startTyping(in: model)
                 let up = try String(#require(UnicodeScalar(NSUpArrowFunctionKey)))
                 try press("\u{3}", "c", key: 8, .control, in: self.view(of: model))
@@ -269,8 +270,8 @@ final class HiddenWindow: NSWindow {
     /// The programs asked for bracketed paste before the session was opened here.
     @Test func aPasteArrivesAsOneBlockAndOnlyWhenTyping() async throws {
         try await TestCore.with { core in
-            let shell = try core.run("PS1='ready> ' exec zsh -f")
-            let keys = try core.run("stty raw -echo; printf '\\033[?2004hready'; cat -v")
+            let shell = try await core.run("PS1='ready> ' exec zsh -f")
+            let keys = try await core.run("stty raw -echo; printf '\\033[?2004hready'; cat -v")
             try await withModel(of: core) { model in
                 try await show(shell, in: model)
                 try await eventually("a prompt") { screen(of: model).contains("ready>") }
@@ -286,6 +287,7 @@ final class HiddenWindow: NSWindow {
                 #expect(!screen(of: model).contains("watched"))
 
                 try await show(keys, in: model)
+                try await eventually("its modes") { screen(of: model).contains("ready") }
                 try await startTyping(in: model)
                 try #require(view(of: model)).pasteText("one,\u{1b}[201~two")
                 try await eventually("the paste") { screen(of: model).contains("^[[200~one, [201~two^[[201~") }
@@ -297,7 +299,7 @@ final class HiddenWindow: NSWindow {
     /// whoever typed last, so a size that stays the same shows that the answer did not count as typing.
     @Test func answersQueriesOnlyWhenTypingAndNotAsKeys() async throws {
         try await TestCore.with { core in
-            let address = try core.run(
+            let address = try await core.run(
                 """
                 stty raw -echo
                 while :; do
@@ -336,9 +338,9 @@ final class HiddenWindow: NSWindow {
     /// Core makes the reports. Those of the terminal would come twice, and count as keys.
     @Test func tellsTheProgramOnceWhenItHasTheKeyboard() async throws {
         try await TestCore.with { core in
-            let address = try core.run(
+            let address = try await core.run(
                 """
-                stty raw -echo; printf '\\033[?1004h'
+                stty raw -echo; printf '\\033[?1004hready'
                 while :; do printf "<$(dd bs=3 count=1 2>/dev/null | tr -d '\\033[')>"; done
                 """)
             let (connection, _) = try await CoreConnection.connect(to: core.endpoint)
@@ -346,6 +348,7 @@ final class HiddenWindow: NSWindow {
             try await withModel(of: core) { model in
                 let window = HiddenWindow(showing: model.host.container)
                 try await show(address, in: model)
+                try await eventually("its modes") { screen(of: model).contains("ready") }
                 #expect(window.firstResponder !== view(of: model))
 
                 try await startTyping(in: model)
@@ -374,13 +377,13 @@ final class HiddenWindow: NSWindow {
 
     @Test func watchesAgainAfterTheCoreRestarts() async throws {
         try await TestCore.with { core in
-            let address = try core.run("sleep 60", kept: true)
+            let address = try await core.run("sleep 60", kept: true)
             try await withModel(of: core) { model in
                 try await show(address, in: model)
                 try await startTyping(in: model)
-                try core.stop()
+                try await core.stop()
                 try await eventually("nothing to type in") { model.host.access == .watching }
-                try core.start()
+                try await core.start()
                 try await eventually("the session again") { model.host.phase == .live }
                 #expect(model.selection == address && model.host.access == .watching)
             }
@@ -391,7 +394,7 @@ final class HiddenWindow: NSWindow {
         try await TestCore.with(started: false) { core in
             try await withModel(of: core) { model in
                 try await eventually("offline") { isOffline(model) }
-                try core.start()
+                try await core.start()
                 try await eventually("online") { isOnline(model) }
             }
         }
@@ -399,17 +402,17 @@ final class HiddenWindow: NSWindow {
 
     @Test func comesBackWhenTheCoreRestarts() async throws {
         try await TestCore.with { core in
-            let address = try core.run("sleep 60")
+            let address = try await core.run("sleep 60")
             try await withModel(of: core) { model in
                 try await eventually("the session") { model.items[address] != nil }
                 model.selection = address
                 try await eventually("the terminal") { model.host.grid != nil }
 
-                try core.stop()
+                try await core.stop()
                 try await eventually("offline") { isOffline(model) }
-                try core.start()
+                try await core.start()
                 try await eventually("online") { isOnline(model) }
-                let new = try core.run("printf 'after restart'; sleep 60")
+                let new = try await core.run("printf 'after restart'; sleep 60")
                 try await eventually("a new session") { model.items[new] != nil }
                 model.selection = new
                 try await eventually("its screen") { screen(of: model).contains("after restart") }

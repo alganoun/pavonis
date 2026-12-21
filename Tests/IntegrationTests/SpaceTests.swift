@@ -16,7 +16,7 @@ extension AppModelTests {
 
     @Test func spacesAreCreatedChangedMovedAndDeletedInPavonisAndKept() async throws {
         try await TestCore.with { core in
-            let program = try core.run("sleep 60", kept: true)
+            let program = try await core.run("sleep 60", kept: true)
             try await withModel(of: core) { model in
                 try await eventually("online") { isOnline(model) }
                 for name in ["One", "Two", "Three"] {
@@ -26,7 +26,7 @@ extension AppModelTests {
                 let (one, two, three) = (
                     try id(of: "One", in: model), try id(of: "Two", in: model), try id(of: "Three", in: model)
                 )
-                try core.place(program, in: three)
+                try await core.place(program, in: three)
                 try await model.editSpaces { $0.rename(one, to: "First") }
                 try await model.editSpaces { $0.setFolder(of: two, to: "/usr") }
                 try await model.editSpaces { $0.move(three, before: two) }
@@ -41,8 +41,8 @@ extension AppModelTests {
                 try await eventually("its session") { sessions(of: model, in: "Three") == [program] }
             }
             try await withModel(of: core) { try await check($0) }
-            try core.stop()
-            try core.start()
+            try await core.stop()
+            try await core.start()
             try await withModel(of: core) { try await check($0) }
         }
     }
@@ -90,13 +90,13 @@ extension AppModelTests {
 
     @Test func deletingASpaceKeepsItsProgramAndMovesItOutside() async throws {
         try await TestCore.with { core in
-            let program = try core.run("sleep 60")
+            let program = try await core.run("sleep 60")
             let pid = try #require(try await core.pid(of: program))
             try await withModel(of: core) { model in
                 try await eventually("online") { isOnline(model) }
                 let space = Space(name: "Work", folder: "/tmp")
                 try await model.editSpaces { $0.add(space) }
-                try core.place(program, in: space.id)
+                try await core.place(program, in: space.id)
                 try await eventually("the program in its space") { sessions(of: model, in: "Work") == [program] }
 
                 try await model.editSpaces { $0.remove(space.id) }
@@ -111,7 +111,7 @@ extension AppModelTests {
 
     @Test func aLabelMovesASessionBetweenSections() async throws {
         try await TestCore.with { core in
-            let program = try core.run("sleep 60")
+            let program = try await core.run("sleep 60")
             try await withModel(of: core) { model in
                 try await eventually("online") { isOnline(model) }
                 let (a, b) = (Space(name: "A", folder: "/tmp"), Space(name: "B", folder: "/tmp"))
@@ -119,15 +119,15 @@ extension AppModelTests {
                     $0.add(a); $0.add(b)
                 }
                 try await eventually("outside") { sessions(of: model, in: nil) == [program] }
-                try core.place(program, in: a.id)
+                try await core.place(program, in: a.id)
                 try await eventually("in A") {
                     sessions(of: model, in: "A") == [program] && sessions(of: model, in: nil) == nil
                 }
-                try core.place(program, in: b.id)
+                try await core.place(program, in: b.id)
                 try await eventually("in B") {
                     sessions(of: model, in: "B") == [program] && sessions(of: model, in: "A") == []
                 }
-                try core.place(program, in: nil)
+                try await core.place(program, in: nil)
                 try await eventually("outside again") { sessions(of: model, in: nil) == [program] }
             }
         }

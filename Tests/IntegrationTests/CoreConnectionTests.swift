@@ -6,14 +6,14 @@ import Testing
 @Suite(.enabled(if: TestCore.hc != nil, "needs the hc command")) struct CoreConnectionTests {
     @Test func showsTheScreenThenLiveOutput() async throws {
         try await TestCore.with { core in
-            let address = try core.run("printf 'first screen'; read line; printf \"got $line\"; sleep 60")
+            let address = try await core.run("printf 'first screen'; read line; printf \"got $line\"; sleep 60")
             let (connection, hello) = try await CoreConnection.connect(to: core.endpoint)
             #expect(hello.framed)
             let recorder = Recorder()
             let stream = try await connection.observe(address, handler: recorder.onEvent)
             try await eventually("first paint") { recorder.text.contains("first screen") }
             #expect(recorder.grids.first == Grid(cols: stream.terminal.cols, rows: stream.terminal.rows))
-            try core.hc("send", address, "hello")
+            try await core.hc("send", address, "hello")
             try await eventually("live output") { recorder.text.contains("got hello") }
             connection.disconnect()
         }
@@ -21,7 +21,7 @@ import Testing
 
     @Test func watchingNeverChangesTheSize() async throws {
         try await TestCore.with { core in
-            let address = try core.run("sleep 60")
+            let address = try await core.run("sleep 60")
             let (connection, _) = try await CoreConnection.connect(to: core.endpoint)
             let before = try #require(try await connection.listTerminals().first)
             let recorder = Recorder()
@@ -60,7 +60,7 @@ import Testing
         size: Grid = Grid(cols: 80, rows: 24), _ body: (InteractiveStream, Recorder) async throws -> Void
     ) async throws {
         try await TestCore.with { core in
-            let address = try core.run("PS1='ready> ' exec /bin/sh")
+            let address = try await core.run("PS1='ready> ' exec /bin/sh")
             let (connection, _) = try await CoreConnection.connect(to: core.endpoint)
             defer { connection.disconnect() }
             let recorder = Recorder()
@@ -73,7 +73,8 @@ import Testing
     /// Core stops at 256 KiB without credit, so going past it proves that credit is returned.
     @Test func longOutputKeepsFlowing() async throws {
         try await TestCore.with { core in
-            let address = try core.run("read line; head -c 3000000 /dev/zero | tr '\\0' 'x'; printf END; sleep 60")
+            let address = try await core.run(
+                "read line; head -c 3000000 /dev/zero | tr '\\0' 'x'; printf END; sleep 60")
             let (connection, _) = try await CoreConnection.connect(to: core.endpoint)
             let recorder = Recorder()
             let holder = Mutex<ObservedStream?>(nil)
@@ -82,7 +83,7 @@ import Testing
                 if case .output(let data) = event { holder.withLock { $0 }?.consumed(data.count) }
             }
             holder.withLock { $0 = stream }
-            try core.hc("send", address, "go")
+            try await core.hc("send", address, "go")
             try await eventually("end of a long output") { recorder.text.contains("END") }
             #expect(recorder.bytes.count > 1_000_000)
             connection.disconnect()
@@ -92,8 +93,8 @@ import Testing
     @Test func closedStreamsStaySilentAndOthersGoOn() async throws {
         try await TestCore.with { core in
             let loop = "i=0; while :; do i=$((i+1)); printf \"%s-$i \" NAME; sleep 0.01; done"
-            let one = try core.run(loop.replacingOccurrences(of: "NAME", with: "one"))
-            let two = try core.run(loop.replacingOccurrences(of: "NAME", with: "two"))
+            let one = try await core.run(loop.replacingOccurrences(of: "NAME", with: "one"))
+            let two = try await core.run(loop.replacingOccurrences(of: "NAME", with: "two"))
             let (connection, _) = try await CoreConnection.connect(to: core.endpoint)
             for turn in 0..<100 {
                 let recorder = Recorder()
@@ -120,9 +121,9 @@ import Testing
             #expect(snapshot.terminals.isEmpty)
             let spaces = try await connection.spaces()
             #expect(spaces.list == SpaceList() && spaces.version == 0)
-            let address = try core.run("printf '\\033]0;My title\\007'; read line")
+            let address = try await core.run("printf '\\033]0;My title\\007'; read line")
             try await eventually("title") { state.withLock { $0.terminals[address]?.title == "My title" } }
-            try core.hc("send", address, "bye")
+            try await core.hc("send", address, "bye")
             try await eventually("end") { state.withLock { $0.terminals[address]?.isLive != true } }
             connection.disconnect()
         }
@@ -139,7 +140,7 @@ import Testing
                 if case .change(_, _, .title(let title)) = event { received.withLock { $0 += title.utf8.count } }
             }
             let padding = String(repeating: "x", count: 2000)
-            let address = try core.run(
+            let address = try await core.run(
                 "i=0; while [ $i -lt 450 ]; do i=$((i+1)); printf \"\\033]0;\(padding) $i\\007\"; sleep 0.001; done; printf '\\033]0;last\\007'; sleep 60"
             )
             try await eventually("last title") { state.withLock { $0.terminals[address]?.title == "last" } }
@@ -154,7 +155,7 @@ import Testing
             let error = await #expect(throws: CoreError.self) { _ = try await connection.observe("t99") { _ in } }
             guard case .remote("not_found", _) = error else { Issue.record("got \(String(describing: error))"); return }
 
-            let address = try core.run("sleep 60")
+            let address = try await core.run("sleep 60")
             let recorder = Recorder()
             _ = try await connection.observe(address, handler: recorder.onEvent)
             let gone = Mutex(false)
@@ -172,8 +173,8 @@ import Testing
             let (connection, _) = try await CoreConnection.connect(to: core.endpoint)
             let first = try await connection.editSpaces { $0.add(Space(id: "a", name: "A", folder: "/")) }
             #expect(first.version == 1)
-            try core.stop()
-            try core.start()
+            try await core.stop()
+            try await core.start()
             let (again, _) = try await CoreConnection.connect(to: core.endpoint)
             #expect(try await again.spaces() == first)
 
