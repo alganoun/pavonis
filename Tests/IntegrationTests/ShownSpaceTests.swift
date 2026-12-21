@@ -110,8 +110,10 @@ extension AppModelTests {
                 let (a, b) = (try await space(model, "A"), try await space(model, "B"))
                 model.show(section: a.id)
                 try await model.start(in: b)
+                // The core announces the new session after its answer: wait for it, as the list does.
+                try await eventually("the new session is shown") { model.selection != nil }
                 let address = try #require(model.selection)
-                #expect(sessions(of: model, in: b) == [address])
+                try await eventually("listed in its space") { sessions(of: model, in: b) == [address] }
                 #expect(model.currentSpace == b)
             }
         }
