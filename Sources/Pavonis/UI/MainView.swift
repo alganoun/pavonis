@@ -43,11 +43,16 @@ private struct Sidebar: View {
 
     var body: some View {
         List(selection: $model.selection) {
-            ForEach(model.current?.sessions ?? [], id: \.self) { address in
-                if let item = model.items[address] {
-                    SessionRow(item: item)
-                        .contextMenu { SessionActions(item: item, model: model, dialogs: dialogs) }
-                        .listRowBackground(RowBackground(isSelected: address == model.selection))
+            if let section = model.current {
+                // An empty space shows both, to say what goes there.
+                let isEmpty = section.sessions.isEmpty
+                if isEmpty || !section.agents.isEmpty {
+                    rows(section.agents, "Agents", add: "Nouvel agent") { dialogs.sheet = .agent(in: section.space) }
+                }
+                if isEmpty || !section.terminals.isEmpty {
+                    rows(section.terminals, "Sessions", add: "Nouveau terminal") {
+                        dialogs.newTerminal(in: section.space, model: model)
+                    }
                 }
             }
         }
@@ -86,6 +91,38 @@ private struct Sidebar: View {
             }
         }
         .safeAreaInset(edge: .bottom) { LinkStatus(link: model.link, session: model.endpoint.session) }
+    }
+
+    private func rows(
+        _ addresses: [String], _ title: String, add label: String, action: @escaping () -> Void
+    ) -> some View {
+        Section {
+            ForEach(addresses, id: \.self) { address in
+                if let item = model.items[address] {
+                    SessionRow(item: item)
+                        .contextMenu { SessionActions(item: item, model: model, dialogs: dialogs) }
+                        .listRowBackground(RowBackground(isSelected: address == model.selection))
+                }
+            }
+        } header: {
+            HStack(spacing: Theme.Space.x3) {
+                Text(title)
+                Text("\(addresses.count)").monospacedDigit()
+                Spacer()
+                Button(action: action) {
+                    Image(systemName: "plus").frame(width: Theme.Space.x6, height: Theme.Space.x6).contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .disabled(!model.isOnline)
+                .help(label)
+                .accessibilityLabel(label)
+            }
+            .font(.system(size: Theme.TextSize.label, weight: .medium))
+            .foregroundStyle(Theme.muted)
+            .padding(.leading, Theme.sectionInset)
+            .padding(.trailing, Theme.Space.x5)
+        }
+        .collapsible(false)
     }
 }
 

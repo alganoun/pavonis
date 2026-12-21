@@ -100,7 +100,16 @@ private func ids(_ list: SpaceList) -> [String] { list.spaces.map(\.id) }
         #expect(SpaceList().sections(of: []).isEmpty)
     }
 
-    @Test func ordersSessionsAsPeopleCountThem() {
+    @Test func ordersSessionsAsTheyWereStarted() {
+        let sessions = ["t19", "t1b", "t20", "t2"].enumerated().map { place, address in
+            var record = terminal(address)
+            record.created_ms = place == 3 ? 0 : 1000 + place
+            return record
+        }
+        #expect(SpaceList().sections(of: sessions.reversed()).first?.sessions == ["t2", "t19", "t1b", "t20"])
+    }
+
+    @Test func ordersSessionsStartedTogetherAsPeopleCountThem() {
         let sections = SpaceList().sections(of: ["t10", "t2", "t1"].map { terminal($0) })
         #expect(sections.first?.sessions == ["t1", "t2", "t10"])
     }
