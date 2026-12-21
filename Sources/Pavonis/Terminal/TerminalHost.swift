@@ -31,17 +31,25 @@ final class TerminalHost {
 
     private let metal: Bool
     @ObservationIgnored private var keyMonitor: Any?
+    /// Says whether there is a terminal with this number, once it is shown.
+    @ObservationIgnored var onCommandNumber: ((Int) -> Bool)?
 
     init(metal: Bool) {
         self.metal = metal
         container.onResize = { [weak self] in self?.containerResized() }
         container.onFocus = { [weak self] in self?.attachment?.focus($0) }
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard let window = self?.container.window, event.window === window, let engine = self?.engine,
-                window.firstResponder === engine.view
-            else { return event }
-            return engine.prepare(event)
+            guard let self, let window = container.window, event.window === window else { return event }
+            let engine = engine.flatMap { window.firstResponder === $0.view ? $0 : nil }
+            if engine?.takesCommandNumber(event) != true, choosesByPlace(event) { return nil }
+            return engine.map { $0.prepare(event) } ?? event
         }
+    }
+
+    /// The menu has ⌘1 to ⌘9 but looks for the digit, which an AZERTY key types only with Shift.
+    func choosesByPlace(_ event: NSEvent) -> Bool {
+        guard let number = event.commandNumber, event.charactersIgnoringModifiers != "\(number)" else { return false }
+        return onCommandNumber?(number) ?? false
     }
 
     isolated deinit { keyMonitor.map(NSEvent.removeMonitor) }
