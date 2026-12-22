@@ -86,6 +86,25 @@ import Testing
         }
     }
 
+    /// As a GitLab does that keeps its files on another server.
+    @Test func aFileKeptElsewhereIsReadWithoutTheToken() async throws {
+        try await FakeGitLab.with { store in
+            store.answers { _ in .status(200, body: "the file") }
+            try await FakeGitLab.with { server in
+                let place = "https://\(store.host)/bucket/a.png?signature=1"
+                server.answers { _ in .status(302, headers: ["Location": place]) }
+                let file = try await reader(of: server).upload(Self.image)
+                #expect(file == Data("the file".utf8))
+                #expect(server.requests.count == 1)
+
+                server.answers { _ in .status(302, headers: ["Location": "http://\(store.host)/a.png"]) }
+                await #expect(throws: GitLabProblem.moved) { try await reader(of: server).upload(Self.image) }
+            }
+            #expect(store.requests.map(\.path) == ["/bucket/a.png"])
+            #expect(store.requests.allSatisfy { $0.headers["PRIVATE-TOKEN"] == nil })
+        }
+    }
+
     @Test func readsEveryPageOnce() async throws {
         try await FakeGitLab.with { server in
             let tickets = try await reader(of: server, pageSize: 3).tickets(now: FakeGitLab.now)
