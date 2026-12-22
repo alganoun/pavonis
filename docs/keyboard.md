@@ -32,6 +32,7 @@ All need Command or the globe key, so no shell shortcut is lost. Those of the fi
 | Shortcut | Action |
 |---|---|
 | ⇧⌘S | Open or close the [space selector](#space-selector) |
+| ⇧⌘T | Go to the [tickets](#tickets) of the space, or back to the agents |
 | ⇧⌘R | Show the next agent that waits for an answer, in any space, to watch it |
 | ⌥⌘↑, ⌥⌘↓ | Show the previous or next session of the space, to watch it. They go round at both ends |
 | ⌥⌘→ | Type in the shown session |
@@ -79,6 +80,15 @@ selector, and none of them reaches the terminal.
 | Esc | Close it |
 
 Closing it, in any way, gives the keys back to the shown session. Keys of an input method stay with the method.
+
+## Tickets
+
+The list has the keys as soon as it is on screen, and no key goes to a session until one is shown again.
+
+| Key | Action |
+|---|---|
+| ↑, ↓ | Move from ticket to ticket, over the titles and the folded groups |
+| ↵ | Open the ticket on GitLab, in the browser |
 
 ## Without a session
 

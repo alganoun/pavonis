@@ -167,6 +167,26 @@ plainly allows a bare logo in another app**, so ask them before sharing Pavonis,
 - The mockup has no color for an error among its foundations: `#ED9399` is the red of its code review.
 - What a board shows and the app does not have yet comes with its milestone: see [plan.md](../plan.md).
 
+## Tickets
+
+![Board 07 and the window, with the same tickets](tickets.png)
+
+The board is on the left, the window on the right. Sizes live in `Theme.Tickets`. What still differs:
+
+- Other tickets bring the inbox (#82), the epics (#69), the board (#67), the merge requests (#77), the search (#83), « Nouveau
+  ticket » and every `+` (#71). The star, the bell, the display options and « Brief » have no feature yet.
+- Without them, « Vues » is higher in the sidebar and the filters are at the right edge.
+- The header is 52 high, as macOS makes it, and not 44. The top of the sidebar is 6 lower, and the bar is closer to the line.
+- Icons are those of macOS, except the statuses and the merge request, which are drawn as on the board.
+- The lit row, #1842, is under the mouse.
+
+![Three filters, a folded group, no result, no project](tickets-states.png)
+
+- The names of the filters stay beside their button, with a cross to clear them. In the first picture, the icon of the merge
+  request is an older one.
+- Labels that contradict each other make a group of their own, « Statuts contradictoires », with a "!" in its hexagon.
+- Under 720 wide, the type, the project and the merge request keep only their icon.
+
 ## GitLab connection
 
 | Board | Pavonis with the fake project |
@@ -174,7 +194,7 @@ plainly allows a bare logo in another app**, so ask them before sharing Pavonis,
 | ![Board 07](boards/07-tickets.png) | ![Status and refresh button](gitlab-status.png) |
 | ![Board 18](boards/18-cloud-settings.png) | ![Project and label settings](gitlab-project.png) |
 
-The status sits at the bottom of the sidebar until the settings bar exists. The ticket list comes in #66.
+The status sits at the bottom of the sidebar until the settings bar exists.
 The space menu opens a sheet for the host, project path and Keychain item. Cloud settings come in #79.
 After a check, choose what each label means. A label starts with no special meaning.
 
