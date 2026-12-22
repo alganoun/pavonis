@@ -140,7 +140,7 @@
   "iid": 1842,
   "project_id": 42,
   "title": "Autoriser le remboursement partiel",
-  "description": "Permettre au support de rembourser une partie du paiement sans annuler la réservation.\n\n## Critères d’acceptation\n\n- [x] Exclure les frais de service\n- [x] Refuser une valeur négative ou supérieure au plafond\n- [ ] Afficher le montant encore disponible\n",
+  "description": "Permettre au support de rembourser une partie du paiement sans annuler la réservation. Le plafond doit tenir compte des remboursements précédents.\n\n## Critères d’acceptation\n\n- [x] Exclure les frais de service\n- [x] Refuser une valeur négative ou supérieure au plafond\n- [ ] Afficher le montant encore disponible\n",
   "state": "opened",
   "labels": [
    "priorité::haute",

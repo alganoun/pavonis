@@ -92,7 +92,7 @@ import Testing
             let issues = try await reader.tickets(now: FakeGitLab.now).issues
             var copied: [String] = []
             let actions = TicketActions(
-                issue: try #require(issues.first { $0.iid == 1842 }), isCompact: false, openPage: { _ in },
+                issue: try #require(issues.first { $0.iid == 1842 }), openPage: { _ in },
                 copy: { copied.append($0) })
             #expect(TicketCopy.allCases.map(\.title) == ["Copier le lien", "Copier le numéro"])
             for choice in TicketCopy.allCases { actions.take(choice) }
