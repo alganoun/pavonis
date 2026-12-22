@@ -258,7 +258,7 @@ import Testing
             tickets.read("one")
             try await read(tickets)
             tickets.toggleBox(line: 1, of: 1842, in: "one")
-            #expect(try shown() == "- [x] Une autre case")
+            try #expect(shown() == "- [x] Une autre case")
             #expect(try entry(tickets).change?.draft.base.description == "- [ ] Une autre case")
             // The user has seen that text: nothing is left to ask.
             tickets.sendChange(in: "one")
@@ -420,6 +420,52 @@ import Testing
             try await tickets.save(other, token: nil, for: "one")
             #expect(try entry(tickets).change == nil && entry(tickets).commentDrafts.isEmpty)
         }
+    }
+
+    // MARK: What the window says
+
+    @Test func theBarSaysTheChangeInWords() async throws {
+        try await withProject(writes: false) { _, tickets in
+            let words = ChangeWords(rules: FakeGitLab.rules)
+            let shown = { () throws -> [String] in
+                let draft = try #require(try entry(tickets).change?.draft)
+                return words.lines(draft.differences, from: draft.base, to: draft.wanted)
+            }
+            tickets.move(1842, to: .inReview, in: "one")
+            try #expect(shown() == ["Statut : En cours → En revue"], "not its labels a second time")
+            tickets.edit(1842, in: "one") { $0.assignees = [] }
+            tickets.edit(1842, in: "one") { $0.labels = $0.labels.filter { $0 != "API" } + ["urgent"] }
+            #expect(
+                try shown() == [
+                    "Statut : En cours → En revue", "+ urgent", "− API", "Assigné à : Alex Laurent → Personne",
+                ])
+            tickets.cancelChange(in: "one")
+
+            tickets.move(1842, to: .done, in: "one")
+            try #expect(shown() == ["Statut : En cours → Terminé"])
+            tickets.cancelChange(in: "one")
+
+            tickets.toggleBox(line: 7, of: 1842, in: "one")
+            try #expect(shown() == ["☑ Afficher le montant encore disponible"])
+            tickets.edit(1842, in: "one") { $0.description = "Autre chose." }
+            try #expect(shown() == ["Description modifiée"])
+        }
+    }
+
+    @Test func aLostAnswerNeverSaysThatNothingChanged() {
+        let lost: [GitLabProblem] = [.noNetwork, .unreachable, .notUnderstood, .serverFailed(status: 503)]
+        for problem in lost {
+            #expect(problem.writeMessage.contains("l’a peut-être reçu"))
+            #expect(!problem.writeMessage.contains("Rien n’a été changé"))
+        }
+        let refused: [GitLabProblem] = [
+            .noToken, .tokenRefused, .notAllowed, .projectNotFound, .moved, .notTrusted, .tooManyRequests(until: nil),
+            .serverFailed(status: 422), .keychain(-128),
+        ]
+        for problem in refused {
+            #expect(problem.writeMessage.hasSuffix("Rien n’a été changé."), "\(problem.writeMessage)")
+        }
+        #expect(GitLabProblem.notAllowed.writeMessage.contains("« api »"))
     }
 
     // MARK: Comments

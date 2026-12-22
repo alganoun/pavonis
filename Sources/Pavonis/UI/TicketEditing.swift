@@ -1,0 +1,87 @@
+import GitLab
+import SwiftUI
+
+/// What the window can change of the tickets of one space. There is none while the switch of its project is off: a
+/// view without one shows no control.
+@MainActor
+struct TicketEditing {
+    let tickets: SpaceTickets
+    let space: String
+
+    init?(_ tickets: SpaceTickets, space: String) {
+        guard tickets.entries[space]?.settings.allowsWriting == true else { return nil }
+        (self.tickets, self.space) = (tickets, space)
+    }
+
+    private var entry: SpaceTickets.Entry? { tickets.entries[space] }
+    private var rules: LabelRules { entry?.settings.labels ?? LabelRules() }
+
+    /// The ticket with what the user chose for it, which the menus tick.
+    func wanted(_ issue: Issue) -> Issue { entry?.wanted(issue) ?? issue }
+
+    func status(of issue: Issue) -> TicketStatus? { rules.status(of: wanted(issue)) }
+
+    /// False for a status that no label of the project means.
+    func canMove(_ issue: Issue, to status: TicketStatus) -> Bool {
+        rules.moving(wanted(issue), to: status, among: entry?.tickets?.labels ?? []) != nil
+    }
+
+    func move(_ issue: Issue, to status: TicketStatus) { tickets.move(issue.iid, to: status, in: space) }
+
+    /// Those of the project.
+    var members: [Person] { entry?.tickets?.members ?? [] }
+
+    func assign(_ person: Person?, to issue: Issue) {
+        tickets.edit(issue.iid, in: space) { $0.assignees = person.map { [$0] } ?? [] }
+    }
+
+    /// The labels of the project, without those of a status: the menu of the status chooses it.
+    var labels: [String] {
+        (entry?.tickets?.labels.map(\.name) ?? [])
+            .filter { if case .status = rules.meanings[$0] { false } else { true } }
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
+    func toggle(_ label: String, of issue: Issue) {
+        tickets.edit(issue.iid, in: space) { wanted in
+            if wanted.labels.contains(label) {
+                wanted.labels.removeAll { $0 == label }
+            } else {
+                wanted.labels.append(label)
+            }
+        }
+    }
+
+    func comment(on iid: Int) -> CommentDraft { entry?.commentDrafts[iid] ?? CommentDraft() }
+}
+
+/// The statuses, as the items of a menu.
+struct StatusChoices: View {
+    let issue: Issue
+    let editing: TicketEditing
+
+    var body: some View {
+        ForEach(TicketStatus.allCases, id: \.self) { status in
+            Toggle(
+                LabelMeaning.status(status).title,
+                isOn: Binding(
+                    get: { editing.status(of: issue) == status }, set: { _ in editing.move(issue, to: status) })
+            )
+            .disabled(!editing.canMove(issue, to: status))
+        }
+    }
+}
+
+/// Ticks a box of the description of the open ticket.
+struct BoxTick: Equatable {
+    let tickets: SpaceTickets
+    let space: String
+    let iid: Int
+
+    static func == (one: Self, other: Self) -> Bool {
+        one.tickets === other.tickets && one.space == other.space && one.iid == other.iid
+    }
+
+    @MainActor
+    func toggle(line: Int) { tickets.toggleBox(line: line, of: iid, in: space) }
+}

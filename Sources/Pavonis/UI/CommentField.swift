@@ -1,0 +1,97 @@
+import GitLab
+import SwiftUI
+
+/// Where a comment is written, under those of a ticket.
+struct CommentField: View {
+    let editing: TicketEditing
+    let iid: Int
+    /// False until the comments are read: the others are told from those that the user has seen.
+    let isRead: Bool
+    var focus: FocusState<Bool>.Binding
+
+    private var draft: CommentDraft { editing.comment(on: iid) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Page.sectionGap) {
+            field
+            HStack(alignment: .top, spacing: Theme.Space.x3) {
+                status
+                Spacer(minLength: 0)
+                send
+            }
+        }
+    }
+
+    private var field: some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.card)
+        return TextEditor(
+            text: Binding(get: { draft.text }, set: { editing.tickets.type($0, on: iid, in: editing.space) })
+        )
+        .font(Typeface.text(Theme.Page.text))
+        .scrollContentBackground(.hidden)
+        .focused(focus)
+        .disabled(draft.isBusy)
+        .padding(.horizontal, Theme.Page.fieldInset)
+        .padding(.vertical, Theme.Page.fieldInset)
+        .frame(height: Theme.Page.commentField)
+        .background(Theme.raised, in: shape)
+        .overlay { shape.strokeBorder(focus.wrappedValue ? Theme.edge : Theme.border) }
+        .overlay(alignment: .topLeading) {
+            if draft.text.isEmpty {
+                Text("Ajouter un commentaire…")
+                    .font(Typeface.text(Theme.Page.text))
+                    .foregroundStyle(Theme.muted)
+                    .padding(.leading, Theme.Page.fieldInset + Theme.Page.editorInset)
+                    .padding(.top, Theme.Page.fieldInset)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+        .accessibilityLabel("Commentaire")
+    }
+
+    private var send: some View {
+        var title = "Commenter"
+        if case .changed = draft.step { title = "Commenter quand même" }
+        return Button(title) { editing.tickets.sendComment(of: iid, in: editing.space) }
+            .buttonStyle(CardButtonStyle())
+            .keyboardShortcut(focus.wrappedValue ? .init(.return, modifiers: .command) : nil)
+            .help("\(title) (⌘↩)")
+            .disabled(!isRead || draft.isBusy || draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+    }
+
+    @ViewBuilder private var status: some View {
+        switch draft.step {
+        case .ready: EmptyView()
+        case .running: note("Envoi…", Theme.muted)
+        case .changed:
+            note("De nouveaux commentaires sont arrivés, peut-être le tien. Relis avant de renvoyer.", Theme.waiting)
+        case .failed(let problem): note("\(problem.writeMessage) Ton texte est gardé.", Theme.error)
+        case .sent(let posted):
+            switch posted.removal {
+            case .running: note("Suppression…", Theme.muted)
+            case .no:
+                note("Envoyé", Theme.muted)
+                undo
+            case .failed(let problem):
+                note("Pas supprimé. \(problem.writeMessage)", Theme.error)
+                undo
+            }
+        }
+    }
+
+    private var undo: some View {
+        Button("Rétablir") { editing.tickets.undoComment(of: iid, in: editing.space) }
+            .buttonStyle(CardButtonStyle())
+            .help("Supprimer ce commentaire et reprendre son texte")
+    }
+
+    private func note(_ text: String, _ color: Color) -> some View {
+        Text(text)
+            .font(Typeface.text(Theme.TextSize.body))
+            .foregroundStyle(color)
+            .fixedSize(horizontal: false, vertical: true)
+            .textSelection(.enabled)
+            .frame(minHeight: Theme.Card.button)
+    }
+}
