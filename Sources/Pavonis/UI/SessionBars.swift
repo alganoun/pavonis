@@ -25,7 +25,7 @@ struct SessionHeader: ToolbarContent {
     /// The open ticket of the tickets page, with what the back button goes to.
     private var ticket: (row: TicketList.Row, behind: String, space: String)? {
         guard let (entry, space) = tickets, let row = entry.opened else { return nil }
-        let behind = entry.path.dropLast().last.map { "#\($0.iid)" } ?? entry.openedGoal?.goal.kind.title
+        let behind = entry.path.dropLast().last.map { "#\($0)" } ?? entry.openedGoal?.goal.kind.title
         return (row, behind ?? "Tickets", space)
     }
 
@@ -66,6 +66,19 @@ struct SessionHeader: ToolbarContent {
             if let status = item.status {
                 ToolbarItem(placement: .primaryAction) { StatusPill(status: status) }.withoutGlass()
             }
+            if model.ticketBeside != nil {
+                ToolbarItem(placement: .primaryAction) {
+                    HeaderButton {
+                        _ = dialogs.toggleTicketPanel(in: model)
+                    } label: {
+                        Image(systemName: Theme.Panel.symbol)
+                        Text("Masquer le ticket")
+                    }
+                    .help("Masquer le ticket (⌃⌘T)")
+                    .padding(.leading, Theme.Panel.hideGap)
+                }
+                .withoutGlass()
+            }
         }
         ToolbarItem(placement: .primaryAction) { FullScreenButton(window: { model.host.container.window }) }
             .withoutGlass()
@@ -96,7 +109,8 @@ private struct SessionTitle: View {
             .contentShape(.rect)
             .contextMenu { SessionActions(item: item, model: model, dialogs: dialogs) }
             .help("\(item.title)\n\(item.folder)")
-            if let row = model.ticket(of: item.address) { ticket(row) }
+            // Beside the terminal, the ticket says its number itself.
+            if model.ticketBeside == nil, let row = model.ticket(of: item.address) { ticket(row) }
         }
         // Around the ticket too: the title gives up the room, never its button, as macOS hides an item that does not fit.
         .frame(maxWidth: width + Theme.Row.tile + Theme.Bar.titleGap, alignment: .leading)
@@ -107,12 +121,27 @@ private struct SessionTitle: View {
     }
 
     private func ticket(_ row: TicketList.Row) -> some View {
-        let shape = RoundedRectangle(cornerRadius: Theme.Page.backRadius)
-        return Button {
-            model.showTicket(of: item.address)
+        HeaderButton {
+            _ = dialogs.toggleTicketPanel(in: model)
         } label: {
-            Text(verbatim: "#\(row.issue.iid)")
-                .font(Typeface.code(Theme.TextSize.label))
+            Text(verbatim: "#\(row.issue.iid)").font(Typeface.code(Theme.TextSize.label))
+            Image(systemName: Theme.Panel.symbol)
+        }
+        .help("\(row.issue.title)\nAfficher à côté du terminal (⌃⌘T)")
+        .accessibilityLabel(Text(verbatim: "Afficher le ticket \(row.issue.iid), \(row.issue.title)"))
+    }
+}
+
+/// A button of the header, with an icon and a text.
+private struct HeaderButton<Label: View>: View {
+    let action: () -> Void
+    @ViewBuilder let label: Label
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.Page.backRadius)
+        Button(action: action) {
+            HStack(spacing: Theme.Page.backGap) { label }
+                .font(Typeface.text(Theme.TextSize.body, .medium))
                 .foregroundStyle(Theme.text)
                 .padding(.horizontal, Theme.Page.backInset)
                 .frame(height: Theme.Page.backHeight)
@@ -122,8 +151,6 @@ private struct SessionTitle: View {
         }
         .buttonStyle(.plain)
         .fixedSize()
-        .help(row.issue.title)
-        .accessibilityLabel(Text(verbatim: "Ticket \(row.issue.iid), \(row.issue.title)"))
     }
 }
 
@@ -161,7 +188,7 @@ private struct FullScreenButton: View {
 }
 
 /// Below the terminal: where the session works, which program it is, and whether it can only be watched.
-/// Its height never changes: that would resize the terminal, which opens it again.
+/// Its height never changes: that would resize the terminal.
 struct SessionFooter: View {
     let model: AppModel
 

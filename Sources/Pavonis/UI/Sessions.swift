@@ -84,9 +84,15 @@ struct SessionActions: View {
         // A ticket is one of the project of the space.
         if let space = model.space(of: item.address), let entry = model.tickets.entries[space.id] {
             Menu("Ticket") {
+                let row = model.ticket(of: item.address)
+                Button("Ouvrir la page du ticket") {
+                    if let row { model.showPage(of: row.issue.iid, in: space) }
+                }
+                .disabled(row == nil)
+                Divider()
                 Button("Choisir un ticket…") { dialogs.sheet = .ticket(item) }.disabled(entry.list == nil)
                 Button("Retirer le ticket") { dialogs.run { try await model.choose(.none, for: item.address) } }
-                    .disabled(model.ticket(of: item.address) == nil)
+                    .disabled(row == nil)
                 Divider()
                 Button("Suivre la branche") { dialogs.run { try await model.choose(.byBranch, for: item.address) } }
                     .disabled(item.ticketChoice == .byBranch)

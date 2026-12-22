@@ -173,14 +173,13 @@ final class HiddenWindow: NSWindow {
                 try await eventually("first screen") {
                     model.host.grid == grid && screen(of: model).contains("still here")
                 }
-                let before = try #require(view(of: model))
+                let before = try #require(view(of: model)).font.pointSize
 
                 let container = model.host.container
                 container.setFrameSize(CGSize(width: 800, height: 560))
-                try await eventually("a new view") { view(of: model) !== before }
-                try await eventually("the screen again") { screen(of: model).contains("still here") }
+                try await eventually("a smaller text") { view(of: model).map { $0.font.pointSize < before } == true }
+                #expect(screen(of: model).contains("still here"))
                 let after = try #require(view(of: model))
-                #expect(after.font.pointSize < before.font.pointSize)
                 #expect(after.frame.width <= container.contentSize.width + 1)
                 #expect(after.frame.height <= container.contentSize.height + 1)
                 #expect(model.host.grid == grid, "watching must not change the size of the program")

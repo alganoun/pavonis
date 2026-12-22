@@ -20,6 +20,21 @@ SwiftTerm 1.99.6, libghostty-spm 2.2.2026121401.
 A switch is timed until the engine has taken the first screen, not until the pixels are shown.
 #20 and #21 measure the rest, with three runs of each scenario.
 
+## From a key to its echo, beside a ticket
+
+22 December 2026, MacBook with an M5 Pro, macOS 27.3, release build, SwiftTerm Metal, on a core and a fake GitLab of its own.
+`Pavonis --select <address> --echo 200` types 200 letters in a session that sends each one back. Six runs of each, in turn.
+
+| | Median of a run | p95 of a run | Slowest letter |
+|---|---|---|---|
+| Ticket hidden, GitLab answers | 1.39 to 1.67 ms | 1.72 to 1.95 ms | 18.0 ms |
+| Ticket shown, GitLab answers | 1.39 to 1.66 ms | 1.67 to 2.02 ms | 17.9 ms |
+| Ticket shown, GitLab takes the request and never answers | 1.39 to 1.66 ms | 1.71 to 1.88 ms | 17.9 ms |
+
+GitLab was still being read at the end of each run of the last line. The time stops when the terminal has the letter, not when
+the pixels show it, and includes the pause between two looks at the terminal, of 0.1 ms or more. A few letters of each run take
+10 to 18 ms, with the ticket or without.
+
 ## Grid of the terminal
 
 21 December 2026, SwiftTerm Metal, Retina screen, 13 points, in a window of 1160 x 740 with its sidebar.

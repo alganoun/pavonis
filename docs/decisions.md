@@ -261,7 +261,7 @@ The tries and the figures are in [measurements.md](measurements.md).
 Decided on 22 December 2026.
 
 - **No key reaches a session while the tickets are on screen.** Going to them stops the typing, and the terminal stays under
-  them, since taking it out would open it again. Whatever shows a session comes back to the agents.
+  them, since taking it out would change its size. Whatever shows a session comes back to the agents.
 - **Return or a double click opens the page of the ticket.** « Ouvrir dans GitLab » is in its title bar and in the menu of a right
   click.
 - **A merge request is beside a ticket only when its description says that it closes it**, as GitLab reads it. The name of its
@@ -319,8 +319,22 @@ Decided on 22 December 2026. The rule is `TicketChoice`.
   « Retirer le ticket » corrects it.
 - **A removed ticket stays removed**, and a chosen one stays chosen, whatever the branch becomes. « Suivre la branche » ends that.
   In a space with another project, a chosen ticket shows nothing, not even that of the branch.
-- **The number opens the page of the ticket**, until #19 puts it beside the terminal.
 - **« Agents liés » lists the agents of the space on screen**, not its terminals.
+
+### Beside its terminal
+
+- **The number in the header opens the ticket beside the terminal**, and ⌃⌘T does too. The page of the ticket is in the menu
+  « Ticket » of the session.
+- **Hidden until the user asks, then remembered for each session**, in its label `pavonis.panel`. Core keeps it, and « Relancer »
+  does too. Showing or hiding it needs the core. The panel goes when the session has no ticket any more, and comes back with one.
+- **The panel opens without an animation**, so that the program gets its new width once. The line that the user reads stays the
+  first one, unless a narrower terminal pushes it out of the 500 lines that the terminal keeps.
+- **It takes half of the room, up to 347.5.** The smallest window leaves 25 columns to the terminal beside it.
+- **It never takes the keys by itself.** A click on its text does, to copy it. Hiding it gives them back to the terminal.
+- **A link to another ticket opens the page of that one**, since the panel is about the session.
+- **The comments are read again when the ticket opens there and after each reading of the project.** The last ones stay until the
+  answer, and after a failure.
+- **« Ticket + terminal » shows the agent that is on screen when it is on the ticket**, else the first one of the list.
 
 ## GitLab projects
 

@@ -29,7 +29,7 @@ extension AppModelTests {
         var keys: PageKeys.Catcher? { window.firstResponder as? PageKeys.Catcher }
 
         /// The numbers of the open tickets, the one on screen last.
-        var path: [Int] { model.tickets.entries[space.id]?.path.map(\.iid) ?? [] }
+        var path: [Int] { model.tickets.entries[space.id]?.path ?? [] }
 
         func press(_ key: Int, _ characters: Int, _ modifiers: NSEvent.ModifierFlags = []) throws {
             let text = String(try #require(Unicode.Scalar(characters)).description)
@@ -668,7 +668,7 @@ extension AppModelTests {
                     model.page = .tickets
                     tickets.open(1843, in: space.id)
                     try await eventually("the comments fail") {
-                        tickets.entries[space.id]?.path.last?.problem == .serverFailed(status: 500)
+                        tickets.entries[space.id]?.discussions[1843]?.problem == .serverFailed(status: 500)
                     }
                     // The description alone is much taller than the window.
                     try await eventually("the description is there") {
@@ -678,11 +678,11 @@ extension AppModelTests {
                             ($0.documentView?.frame.height ?? 0) > 1000
                         }
                     }
-                    #expect(tickets.entries[space.id]?.path.last?.comments == nil)
+                    #expect(tickets.entries[space.id]?.discussions[1843]?.comments == nil)
                     server.answers { _ in .project }
-                    tickets.readComments(space.id)
+                    tickets.readComments(of: 1843, in: space.id)
                     try await eventually("« Réessayer » reads them") {
-                        tickets.entries[space.id]?.path.last?.comments?.items.count == 2
+                        tickets.entries[space.id]?.discussions[1843]?.comments?.items.count == 2
                     }
                 }
             }

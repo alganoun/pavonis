@@ -15,7 +15,8 @@ Pavonis.app ── HerdrCore (Swift) ── socket ── Herdr Core, session "p
 - **`Sources/pavonis-probe`** prints what the core says, without a window.
 
 `Sources/GitLab` reads a project without UI. `TicketList` sorts and links its tickets once for each reading, then only
-filters them. `SpaceTickets` keeps the last snapshot, the state of the current read, the filters and the open tickets of each space.
+filters them. `SpaceTickets` keeps the last snapshot, the state of the current read, the filters, the open tickets and the comments
+read in each space. The page of a ticket and the panel beside a terminal show the same comments.
 `TicketChoice` says which ticket a session is on.
 `Goal` is an epic or a milestone. `TicketList` gives the ones to show, with their tickets.
 `Markdown` turns a description or a comment into blocks, which `MarkdownView` draws. Foundation parses the syntax. Tests use a URLProtocol in `Tests/FakeGitLab`. For a window check, run
@@ -28,8 +29,11 @@ in the secure field. Add `--tickets 1000` for a big project, or `--no-epics` for
   channel needs credit too: without it, updates stop for good after 256 KiB.
 - A terminal must have the core's grid before it gets the first bytes. Ghostty resizes its parser
   on another thread, so output is held until the grids match.
-- Another font size disturbs the screen, so after a window resize the session is opened again and
-  the core repaints it.
+- The core sends the screen of a session, never the lines above it. Those are only in the terminal view, so a session that is
+  opened again loses them and the place of the reader. A new window size therefore changes the font of the same view.
+- SwiftTerm wraps the lines again when its font changes, unless its frame is empty at that moment.
+- When the width of a grid changes, SwiftTerm keeps the number of the first row in view, which is then another line. Pavonis
+  counts the lines under it and puts the same one back.
 - Without Xcode, SwiftUI's `@State` does not compile with the macOS 27 SDK (its macro plugin is
   missing), and there is no Instruments. Pavonis is built with Xcode since #10.
 
