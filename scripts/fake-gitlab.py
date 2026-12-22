@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """The made-up project of the tests as a GitLab server on this Mac, to try the real window.
 
-usage: fake-gitlab.py [port]        default: 8929. In Pavonis: 127.0.0.1:8929, atelier/web, any token but "refused".
+usage: fake-gitlab.py [port] [--tickets N]
+The port is 8929 by default. In Pavonis: 127.0.0.1:8929, atelier/web, any token but "refused".
+With --tickets, the project is a big one: the made-up issues come again until there are N.
 A number on the standard input, such as 429, is the status of every answer from then on. An empty line ends that.
 """
 
+import argparse
+import datetime
 import json
 import pathlib
 import sys
@@ -24,6 +28,19 @@ lists = {
 error = None
 
 
+def repeated(issues, count):
+    """The copies have numbers of their own, and were updated up to two months before. FakeGitLab does the same."""
+    for index in range(count):
+        issue = dict(issues[index % len(issues)])
+        if index >= len(issues):
+            new = 2000 + index
+            updated = datetime.datetime.fromisoformat(issue["updated_at"].replace("Z", "+00:00"))
+            updated -= datetime.timedelta(days=index * 7 % 60)
+            issue["web_url"] = issue["web_url"].replace(f"/{issue['iid']}", f"/{new}")
+            issue.update(id=60000 + index, iid=new, updated_at=updated.isoformat(timespec="milliseconds"))
+        yield issue
+
+
 class GitLab(BaseHTTPRequestHandler):
     def reply(self, status, value, **headers):
         body = json.dumps(value).encode()
@@ -41,18 +58,25 @@ class GitLab(BaseHTTPRequestHandler):
             return self.reply(error, {"message": str(error)}, **({"Retry_After": "120"} if error == 429 else {}))
         if self.headers.get("PRIVATE-TOKEN", "refused") == "refused":
             return self.reply(401, {"message": "401 Unauthorized"})
-        if path == "projects/atelier%2Fweb":
-            return self.reply(200, json.loads((project / "project.json").read_text()))
+        alone = {"projects/atelier%2Fweb": "project", "user": "user"}
+        if path in alone:
+            return self.reply(200, json.loads((project / f"{alone[path]}.json").read_text()))
         if path not in lists:
             return self.reply(404, {"message": "404 Not Found"})
         items = json.loads((project / f"{lists[path]}.json").read_text())
+        if lists[path] == "issues" and arguments.tickets is not None:
+            items = list(repeated(items, arguments.tickets))
         items = [item for item in items if query.get("state") in (None, item.get("state"))]
         page, size = int(query.get("page", 1)), int(query.get("per_page", 20))
         more = str(page + 1) if page * size < len(items) else ""
         self.reply(200, items[(page - 1) * size : page * size], X_Next_Page=more)
 
 
-server = ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1]) if len(sys.argv) > 1 else 8929), GitLab)
+parser = argparse.ArgumentParser()
+parser.add_argument("port", nargs="?", type=int, default=8929)
+parser.add_argument("--tickets", type=int)
+arguments = parser.parse_args()
+server = ThreadingHTTPServer(("127.0.0.1", arguments.port), GitLab)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 print(f"http://127.0.0.1:{server.server_port}/atelier/web", flush=True)
 for line in sys.stdin:

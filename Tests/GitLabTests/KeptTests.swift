@@ -54,6 +54,42 @@ import Testing
         }
     }
 
+    @Test func theViewOfEachSpaceIsKept() async throws {
+        try await with { files, _ in
+            var view = TicketView()
+            (view.isMine, view.stage, view.people, view.folded) = (true, .active, ["alex"], [.done, .contradictory])
+            try files.save(view: view, of: "one")
+            try files.save(view: TicketView(), of: "two")
+            #expect(files.views() == ["one": view, "two": TicketView()])
+            try files.save(view: nil, of: "one")
+            #expect(Array(files.views().keys) == ["two"] && files.settings().isEmpty)
+        }
+    }
+
+    @Test func ticketsKeptBeforeTheAccountWasReadStillShow() async throws {
+        try await FakeGitLab.with { server in
+            try await with { files, folder in
+                let reader = try GitLabReader(project: server.project, token: server.token, session: server.session)
+                var tickets = try await reader.tickets(now: FakeGitLab.now)
+                tickets.me = nil
+                try files.save(tickets, of: "one")
+                let file = folder.appending(path: "GitLab/tickets/one.json")
+                #expect(try !String(contentsOf: file, encoding: .utf8).contains("\"me\":"))
+                #expect(files.tickets(of: "one", in: tickets.project) == tickets)
+            }
+        }
+    }
+
+    /// A token that may not read the account still reads the project.
+    @Test func aRefusedAccountLeavesItUnknown() async throws {
+        try await FakeGitLab.with { server in
+            server.answers { $0.path.hasSuffix("/api/v4/user") ? .status(403) : .project }
+            let reader = try GitLabReader(project: server.project, token: server.token, session: server.session)
+            let tickets = try await reader.tickets(now: FakeGitLab.now)
+            #expect(tickets.me == nil && tickets.issues.count == 10)
+        }
+    }
+
     @Test func onlyTheUserCanOpenTheFolderAndNoTokenIsInIt() async throws {
         try await FakeGitLab.with { server in
             try await with { files, folder in

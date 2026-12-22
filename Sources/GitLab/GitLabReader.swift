@@ -59,6 +59,7 @@ public struct GitLabReader: Sendable {
         async let merged = ifAny {
             try await all("/projects/\(facts.id)/merge_requests", recent + ["state": "merged"], as: MergeRequest.self)
         }
+        async let me = ifAny { () async throws -> Person in try await decode(answer("/user").data) }
         // One that is closed while it is read is in both lists: the closed one is newer.
         let issues = try await Self.latest(open + closed)
         let requests: [MergeRequest]? =
@@ -67,7 +68,7 @@ public struct GitLabReader: Sendable {
             }
         return try await Tickets(
             project: project, readAt: now, issues: issues, labels: labels, members: members, epics: epics,
-            mergeRequests: requests)
+            mergeRequests: requests, me: me)
     }
 
     /// The comments of a ticket, the oldest first.

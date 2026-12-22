@@ -37,9 +37,12 @@ public struct LabelRules: Equatable, Codable, Sendable {
 
     /// The labels that name a project, without the scope that GitLab writes before `::`.
     public func projects(of issue: Issue) -> [String] {
-        issue.labels.filter { meanings[$0] == .project }.map { label in
-            label.range(of: "::", options: .backwards).map { String(label[$0.upperBound...]) } ?? label
-        }
+        issue.labels.filter { meanings[$0] == .project }.map(Self.shortName)
+    }
+
+    /// Without the scope that GitLab writes before `::`.
+    public static func shortName(_ label: String) -> String {
+        label.range(of: "::", options: .backwards).map { String(label[$0.upperBound...]) } ?? label
     }
 
     private func all<V: Hashable>(of issue: Issue, _ value: (LabelMeaning) -> V?) -> Set<V> {
