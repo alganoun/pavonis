@@ -1,4 +1,5 @@
 import Foundation
+import Programs
 
 /// The Herdr Core that comes with the app: installs it, starts it and brings it up to date.
 ///
@@ -83,24 +84,28 @@ public struct OwnCore: Sendable {
 
     private func run(_ core: URL, _ arguments: [String], _ environment: [String: String]) async throws {
         let program = core.appending(path: "Contents/MacOS/herdr-core").path
-        let result: (status: Int32, output: String)
+        let result: (status: Int32, output: String, errors: String)
         do {
             // Longer than Core waits by itself for a login shell, then for the new core.
-            result = try await output(of: program, arguments, environment, timeout: .seconds(40))
+            result = try await output(
+                of: program, arguments, environment, folder: Endpoint.home(environment), timeout: .seconds(40))
         } catch { throw CoreError.cannotStart(error.localizedDescription) }
         guard result.status != 0 else { return }
         struct Failure: Decodable {
             struct Info: Decodable { var message: String }
             var error: Info
         }
-        let message = try? JSONDecoder().decode(Failure.self, from: Data(result.output.utf8)).error.message
-        throw CoreError.cannotStart(message ?? "exit code \(result.status) \(result.output.suffix(300))")
+        // Core writes its refusals to the errors.
+        let said = result.output + result.errors
+        let message = try? JSONDecoder().decode(Failure.self, from: Data(said.utf8)).error.message
+        throw CoreError.cannotStart(message ?? "exit code \(result.status) \(said.suffix(300))")
     }
 
     /// PATH as in a new terminal window. Nil when the shell fails or takes too long: Core still has its own way.
     private func shellPath() async -> String? {
         let result = try? await output(
-            of: shell, ["-l", "-i", "-c", "/usr/bin/env"], environment, timeout: .seconds(5))
+            of: shell, ["-l", "-i", "-c", "/usr/bin/env"], environment, folder: Endpoint.home(environment),
+            timeout: .seconds(5))
         // The last one: the user's files may print anything before.
         return result?.output.split(separator: "\n").last { $0.hasPrefix("PATH=") }.map { String($0.dropFirst(5)) }
     }

@@ -10,7 +10,7 @@ import Testing
 /// The ticket of a session, on a real core and the fake server.
 extension AppModelTests {
     /// A space with the made-up project, and folders to work in.
-    @MainActor private struct TicketedSpace {
+    @MainActor struct TicketedSpace {
         let model: AppModel
         let core: TestCore
         let space: Space
@@ -71,16 +71,19 @@ extension AppModelTests {
         }
     }
 
-    private func withTicketedSpace(_ body: (TicketedSpace) async throws -> Void) async throws {
+    /// The shell of the model and the folder of the space, for a test that starts programs itself.
+    func withTicketedSpace(
+        shell: LoginShell = LoginShell(), folder: String = "/tmp", _ body: (TicketedSpace) async throws -> Void
+    ) async throws {
         let folders = FileManager.default.temporaryDirectory.appending(path: "pavonis-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folders) }
         try await FakeGitLab.with { server in
             let tickets = SpaceTickets(
                 tokens: FakeTokens([server.host: try server.token]), session: server.session, now: { FakeGitLab.now })
             try await TestCore.with { core in
-                try await withModel(of: core, tickets: tickets) { model in
+                try await withModel(of: core, shell: shell, tickets: tickets) { model in
                     try await eventually("online") { isOnline(model) }
-                    let space = Space(name: "Atelier", folder: "/tmp")
+                    let space = Space(name: "Atelier", folder: folder)
                     try await model.editSpaces { $0.add(space) }
                     let project = try server.project
                     let settings = ProjectSettings(project: project, labels: FakeGitLab.rules)

@@ -214,7 +214,8 @@ too, and:
 The board is on the left, the window on the right. Sizes live in `Theme.Page`. What differs in the [list](#tickets) differs here
 too, and:
 
-- Other tickets bring « Lancer un agent » (#70) and the menu that changes the status (#71).
+- The menu that changes the status comes with #71. The picture was taken before « Lancer un agent », which is
+  [below](#an-agent-started-from-a-ticket).
 - The branch has a title of its own when no agent is above it. The picture was taken before « Agents liés » (#18), which is
   [below](#ticket-of-a-session).
 - The button beside the one that copies opens the ticket on GitLab.
@@ -249,7 +250,8 @@ added the icon beside `#1842` and « Ticket + terminal ». What still differs:
 The board is on the left, the window on the right. Sizes live in `Theme.Panel`. What differs in the
 [header and the footer](#header-and-footer-of-a-session) differs here too, and:
 
-- « Lancer un agent » and its settings come with #70, and the cloud agents of the sidebar with milestone 4.
+- The picture was taken before « Lancer un agent », which is [below](#an-agent-started-from-a-ticket). The cloud agents of
+  the sidebar come with milestone 4.
 - The status of the session stays in the header. A terminal cannot show the cards of the board.
 - The description is whole. The board shows its first paragraph.
 - « API » is a label of the ticket that the board leaves out.
@@ -259,6 +261,20 @@ The board is on the left, the window on the right. Sizes live in `Theme.Panel`. 
 
 - « Ticket + terminal » is on the page of a ticket that has an agent, as on board 09.
 - No board shows a small window: the panel and the terminal share the room.
+
+## An agent started from a ticket
+
+![Boards 09 and 16, and the window](ticket-agent.png)
+
+The boards are on the left, the window on the right. Sizes live in `Theme.LaunchAgent`.
+
+- The gear beside « Agents liés » comes with the cloud agents (#79).
+- The tickets differ, and the agent of the window is a script that prints what it was given.
+
+![The sheet, a branch that exists, a folder that can be removed, a folder that is kept](ticket-agent-states.png)
+
+- No board shows the sheet nor the questions. The sheet follows « Nouvel agent ».
+- In the smallest window, the button of the title bar keeps only its robot.
 
 ## Page of an epic or a milestone
 
