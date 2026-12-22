@@ -1,4 +1,5 @@
 import CloudAgents
+import FakeServer
 import Foundation
 
 /// What a fake provider needs to speak HTTP to a `FakeServer`, with the results in the words of the protocol.

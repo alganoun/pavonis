@@ -4,38 +4,47 @@ import Synchronization
 /// A web server that lives in the process, for the answers that a real one hardly ever gives.
 /// Its session never reaches the network: `URLProtocol` answers before.
 /// Each server has a host of its own, as tests run in parallel.
-final class FakeServer: Sendable {
-    struct Request: Equatable, Sendable {
-        var method: String
-        var path: String
-        var query: [String: String]
-        var headers: [String: String]
-        var body: Data
-
-        var text: String { String(decoding: body, as: UTF8.self) }
+public final class FakeServer: Sendable {
+    public struct Request: Equatable, Sendable {
+        public var method: String
+        /// Still escaped, so that a project path is one part.
+        public var path: String
+        public var query: [String: String]
+        /// As it was sent.
+        public var rawQuery: String
+        public var headers: [String: String]
+        public var body: Data
     }
 
-    enum Answer: Sendable {
-        case reply(status: Int = 200, body: String = "")
+    public enum Answer: Sendable {
+        /// Without a content type, `URLSession` keeps the answer until the first chunk.
+        case reply(
+            status: Int = 200, headers: [String: String] = ["Content-Type": "application/json"], body: Data = Data())
         /// The connection fails, as when the network is lost.
         case failure(URLError)
         /// Status 200, then chunks as they come, for server-sent events. The load ends when the stream does.
         case stream(AsyncThrowingStream<String, any Error>)
+        /// Waits for the first answer of the stream, and gives that one.
+        case later(AsyncStream<Answer>)
+
+        public static func reply(status: Int = 200, body: String) -> Answer {
+            .reply(status: status, body: Data(body.utf8))
+        }
     }
 
-    let host = "\(UUID().uuidString.lowercased()).test"
-    let session: URLSession
+    public let host = "\(UUID().uuidString.lowercased()).test"
+    public let session: URLSession
     /// Every request, as it comes in.
-    let arrived: AsyncStream<Request>
+    public let arrived: AsyncStream<Request>
     /// A request that its reader gave up before the end of the answer.
-    let cancelled: AsyncStream<Request>
+    public let cancelled: AsyncStream<Request>
 
     private let handler: @Sendable (Request) -> Answer
     private let received = Mutex<[Request]>([])
     private let arrivals: AsyncStream<Request>.Continuation
     fileprivate let cancellations: AsyncStream<Request>.Continuation
 
-    init(_ handler: @escaping @Sendable (Request) -> Answer) {
+    public init(_ handler: @escaping @Sendable (Request) -> Answer) {
         self.handler = handler
         (arrived, arrivals) = AsyncStream.makeStream()
         (cancelled, cancellations) = AsyncStream.makeStream()
@@ -46,27 +55,28 @@ final class FakeServer: Sendable {
     }
 
     /// Gives the answers one after the other, and the last one again and again.
-    convenience init(answering answers: [Answer]) {
+    public convenience init(answering answers: [Answer]) {
         let script = Script(answers)
         self.init { _ in script.next() ?? .reply() }
     }
 
     deinit {
         registry.withLock { $0[host] = nil }
-        session.invalidateAndCancel()
     }
 
-    var baseURL: URL {
+    public var baseURL: URL {
         guard let url = URL(string: "http://\(host)") else { preconditionFailure("\(host) is not a host") }
         return url
     }
 
-    var requests: [Request] { received.withLock { $0 } }
+    public var requests: [Request] { received.withLock { $0 } }
 
     fileprivate func answer(_ request: Request) -> Answer {
+        let answer = handler(request)
+        // Last, so that a test that sees the request knows that its answer is chosen.
         received.withLock { $0.append(request) }
         arrivals.yield(request)
-        return handler(request)
+        return answer
     }
 }
 
@@ -101,27 +111,43 @@ private final class FakeProtocol: URLProtocol, @unchecked Sendable {
                     ($0.name, $0.value ?? "")
                 },
                 uniquingKeysWith: { $1 }),
-            headers: request.allHTTPHeaderFields ?? [:], body: bodyOfRequest())
+            rawQuery: url.query(percentEncoded: true) ?? "", headers: request.allHTTPHeaderFields ?? [:],
+            body: bodyOfRequest())
         state.withLock { ($0.server, $0.request) = (server, received) }
-        switch server.answer(received) {
-        case .reply(let status, let body):
-            respond(status: status, contentType: "application/json")
-            client?.urlProtocol(self, didLoad: Data(body.utf8))
+        give(server.answer(received))
+    }
+
+    private func give(_ answer: FakeServer.Answer) {
+        switch answer {
+        case .reply(let status, let headers, let body):
+            respond(status: status, headers: headers)
+            client?.urlProtocol(self, didLoad: body)
             finish()
         case .failure(let error):
             finish(failing: error)
         case .stream(let chunks):
-            respond(status: 200, contentType: "text/event-stream")
-            let task = Task { [loading = Loading(protocol: self)] in
-                await loading.pump(chunks)
-            }
-            state.withLock { $0.task = task }
+            respond(status: 200, headers: ["Content-Type": "text/event-stream"])
+            run { await $0.pump(chunks) }
+        case .later(let answers):
+            run { await $0.wait(for: answers) }
         }
+    }
+
+    private func run(_ work: @escaping @Sendable (Loading) async -> Void) {
+        let task = Task { [loading = Loading(protocol: self)] in await work(loading) }
+        state.withLock { $0.task = task }
     }
 
     /// The client is called from any thread, as `URLSession` does.
     private struct Loading: @unchecked Sendable {
         let `protocol`: FakeProtocol
+
+        func wait(for answers: AsyncStream<FakeServer.Answer>) async {
+            for await answer in answers {
+                if !Task.isCancelled { `protocol`.give(answer) }
+                return
+            }
+        }
 
         func pump(_ chunks: AsyncThrowingStream<String, any Error>) async {
             do {
@@ -158,13 +184,17 @@ private final class FakeProtocol: URLProtocol, @unchecked Sendable {
         return body
     }
 
-    /// Without a content type, `URLSession` keeps the answer until the first chunk.
-    private func respond(status: Int, contentType: String) {
+    private func respond(status: Int, headers: [String: String]) {
         guard
             let url = request.url,
             let response = HTTPURLResponse(
-                url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": contentType])
+                url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)
         else { return }
+        if let place = headers["Location"].flatMap(URL.init) {
+            var next = request
+            next.url = place
+            client?.urlProtocol(self, wasRedirectedTo: next, redirectResponse: response)
+        }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
     }
 

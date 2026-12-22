@@ -1,4 +1,5 @@
 import CloudAgents
+import FakeServer
 import Foundation
 
 /// A vendor with an API and a stream of events: a small proof of the protocol, not the real provider.

@@ -97,6 +97,7 @@ command and never touch the core you use. GitHub Actions runs all of this on eve
 | `Sources/pavonis-probe` | Read-only diagnostic |
 | `Tests/HerdrCoreTests` | Protocol, events and connection, against a scripted fake core |
 | `Tests/CloudAgentsTests` | Two fake providers on a fake HTTP server |
+| `Tests/FakeServer`, `Tests/FakeGitLab` | The fake HTTP server, and a made-up GitLab project on it |
 | `Tests/PavonisTests` | Titles, font size, terminal view, keyboard, launch options |
 | `Tests/IntegrationTests` | The connection and the app's model on a real core |
 
