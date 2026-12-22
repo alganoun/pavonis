@@ -1,6 +1,6 @@
 import Foundation
 
-/// Reads one project. It has no way to write: its only request is a GET, made in `answer`.
+/// Reads one project. It has no way to write: its only request is a GET, made in `ask`.
 public struct GitLabReader: Sendable {
     /// Tickets closed longer ago are not read, so that an old project stays quick to read.
     public static let closedFor = 90
@@ -95,7 +95,19 @@ public struct GitLabReader: Sendable {
 
     /// A file that a description or a comment of the project holds.
     public func upload(_ upload: Markdown.Upload) async throws -> Data {
-        try await answer("\(projectPath)/uploads/\(Self.escape(upload.secret))/\(Self.escape(upload.name))").data
+        let request = try request("\(projectPath)/uploads/\(Self.escape(upload.secret))/\(Self.escape(upload.name))")
+        let (data, response) = try await ask(request)
+        // A GitLab that keeps its files on another server sends there, with an address that opens the file by itself.
+        // It is asked anew, without the token.
+        if (300..<400).contains(response.statusCode),
+            let place = response.value(forHTTPHeaderField: "Location").flatMap({
+                URL(string: $0, relativeTo: request.url)
+            }),
+            place.scheme == "https" || place.scheme == project.api.scheme
+        {
+            return try await checked(ask(URLRequest(url: place.absoluteURL))).data
+        }
+        return try checked((data, response)).data
     }
 
     private var projectPath: String { "/projects/" + Self.escape(project.path) }
@@ -158,16 +170,26 @@ public struct GitLabReader: Sendable {
         do { return try GitLabJSON.decoder().decode(V.self, from: data) } catch { throw GitLabProblem.notUnderstood }
     }
 
-    private func answer(_ path: String, _ query: [String: String] = [:]) async throws -> (
-        data: Data, response: HTTPURLResponse
-    ) {
+    private func answer(_ path: String, _ query: [String: String] = [:]) async throws -> Answer {
+        try await checked(ask(request(path, query)))
+    }
+
+    private typealias Answer = (data: Data, response: HTTPURLResponse)
+
+    private func request(_ path: String, _ query: [String: String] = [:]) throws -> URLRequest {
         var address = project.api
         address.percentEncodedPath = "/api/v4" + path
         if !query.isEmpty { address.queryItems = query.map(URLQueryItem.init).sorted { $0.name < $1.name } }
         guard let url = address.url else { throw GitLabProblem.projectNotFound }
         var request = URLRequest(url: url)
-        request.httpMethod = "GET"
         request.setValue(token.secret, forHTTPHeaderField: "PRIVATE-TOKEN")
+        return request
+    }
+
+    /// The only way out: whatever is asked, it is a GET.
+    private func ask(_ request: URLRequest) async throws -> Answer {
+        var request = request
+        request.httpMethod = "GET"
         let data: Data
         let response: URLResponse
         do {
@@ -177,8 +199,12 @@ public struct GitLabReader: Sendable {
             throw GitLabProblem(error)
         }
         guard let response = response as? HTTPURLResponse else { throw GitLabProblem.notUnderstood }
-        if let problem = GitLabProblem(response, now: .now) { throw problem }
         return (data, response)
+    }
+
+    private func checked(_ answer: Answer) throws -> Answer {
+        if let problem = GitLabProblem(answer.response, now: .now) { throw problem }
+        return answer
     }
 
     /// `/` too: the path of a project is one part of the address.
