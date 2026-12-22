@@ -214,7 +214,7 @@ too, and:
 The board is on the left, the window on the right. Sizes live in `Theme.Page`. What differs in the [list](#tickets) differs here
 too, and:
 
-- Other tickets bring « Ticket + terminal » (#19), « Lancer un agent » (#70) and the menu that changes the status (#71).
+- Other tickets bring « Lancer un agent » (#70) and the menu that changes the status (#71).
 - The branch has a title of its own when no agent is above it. The picture was taken before « Agents liés » (#18), which is
   [below](#ticket-of-a-session).
 - The button beside the one that copies opens the ticket on GitLab.
@@ -232,15 +232,34 @@ too, and:
 
 ![Boards 04 and 09, and the window](session-ticket.png)
 
-The boards are on the left, the window on the right. What still differs:
+The boards are on the left, the window on the right. The picture was taken before the ticket beside its terminal (#19), which
+added the icon beside `#1842` and « Ticket + terminal ». What still differs:
 
-- The icon beside `#1842` comes with the ticket beside its terminal (#19). Until then, the number opens the page.
 - The labels had no meaning in this project, so the ticket is in « Backlog » and shows all of them.
 
 ![The search for a ticket, and the smallest window](session-ticket-states.png)
 
 - No board shows the sheet. It opens from the menu « Ticket » of a session, on the ticket that the session has.
 - A long title is cut, never the number.
+
+## Ticket beside its terminal
+
+![Board 16 and the window, with the same ticket](ticket-terminal.png)
+
+The board is on the left, the window on the right. Sizes live in `Theme.Panel`. What differs in the
+[header and the footer](#header-and-footer-of-a-session) differs here too, and:
+
+- « Lancer un agent » and its settings come with #70, and the cloud agents of the sidebar with milestone 4.
+- The status of the session stays in the header. A terminal cannot show the cards of the board.
+- The description is whole. The board shows its first paragraph.
+- « API » is a label of the ticket that the board leaves out.
+- People have their whole name, and a comment that is not from today has its day.
+
+![The page of the ticket, the smallest window, GitLab that does not answer](ticket-terminal-states.png)
+
+- « Ticket + terminal » is on the page of a ticket that has an agent, as on board 09.
+- No board shows a small window: the panel and the terminal share the room.
+
 ## Page of an epic or a milestone
 
 ![Board 10 and the window, with the same tickets](epic.png)

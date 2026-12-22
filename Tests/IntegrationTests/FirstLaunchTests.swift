@@ -104,7 +104,7 @@ extension AppModelTests {
                 await model.findAgents()
                 let selector = SpaceSelector(model: model)
                 let hosting = NSHostingView(
-                    rootView: TerminalScreen(model: model, dialogs: Dialogs(), selector: selector))
+                    rootView: TerminalScreen(model: model, dialogs: Dialogs(), selector: selector, openPage: { _ in }))
                 let window = HiddenWindow(showing: hosting)
                 selector.toggle()
                 for _ in 1...20 {
