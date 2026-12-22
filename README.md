@@ -94,12 +94,14 @@ command and never touch the core you use. GitHub Actions runs all of this on eve
 | Folder | Role |
 |---|---|
 | `Sources/HerdrCore` | Connection, frames, events, spaces, and the core that the app starts. No UI. |
-| `Sources/Git` | The branch of a folder, and the worktrees of the agents. No UI. |
+| `Sources/Git` | The branch of a folder, what git says of its files, and the worktrees of the agents. No UI. |
+| `Sources/Files` | Folders, files, their changes on disk and the colors of the code. No UI. |
 | `Sources/CloudAgents` | Cloud agents, their statuses, and what a provider of them does. No UI, not used by the app yet. |
 | `Sources/Pavonis/Terminal` | SwiftTerm, its input and its style, and the view that hosts it |
 | `Sources/Pavonis/Model`, `UI` | Sessions, sidebar, window |
 | `Sources/pavonis-probe` | Read-only diagnostic |
 | `Tests/HerdrCoreTests` | Protocol, events and connection, against a scripted fake core |
+| `Tests/FilesTests` | Folders, files and colors, on temporary folders |
 | `Tests/CloudAgentsTests` | Two fake providers on a fake HTTP server |
 | `Tests/FakeServer`, `Tests/FakeGitLab` | The fake HTTP server, and a made-up GitLab project on it |
 | `Tests/PavonisTests` | Titles, font size, terminal view, keyboard, launch options |

@@ -33,6 +33,7 @@ All need Command or the globe key, so no shell shortcut is lost. Those of the fi
 |---|---|
 | ⇧⌘S | Open or close the [space selector](#space-selector) |
 | ⇧⌘T | Go to the [tickets](#tickets) of the space, or back to the agents |
+| ⇧⌘E | Show the [files](#files) of the shown session, or go back to its terminal |
 | ⇧⌘R | Show the next agent that waits for an answer, in any space, to watch it |
 | ⌥⌘↑, ⌥⌘↓ | Show the previous or next session of the space, to watch it. They go round at both ends |
 | ⌥⌘→ | Type in the shown session |
@@ -117,6 +118,24 @@ In the sheet « Choisir un ticket », the search field has the keys. It takes a 
 | ↑, ↓ | Move the choice, and go round at both ends |
 | ↵ | Give the chosen ticket to the session |
 | Esc | Close it |
+
+## Files
+
+The tree has the keys as soon as the page is on screen, and no key goes to the session until its terminal is shown again.
+
+| Key | Action |
+|---|---|
+| ↑, ↓ | Move from row to row. A file shows at once |
+| → | Open the folder, then go to its first row |
+| ← | Close the folder, else go to the one that holds the row |
+| ↵ | Open or close the folder |
+| Page Up, Page Down, Home, End | Move by a screen, or to the first or last row |
+| ⌘F | Search a file by its name |
+| Esc | Go back to the terminal |
+
+In the search, ↑ and ↓ move the choice, ↵ shows the file in the tree, and Esc closes the search.
+
+A click in the text of the file gives it the keys, to select and copy.
 
 ## Without a session
 
