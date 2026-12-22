@@ -237,7 +237,9 @@ struct TicketsScreen: View {
                 TicketsBar(view: view(of: space, entry.view), list: list, total: total)
             }
             if let reason = NoTickets(hasSpace: space != nil, entry: entry, shown: total) {
-                card(reason, space).frame(maxHeight: .infinity)
+                // Over the page, as over the terminal: macOS measures the least height of the page at almost no width, where
+                // the text of the card is taller than the window.
+                Color.clear.overlay { card(reason, space) }
             } else if let space, let entry {
                 TicketRows(
                     items: TicketItem.all(of: groups, folded: entry.view.folded), folded: entry.view.folded,
@@ -265,6 +267,9 @@ struct TicketsScreen: View {
                 switch reason {
                 case .noProject:
                     Button("Choisir le projet…") { dialogs.sheet = .project(of: space) }
+                        .buttonStyle(CardButtonStyle(isMain: true))
+                case .failed(let problem) where problem.isInSettings:
+                    Button("Régler le projet…") { dialogs.sheet = .project(of: space) }
                         .buttonStyle(CardButtonStyle(isMain: true))
                 case .failed, .unknownAccount:
                     Button {
