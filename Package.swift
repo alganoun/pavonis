@@ -19,6 +19,8 @@ let package = Package(
         .target(name: "Git", dependencies: ["Programs"], swiftSettings: checked),
         // Reads the tickets of a GitLab project, and keeps them on this Mac. No UI.
         .target(name: "GitLab", swiftSettings: checked),
+        // Talks to cloud agents, through labels on a forge or the API of a vendor. No UI.
+        .target(name: "CloudAgents", swiftSettings: checked),
         .executableTarget(
             name: "Pavonis",
             dependencies: [
@@ -39,11 +41,15 @@ let package = Package(
         // Unit tests: no Herdr Core needed.
         .testTarget(name: "HerdrCoreTests", dependencies: ["HerdrCore"], swiftSettings: checked),
         .testTarget(name: "GitTests", dependencies: ["Git", "Programs"], swiftSettings: checked),
+        // The HTTP server of the tests, in the process.
+        .target(name: "FakeServer", path: "Tests/FakeServer", swiftSettings: checked),
         // A made-up project and the server that gives it, for every test that needs a GitLab.
         .target(
-            name: "FakeGitLab", dependencies: ["GitLab"], path: "Tests/FakeGitLab", resources: [.copy("Project")],
+            name: "FakeGitLab", dependencies: ["FakeServer", "GitLab"], path: "Tests/FakeGitLab",
+            resources: [.copy("Project")],
             swiftSettings: checked),
         .testTarget(name: "GitLabTests", dependencies: ["FakeGitLab", "GitLab"], swiftSettings: checked),
+        .testTarget(name: "CloudAgentsTests", dependencies: ["CloudAgents", "FakeServer"], swiftSettings: checked),
         .testTarget(
             name: "PavonisTests",
             dependencies: [

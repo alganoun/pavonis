@@ -1,21 +1,12 @@
+import FakeServer
 import Foundation
 import GitLab
 import Synchronization
 import Testing
 
-/// A GitLab in the process, with the made-up project of the boards. Nothing reaches the network: `URLProtocol` answers
-/// before. Each one has a host of its own, as tests run in parallel. It only takes requests that read.
+/// A GitLab on a `FakeServer`, with the made-up project of the boards. It only takes requests that read.
 public final class FakeGitLab: Sendable {
-    public struct Request: Sendable {
-        public var method: String
-        /// Still escaped, so that a project path is one part.
-        public var path: String
-        public var query: [String: String]
-        /// As it was sent.
-        public var rawQuery: String
-        public var headers: [String: String]
-        public var hasBody: Bool
-    }
+    public typealias Request = FakeServer.Request
 
     public enum Answer: Sendable {
         /// What the made-up project says.
@@ -30,15 +21,19 @@ public final class FakeGitLab: Sendable {
     /// During the days that the made-up project shows.
     public static let now = Date(timeIntervalSince1970: 1_797_000_000)
 
-    public let host = "\(UUID().uuidString.lowercased()).test"
-    public let session: URLSession
-    private let state = Mutex(State())
+    public var host: String { server.host }
+    public var session: URLSession { server.session }
+    private let server: FakeServer
+    private let answering: Answering
 
-    private struct State {
-        var ticketCount: Int?
-        var requests: [Request] = []
-        var rule: @Sendable (Request) -> Answer = { _ in .project }
-        var held: [@Sendable () -> Void] = []
+    /// Apart, as the server needs it before the rest is there.
+    private final class Answering: Sendable {
+        struct State {
+            var rule: @Sendable (Request) -> Answer = { _ in .project }
+            var held: [@Sendable () -> Void] = []
+        }
+
+        let state = Mutex(State())
     }
 
     /// Fails the test if anything but a read was asked, whatever the test is about.
@@ -47,20 +42,30 @@ public final class FakeGitLab: Sendable {
         tickets: Int? = nil, isolation: isolated (any Actor)? = #isolation,
         _ body: (FakeGitLab) async throws -> Void
     ) async throws {
-        let server = FakeGitLab()
-        server.state.withLock { $0.ticketCount = tickets }
-        servers.withLock { $0[server.host] = server }
-        defer { servers.withLock { $0[server.host] = nil } }
+        let server = FakeGitLab(tickets: tickets)
         try await body(server)
         for request in server.requests {
-            #expect(request.method == "GET" && !request.hasBody, "\(request.method) \(request.path)")
+            #expect(request.method == "GET" && request.body.isEmpty, "\(request.method) \(request.path)")
         }
     }
 
-    private init() {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [FakeGitLabProtocol.self]
-        session = URLSession(configuration: configuration)
+    private init(tickets: Int?) {
+        let answering = Answering()
+        self.answering = answering
+        server = FakeServer { request in
+            answering.state.withLock { state in
+                switch state.rule(request) {
+                case .project: return Self.byProject(request, tickets)
+                case .status(let status, let headers, let body):
+                    return .reply(status: status, headers: headers, body: Data(body.utf8))
+                case .failure(let code): return .failure(URLError(code))
+                case .held:
+                    let (answers, held) = AsyncStream<FakeServer.Answer>.makeStream()
+                    state.held.append { held.yield(Self.byProject(request, tickets)) }
+                    return .later(answers)
+                }
+            }
+        }
     }
 
     /// What the labels of the made-up project mean.
@@ -74,14 +79,14 @@ public final class FakeGitLab: Sendable {
 
     public var project: GitLabProject { get throws { try GitLabProject(host: host, path: "atelier/web") } }
     public var token: GitLabToken { get throws { try #require(GitLabToken(Self.secret)) } }
-    public var requests: [Request] { state.withLock { $0.requests } }
+    public var requests: [Request] { server.requests }
 
     /// Changes what the next requests get.
-    public func answers(_ rule: @escaping @Sendable (Request) -> Answer) { state.withLock { $0.rule = rule } }
+    public func answers(_ rule: @escaping @Sendable (Request) -> Answer) { answering.state.withLock { $0.rule = rule } }
 
     /// Lets the requests that wait have their answer, and every later one too.
     public func release() {
-        let held = state.withLock { state in
+        let held = answering.state.withLock { state in
             defer { state.held = [] }
             state.rule = { _ in .project }
             return state.held
@@ -89,63 +94,38 @@ public final class FakeGitLab: Sendable {
         for answer in held { answer() }
     }
 
-    fileprivate func answer(_ request: Request, _ reply: @escaping @Sendable (Reply) -> Void) {
-        let answer = state.withLock { state in
-            state.requests.append(request)
-            let answer = state.rule(request)
-            if case .held = answer { state.held.append { reply(self.byProject(request)) } }
-            return answer
-        }
-        switch answer {
-        case .project: reply(byProject(request))
-        case .status(let status, let headers, let body): reply(.init(status: status, headers: headers, body: body))
-        case .failure(let code): reply(.init(failure: code))
-        case .held: break
-        }
-    }
-
-    fileprivate struct Reply: Sendable {
-        var status = 200
-        var headers: [String: String] = [:]
-        var body = ""
-        var failure: URLError.Code?
-        /// Sent in place of the body, for a file.
-        var file: Data?
-    }
-
     /// As GitLab answers, with the filters and the pages that the reader uses.
-    private func byProject(_ request: Request) -> Reply {
-        guard request.headers["PRIVATE-TOKEN"] == Self.secret else {
-            return Reply(status: 401, body: #"{"message":"401 Unauthorized"}"#)
+    private static func byProject(_ request: Request, _ count: Int?) -> FakeServer.Answer {
+        guard request.headers["PRIVATE-TOKEN"] == secret else {
+            return .reply(status: 401, body: #"{"message":"401 Unauthorized"}"#)
         }
-        guard request.method == "GET" else { return Reply(status: 405) }
+        guard request.method == "GET" else { return .reply(status: 405) }
         let files = [
             "/api/v4/projects/42/issues": "issues", "/api/v4/projects/42/labels": "labels",
             "/api/v4/projects/42/members/all": "members", "/api/v4/projects/42/merge_requests": "merge_requests",
             "/api/v4/groups/atelier/epics": "epics",
         ]
         let alone = ["/api/v4/projects/atelier%2Fweb": "project", "/api/v4/user": "user"]
-        if let file = alone[request.path], let data = Self.data(of: file) {
-            return Reply(body: String(decoding: data, as: UTF8.self))
+        if let file = alone[request.path], let data = data(of: file) {
+            return .reply(body: data)
         }
-        let notFound = Reply(status: 404, body: #"{"message":"404 Not Found"}"#)
+        let notFound = FakeServer.Answer.reply(status: 404, body: #"{"message":"404 Not Found"}"#)
         let ofProject = "/api/v4/projects/atelier%2Fweb/"
         let uploads = ofProject + "uploads/0123456789abcdef0123456789abcdef/"
         if request.path == uploads + "remboursement.png",
-            let image = Self.data(of: "remboursement", "png")
+            let image = data(of: "remboursement", "png")
         {
-            return Reply(headers: ["Content-Type": "image/png"], file: image)
+            return .reply(headers: ["Content-Type": "image/png"], body: image)
         }
         /// The ticket whose comments are asked.
         let noted = request.path.wholeMatch(of: /.*\/atelier%2Fweb\/issues\/([0-9]+)\/notes/).flatMap { Int($0.1) }
-        guard let file = noted == nil ? files[request.path] : "comments", var all = Self.list(file) else {
+        guard let file = noted == nil ? files[request.path] : "comments", var all = list(file) else {
             return notFound
         }
-        let count = state.withLock { $0.ticketCount }
-        if file == "issues", let count { all = Self.repeated(all, count) }
+        if file == "issues", let count { all = repeated(all, count) }
         if let noted {
-            let issues = Self.list("issues") ?? []
-            let known = count.map { Self.repeated(issues, $0) } ?? issues
+            let issues = list("issues") ?? []
+            let known = count.map { repeated(issues, $0) } ?? issues
             guard known.contains(where: { $0["iid"] as? Int == noted }) else { return notFound }
             all = all.filter { $0["noteable_iid"] as? Int == noted }
         }
@@ -167,8 +147,8 @@ public final class FakeGitLab: Sendable {
         let page = request.query["page"].flatMap(Int.init) ?? 1
         let size = request.query["per_page"].flatMap(Int.init) ?? 20
         let items = Array(kept.dropFirst((page - 1) * size).prefix(size))
-        let body = (try? JSONSerialization.data(withJSONObject: items)).map { String(decoding: $0, as: UTF8.self) }
-        return Reply(headers: ["X-Next-Page": page * size < kept.count ? "\(page + 1)" : ""], body: body ?? "")
+        let body = try? JSONSerialization.data(withJSONObject: items)
+        return .reply(headers: ["X-Next-Page": page * size < kept.count ? "\(page + 1)" : ""], body: body ?? Data())
     }
 
     /// The copies have numbers of their own, and were updated up to two months before. `fake-gitlab.py` does the same.
@@ -219,41 +199,4 @@ public final class FakeTokens: TokenStore {
         tokens.withLock { $0[host] = token }
     }
     public func remove(for host: String) throws(GitLabProblem) { tokens.withLock { $0[host] = nil } }
-}
-
-private let servers = Mutex<[String: FakeGitLab]>([:])
-
-private final class FakeGitLabProtocol: URLProtocol, @unchecked Sendable {
-    override class func canInit(with request: URLRequest) -> Bool { true }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-    override func stopLoading() {}
-
-    override func startLoading() {
-        guard let url = request.url, let server = servers.withLock({ $0[url.host() ?? ""] }) else {
-            client?.urlProtocol(self, didFailWithError: URLError(.cannotFindHost))
-            return
-        }
-        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
-        let asked = FakeGitLab.Request(
-            method: request.httpMethod ?? "", path: url.path(percentEncoded: true),
-            query: Dictionary(items.map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { $1 }),
-            rawQuery: url.query(percentEncoded: true) ?? "",
-            headers: request.allHTTPHeaderFields ?? [:],
-            hasBody: request.httpBody != nil || request.httpBodyStream != nil)
-        server.answer(asked) { [self] reply in
-            if let code = reply.failure { return client?.urlProtocol(self, didFailWithError: URLError(code)) ?? () }
-            guard
-                let response = HTTPURLResponse(
-                    url: url, statusCode: reply.status, httpVersion: "HTTP/1.1", headerFields: reply.headers)
-            else { return }
-            if let place = reply.headers["Location"].flatMap(URL.init) {
-                var next = request
-                next.url = place
-                client?.urlProtocol(self, wasRedirectedTo: next, redirectResponse: response)
-            }
-            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-            client?.urlProtocol(self, didLoad: reply.file ?? Data(reply.body.utf8))
-            client?.urlProtocolDidFinishLoading(self)
-        }
-    }
 }
