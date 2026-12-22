@@ -72,9 +72,30 @@ public struct GitLabReader: Sendable {
     }
 
     /// The comments of a ticket, the oldest first.
-    public func comments(of issue: Issue) async throws -> [Comment] {
-        try await all(
-            "\(projectPath)/issues/\(issue.iid)/notes", ["sort": "asc", "order_by": "created_at"], as: Comment.self)
+    public func comments(of issue: Issue) async throws -> Comments {
+        let entries = try await all(
+            "\(projectPath)/issues/\(issue.iid)/notes", ["sort": "asc", "order_by": "created_at"], as: Entry.self)
+        let items = entries.compactMap(\.comment)
+        return Comments(items: items, unreadable: entries.count - items.count)
+    }
+
+    /// One entry that cannot be read must not lose the others.
+    private struct Entry: Decodable, Identifiable {
+        private struct Number: Decodable { var id: Int }
+
+        /// Of its own when it has no number, so that two of them are two.
+        let id: String
+        let comment: Comment?
+
+        init(from decoder: any Decoder) {
+            comment = try? Comment(from: decoder)
+            id = (try? Number(from: decoder)).map { "\($0.id)" } ?? UUID().uuidString
+        }
+    }
+
+    /// A file that a description or a comment of the project holds.
+    public func upload(_ upload: Markdown.Upload) async throws -> Data {
+        try await answer("\(projectPath)/uploads/\(Self.escape(upload.secret))/\(Self.escape(upload.name))").data
     }
 
     private var projectPath: String { "/projects/" + Self.escape(project.path) }

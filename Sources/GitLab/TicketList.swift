@@ -81,8 +81,14 @@ public struct TicketList: Equatable, Sendable {
         public let type: TicketType?
         /// The labels that name a part of the product.
         public let projects: [Label]
-        /// The open one that says it closes the ticket.
-        public let mergeRequest: MergeRequest?
+        /// Those whose meaning is not told by the rest of the row: the ones without a meaning, and those of a status, a
+        /// priority or a type that contradict each other.
+        public let labels: [Label]
+        /// Those that say they close the ticket, the newest first.
+        public let mergeRequests: [MergeRequest]
+
+        /// The newest open one, which the list and the board show.
+        public var mergeRequest: MergeRequest? { mergeRequests.first { $0.state == "opened" } }
 
         public var id: Int { issue.id }
     }
@@ -119,11 +125,22 @@ public struct TicketList: Equatable, Sendable {
         let labels = Dictionary(tickets.labels.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
         let requests = Self.closingRequests(of: tickets)
         rows = tickets.issues.map { issue in
-            Row(
-                issue: issue, group: TicketGroup(rules.status(of: issue)), priority: rules.priority(of: issue),
-                type: rules.type(of: issue),
+            let group = TicketGroup(rules.status(of: issue))
+            let (priority, type) = (rules.priority(of: issue), rules.type(of: issue))
+            let isUntold = { (name: String) in
+                switch rules.meanings[name] {
+                case nil: true
+                case .status: group == .contradictory
+                case .priority: priority == nil
+                case .type: type == nil
+                case .project: false
+                }
+            }
+            return Row(
+                issue: issue, group: group, priority: priority, type: type,
                 projects: issue.labels.filter { rules.meanings[$0] == .project }.compactMap { labels[$0] },
-                mergeRequest: requests[issue.iid])
+                labels: issue.labels.filter(isUntold).compactMap { labels[$0] },
+                mergeRequests: requests[issue.iid] ?? [])
         }.sorted(by: Self.isBefore)
         me = tickets.me
 
@@ -146,6 +163,8 @@ public struct TicketList: Equatable, Sendable {
         return Self.sorted(
             known + gone.map { Choice(id: $0, name: filter == .project ? LabelRules.shortName($0) : $0) })
     }
+
+    public func row(_ iid: Int) -> Row? { rows.first { $0.issue.iid == iid } }
 
     /// Without the empty ones. A folded group keeps its rows.
     public func groups(for view: TicketView) -> [Group] {
@@ -189,15 +208,17 @@ public struct TicketList: Equatable, Sendable {
 
     // MARK: Merge requests
 
-    /// By the number of the ticket, the open merge request that says it closes it; the newest one when several do.
-    private static func closingRequests(of tickets: Tickets) -> [Int: MergeRequest] {
+    /// By the number of the ticket, the merge requests that say they close it, the newest first. One that was closed
+    /// without being merged closes nothing.
+    private static func closingRequests(of tickets: Tickets) -> [Int: [MergeRequest]] {
         let pages = Dictionary(
             tickets.issues.map { ($0.webUrl.absoluteString, $0.iid) }, uniquingKeysWith: { first, _ in first })
-        var found: [Int: MergeRequest] = [:]
-        let open = (tickets.mergeRequests ?? []).filter { $0.state == "opened" }.sorted { $0.iid < $1.iid }
-        for request in open {
-            for iid in closedTickets(request.description ?? "", project: tickets.project.path, pages: pages) {
-                found[iid] = request
+        var found: [Int: [MergeRequest]] = [:]
+        let requests = (tickets.mergeRequests ?? []).filter { $0.state != "closed" }.sorted { $0.iid > $1.iid }
+        for request in requests {
+            // A description can close a ticket twice.
+            for iid in Set(closedTickets(request.description ?? "", project: tickets.project.path, pages: pages)) {
+                found[iid, default: []].append(request)
             }
         }
         return found

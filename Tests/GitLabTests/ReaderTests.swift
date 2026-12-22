@@ -26,7 +26,7 @@ import Testing
             #expect(refund.webUrl.absoluteString == "https://gitlab.example/atelier/web/-/issues/1842")
             #expect(abs(refund.updatedAt.timeIntervalSince1970 - 1_796_134_951.123) < 0.001)
             let comments = try await reader(of: server).comments(of: refund)
-            #expect(comments.map(\.system) == [true, false])
+            #expect(comments.items.map(\.system) == [true, false] && comments.unreadable == 0)
         }
     }
 
@@ -37,12 +37,52 @@ import Testing
             _ = try await reader.check()
             let issue = try #require(try await reader.tickets(now: FakeGitLab.now).issues.first { $0.iid == 1842 })
             _ = try await reader.comments(of: issue)
+            _ = try await reader.upload(Self.image)
             #expect(Set(server.requests.map(\.method)) == ["GET"])
             #expect(server.requests.allSatisfy { !$0.hasBody })
             let read = Set(server.requests.map(\.path))
-            for part in ["issues", "labels", "members/all", "merge_requests", "epics", "notes"] {
+            for part in ["issues", "labels", "members/all", "merge_requests", "epics", "notes", "remboursement.png"] {
                 #expect(read.contains { $0.hasSuffix("/" + part) }, "\(part)")
             }
+        }
+    }
+
+    private static let image = Markdown.Upload(secret: "0123456789abcdef0123456789abcdef", name: "remboursement.png")
+
+    @Test func aCommentThatCannotBeReadDoesNotLoseTheOthers() async throws {
+        try await FakeGitLab.with { server in
+            let reader = try reader(of: server, pageSize: 1)
+            let issues = try await reader.tickets(now: FakeGitLab.now).issues
+            let comments = try await reader.comments(of: try #require(issues.first { $0.iid == 1843 }))
+            #expect(comments.items.map(\.id) == [903, 905] && comments.unreadable == 1)
+            let none = try await reader.comments(of: try #require(issues.first { $0.iid == 1801 }))
+            #expect(none == Comments(items: []))
+        }
+    }
+
+    /// Neither a number nor the same one twice must count an entry twice or lose it.
+    @Test func eachEntryCountsOnce() async throws {
+        try await FakeGitLab.with { server in
+            let reader = try reader(of: server)
+            let issue = try #require(try await reader.tickets(now: FakeGitLab.now).issues.first)
+            let entry = #"{"id":1,"body":"a","system":false,"created_at":"2026-12-01T09:00:00Z","author":null}"#
+            server.answers { _ in .status(200, body: "[\(entry),\(entry),{},{},7]") }
+            #expect(try await reader.comments(of: issue) == Comments(items: [], unreadable: 4))
+        }
+    }
+
+    @Test func aFileOfTheProjectIsReadFromItsProject() async throws {
+        try await FakeGitLab.with { server in
+            let reader = try reader(of: server)
+            let data = try await reader.upload(Self.image)
+            #expect(data.starts(with: [0x89, 0x50, 0x4E, 0x47]))
+            #expect(
+                server.requests.last?.path
+                    == "/api/v4/projects/atelier%2Fweb/uploads/0123456789abcdef0123456789abcdef/remboursement.png")
+            await #expect(throws: GitLabProblem.projectNotFound) {
+                try await reader.upload(Markdown.Upload(secret: Self.image.secret, name: "un é?.png"))
+            }
+            #expect(server.requests.last?.path.hasSuffix("/un%20%C3%A9%3F.png") == true)
         }
     }
 

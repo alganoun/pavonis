@@ -11,6 +11,7 @@ import argparse
 import datetime
 import json
 import pathlib
+import re
 import sys
 import threading
 import urllib.parse
@@ -23,8 +24,8 @@ lists = {
     "projects/42/members/all": "members",
     "projects/42/merge_requests": "merge_requests",
     "groups/atelier/epics": "epics",
-    "projects/atelier%2Fweb/issues/1842/notes": "comments",
 }
+image = "projects/atelier%2Fweb/uploads/0123456789abcdef0123456789abcdef/remboursement.png"
 error = None
 
 
@@ -43,10 +44,19 @@ def repeated(issues, count):
 
 class GitLab(BaseHTTPRequestHandler):
     def reply(self, status, value, **headers):
-        body = json.dumps(value).encode()
+        self.send(status, json.dumps(value).encode(), **headers)
+
+    def items(self, name):
+        items = json.loads((project / f"{name}.json").read_text())
+        if name == "issues" and arguments.tickets is not None:
+            return list(repeated(items, arguments.tickets))
+        return items
+
+    def send(self, status, body, **headers):
         self.send_response(status)
+        headers = {name.replace("_", "-"): text for name, text in headers.items()}
         for name, text in {"Content-Type": "application/json", "Content-Length": str(len(body)), **headers}.items():
-            self.send_header(name.replace("_", "-"), text)
+            self.send_header(name, text)
         self.end_headers()
         self.wfile.write(body)
 
@@ -61,11 +71,18 @@ class GitLab(BaseHTTPRequestHandler):
         alone = {"projects/atelier%2Fweb": "project", "user": "user"}
         if path in alone:
             return self.reply(200, json.loads((project / f"{alone[path]}.json").read_text()))
-        if path not in lists:
+        if path == image:
+            return self.send(200, (project / "remboursement.png").read_bytes(), Content_Type="image/png")
+        noted = re.fullmatch(r"projects/atelier%2Fweb/issues/(\d+)/notes", path)
+        name = "comments" if noted else lists.get(path)
+        if name is None:
             return self.reply(404, {"message": "404 Not Found"})
-        items = json.loads((project / f"{lists[path]}.json").read_text())
-        if lists[path] == "issues" and arguments.tickets is not None:
-            items = list(repeated(items, arguments.tickets))
+        items = self.items(name)
+        if noted:
+            iid = int(noted[1])
+            if all(issue["iid"] != iid for issue in self.items("issues")):
+                return self.reply(404, {"message": "404 Not Found"})
+            items = [item for item in items if item["noteable_iid"] == iid]
         items = [item for item in items if query.get("state") in (None, item.get("state"))]
         page, size = int(query.get("page", 1)), int(query.get("per_page", 20))
         more = str(page + 1) if page * size < len(items) else ""

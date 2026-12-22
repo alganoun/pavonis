@@ -23,6 +23,20 @@ import Testing
         Dictionary(uniqueKeysWithValues: groups.map { ($0.id, $0.rows.map(\.issue.iid)) })
     }
 
+    @Test(arguments: [
+        ("https://gitlab.example/a/b/-/issues/12", "https://gitlab.example/a/b"),
+        ("https://gitlab.example/a/b/-/work_items/12", "https://gitlab.example/a/b"),
+        ("http://127.0.0.1:8929/a/b/issues/12", "http://127.0.0.1:8929/a/b"),
+        ("https://gitlab.example/a/b", nil),
+    ])
+    func theAddressOfATicketSaysThatOfItsProject(_ address: String, _ project: String?) async throws {
+        try await madeUp { tickets in
+            var issue = try #require(tickets.issues.first)
+            issue.webUrl = try #require(URL(string: address))
+            #expect(issue.projectPage?.absoluteString == project)
+        }
+    }
+
     @Test func theMadeUpProjectShowsAsOnTheBoard() async throws {
         try await madeUp { tickets in
             #expect(tickets.me?.name == "Alex Laurent")
@@ -199,6 +213,40 @@ import Testing
             #expect(request(of: TicketList(tickets, rules: FakeGitLab.rules)) == 319)
             tickets.mergeRequests = []
             #expect(request(of: TicketList(tickets, rules: FakeGitLab.rules)) == nil, "never the branch name")
+        }
+    }
+
+    @Test func aTicketHasEveryMergeRequestThatClosesItTheNewestFirst() async throws {
+        try await madeUp { tickets in
+            var tickets = tickets
+            tickets.mergeRequests?[1].description = "Closes #1842, closes #1842"
+            var list = TicketList(tickets, rules: FakeGitLab.rules)
+            #expect(list.row(1842)?.mergeRequests.map(\.iid) == [328, 319])
+            #expect(list.row(1842)?.mergeRequest?.iid == 328, "the newest open one")
+            #expect(list.row(1829)?.mergeRequests == [] && list.row(9) == nil)
+            tickets.mergeRequests?[0].state = "closed"
+            list = TicketList(tickets, rules: FakeGitLab.rules)
+            #expect(list.row(1842)?.mergeRequests.map(\.iid) == [319] && list.row(1842)?.mergeRequest == nil)
+        }
+    }
+
+    @Test func theLabelsOfARowAreThoseThatNothingElseTells() async throws {
+        try await madeUp { tickets in
+            var tickets = tickets
+            func labels(_ iid: Int) -> [String]? {
+                TicketList(tickets, rules: FakeGitLab.rules).row(iid)?.labels.map(\.name)
+            }
+            #expect(labels(1842) == ["API"] && labels(1844) == [])
+            let refund = try #require(tickets.issues.firstIndex { $0.iid == 1842 })
+            tickets.issues[refund].labels += ["statut::en revue", "priorité::basse", "type::bug"]
+            #expect(
+                labels(1842) == [
+                    "priorité::haute", "type::tâche", "statut::en cours", "API", "statut::en revue", "priorité::basse",
+                    "type::bug",
+                ])
+            // Closed, it is done whatever its status labels say.
+            tickets.issues[refund].state = "closed"
+            #expect(labels(1842)?.contains { $0.hasPrefix("statut::") } == false)
         }
     }
 
