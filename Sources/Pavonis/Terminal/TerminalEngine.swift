@@ -15,7 +15,6 @@ final class TerminalEngine {
         set { terminal.onInput = newValue }
     }
     private var grid: Grid?
-    private var appliedGrid: Grid?
     private var proposal = TerminalStyle.fontSize
     /// What the whole grid takes with the normal font.
     private var normalSize = CGSize.zero
@@ -38,10 +37,10 @@ final class TerminalEngine {
     }
 
     /// Takes the grid Core announced and makes it fit in `size`, with a smaller font if needed, as long as it can be read.
-    /// The screen may be damaged on the way: call it only when Core is about to paint again.
+    /// Another grid damages the screen: give one only when Core is about to paint again. Another size does not.
     func fit(_ grid: Grid, in size: CGSize) {
-        // Every font tried gives another grid, which a program may have asked to be told. The right one is still
-        // reported in the end, because Core's paint asks for it again.
+        // A program may have asked to be told of each size on the way. The right one is still reported in the end,
+        // because Core's paint asks for it again.
         let onInput = terminal.onInput
         terminal.onInput = nil
         defer { terminal.onInput = onInput }
@@ -90,14 +89,46 @@ final class TerminalEngine {
         grid != nil && TerminalStyle.fontSize(fitting: normalSize, in: size) != proposal
     }
 
+    /// The rows where a line starts, up to the last line with text: a program draws under the cursor too, and the empty
+    /// rows under it come and go with the size.
+    private func lineStarts(in region: TerminalContentRegion) -> [Int] {
+        guard let rows = terminal.terminalContentSnapshot(region: region)?.rows,
+            let last = rows.lastIndex(where: { !$0.text.isEmpty })
+        else { return [] }
+        return rows[...last].filter { !$0.isWrapped }.map(\.absoluteRow)
+    }
+
+    /// How many lines start under the first row in view. Nil when the user reads no earlier output.
+    private var linesUnderTop: Int? {
+        guard terminal.canScroll, terminal.scrollPosition < 1,
+            let top = terminal.terminalContentSnapshot(region: .viewport)?.capturedRange.lowerBound
+        else { return nil }
+        return lineStarts(in: .rows(top + 1..<Int.max)).count
+    }
+
+    /// Puts that line at the top again. The terminal keeps the number of its row, which another width gives to another
+    /// line.
+    private func scroll(toLinesUnderTop lines: Int) {
+        guard let oldest = terminal.terminalContentSnapshot(region: .all)?.capturedRange.lowerBound else { return }
+        let starts = lineStarts(in: .all)
+        let row = starts.count > lines ? starts[starts.count - 1 - lines] : oldest
+        terminal.scrollTo(row: row - oldest)
+    }
+
     /// Sets the font and returns the frame that shows the whole grid with it.
     private func frameSize(at points: CGFloat) -> CGSize {
         let changesFont = terminal.font.pointSize != points
-        if changesFont { terminal.font = Typeface.nsCode(points) }
+        if changesFont {
+            // With a frame, another font gives another grid, which would wrap the lines again.
+            terminal.setFrameSize(.zero)
+            terminal.font = Typeface.nsCode(points)
+        }
         // Changing the font keeps the frame and so changes the grid: put Core's back.
-        if let grid, changesFont || grid != appliedGrid {
+        let now = terminal.terminalDimensions
+        if let grid, now.cols != grid.cols || now.rows != grid.rows {
+            let lines = linesUnderTop
             terminal.resize(cols: grid.cols, rows: grid.rows)
-            appliedGrid = grid
+            if let lines { scroll(toLinesUnderTop: lines) }
         }
         return terminal.getOptimalFrameSize().size
     }
