@@ -83,12 +83,15 @@ Closing it, in any way, gives the keys back to the shown session. Keys of an inp
 
 ## Tickets
 
-The list has the keys as soon as it is on screen, and no key goes to a session until one is shown again.
+The list or the board has the keys as soon as it is on screen, and no key goes to a session until one is shown again.
 
 | Key | Action |
 |---|---|
 | ↑, ↓ | Move from ticket to ticket, over the titles and the folded groups |
 | ↵ | Open the ticket on GitLab, in the browser |
+
+On the board, ↑ and ↓ move in a column and stop at its ends. ← and → go to the next column that is open and has tickets. The
+board scrolls to keep the chosen ticket in sight.
 
 ## Without a session
 

@@ -66,6 +66,30 @@ import Testing
         }
     }
 
+    @Test func aViewKeptBeforeTheBoardKeepsItsFilters() async throws {
+        try await with { files, folder in
+            let kept = folder.appending(path: "GitLab")
+            try FileManager.default.createDirectory(at: kept, withIntermediateDirectories: true)
+            let before = """
+                {"one": {"isMine": true, "stage": "active", "people": ["alex"], "labels": ["API"],
+                    "projects": ["projet::Paiements"], "folded": ["done"]},
+                 "two": {"isMine": false, "stage": "backlog", "people": [], "labels": [], "projects": [], "folded": []}}
+                """
+            try Data(before.utf8).write(to: kept.appending(path: "views.json"))
+
+            var one = TicketView()
+            (one.isMine, one.stage, one.people, one.folded) = (true, .active, ["alex"], [.done])
+            (one.labels, one.projects) = (["API"], ["projet::Paiements"])
+            var two = TicketView()
+            two.stage = .backlog
+            #expect(files.views() == ["one": one, "two": two])
+
+            (two.layout, two.hidden) = (.board, [.done, .contradictory])
+            try files.save(view: two, of: "two")
+            #expect(files.views() == ["one": one, "two": two])
+        }
+    }
+
     @Test func ticketsKeptBeforeTheAccountWasReadStillShow() async throws {
         try await FakeGitLab.with { server in
             try await with { files, folder in
