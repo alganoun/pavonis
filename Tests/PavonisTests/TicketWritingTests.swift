@@ -468,6 +468,34 @@ import Testing
         #expect(GitLabProblem.notAllowed.writeMessage.contains("« api »"))
     }
 
+    // MARK: The board
+
+    @Test func aCardLeftOnAColumnPreparesAStatus() async throws {
+        try await withProject(writes: false) { server, tickets in
+            let editing = try #require(TicketEditing(tickets, space: "one"))
+            let ticket = try row(tickets, 1842).issue.webUrl
+            let foreign = try #require(URL(string: "https://gitlab.example/atelier/mobile/-/issues/1842"))
+            #expect(!editing.drop([foreign], on: .inReview))
+            #expect(!editing.drop([ticket], on: .contradictory))
+            #expect(!editing.drop([], on: .done))
+            #expect(try entry(tickets).change == nil)
+
+            #expect(editing.drop([ticket], on: .inReview))
+            #expect(try entry(tickets).change?.draft.wanted.labels.contains("statut::en revue") == true)
+            #expect(editing.status(of: try row(tickets, 1842).issue) == .inReview)
+            // Left on its own column again.
+            #expect(editing.drop([ticket], on: .inProgress))
+            #expect(try entry(tickets).change == nil && server.writes.isEmpty)
+        }
+    }
+
+    @Test func thereIsNothingToChangeWithTheSwitchOff() async throws {
+        try await withProject(writes: false, allowed: false) { _, tickets in
+            #expect(TicketEditing(tickets, space: "one") == nil)
+            #expect(TicketEditing(tickets, space: "two") == nil)
+        }
+    }
+
     // MARK: Comments
 
     @Test func aCommentIsSentAndCanBeTakenBack() async throws {
