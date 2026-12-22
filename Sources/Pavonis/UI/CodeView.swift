@@ -45,6 +45,17 @@ final class CodeTextView: NSTextView {
         if selected.length > 0 { copyText((string as NSString).substring(with: selected)) }
     }
 
+    /// AppKit scrolls then to the line that it had at the top, without the space above the first one. No line of ours
+    /// moves in a resize.
+    override func viewDidEndLiveResize() {
+        let origin = enclosingScrollView?.contentView.bounds.origin
+        super.viewDidEndLiveResize()
+        if let origin, let scroll = enclosingScrollView {
+            scroll.contentView.scroll(to: origin)
+            scroll.reflectScrolledClipView(scroll.contentView)
+        }
+    }
+
     override func keyDown(with event: NSEvent) {
         if event.charactersIgnoringModifiers == "\u{1b}" { leave() } else { super.keyDown(with: event) }
     }
@@ -87,6 +98,7 @@ final class CodeContainer: NSView {
         addSubview(scroll)
         addSubview(gutter)
         gutter.owner = self
+        gutter.clipsToBounds = true
         scroll.contentView.postsBoundsChangedNotifications = true
         NotificationCenter.default.addObserver(
             self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: scroll.contentView)
