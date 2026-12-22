@@ -234,7 +234,8 @@ enum Theme {
         static let statusWidth: CGFloat = 14
         static let statusHeight: CGFloat = 15.5
         static let statusLine: CGFloat = 1.4
-        static let priorityWidth: CGFloat = 20
+        /// The room of the priority of a ticket, and of the chevron of a header.
+        static let symbolWidth: CGFloat = 20
 
         /// By the id of the person, modulo their number: 11 to 14 have the colors of the board.
         static let people = [

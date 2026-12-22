@@ -98,7 +98,12 @@ final class AppModel {
     /// No key reaches a session while the tickets are on screen: going there stops the typing, and `openSelection`
     /// comes back to the agents to type again.
     var page = Page.agents {
-        didSet { if page == .tickets, page != oldValue { setAccess(.watching) } }
+        didSet {
+            guard page == .tickets, page != oldValue else { return }
+            setAccess(.watching)
+            // Not even a field under the tickets keeps the keys. Their list takes them.
+            host.container.window?.makeFirstResponder(nil)
+        }
     }
     private(set) var items: [String: SessionItem] = [:]
     var selection: String? {

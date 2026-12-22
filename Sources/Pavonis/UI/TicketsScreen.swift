@@ -29,6 +29,7 @@ private struct SegmentedSwitch<Value: Hashable>: View {
     let chosen: Value
     let height: CGFloat
     let chosenHeight: CGFloat
+    var textSize = Theme.TextSize.body
     let choose: (Value) -> Void
 
     var body: some View {
@@ -51,7 +52,7 @@ private struct SegmentedSwitch<Value: Hashable>: View {
                 if let icon = choice.icon { Image(systemName: icon) }
                 Text(choice.title)
             }
-            .font(Typeface.text(Theme.TextSize.body, .medium))
+            .font(Typeface.text(textSize, .medium))
             .foregroundStyle(isChosen ? Theme.text : Theme.muted)
             .lineLimit(1)
             .frame(maxWidth: .infinity)
@@ -96,6 +97,8 @@ struct TicketViews: View {
             }
         }
         .padding(.horizontal, Theme.Row.margin)
+        // Without a project there is nothing to choose from.
+        .disabled(view == nil)
     }
 }
 
@@ -290,7 +293,8 @@ private struct TicketsBar: View {
         HStack(spacing: 0) {
             SegmentedSwitch(
                 choices: TicketStage.allCases.map { .init(value: $0, title: $0.title) }, chosen: view.stage,
-                height: Theme.Tickets.stagesHeight, chosenHeight: Theme.Tickets.stageChosen
+                height: Theme.Tickets.stagesHeight, chosenHeight: Theme.Tickets.stageChosen,
+                textSize: Theme.TextSize.label
             ) { view.stage = $0 }
             .frame(width: Theme.Tickets.stagesWidth)
             Text(verbatim: "\(total)")
