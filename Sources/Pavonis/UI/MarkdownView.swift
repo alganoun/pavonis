@@ -132,7 +132,7 @@ private struct ItemView: View {
     let item: Markdown.Item
     @Environment(\.markdownStyle) private var style
 
-    private var isDone: Bool { item.marker == .box(isDone: true) }
+    private var isDone: Bool { if case .box(true, _) = item.marker { true } else { false } }
 
     var body: some View {
         HStack(alignment: .top, spacing: Theme.Page.markerGap) {
@@ -152,7 +152,7 @@ private struct ItemView: View {
         case .number(let number):
             Text(verbatim: "\(number).").font(Typeface.text(style.size)).monospacedDigit()
                 .foregroundStyle(Theme.muted)
-        case .box(let isDone):
+        case .box(let isDone, _):
             RoundedRectangle(cornerRadius: Theme.Page.boxRadius)
                 .strokeBorder(Theme.muted, lineWidth: Theme.Page.boxLine)
                 .overlay {
