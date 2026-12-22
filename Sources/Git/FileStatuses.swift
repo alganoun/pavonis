@@ -12,6 +12,10 @@ public struct FileStatuses: Equatable, Sendable {
     /// Files and whole folders, without a `/` at the end.
     public let ignored: Set<String>
 
+    public init(top: String, gitDirectory: String, files: [String: Status], ignored: Set<String> = []) {
+        (self.top, self.gitDirectory, self.files, self.ignored) = (top, gitDirectory, files, ignored)
+    }
+
     /// Whether git ignores this path or a folder that holds it.
     public func isIgnored(_ path: String) -> Bool {
         var path = path[...]
