@@ -114,6 +114,7 @@ private struct Sidebar: View {
             switch model.page {
             case .agents:
                 list
+                    .safeAreaPadding(.top, Theme.Tickets.listTop)
                     .overlay(alignment: .top) { hint(.top, scroller) }
                     .overlay(alignment: .bottom) { hint(.bottom, scroller) }
                     .background { if sidebar.wantsSessionList { ListFocus { sidebar.wantsSessionList = false } } }

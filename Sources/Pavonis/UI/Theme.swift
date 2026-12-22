@@ -176,6 +176,8 @@ enum Theme {
         static let switchTop: CGFloat = 4
         static let lineTop: CGFloat = 12.5
         static let viewsTop: CGFloat = 9.5
+        /// Puts the title "Agents" 33 under the line, as on board 04.
+        static let listTop: CGFloat = 22
         static let viewsTitle: CGFloat = 40
         static let viewsTitleBottom: CGFloat = 8
         /// Puts "Vues" 20 from the edge of the sidebar, as the titles of the sections.
