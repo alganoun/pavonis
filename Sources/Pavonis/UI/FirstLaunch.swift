@@ -2,18 +2,21 @@ import SwiftUI
 
 /// The card of board 03, for a window that has no session to show.
 struct WelcomeCard<Content: View>: View {
-    let title: String
+    /// Nil for a card that says one sentence.
+    var title: String?
     let text: String
     var titleColor = Theme.text
     @ViewBuilder let content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Card.spacing) {
-            Text(title)
-                .font(Typeface.text(Theme.TextSize.card, .semibold))
-                .foregroundStyle(titleColor)
-                .frame(minHeight: Theme.Card.title)
-                .accessibilityAddTraits(.isHeader)
+            if let title {
+                Text(title)
+                    .font(Typeface.text(Theme.TextSize.card, .semibold))
+                    .foregroundStyle(titleColor)
+                    .frame(minHeight: Theme.Card.title)
+                    .accessibilityAddTraits(.isHeader)
+            }
             Text(text)
                 .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)

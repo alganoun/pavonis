@@ -84,7 +84,52 @@ extension LabelMeaning {
     }
 }
 
+extension TicketGroup {
+    var title: String {
+        switch self {
+        case .inReview: LabelMeaning.status(.inReview).title
+        case .inProgress: LabelMeaning.status(.inProgress).title
+        case .contradictory: "Statuts contradictoires"
+        case .backlog: LabelMeaning.status(.backlog).title
+        case .done: LabelMeaning.status(.done).title
+        }
+    }
+}
+
+extension TicketStage {
+    var title: String {
+        switch self {
+        case .active: "Actifs"
+        case .backlog: "Backlog"
+        case .all: "Tous les tickets"
+        }
+    }
+}
+
+extension TicketList.Filter {
+    var title: String {
+        switch self {
+        case .person: "Personne"
+        case .label: "Label"
+        case .project: "Projet"
+        }
+    }
+}
+
 extension Date {
+    /// "4 déc.", and "déc. 2025" for another year.
+    func ticketDay(seenAt now: Date = .now) -> String {
+        let french = Date.FormatStyle(locale: Locale(identifier: "fr_FR"))
+        let isThisYear = Calendar.current.isDate(self, equalTo: now, toGranularity: .year)
+        return formatted(isThisYear ? french.day().month(.abbreviated) : french.month(.abbreviated).year())
+    }
+
+    /// The whole date and the time.
+    var longDayAndTime: String {
+        let french = Date.FormatStyle(locale: Locale(identifier: "fr_FR"))
+        return "\(formatted(french.day().month(.wide).year())) à \(clockTime)"
+    }
+
     /// "14 h 32", as on board 03.
     var clockTime: String {
         let clock = Calendar.current.dateComponents([.hour, .minute], from: self)

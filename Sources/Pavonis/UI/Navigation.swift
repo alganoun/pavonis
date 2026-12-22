@@ -6,6 +6,8 @@ import SwiftUI
 @Observable
 final class SidebarState {
     var columns = NavigationSplitViewVisibility.all
+    /// The keys go to the list of the sessions as soon as it is there.
+    var wantsSessionList = false
     let selector: SpaceSelector
     private let model: AppModel
 
@@ -19,9 +21,14 @@ final class SidebarState {
         selector.toggle()
     }
 
-    /// Sends the keys to the list. The session on screen stays as it is, also when it is open to type in.
+    /// Sends the keys to the list of the sessions. The session on screen stays as it is, also when it is open to type
+    /// in.
     func takeKeyboard() {
         columns = .all
+        // From the tickets, the list is not there yet: it takes the keys when it comes.
+        wantsSessionList = model.page == .tickets
+        model.page = .agents
+        guard !wantsSessionList else { return }
         // A hidden sidebar is not back yet.
         DispatchQueue.main.async { [self] in
             guard let window = model.host.container.window, let list = window.contentView?.firstTable else { return }
@@ -30,8 +37,36 @@ final class SidebarState {
     }
 }
 
+/// Gives the keys to the list of the window when this comes on screen with it.
+struct ListFocus: NSViewRepresentable {
+    var taken: () -> Void = {}
+
+    final class Finder: NSView {
+        var taken: () -> Void = {}
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard window != nil else { return }
+            // SwiftUI is still putting the window together.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let window, let list = window.contentView?.firstTable else { return }
+                window.makeFirstResponder(list)
+                taken()
+            }
+        }
+    }
+
+    func makeNSView(context: Context) -> Finder {
+        let view = Finder()
+        view.taken = taken
+        return view
+    }
+
+    func updateNSView(_ view: Finder, context: Context) {}
+}
+
 extension NSView {
-    /// The window has one table, the list of the sessions.
+    /// The window has one table: the list of the sessions, or the one of the tickets.
     fileprivate var firstTable: NSTableView? {
         (self as? NSTableView) ?? subviews.lazy.compactMap(\.firstTable).first
     }
@@ -49,6 +84,11 @@ struct NavigationCommands: Commands {
             Group {
                 Button("Changer d’espace") { sidebar.toggleSelector() }
                     .keyboardShortcut("s", modifiers: [.command, .shift])
+                Button(model.page == .agents ? "Tickets" : "Agents") {
+                    sidebar.selector.close()
+                    model.page = model.page == .agents ? .tickets : .agents
+                }
+                .keyboardShortcut("t", modifiers: [.command, .shift])
                 Button("Prochaine réponse attendue") { go { model.showNextWaiting() } }
                     .keyboardShortcut("r", modifiers: [.command, .shift])
                 Divider()

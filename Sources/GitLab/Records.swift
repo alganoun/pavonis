@@ -102,6 +102,8 @@ public struct Tickets: Codable, Equatable, Sendable {
     public var members: [Person]?
     public var epics: [Epic]?
     public var mergeRequests: [MergeRequest]?
+    /// Whose token read them.
+    public var me: Person?
 }
 
 /// The JSON of GitLab, for its answers and for the cache.

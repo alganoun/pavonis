@@ -75,6 +75,9 @@ final class SessionItem: Identifiable {
     }
 }
 
+/// What the window is about. It is not kept: Pavonis opens on the agents.
+enum Page { case agents, tickets }
+
 @MainActor
 @Observable
 final class AppModel {
@@ -92,6 +95,16 @@ final class AppModel {
     private(set) var sections: [SpaceList.Section] = []
     private(set) var spaceList = SpaceList()
     var spaces: [Space] { spaceList.spaces }
+    /// No key reaches a session while the tickets are on screen: going there stops the typing, and `openSelection`
+    /// comes back to the agents to type again.
+    var page = Page.agents {
+        didSet {
+            guard page == .tickets, page != oldValue else { return }
+            setAccess(.watching)
+            // Not even a field under the tickets keeps the keys. Their list takes them.
+            host.container.window?.makeFirstResponder(nil)
+        }
+    }
     private(set) var items: [String: SessionItem] = [:]
     var selection: String? {
         didSet {
@@ -336,8 +349,14 @@ final class AppModel {
 
     private func showTerminal(number: Int) -> Bool {
         guard shortcutTerminals.indices.contains(number - 1) else { return false }
-        selection = shortcutTerminals[number - 1]
+        show(session: shortcutTerminals[number - 1])
         return true
+    }
+
+    /// Shows the session that the user asked for, to watch it, also from the tickets.
+    func show(session address: String) {
+        page = .agents
+        selection = address
     }
 
     /// Shows the session `step` rows further in the current section, and goes round at both ends. False without any.
@@ -345,8 +364,9 @@ final class AppModel {
         let sessions = current?.sessions ?? []
         guard !sessions.isEmpty else { return false }
         let shown = selection.flatMap { sessions.firstIndex(of: $0) }
-        selection =
-            sessions[shown.map { ($0 + step + sessions.count) % sessions.count } ?? (step > 0 ? 0 : sessions.count - 1)]
+        show(
+            session: sessions[
+                shown.map { ($0 + step + sessions.count) % sessions.count } ?? (step > 0 ? 0 : sessions.count - 1)])
         return true
     }
 
@@ -358,7 +378,7 @@ final class AppModel {
         let start = shown ?? current?.sessions.first.flatMap { sessions.firstIndex(of: $0) } ?? 0
         let next = (sessions[start...] + sessions[..<start]).first { $0 != selection && items[$0]?.status == .waiting }
         guard let next else { return false }
-        selection = next
+        show(session: next)
         return true
     }
 
@@ -497,6 +517,7 @@ final class AppModel {
 
     private func openSelection(_ access: TerminalHost.Access = .watching, resumed: Bool = false) {
         let record = selection.flatMap { sessions.terminals[$0] }
+        if access == .typing { page = .agents }
         typingIn = access == .typing ? Program(record) : nil
         guard let connection, let record else { return host.clear() }
         host.show(record, on: connection, access: access, resumed: resumed)

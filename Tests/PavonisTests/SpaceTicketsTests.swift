@@ -152,6 +152,44 @@ import Testing
         }
     }
 
+    @Test func whatIsChosenInASpaceStaysUntilItsProjectChanges() async throws {
+        try await withFiles { server, files in
+            let tokens = FakeTokens([server.host: try server.token])
+            let first = tickets(server, files, tokens)
+            let settings = ProjectSettings(project: try server.project, labels: FakeGitLab.rules)
+            try await first.save(settings, token: nil, for: "one")
+            _ = try await ended(first)
+            first.change("one") {
+                $0.people = ["nour"]
+                $0.folded = [.inReview]
+            }
+
+            // Pavonis opens again.
+            let second = tickets(server, files, tokens)
+            let view = try #require(second.entries["one"]?.view)
+            #expect(view.people == ["nour"] && view.folded == [.inReview])
+            second.read("one")
+            let entry = try await ended(second)
+            #expect(entry.list?.groups(for: view).flatMap(\.rows).map(\.issue.iid) == [1812, 1789])
+
+            // Other label rules of the same project: the view stays, the list follows.
+            try await second.save(ProjectSettings(project: server.project), token: nil, for: "one")
+            #expect(second.entries["one"]?.view == view)
+            #expect(second.entries["one"]?.list?.rows.allSatisfy { $0.priority == nil } == true)
+            _ = try await ended(second)
+
+            let docs = try GitLabProject(host: server.host, path: "atelier/docs")
+            try await second.save(ProjectSettings(project: docs), token: nil, for: "one")
+            #expect(second.entries["one"]?.view == TicketView() && files.views().isEmpty)
+            #expect(second.entries["one"]?.list == nil)
+            _ = try await ended(second)
+
+            second.change("one") { $0.isMine = true }
+            try await second.remove("one")
+            #expect(files.views().isEmpty)
+        }
+    }
+
     @Test func readsAgainByItselfOnlyAfterAWhile() async throws {
         try await withFiles { server, _ in
             let tickets = tickets(server, nil, FakeTokens([server.host: try server.token]))
