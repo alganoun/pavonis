@@ -84,11 +84,13 @@ struct NavigationCommands: Commands {
             Group {
                 Button("Changer d’espace") { sidebar.toggleSelector() }
                     .keyboardShortcut("s", modifiers: [.command, .shift])
-                Button(model.page == .agents ? "Tickets" : "Agents") {
+                Button(model.page == .tickets ? "Agents" : "Tickets") {
                     sidebar.selector.close()
-                    model.page = model.page == .agents ? .tickets : .agents
+                    model.page = model.page == .tickets ? .agents : .tickets
                 }
                 .keyboardShortcut("t", modifiers: [.command, .shift])
+                Button(model.page == .files ? "Terminal" : "Fichiers") { go { model.toggleFiles() } }
+                    .keyboardShortcut("e", modifiers: [.command, .shift])
                 Button("Prochaine réponse attendue") { go { model.showNextWaiting() } }
                     .keyboardShortcut("r", modifiers: [.command, .shift])
                 Divider()
