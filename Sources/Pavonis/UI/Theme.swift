@@ -178,8 +178,8 @@ enum Theme {
         static let viewsTop: CGFloat = 9.5
         /// Puts the title "Agents" 33 under the line, as on board 04.
         static let listTop: CGFloat = 22
-        static let viewsTitle: CGFloat = 40
-        static let viewsTitleBottom: CGFloat = 8
+        static let viewsTitle: CGFloat = 32
+        static let viewsTitleBottom: CGFloat = 4
         /// Puts "Vues" 20 from the edge of the sidebar, as the titles of the sections.
         static let viewsTitleX: CGFloat = 10
         static let viewIcon: CGFloat = 13
@@ -385,6 +385,41 @@ enum Theme {
         /// Holds `#` and seven digits.
         static let number: CGFloat = 62
         static let field: CGFloat = 32
+    }
+
+    /// The page of an epic or a milestone, in points, measured on board 10. What it does not say is in `Page`.
+    enum Goal {
+        static let top: CGFloat = 42
+        /// Between the title, the line under it, the description, the card and the tickets.
+        static let factsTop: CGFloat = 19
+        static let textTop: CGFloat = 19
+        static let cardTop: CGFloat = 22
+        static let ticketsTop: CGFloat = 23
+        static let ticketsBottom: CGFloat = 15
+        static let textWidth: CGFloat = 680
+        static let factGap: CGFloat = 22
+        static let flagGap: CGFloat = 10
+
+        /// The card of the progress: its title, its bar and what the colors mean.
+        static let cardInset: CGFloat = 17
+        static let cardPadding: CGFloat = 18
+        static let cardTitle: CGFloat = 18
+        static let bar: CGFloat = 6
+        static let barGap: CGFloat = 3
+        static let barTop: CGFloat = 13
+        static let legendTop: CGFloat = 13
+        static let legendGap: CGFloat = 10
+
+        /// A ticket. Places are from the sides of the column.
+        static let row: CGFloat = 43
+        static let rowLine = color(0x24262B)
+        static let priorityCentre: CGFloat = 24
+        static let numberX: CGFloat = 44
+        static let number: CGFloat = 11
+        static let statusCentre: CGFloat = 110
+        static let titleX: CGFloat = 130
+        static let endGap: CGFloat = 12
+        static let dateRight: CGFloat = 16.5
     }
 
     /// The color of a label, as GitLab writes it: `#RRGGBB`.

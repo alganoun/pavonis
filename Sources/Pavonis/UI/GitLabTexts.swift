@@ -112,7 +112,30 @@ extension TicketList.Filter {
         case .person: "Personne"
         case .label: "Label"
         case .project: "Projet"
+        case .goal: Goal.Kind.epic.title
         }
+    }
+}
+
+extension Goal.Kind {
+    var title: String { self == .epic ? "Epic" : "Milestone" }
+    var titles: String { title + "s" }
+}
+
+extension GoalProgress {
+    var doneText: String { "\(done) sur \(total) \(done > 1 ? "terminés" : "terminé")" }
+}
+
+extension String {
+    /// "18 déc." of `2026-12-18`, with the year when it is another one. GitLab gives a day without a time zone.
+    func writtenDay(_ month: Date.FormatStyle.Symbol.Month, seenAt now: Date = .now) -> String {
+        let parts = split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3,
+            let date = Calendar.current.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+        else { return self }
+        let french = Date.FormatStyle(locale: Locale(identifier: "fr_FR")).day().month(month)
+        let isThisYear = Calendar.current.isDate(date, equalTo: now, toGranularity: .year)
+        return date.formatted(isThisYear ? french : french.year())
     }
 }
 

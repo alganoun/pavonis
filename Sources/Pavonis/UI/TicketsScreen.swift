@@ -73,36 +73,61 @@ private struct SegmentedSwitch<Value: Hashable>: View {
     }
 }
 
-/// The views of the sidebar on the tickets page.
+/// The goals and the views of the sidebar on the tickets page.
 struct TicketViews: View {
     let model: AppModel
 
     var body: some View {
         let space = model.currentSpace
-        let view = space.flatMap { model.tickets.entries[$0.id]?.view }
-        let isMine = view?.isMine == true
-        let isBoard = view?.layout == .board
-        VStack(alignment: .leading, spacing: 0) {
-            ViewRow(title: "Mes tickets", icon: "person", isSelected: isMine) {
-                choose { $0.isMine = true }
+        let entry = space.flatMap { model.tickets.entries[$0.id] }
+        let opened = entry?.openedGoal?.id
+        let isMine = entry?.view.isMine == true
+        let isBoard = entry?.view.layout == .board
+        let goals = entry?.list?.goals ?? []
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.Row.spacing) {
+                ViewRow(title: "Mes tickets", icon: "person", isSelected: isMine && opened == nil) {
+                    choose { $0.isMine = true }
+                }
+                if let first = goals.first {
+                    title(first.goal.kind.titles)
+                    ForEach(goals) { goal in
+                        ViewRow(
+                            title: goal.goal.title, icon: Goal.symbol, isSelected: goal.id == opened, count: goal.total
+                        ) {
+                            if let space { model.tickets.open(goal: goal.id, in: space.id) }
+                        }
+                    }
+                }
+                title("Vues")
+                ViewRow(
+                    title: "Tous les tickets", icon: "square.on.square",
+                    isSelected: !isMine && !isBoard && opened == nil
+                ) {
+                    choose { ($0.isMine, $0.stage, $0.layout) = (false, .all, .list) }
+                }
+                ViewRow(
+                    title: "Tableau", icon: TicketLayout.board.symbol, isSelected: !isMine && isBoard && opened == nil
+                ) {
+                    choose { ($0.isMine, $0.layout) = (false, .board) }
+                }
             }
-            Text("Vues")
-                .font(Typeface.text(Theme.TextSize.label))
-                .foregroundStyle(Theme.muted)
-                .padding(.leading, Theme.Tickets.viewsTitleX)
-                .padding(.bottom, Theme.Tickets.viewsTitleBottom)
-                .frame(height: Theme.Tickets.viewsTitle, alignment: .bottom)
-                .accessibilityAddTraits(.isHeader)
-            ViewRow(title: "Tous les tickets", icon: "square.on.square", isSelected: !isMine && !isBoard) {
-                choose { ($0.isMine, $0.stage, $0.layout) = (false, .all, .list) }
-            }
-            ViewRow(title: "Tableau", icon: TicketLayout.board.symbol, isSelected: !isMine && isBoard) {
-                choose { ($0.isMine, $0.layout) = (false, .board) }
-            }
+            .padding(.horizontal, Theme.Row.margin)
+            .padding(.vertical, Theme.Tickets.viewsTop)
         }
-        .padding(.horizontal, Theme.Row.margin)
+        .scrollBounceBehavior(.basedOnSize)
         // Without a project there is nothing to choose from.
-        .disabled(view == nil)
+        .disabled(entry == nil)
+    }
+
+    private func title(_ text: String) -> some View {
+        Text(text)
+            .font(Typeface.text(Theme.TextSize.label))
+            .foregroundStyle(Theme.muted)
+            .padding(.leading, Theme.Tickets.viewsTitleX)
+            .padding(.bottom, Theme.Tickets.viewsTitleBottom)
+            .frame(height: Theme.Tickets.viewsTitle, alignment: .bottom)
+            .accessibilityAddTraits(.isHeader)
     }
 
     private func choose(_ edit: (inout TicketView) -> Void) {
@@ -114,6 +139,7 @@ private struct ViewRow: View {
     let title: String
     let icon: String
     let isSelected: Bool
+    var count: Int?
     let choose: () -> Void
     @State private var isHovered = false
 
@@ -128,7 +154,17 @@ private struct ViewRow: View {
                     .font(Typeface.text(Theme.TextSize.body))
                     .lineLimit(1)
                     .padding(.leading, Theme.Row.terminalTextX - Theme.Row.iconCentre - Theme.Row.terminalIcon / 2)
-                Spacer(minLength: 0)
+                    .help(title)
+                Spacer(minLength: Theme.Space.x2)
+                if let count {
+                    Text(verbatim: "\(count)")
+                        .font(Typeface.text(Theme.TextSize.label))
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.muted)
+                        .fixedSize()
+                        .padding(.trailing, Theme.Row.shortcutTrailing)
+                        .accessibilityLabel(count == 1 ? "1 ticket" : "\(count) tickets")
+                }
             }
             .foregroundStyle(isSelected ? Theme.text : Theme.rowText)
             .frame(height: Theme.Row.terminalHeight)
@@ -248,11 +284,12 @@ struct TicketsScreen: View {
         let total = groups.reduce(0) { $0 + $1.rows.count }
         let columns = entry.map { TicketList.columns(of: groups, for: $0.view.stage) } ?? []
         let reason = NoTickets(hasSpace: space != nil, entry: entry, shown: total)
-        let opened = entry?.opened
-        // The page of a ticket has the keys in place of what is under it.
-        let takesKeys = !selector.isOpen && opened == nil
+        let (opened, goal) = (entry?.opened, entry?.openedGoal)
+        // A page has the keys in place of what is under it.
+        let isCovered = opened != nil || goal != nil
+        let takesKeys = !selector.isOpen && !isCovered
         ZStack {
-            // Stays under the page of a ticket, so that going back finds its scroll and its selection.
+            // Stays under the open pages, so that going back finds its scroll and its selection.
             VStack(spacing: 0) {
                 if let space, let entry, let list = entry.list {
                     TicketsBar(
@@ -270,12 +307,32 @@ struct TicketsScreen: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .accessibilityHidden(opened != nil)
-            .allowsHitTesting(opened == nil)
+            .accessibilityHidden(isCovered)
+            .allowsHitTesting(!isCovered)
+            if let space, let goal, let issue = entry?.list?.rows.first?.issue {
+                page(of: goal, issue.projectPage ?? issue.webUrl, space, isCovered: opened != nil)
+                    .accessibilityHidden(opened != nil)
+                    .allowsHitTesting(opened == nil)
+            }
             if let space, let entry, let opened { page(of: opened, entry, space) }
         }
         .overlay(alignment: .top) { Theme.border.frame(height: Theme.Bar.line) }
         .background(Theme.surface)
+    }
+
+    private func page(of goal: GoalProgress, _ project: URL, _ space: Space, isCovered: Bool) -> some View {
+        GoalPage(
+            progress: goal, project: project, takesKeys: !selector.isOpen && !isCovered,
+            open: { model.tickets.open($0, in: space.id) }, openPage: openPage,
+            list: {
+                model.tickets.choose(space.id) {
+                    $0.clearFilters()
+                    ($0.isMine, $0.stage, $0.layout, $0.goals) = (false, .all, .list, [goal.id])
+                }
+            }, back: { model.tickets.goBack(space.id) }
+        )
+        .modifier(PageLinks(tickets: model.tickets, space: space.id, openPage: openPage))
+        .id("\(space.id) \(goal.id)")
     }
 
     @ViewBuilder private func page(of row: TicketList.Row, _ entry: SpaceTickets.Entry, _ space: Space) -> some View {
@@ -287,14 +344,7 @@ struct TicketsScreen: View {
                 takesKeys: !selector.isOpen, openPage: openPage, show: { model.show(session: $0) },
                 retry: { model.tickets.readComments(space.id) }, back: { model.tickets.goBack(space.id) }
             )
-            .environment(
-                \.openURL,
-                OpenURLAction { url in
-                    if let page = model.tickets.follow(url, in: space.id) { openPage(page) }
-                    return .handled
-                }
-            )
-            .environment(\.uploads, UploadReader(tickets: model.tickets, space: space.id))
+            .modifier(PageLinks(tickets: model.tickets, space: space.id, openPage: openPage))
             // Each ticket has a page of its own, from its top.
             .id("\(space.id) \(row.issue.iid)")
         }
@@ -353,6 +403,25 @@ struct TicketsScreen: View {
                 }
             }
         }
+    }
+}
+
+/// Where the links and the images of the text of a page lead.
+private struct PageLinks: ViewModifier {
+    let tickets: SpaceTickets
+    let space: String
+    let openPage: (URL) -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .environment(
+                \.openURL,
+                OpenURLAction { url in
+                    if let page = tickets.follow(url, in: space) { openPage(page) }
+                    return .handled
+                }
+            )
+            .environment(\.uploads, UploadReader(tickets: tickets, space: space))
     }
 }
 
@@ -428,9 +497,13 @@ private struct TicketsBar: View {
     private var filterMenu: some View {
         Menu {
             ForEach(TicketList.Filter.allCases, id: \.self) { filter in
-                Menu(filter.title) {
-                    ForEach(list.choices(filter, for: view)) { choice in
-                        Toggle(choice.name, isOn: isChosen(choice.id, in: filter))
+                let choices = list.choices(filter, for: view)
+                if filter != .goal || !choices.isEmpty {
+                    let kind = filter == .goal ? choices.first.flatMap { Goal.Kind(ofGoal: $0.id) } : nil
+                    Menu(kind?.title ?? filter.title) {
+                        ForEach(choices) { choice in
+                            Toggle(choice.name, isOn: isChosen(choice.id, in: filter))
+                        }
                     }
                 }
             }
@@ -511,7 +584,7 @@ private struct TicketsBar: View {
 }
 
 extension TicketLayout {
-    fileprivate var symbol: String {
+    var symbol: String {
         switch self {
         case .list: "list.bullet"
         case .board: "rectangle.split.3x1"

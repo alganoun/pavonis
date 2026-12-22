@@ -20,6 +20,9 @@ public struct Milestone: Codable, Equatable, Sendable, Identifiable {
     public let id: Int
     public var iid: Int
     public var title: String
+    public var description: String?
+    /// Nil in what was kept before Pavonis read it.
+    public var state: String?
     /// `YYYY-MM-DD`: a day, without a time zone.
     public var dueDate: String?
 }
@@ -93,6 +96,7 @@ public struct Epic: Codable, Equatable, Sendable, Identifiable {
     public var labels: [String]
     /// `YYYY-MM-DD`.
     public var dueDate: String?
+    public var author: Person?
     public var webUrl: URL
 }
 
