@@ -1,4 +1,5 @@
 import AppKit
+import GitLab
 import SwiftUI
 
 /// Above the terminal: which session it is and what it is doing, or which tickets are listed. In the title bar of the
@@ -7,11 +8,40 @@ struct SessionHeader: ToolbarContent {
     let item: SessionItem?
     /// The room for the title. macOS never makes an item smaller: it puts those that do not fit in a menu.
     let titleWidth: CGFloat
+    /// The width of the detail column.
+    let room: CGFloat
+    let hasSidebar: Bool
     let model: AppModel
     let dialogs: Dialogs
+    let openPage: (URL) -> Void
+    let copy: (String) -> Void
+
+    /// The open ticket of the tickets page, with the one that the back button goes to.
+    private var ticket: (row: TicketList.Row, behind: Int?, space: String)? {
+        guard model.page == .tickets, let space = model.currentSpace?.id, let entry = model.tickets.entries[space],
+            let row = entry.opened
+        else { return nil }
+        return (row, entry.path.dropLast().last?.iid, space)
+    }
+
+    /// The room of the title of a ticket, beside its buttons.
+    private func width(beside isCompact: Bool) -> CGFloat {
+        let buttons = Theme.Page.copyWidth + (isCompact ? Theme.Page.copyWidth : Theme.Page.openWidth)
+        let others = Theme.Page.besideTitle + buttons + (hasSidebar ? 0 : Theme.Bar.windowButtons)
+        return max(0, room - others)
+    }
 
     var body: some ToolbarContent {
-        if model.page == .tickets {
+        let ticket = ticket
+        let isCompact = room < Theme.Page.compactBar
+        if let ticket {
+            ToolbarItem(placement: .navigation) {
+                TicketPageTitle(row: ticket.row, behind: ticket.behind, width: width(beside: isCompact)) {
+                    model.tickets.goBack(ticket.space)
+                }
+            }
+            .withoutGlass()
+        } else if model.page == .tickets {
             ToolbarItem(placement: .navigation) { TicketsTitle(model: model, width: titleWidth) }.withoutGlass()
         } else if let item {
             ToolbarItem(placement: .navigation) {
@@ -37,6 +67,12 @@ struct SessionHeader: ToolbarContent {
         }
         // The title of the window did this, and is not shown.
         ToolbarItem(placement: .primaryAction) { Spacer() }.withoutGlass()
+        if let ticket {
+            ToolbarItem(placement: .primaryAction) {
+                TicketActions(issue: ticket.row.issue, isCompact: isCompact, openPage: openPage, copy: copy)
+            }
+            .withoutGlass()
+        }
         if model.page == .agents, let item {
             if let status = item.status {
                 ToolbarItem(placement: .primaryAction) { StatusPill(status: status) }.withoutGlass()
@@ -131,7 +167,7 @@ struct SessionFooter: View {
 }
 
 /// The branch of board 04, on the same 16 x 16 grid as `StatusShape`.
-private struct BranchShape: Shape {
+struct BranchShape: Shape {
     func path(in rect: CGRect) -> Path {
         var path = Path()
         for (x, y) in [(3.5, 3.0), (3.5, 13.0), (11.5, 5.0)] {

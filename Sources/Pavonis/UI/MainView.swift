@@ -5,8 +5,13 @@ struct MainView: View {
     let model: AppModel
     let dialogs: Dialogs
     @Bindable var sidebar: SidebarState
-    /// Opens the page of a ticket. Given from outside, so that a test opens no browser.
+    /// Opens an address of the web. Given from outside, so that a test opens no browser.
     var openPage: (URL) -> Void = { NSWorkspace.shared.open($0) }
+    /// Puts a text on the clipboard. Given from outside, so that a test leaves the real one alone.
+    var copy: (String) -> Void = { text in
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    }
     /// In the coordinates of the window.
     @State private var detail = CGRect.zero
     @State private var windowWidth: CGFloat = 0
@@ -19,11 +24,12 @@ struct MainView: View {
     /// The buttons of the window and of the sidebar are beside the title when the sidebar is hidden.
     private var titleWidth: CGFloat {
         let others = Theme.Bar.besideTitle + (columns == .detailOnly ? Theme.Bar.windowButtons : 0)
-        // When the sidebar comes back, the title gets smaller before it: macOS puts a header that does not fit for one
-        // moment in its menu, and leaves it there.
-        let room = min(detail.width, windowWidth - (columns == .detailOnly ? 0 : sidebarWidth))
         return max(0, room - others)
     }
+
+    /// The room of the detail column. When the sidebar comes back, the title gets smaller before it: macOS puts a header
+    /// that does not fit for one moment in its menu, and leaves it there.
+    private var room: CGFloat { min(detail.width, windowWidth - (columns == .detailOnly ? 0 : sidebarWidth)) }
 
     var body: some View {
         NavigationSplitView(columnVisibility: $sidebar.columns) {
@@ -43,7 +49,11 @@ struct MainView: View {
             }
             .navigationTitle(shown?.title ?? "Pavonis")
             .toolbar(removing: .title)
-            .toolbar { SessionHeader(item: shown, titleWidth: titleWidth, model: model, dialogs: dialogs) }
+            .toolbar {
+                SessionHeader(
+                    item: shown, titleWidth: titleWidth, room: room,
+                    hasSidebar: columns != .detailOnly, model: model, dialogs: dialogs, openPage: openPage, copy: copy)
+            }
             .onGeometryChange(for: CGRect.self) {
                 $0.frame(in: .global)
             } action: {

@@ -10,7 +10,7 @@ import Testing
 
 /// The tickets of a space in a window that is not shown, on a real core and the fake server.
 extension AppModelTests {
-    /// What the list of the tickets asked to open.
+    /// What the tickets asked to open in the browser.
     private final class Opened {
         var pages: [URL] = []
     }
@@ -25,9 +25,11 @@ extension AppModelTests {
 
         var table: NSTableView? { window.firstResponder as? NSTableView }
         var board: BoardKeys.Catcher? { window.firstResponder as? BoardKeys.Catcher }
+        /// The keys of the page of a ticket.
+        var keys: PageKeys.Catcher? { window.firstResponder as? PageKeys.Catcher }
 
-        /// The numbers of the tickets opened so far.
-        var numbers: [String] { opened.pages.map(\.lastPathComponent) }
+        /// The numbers of the open tickets, the one on screen last.
+        var path: [Int] { model.tickets.entries[space.id]?.path.map(\.iid) ?? [] }
 
         func press(_ key: Int, _ characters: Int, _ modifiers: NSEvent.ModifierFlags = []) throws {
             let text = String(try #require(Unicode.Scalar(characters)).description)
@@ -44,11 +46,43 @@ extension AppModelTests {
         func left() throws { try press(kVK_LeftArrow, NSLeftArrowFunctionKey, [.function, .numericPad]) }
         func right() throws { try press(kVK_RightArrow, NSRightArrowFunctionKey, [.function, .numericPad]) }
         func enter() throws { try press(kVK_Return, 13) }
+        func escape() throws { try press(kVK_Escape, 27) }
         func keypadEnter() throws { try press(kVK_ANSI_KeypadEnter, 3, .numericPad) }
 
         func draw() {
             window.layoutIfNeeded()
             window.displayIfNeeded()
+        }
+
+        /// Waits until the page of the last of these tickets is drawn and has the keys.
+        func expectPage(_ iids: [Int]) async throws {
+            try await eventually("the page of \(iids), not \(path)") {
+                draw()
+                return path == iids && keys != nil
+            }
+        }
+
+        /// Opens what Return opens, then goes back with Esc to the list or the board.
+        func openAndClose(_ iid: Int, with open: () throws -> Void) async throws {
+            try open()
+            try await expectPage([iid])
+            try escape()
+            try await eventually("back from \(iid), not \(path)") {
+                draw()
+                return path == [] && (table != nil || board != nil)
+            }
+        }
+
+        /// The scroll view of the column of the page: the widest of those that are not a list.
+        var pageScroll: NSScrollView? {
+            guard let content = window.contentView else { return nil }
+            func outer(_ view: NSView) -> [NSScrollView] {
+                view.subviews.flatMap { ($0 as? NSScrollView).map { [$0] } ?? outer($0) }
+            }
+            return outer(content)
+                .filter { !($0.documentView is NSTableView) && outer($0.contentView).count < 4 }
+                .filter { $0.frame.height > content.bounds.height / 2 }
+                .max { $0.frame.width < $1.frame.width }
         }
 
         func showBoard() async throws {
@@ -118,7 +152,7 @@ extension AppModelTests {
 
                     let (sidebar, opened) = (SidebarState(model: model), Opened())
                     let view = MainView(model: model, dialogs: Dialogs(), sidebar: sidebar) { opened.pages.append($0) }
-                    let window = HiddenWindow(showing: NSHostingView(rootView: view))
+                    let window = HiddenWindow(showing: NSHostingView(rootView: view), isDeferred: false)
                     window.setContentSize(CGSize(width: 1160, height: 740))
                     try await body(
                         TicketsWindow(
@@ -143,18 +177,16 @@ extension AppModelTests {
             try await moves(tickets.down, to: 1)
             try await moves(tickets.down, to: 2)
             try await moves(tickets.down, to: 4)
-            try tickets.enter()
-            try await eventually("1844 opens") { tickets.numbers == ["1844"] }
+            try await tickets.openAndClose(1844, with: tickets.enter)
             try await moves(tickets.up, to: 2)
-            try tickets.enter()
-            try await eventually("1789 opens") { tickets.numbers == ["1844", "1789"] }
+            try await tickets.openAndClose(1789, with: tickets.enter)
 
             // « En cours » folds: its three tickets are no longer there to go to.
             tickets.model.tickets.change(tickets.space.id) { $0.folded = [.inProgress] }
             try await tickets.expectList(of: 11, "folded")
             try await moves(tickets.down, to: 5)
-            try tickets.enter()
-            try await eventually("1801 opens") { tickets.numbers.last == "1801" }
+            try await tickets.openAndClose(1801, with: tickets.enter)
+            #expect(tickets.opened.pages == [], "nothing went to the browser")
         }
     }
 
@@ -166,15 +198,12 @@ extension AppModelTests {
             try tickets.down()
             try tickets.down()
             try tickets.right()
-            try tickets.enter()
-            try await eventually("1842 opens, not \(tickets.numbers)") { tickets.numbers == ["1842"] }
+            try await tickets.openAndClose(1842, with: tickets.enter)
             try tickets.down()
             try tickets.left()
-            try tickets.keypadEnter()
-            try await eventually("1810 opens, not \(tickets.numbers)") { tickets.numbers == ["1842", "1810"] }
+            try await tickets.openAndClose(1810, with: tickets.keypadEnter)
             try tickets.up()
-            try tickets.enter()
-            try await eventually("1830 opens, not \(tickets.numbers)") { tickets.numbers.last == "1830" }
+            try await tickets.openAndClose(1830, with: tickets.enter)
 
             // The last column is out of sight in this window.
             let width = tickets.window.frame.width
@@ -191,8 +220,7 @@ extension AppModelTests {
                 tickets.draw()
                 return edges(tickets.columns[3]).right <= width
             }
-            try tickets.enter()
-            try await eventually("1829 opens, not \(tickets.numbers)") { tickets.numbers.last == "1829" }
+            try await tickets.openAndClose(1829, with: tickets.enter)
 
             try tickets.left()
             try tickets.left()
@@ -210,17 +238,14 @@ extension AppModelTests {
             try await tickets.change(expecting: 3) { $0.hidden = [.inProgress] }
             try tickets.down()
             try tickets.right()
-            try tickets.enter()
-            try await eventually("1812 opens, not \(tickets.numbers)") { tickets.numbers == ["1812"] }
+            try await tickets.openAndClose(1812, with: tickets.enter)
 
             // The selected card goes away with its column: the next arrow starts again.
             try await tickets.change(expecting: 2) { $0.folded = [.inReview] }
             try tickets.down()
-            try tickets.enter()
-            try await eventually("1801 opens, not \(tickets.numbers)") { tickets.numbers.last == "1801" }
+            try await tickets.openAndClose(1801, with: tickets.enter)
             try tickets.right()
-            try tickets.enter()
-            try await eventually("1831 opens, not \(tickets.numbers)") { tickets.numbers.last == "1831" }
+            try await tickets.openAndClose(1831, with: tickets.enter)
         }
     }
 
@@ -237,8 +262,7 @@ extension AppModelTests {
             try await tickets.expectBoard("the board again")
             // The selection stayed.
             try tickets.down()
-            try tickets.enter()
-            try await eventually("1830 opens, not \(tickets.numbers)") { tickets.numbers == ["1830"] }
+            try await tickets.openAndClose(1830, with: tickets.enter)
         }
     }
 
@@ -289,6 +313,18 @@ extension AppModelTests {
             try type("new\r", in: view(of: model))
             try tickets.press(kVK_ANSI_A, Int(("a" as Unicode.Scalar).value))
             try tickets.enter()
+            // Then from the page of a ticket, with every key that it takes or leaves.
+            try tickets.down()
+            try tickets.enter()
+            try await eventually("a page") {
+                tickets.draw()
+                return tickets.keys != nil
+            }
+            try tickets.press(kVK_ANSI_A, Int(("a" as Unicode.Scalar).value))
+            try tickets.enter()
+            try tickets.press(kVK_Space, 32)
+            try tickets.down()
+            try tickets.press(kVK_Tab, 9)
 
             #expect(model.typeInShown(), "⌥⌘→ brings the session back")
             #expect(model.page == .agents)
@@ -430,5 +466,208 @@ extension AppModelTests {
             }
             print("1,000 tickets: a board step takes \(steps.sorted()[10]) (median), \(steps.sorted()[19]) at most")
         }
+    }
+
+    @Test(arguments: [TicketLayout.list, .board])
+    func escapeComesBackToTheSameTicketAndTheSameScroll(_ layout: TicketLayout) async throws {
+        try await withTickets(count: 1000) { tickets in
+            tickets.model.tickets.change(tickets.space.id) { $0.layout = layout }
+            tickets.model.page = .tickets
+            switch layout {
+            case .list: try await tickets.expectList(of: 1004, "the list has the keys")
+            case .board: try await tickets.expectBoard("the board has the keys")
+            }
+            let table = tickets.table
+            let scrolled = try #require(layout == .list ? table?.enclosingScrollView : tickets.columns.first)
+            var offset: CGFloat { scrolled.documentVisibleRect.minY }
+            for _ in 1...30 { try tickets.down() }
+            try await eventually("scrolled down") {
+                tickets.draw()
+                return offset > 0 && (table?.selectedRow ?? 30) == 30
+            }
+            // Until the scroll is over.
+            try await Task.sleep(for: .milliseconds(300))
+            tickets.draw()
+            let (before, row) = (offset, table?.selectedRow)
+
+            try tickets.enter()
+            try await eventually("a page") {
+                tickets.draw()
+                return tickets.keys != nil
+            }
+            let first = try #require(tickets.path.last)
+            // The list under the page takes neither the keys nor the mouse.
+            let content = try #require(tickets.window.contentView)
+            let middle = content.convert(CGPoint(x: content.bounds.midX, y: content.bounds.midY), to: content.superview)
+            var hit = content.hitTest(middle)
+            while let view = hit {
+                #expect(view !== scrolled, "the mouse goes to the page")
+                hit = view.superview
+            }
+            try tickets.down()
+            try tickets.escape()
+            try await eventually("back") {
+                tickets.draw()
+                return tickets.path == [] && (layout == .list ? tickets.table != nil : tickets.board != nil)
+            }
+            #expect(offset == before && tickets.table === table && table?.selectedRow == row)
+            // The selection is still there: Return opens the same ticket.
+            try await tickets.openAndClose(first, with: tickets.enter)
+        }
+    }
+
+    @Test func aLinkOpensAnotherTicketAndEscapeGoesBackOneStepAtATime() async throws {
+        try await withTickets { tickets in
+            let model = tickets.model
+            model.page = .tickets
+            try await tickets.expectList(of: 14, "the list")
+            model.tickets.open(1843, in: tickets.space.id)
+            try await tickets.expectPage([1843])
+            // What the page does with a click on a link.
+            let link = try #require(URL(string: "https://gitlab.example/atelier/web/-/issues/1842"))
+            #expect(model.tickets.follow(link, in: tickets.space.id) == nil)
+            try await tickets.expectPage([1843, 1842])
+
+            // Esc closes the space selector first.
+            tickets.sidebar.selector.toggle()
+            try await eventually("the search field") {
+                tickets.draw()
+                return tickets.window.firstResponder is NSTextView
+            }
+            tickets.window.firstResponder?.doCommand(by: #selector(NSResponder.cancelOperation(_:)))
+            #expect(!tickets.sidebar.selector.isOpen)
+            try await tickets.expectPage([1843, 1842])
+
+            try tickets.escape()
+            try await tickets.expectPage([1843])
+            try tickets.escape()
+            try await tickets.expectList(of: 14, "the list again")
+            #expect(tickets.path == [])
+
+            // Going to the agents and back finds the page.
+            model.tickets.open(1842, in: tickets.space.id)
+            try await tickets.expectPage([1842])
+            model.page = .agents
+            try await eventually("no page on the agents") {
+                tickets.draw()
+                return tickets.keys == nil
+            }
+            model.page = .tickets
+            try await tickets.expectPage([1842])
+        }
+    }
+
+    /// Stands for a selected text: it has the focus and keeps its keys.
+    private final class Keeper: NSView {
+        override var acceptsFirstResponder: Bool { true }
+        override func keyDown(with event: NSEvent) {}
+    }
+
+    @Test func theKeysScrollThePageAlsoAfterAClickInIt() async throws {
+        try await withTickets { tickets in
+            // The smallest one, so that the page is several screens long.
+            tickets.window.setContentSize(CGSize(width: 760, height: 440))
+            tickets.model.page = .tickets
+            try await tickets.expectList(of: 14, "the list")
+            tickets.model.tickets.open(1843, in: tickets.space.id)
+            try await tickets.expectPage([1843])
+            try await eventually("the description and its comments are drawn") {
+                tickets.draw()
+                return (tickets.pageScroll?.documentView?.frame.height ?? 0) > 1200
+            }
+            let page = try #require(tickets.pageScroll)
+            var offset: CGFloat { page.documentVisibleRect.minY }
+            let top = offset
+
+            @MainActor func press(_ key: Int, _ character: Int, _ what: Testing.Comment, until: () -> Bool)
+                async throws
+            {
+                try tickets.press(key, character, character == 32 ? [] : .function)
+                try await eventually("\(what), at \(offset)") {
+                    tickets.draw()
+                    return until()
+                }
+            }
+            try await press(kVK_DownArrow, NSDownArrowFunctionKey, "a line down") {
+                offset == top + Theme.Page.arrowStep
+            }
+            try await press(kVK_UpArrow, NSUpArrowFunctionKey, "a line up") { offset == top }
+            try await press(kVK_Space, 32, "a screen down") { offset > top + 200 }
+            let screen = offset
+            try await press(kVK_PageDown, NSPageDownFunctionKey, "another screen") { offset > screen }
+            try await press(kVK_PageUp, NSPageUpFunctionKey, "a screen back") { offset == screen }
+            try await press(kVK_End, NSEndFunctionKey, "the end") { offset > screen }
+            let end = offset
+            try await press(kVK_DownArrow, NSDownArrowFunctionKey, "no further") { offset == end }
+            try await press(kVK_Home, NSHomeFunctionKey, "the top") { offset == top }
+
+            // A text that was selected has the focus: the keys of the page still work, as macOS hands them out.
+            let keeper = Keeper()
+            page.documentView?.addSubview(keeper)
+            #expect(tickets.window.makeFirstResponder(keeper))
+            @MainActor func send(_ key: Int, _ character: Int) throws {
+                let text = String(try #require(Unicode.Scalar(character)).description)
+                NSApplication.shared.sendEvent(
+                    try #require(
+                        NSEvent.keyEvent(
+                            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                            windowNumber: tickets.window.windowNumber, context: nil, characters: text,
+                            charactersIgnoringModifiers: text, isARepeat: false, keyCode: UInt16(key))))
+            }
+            try send(kVK_Space, 32)
+            try await eventually("a screen down from the selected text") {
+                tickets.draw()
+                return offset == screen
+            }
+            try send(kVK_Escape, 27)
+            try await tickets.expectList(of: 14, "Esc goes back from the selected text")
+        }
+    }
+
+    @Test func commentsThatCannotBeReadLeaveTheDescription() async throws {
+        try await FakeGitLab.with { server in
+            let tickets = SpaceTickets(
+                tokens: FakeTokens([server.host: try server.token]), session: server.session, now: { FakeGitLab.now })
+            try await TestCore.with { core in
+                try await withModel(of: core, tickets: tickets) { model in
+                    try await eventually("online") { isOnline(model) }
+                    let space = Space(name: "Atelier", folder: "/tmp")
+                    try await model.editSpaces { $0.add(space) }
+                    try await eventually("the space") { model.current?.space?.id == space.id }
+                    let settings = ProjectSettings(project: try server.project, labels: FakeGitLab.rules)
+                    try await tickets.save(settings, token: nil, for: space.id)
+                    try await eventually("read") { tickets.entries[space.id]?.reading == .done }
+                    server.answers { $0.path.hasSuffix("/notes") ? .status(500) : .project }
+
+                    let window = HiddenWindow(
+                        showing: NSHostingView(
+                            rootView: MainView(model: model, dialogs: Dialogs(), sidebar: SidebarState(model: model))))
+                    window.setContentSize(CGSize(width: 1160, height: 740))
+                    model.page = .tickets
+                    tickets.open(1843, in: space.id)
+                    try await eventually("the comments fail") {
+                        tickets.entries[space.id]?.path.last?.problem == .serverFailed(status: 500)
+                    }
+                    // The description alone is much taller than the window.
+                    try await eventually("the description is there") {
+                        window.layoutIfNeeded()
+                        window.displayIfNeeded()
+                        return scrollViews(in: window.contentView).contains {
+                            ($0.documentView?.frame.height ?? 0) > 1000
+                        }
+                    }
+                    #expect(tickets.entries[space.id]?.path.last?.comments == nil)
+                    server.answers { _ in .project }
+                    tickets.readComments(space.id)
+                    try await eventually("« Réessayer » reads them") {
+                        tickets.entries[space.id]?.path.last?.comments?.items.count == 2
+                    }
+                }
+            }
+        }
+    }
+
+    private func scrollViews(in view: NSView?) -> [NSScrollView] {
+        (view?.subviews ?? []).flatMap { (($0 as? NSScrollView).map { [$0] } ?? []) + scrollViews(in: $0) }
     }
 }
