@@ -1,3 +1,4 @@
+import GitLab
 import HerdrCore
 import SwiftUI
 import UniformTypeIdentifiers
@@ -66,6 +67,8 @@ final class Dialogs {
         case agent(in: Space?)
         case rename(SessionItem)
         case ticket(SessionItem)
+        /// An agent on a ticket, in a folder of its own.
+        case launch(TicketList.Row, in: Space)
 
         var id: String {
             switch self {
@@ -75,14 +78,15 @@ final class Dialogs {
             case .agent(let space): "agent " + (space?.id ?? "")
             case .rename(let item): "rename " + item.address
             case .ticket(let item): "ticket " + item.address
+            case .launch(let row, let space): "launch \(space.id) \(row.issue.iid)"
             }
         }
     }
 
     var sheet: Sheet?
     var deleting: Space?
-    /// A session whose program works: ending it needs a yes.
-    var closing: SessionItem?
+    /// A session whose program works, or with a folder of its own: ending it needs a yes.
+    var closing: Closing?
     var failure: String?
 
     /// A sheet or an alert is open.
@@ -92,9 +96,16 @@ final class Dialogs {
         run { try await model.start(in: space) }
     }
 
-    /// Asks first when that would interrupt its program.
+    /// Asks first when that would interrupt its program, or when Pavonis made it a folder.
     func close(_ item: SessionItem, model: AppModel) {
-        if item.isBusy { closing = item } else { run { try await model.close(item.address) } }
+        run { [self] in
+            let folder = await model.folderToClose(of: item.address)
+            if folder != nil || item.isBusy {
+                closing = Closing(item: item, folder: folder)
+            } else {
+                try await model.close(item.address)
+            }
+        }
     }
 
     /// Shows what went wrong, if anything.
@@ -146,6 +157,7 @@ private struct DialogsModifier: ViewModifier {
                 case .agent(let space): AgentSheet(space: space, model: model)
                 case .rename(let item): RenameSheet(item: item, model: model)
                 case .ticket(let item): TicketSheet(item: item, model: model)
+                case .launch(let row, let space): LaunchAgentSheet(row: row, space: space, model: model)
                 }
             }
             .alert(
@@ -164,14 +176,13 @@ private struct DialogsModifier: ViewModifier {
                 }
             }
             .alert(
-                "Fermer « \(dialogs.closing?.title ?? "") » ?",
+                "\(dialogs.closing?.verb ?? "") « \(dialogs.closing?.item.title ?? "") » ?",
                 isPresented: Binding(get: { dialogs.closing != nil }, set: { if !$0 { dialogs.closing = nil } }),
                 presenting: dialogs.closing
-            ) { item in
-                Button("Fermer", role: .destructive) { dialogs.run { try await model.close(item.address) } }
-                Button("Annuler", role: .cancel) {}
-            } message: { _ in
-                Text("Son programme travaille encore et sera arrêté.")
+            ) { closing in
+                closingButtons(closing)
+            } message: { closing in
+                Text(closing.message)
             }
             .alert(
                 "Le changement a échoué",
@@ -181,6 +192,24 @@ private struct DialogsModifier: ViewModifier {
             } message: {
                 Text(dialogs.failure ?? "")
             }
+    }
+
+    @ViewBuilder private func closingButtons(_ closing: Closing) -> some View {
+        let close = { (removingWorktree: Bool) in
+            dialogs.run { try await model.close(closing.item.address, removingWorktree: removingWorktree) }
+        }
+        if case .removable = closing.folder {
+            let isLive = closing.item.isLive
+            Button(
+                isLive ? "Fermer et supprimer le dossier" : "Supprimer la session et son dossier", role: .destructive
+            ) {
+                close(true)
+            }
+            Button(isLive ? "Fermer et garder le dossier" : "Supprimer la session, garder le dossier") { close(false) }
+        } else {
+            Button(closing.verb, role: .destructive) { close(false) }
+        }
+        Button("Annuler", role: .cancel) {}
     }
 }
 
@@ -197,14 +226,16 @@ extension View {
 
 /// The main button of a sheet, in the accent of the theme: the system draws its own in its own color.
 struct PrimaryButtonStyle: ButtonStyle {
+    var height = Theme.Space.x5
+    var inset = Theme.Space.x2
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(Typeface.text(Theme.TextSize.body, .medium))
             .foregroundStyle(Theme.surface)
-            .padding(.horizontal, Theme.Space.x2)
-            .frame(minHeight: Theme.Space.x5)
+            .padding(.horizontal, inset)
+            .frame(minHeight: height)
             .background(Theme.accent, in: .rect(cornerRadius: Theme.Radius.button))
             .opacity(!isEnabled ? 0.4 : configuration.isPressed ? 0.8 : 1)
     }

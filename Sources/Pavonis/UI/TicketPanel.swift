@@ -8,6 +8,8 @@ struct TicketPanel: View {
     let space: Space
     let model: AppModel
     let openPage: (URL) -> Void
+    /// Starts an agent on this ticket.
+    let launch: () -> Void
 
     /// Comments are read again when one of these changes.
     private struct Reading: Equatable {
@@ -36,15 +38,20 @@ struct TicketPanel: View {
                 if let description = issue.description, !description.isEmpty {
                     MarkdownView(text: description, page: project).padding(.top, Theme.Panel.textTop)
                 }
-                if !agents.isEmpty {
-                    section("Agents liés")
-                    VStack(spacing: Theme.Page.valueGap) {
-                        ForEach(agents) { agent in
-                            AgentCard(item: agent) { model.show(session: agent.address) }
+                section("Agents liés")
+                VStack(spacing: Theme.Panel.sectionGap) {
+                    Button(action: launch) { LaunchAgentLabel().frame(maxWidth: .infinity) }
+                        .buttonStyle(PrimaryButtonStyle(height: Theme.LaunchAgent.panelButton))
+                        .disabled(!model.isOnline)
+                    if !agents.isEmpty {
+                        VStack(spacing: Theme.Page.valueGap) {
+                            ForEach(agents) { agent in
+                                AgentCard(item: agent) { model.show(session: agent.address) }
+                            }
                         }
                     }
-                    .padding(.top, Theme.Panel.sectionGap)
                 }
+                .padding(.top, Theme.Panel.sectionGap)
                 section("Commentaires")
                 TicketComments(discussion: entry?.discussions[issue.iid], project: project, isCompact: true) {
                     model.tickets.readComments(of: issue.iid, in: space.id)

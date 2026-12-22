@@ -29,10 +29,18 @@ struct SessionHeader: ToolbarContent {
         return (row, behind ?? "Tickets", space)
     }
 
-    /// The room of the title of a ticket, beside its buttons.
-    private var ticketWidth: CGFloat {
+    /// What the title of a ticket and the button that starts an agent share.
+    private var ticketRoom: CGFloat {
         let others = Theme.Page.besideTitle + 2 * Theme.Page.actionWidth + (hasSidebar ? 0 : Theme.Bar.windowButtons)
-        return max(0, room - others)
+        return room - others
+    }
+
+    /// Only its robot, when its words would leave no room for the title.
+    private var isLaunchShort: Bool { ticketRoom - Theme.LaunchAgent.button < Theme.LaunchAgent.title }
+
+    /// The room of the title of a ticket, beside its buttons: macOS hides an item that does not fit.
+    private var ticketWidth: CGFloat {
+        max(0, ticketRoom - (isLaunchShort ? Theme.LaunchAgent.shortButton : Theme.LaunchAgent.button))
     }
 
     var body: some ToolbarContent {
@@ -61,6 +69,21 @@ struct SessionHeader: ToolbarContent {
                 TicketActions(issue: ticket.row.issue, openPage: openPage, copy: copy)
             }
             .withoutGlass()
+            if let space = model.currentSpace {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        dialogs.sheet = .launch(ticket.row, in: space)
+                    } label: {
+                        LaunchAgentLabel(isShort: isLaunchShort)
+                    }
+                    .buttonStyle(PrimaryButtonStyle(height: Theme.Page.backHeight, inset: Theme.Page.backInset))
+                    .fixedSize()
+                    .disabled(!model.isOnline)
+                    .help("Lancer un agent")
+                    .accessibilityLabel("Lancer un agent")
+                }
+                .withoutGlass()
+            }
         }
         if model.page == .agents, let item {
             if let status = item.status {
