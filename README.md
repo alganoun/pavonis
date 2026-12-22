@@ -34,7 +34,11 @@ still there, and each session shows that it ended, with **Relancer** to start it
 3. Assign meanings to labels if needed, then choose **Enregistrer**.
 
 The sidebar shows **GitLab · à jour** after a successful read. Use the arrow to refresh.
-The Mac keeps the last tickets if the next read fails. The list comes in #66.
+The Mac keeps the last tickets if the next read fails.
+To change tickets from Pavonis, use a token with `api` and turn on **Autoriser les changements dans GitLab** in the same sheet.
+It is off for each project until then. Pavonis shows what it will send, and sends it only when you press **Envoyer**,
+**Commenter** or **Créer le ticket**.
+
 The Keychain holds one token per host. **Retirer** removes it for all spaces on that host.
 
 ## Start an agent from a ticket

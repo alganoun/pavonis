@@ -174,8 +174,8 @@ plainly allows a bare logo in another app**, so ask them before sharing Pavonis,
 
 The board is on the left, the window on the right. Sizes live in `Theme.Tickets`. What still differs:
 
-- Other tickets bring the inbox (#82), the merge requests (#77), the search (#83), « Nouveau
-  ticket » and every `+` (#71). The star, the bell, the display options of the list and « Brief » have no feature yet.
+- Other tickets bring the inbox (#82), the merge requests (#77) and the search (#83). « Nouveau ticket » and the `+` of a group
+  show once [changes are allowed](#changes-in-gitlab). The star, the bell, the display options of the list and « Brief » have no feature yet.
 - Without them, « Vues » is higher in the sidebar and the buttons of the bar are more to the right.
 - The picture was taken before the board (#67), which added « Tableau » and the button beside the filters, and before the
   epics (#69).
@@ -197,7 +197,8 @@ The board is on the left, the window on the right. Sizes live in `Theme.Tickets`
 The board is on the left, the window on the right. Sizes live in `Theme.Board`. What differs in the [list](#tickets) differs here
 too, and:
 
-- There is no `+` in a column until a ticket can be written (#71), so the button that hides the column takes its place.
+- The `+` of a column shows once [changes are allowed](#changes-in-gitlab). Until then, the button that hides the column takes
+  its place.
 - « ‹ » is dim because nothing is before the first column. The fourth column, « Terminé », is on the right, out of sight.
 - The icon of « Tableau » is the closest one of macOS.
 
@@ -214,7 +215,7 @@ too, and:
 The board is on the left, the window on the right. Sizes live in `Theme.Page`. What differs in the [list](#tickets) differs here
 too, and:
 
-- The menu that changes the status comes with #71. The picture was taken before « Lancer un agent », which is
+- The menu that changes the status shows once [changes are allowed](#changes-in-gitlab). The picture was taken before « Lancer un agent », which is
   [below](#an-agent-started-from-a-ticket).
 - The branch has a title of its own when no agent is above it. The picture was taken before « Agents liés » (#18), which is
   [below](#ticket-of-a-session).
@@ -283,7 +284,7 @@ The boards are on the left, the window on the right. Sizes live in `Theme.Launch
 The board is on the left, the window on the right. Sizes live in `Theme.Goal`. What differs in the [list](#tickets) differs here
 too, and:
 
-- « Ajouter un ticket » and the `+` of « Epics » come with #71.
+- « Ajouter un ticket » shows once [changes are allowed](#changes-in-gitlab). « Epics » has no `+`: Pavonis does not create epics.
 - GitLab has one title for an epic. The board has a short one in the sidebar and a long one on the page.
 - The most urgent ticket comes first, as in the list. The board follows the dates.
 - The person has their whole name.
@@ -292,6 +293,22 @@ too, and:
 
 - A milestone has no person, because GitLab does not say who created it.
 - With many tickets, the bar has one part for each status.
+
+## Changes in GitLab
+
+![Board 09 and the window, with a change that is ready to send](ticket-writing.png)
+
+The board is on the left, the window on the right. Nothing of this shows until the project allows changes. Sizes live in
+`Theme.Change`, `Theme.NewTicket` and `Theme.Page`. What differs from boards 07 to 10:
+
+- No board shows the bar that says what will be sent, the comment field, the sheet of a new ticket, nor the `+` of the labels.
+- The person has a menu like the one of the status. A long name is cut there, and whole in its tooltip.
+- « Terminé » has no `+`: a new ticket is not done.
+- A strip on the right of the comment field was taken out after this picture.
+
+![The board with its `+`, the new ticket, a ticket that changed meanwhile, GitLab that does not answer](ticket-writing-states.png)
+
+- When the title of the window would have less than 200, « Nouveau ticket » keeps only its `+`.
 
 ## GitLab connection
 
