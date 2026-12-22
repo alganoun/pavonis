@@ -16,13 +16,21 @@ final class SpaceTickets {
     }
 
     struct Entry: Equatable {
-        var settings: ProjectSettings
+        var settings: ProjectSettings { didSet { listTickets() } }
         /// The last ones read, also when a newer reading failed.
-        var tickets: Tickets?
+        var tickets: Tickets? { didSet { listTickets() } }
         var reading = Reading.notYet
+        /// What the user chose to see.
+        fileprivate(set) var view: TicketView
+        /// Made once for each reading, not each time the window draws.
+        private(set) var list: TicketList?
         fileprivate var endedAt: Date?
 
-        fileprivate init(_ settings: ProjectSettings) { self.settings = settings }
+        fileprivate init(_ settings: ProjectSettings, view: TicketView = TicketView()) {
+            (self.settings, self.view) = (settings, view)
+        }
+
+        private mutating func listTickets() { list = tickets.map { TicketList($0, rules: settings.labels) } }
 
         /// Whether to read again without being asked. A failure is tried again sooner, but never before the server allows.
         func isDue(at now: Date) -> Bool {
@@ -51,7 +59,11 @@ final class SpaceTickets {
         now: @escaping @Sendable () -> Date = { .now }
     ) {
         (self.files, self.tokens, self.session, self.now) = (files, tokens, session, now)
-        entries = files?.settings().mapValues(Entry.init) ?? [:]
+        let views = files?.views() ?? [:]
+        entries = Dictionary(
+            uniqueKeysWithValues: (files?.settings() ?? [:]).map { space, settings in
+                (space, Entry(settings, view: views[space] ?? TicketView()))
+            })
     }
 
     /// One folder for each core, as spaces belong to a core. It follows `HOME`, as `LastShown` does.
@@ -118,22 +130,40 @@ final class SpaceTickets {
     /// Saves the project of a space, then reads it. Without a token, the one kept for the host stays.
     func save(_ settings: ProjectSettings, token: GitLabToken?, for space: String) async throws {
         let (files, tokens) = (files, tokens)
+        let isSameProject = entries[space]?.settings.project == settings.project
         try await Self.away {
             if let token { try tokens.save(token, for: settings.project.host) }
             try files?.save(settings, of: space)
+            // What was chosen in one project says nothing of another.
+            if !isSameProject { try files?.save(view: nil, of: space) }
         }
         // A reading that runs may use the token that was just replaced.
         await stop(space)?.value
         var entry = Entry(settings)
-        if let known = entries[space], known.settings.project == settings.project { entry.tickets = known.tickets }
+        if let known = entries[space], known.settings.project == settings.project {
+            (entry.tickets, entry.view) = (known.tickets, known.view)
+        }
         entries[space] = entry
         read(space)
+    }
+
+    /// Changes what is shown of a space and keeps it at once. The file is small, as that of `LastShown`.
+    func change(_ space: String, _ edit: (inout TicketView) -> Void) {
+        guard var view = entries[space]?.view else { return }
+        edit(&view)
+        guard view != entries[space]?.view else { return }
+        entries[space]?.view = view
+        // A failure only costs the choice after a restart.
+        try? files?.save(view: view, of: space)
     }
 
     /// Takes the project away from a space, with its tickets. Its token stays: other spaces may use it.
     func remove(_ space: String) async throws {
         let files = files
-        try await Self.away { try files?.save(nil, of: space) }
+        try await Self.away {
+            try files?.save(nil, of: space)
+            try files?.save(view: nil, of: space)
+        }
         let reading = stop(space)
         entries[space] = nil
         await reading?.value

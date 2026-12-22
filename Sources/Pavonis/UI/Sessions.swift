@@ -48,7 +48,7 @@ struct SessionCommands: Commands {
         CommandMenu("Terminaux") {
             let terminals = model.shortcutTerminals
             ForEach(Array(terminals.enumerated()), id: \.element) { index, address in
-                Button(model.items[address]?.title ?? address) { model.selection = address }
+                Button(model.items[address]?.title ?? address) { model.show(session: address) }
                     .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
                     .disabled(dialogs.sheet != nil)
             }
