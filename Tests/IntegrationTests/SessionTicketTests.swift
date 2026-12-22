@@ -1,7 +1,8 @@
+import AppKit
 import FakeGitLab
-import Foundation
 import GitLab
 import HerdrCore
+import SwiftUI
 import Testing
 
 @testable import Pavonis
@@ -14,6 +15,7 @@ extension AppModelTests {
         let core: TestCore
         let space: Space
         let project: GitLabProject
+        let server: FakeGitLab
         let folders: URL
 
         /// The ssh address of a repository on the fake server.
@@ -44,7 +46,7 @@ extension AppModelTests {
         }
 
         /// The numbers of the open tickets of the space, the one on screen last.
-        var path: [Int] { model.tickets.entries[space.id]?.path.map(\.iid) ?? [] }
+        var path: [Int] { model.tickets.entries[space.id]?.path ?? [] }
 
         /// The number of the ticket of a session.
         func ticket(_ address: String) -> Int? { model.ticket(of: address)?.issue.iid }
@@ -85,7 +87,8 @@ extension AppModelTests {
                     try await tickets.save(settings, token: nil, for: space.id)
                     try await eventually("read") { tickets.entries[space.id]?.reading == .done }
                     try await body(
-                        TicketedSpace(model: model, core: core, space: space, project: project, folders: folders))
+                        TicketedSpace(
+                            model: model, core: core, space: space, project: project, server: server, folders: folders))
                 }
             }
         }
@@ -196,10 +199,166 @@ extension AppModelTests {
             #expect(it.model.agents(on: 1843).map(\.address) == [other])
             #expect(it.model.agents(on: 1830).isEmpty)
 
-            it.model.showTicket(of: other)
+            it.model.showPage(of: 1843, in: it.space)
             #expect(it.model.page == .tickets && it.path == [1843])
-            it.model.showTicket(of: byBranch)
+            it.model.showPage(of: 1842, in: it.space)
             #expect(it.model.page == .tickets && it.path == [1842], "in place of the one that was open")
+        }
+    }
+
+    // MARK: The ticket beside its terminal
+
+    /// The window of a space with tickets, with what the ticket panel and its shortcut change in it.
+    @MainActor private struct PanelWindow {
+        let model: AppModel
+        let dialogs = Dialogs()
+        let window: HiddenWindow
+
+        init(_ model: AppModel) {
+            self.model = model
+            let view = MainView(model: model, dialogs: dialogs, sidebar: SidebarState(model: model))
+            window = HiddenWindow(showing: NSHostingView(rootView: view), isDeferred: false)
+            window.setContentSize(CGSize(width: 1160, height: 740))
+        }
+
+        var width: CGFloat { model.host.container.frame.width }
+
+        func expect(_ what: Testing.Comment, _ condition: () -> Bool) async throws {
+            try await eventually(what) {
+                window.layoutIfNeeded()
+                window.displayIfNeeded()
+                return condition()
+            }
+        }
+    }
+
+    @Test func theTicketOpensBesideItsTerminalAndIsRememberedForEachSession() async throws {
+        try await withTicketedSpace { it in
+            let folder = try it.folder("work", on: "1842-refund", from: it.remote())
+            let (one, two) = (try await it.session(in: folder), try await it.session(in: folder))
+            let none = try await it.session(in: try it.folder("none", on: "main", from: it.remote()))
+            try await it.expect(one, on: 1842)
+            try await it.expect(two, on: 1842)
+            let screen = PanelWindow(it.model)
+            try await show(one, in: it.model)
+            try await screen.expect("the whole width") { screen.width > 850 }
+            let whole = screen.width
+
+            #expect(screen.dialogs.toggleTicketPanel(in: it.model))
+            try await screen.expect("the panel") { screen.width < whole - 300 }
+            #expect(it.model.ticketBeside?.issue.iid == 1842)
+            try await screen.expect("its comments") {
+                it.model.tickets.entries[it.space.id]?.discussions[1842]?.comments?.items.count == 2
+            }
+            #expect(it.path == [], "no page is open for it")
+
+            it.model.selection = two
+            try await screen.expect("hidden for the other") { screen.width == whole }
+            it.model.selection = one
+            try await screen.expect("still there") { screen.width < whole - 300 }
+            // Without a ticket there is nothing to show, and the shortcut says so.
+            it.model.selection = none
+            try await screen.expect("no ticket") { screen.width == whole }
+            #expect(!screen.dialogs.toggleTicketPanel(in: it.model))
+
+            it.model.selection = one
+            try await it.core.hc("send", one, "go")
+            try await eventually("ended") { it.model.items[one]?.isLive == false }
+            try await it.model.startAgain(one)
+            try await screen.expect("started again, with its panel") {
+                it.model.selection != one && it.model.ticketBeside?.issue.iid == 1842
+            }
+            #expect(screen.dialogs.toggleTicketPanel(in: it.model))
+            try await screen.expect("hidden") { screen.width == whole }
+        }
+    }
+
+    @Test func theTerminalGetsEachNewWidthOnce() async throws {
+        try await withTicketedSpace { it in
+            let folder = try it.folder("work", on: "1842-refund", from: it.remote())
+            let (one, two) = (try await it.session(in: folder), try await it.session(in: folder))
+            try await it.expect(one, on: 1842)
+            try await it.expect(two, on: 1842)
+            let (connection, _) = try await CoreConnection.connect(to: it.core.endpoint)
+            defer { connection.disconnect() }
+            let (first, second) = (Recorder(), Recorder())
+            let streams = [
+                try await connection.observe(one, handler: first.onEvent),
+                try await connection.observe(two, handler: second.onEvent),
+            ]
+            defer { for stream in streams { stream.close() } }
+
+            let screen = PanelWindow(it.model)
+            try await show(one, in: it.model)
+            try await screen.expect("the whole width") { screen.width > 850 }
+            try await startTyping(in: it.model)
+            try await eventually("its size") { first.grids.last == it.model.host.grid }
+            let before = first.grids
+            #expect(screen.dialogs.toggleTicketPanel(in: it.model))
+            try await screen.expect("a smaller size") { first.grids.last != before.last }
+            let narrow = try #require(first.grids.last)
+            // Longer than the terminal waits for the next size.
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(first.grids == before + [narrow])
+
+            // The other one opens at the whole width, not first at the one that is on screen.
+            let untouched = second.grids
+            it.model.write(in: two)
+            try await screen.expect("the other") { it.model.host.takesKeys && it.model.host.grid == before.last }
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(second.grids == untouched + [try #require(before.last)])
+        }
+    }
+
+    @Test func hidingTheTicketGivesTheKeysBackToTheTerminal() async throws {
+        try await withTicketedSpace { it in
+            let folder = try it.folder("work", on: "1842-refund", from: it.remote())
+            let session = try await it.session(in: folder)
+            try await it.expect(session, on: 1842)
+            let screen = PanelWindow(it.model)
+            try await it.model.setTicketPanel(true, for: session)
+            try await show(session, in: it.model)
+            try await startTyping(in: it.model)
+            try await screen.expect("the panel") { it.model.ticketBeside != nil && screen.width < 700 }
+            let terminal = try #require(view(of: it.model))
+
+            // As a selected text of the panel: SwiftUI still has it in the window when the panel is gone.
+            let text = NSTextView()
+            text.isEditable = false
+            screen.window.contentView?.addSubview(text)
+            #expect(screen.window.makeFirstResponder(text))
+            #expect(screen.dialogs.toggleTicketPanel(in: it.model))
+            try await screen.expect("the keys") { screen.window.firstResponder === terminal }
+        }
+    }
+
+    @Test func aSilentGitLabKeepsTheTicketAndHoldsNoKey() async throws {
+        try await withTicketedSpace { it in
+            let folder = try it.folder("work", on: "1842-refund", from: it.remote())
+            let session = try await it.session(in: folder)
+            try await it.expect(session, on: 1842)
+            let screen = PanelWindow(it.model)
+            try await it.model.setTicketPanel(true, for: session)
+            try await show(session, in: it.model)
+            @MainActor func discussion() -> SpaceTickets.Discussion? {
+                it.model.tickets.entries[it.space.id]?.discussions[1842]
+            }
+            try await screen.expect("the comments") { discussion()?.comments != nil }
+
+            it.server.answers { _ in .held }
+            it.model.tickets.read(it.space.id)
+            it.model.tickets.readComments(of: 1842, in: it.space.id)
+            try await startTyping(in: it.model)
+            try type("still here", in: view(of: it.model))
+            try await screen.expect("the echo") { self.screen(of: it.model).contains("still here") }
+            #expect(it.model.tickets.entries[it.space.id]?.reading == .running, "GitLab has not answered")
+            #expect(it.model.ticketBeside?.issue.iid == 1842 && discussion()?.comments != nil)
+
+            it.server.answers { _ in .failure(.notConnectedToInternet) }
+            it.model.tickets.readComments(of: 1842, in: it.space.id)
+            try await screen.expect("the failure is said") { discussion()?.problem != nil }
+            #expect(it.model.ticketBeside?.issue.iid == 1842 && discussion()?.comments != nil)
+            it.server.release()
         }
     }
 }

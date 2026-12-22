@@ -17,6 +17,17 @@ struct UploadReader: Equatable {
 extension EnvironmentValues {
     /// Nil where there is no project to read from.
     @Entry var uploads: UploadReader?
+    @Entry var markdownStyle = MarkdownStyle.page
+}
+
+/// The size of the text of a description or a comment, and what is added between its lines.
+struct MarkdownStyle {
+    let size: CGFloat
+    let lineSpacing: CGFloat
+
+    static let page = MarkdownStyle(size: Theme.Page.text, lineSpacing: Theme.Page.lineSpacing)
+    /// Beside a terminal.
+    static let panel = MarkdownStyle(size: Theme.TextSize.body, lineSpacing: Theme.Panel.lineSpacing)
 }
 
 /// A description or a comment. Its text can be selected, and its links go through `openURL`.
@@ -50,7 +61,7 @@ private struct BlockView: View {
         switch block {
         case .heading(let level, let text):
             MarkdownText(
-                text: text, size: level == 1 ? Theme.Page.heading : level == 2 ? Theme.TextSize.card : Theme.Page.text,
+                text: text, size: level == 1 ? Theme.Page.heading : level == 2 ? Theme.TextSize.card : nil,
                 weight: .semibold
             )
             .padding(.top, isFirst ? 0 : Theme.Page.headingTop)
@@ -81,31 +92,34 @@ private struct BlockView: View {
 /// Text with the fonts of Pavonis, its lines as far apart as on the board.
 private struct MarkdownText: View {
     let text: AttributedString
-    var size = Theme.Page.text
+    /// Nil for the one of the text around.
+    var size: CGFloat?
     var weight = Font.Weight.regular
+    @Environment(\.markdownStyle) private var style
 
     var body: some View {
         Text(styled)
-            .lineSpacing(Theme.Page.lineSpacing)
-            .padding(.vertical, Theme.Page.lineSpacing / 2)
+            .lineSpacing(style.lineSpacing)
+            .padding(.vertical, style.lineSpacing / 2)
             .fixedSize(horizontal: false, vertical: true)
             .textSelection(.enabled)
     }
 
     private var styled: AttributedString {
         var styled = text
+        let size = size ?? style.size
         for run in text.runs {
-            let style = run.inlinePresentationIntent ?? []
-            let weight = style.contains(.stronglyEmphasized) ? .semibold : weight
-            if style.contains(.code) {
+            let intent = run.inlinePresentationIntent ?? []
+            let weight = intent.contains(.stronglyEmphasized) ? .semibold : weight
+            if intent.contains(.code) {
                 styled[run.range].font = Typeface.code(size - Theme.Page.text + Theme.Page.code)
                 styled[run.range].backgroundColor = Theme.hover
-            } else if style.contains(.emphasized) {
+            } else if intent.contains(.emphasized) {
                 styled[run.range].font = Typeface.italic(size, weight)
             } else {
                 styled[run.range].font = Typeface.text(size, weight)
             }
-            if style.contains(.strikethrough) { styled[run.range].strikethroughStyle = .single }
+            if intent.contains(.strikethrough) { styled[run.range].strikethroughStyle = .single }
             // SwiftUI would make a bold and an italic of its own of these.
             styled[run.range].inlinePresentationIntent = nil
         }
@@ -116,6 +130,7 @@ private struct MarkdownText: View {
 /// A list item: its bullet, its number or its box, which is never a control.
 private struct ItemView: View {
     let item: Markdown.Item
+    @Environment(\.markdownStyle) private var style
 
     private var isDone: Bool { item.marker == .box(isDone: true) }
 
@@ -124,7 +139,7 @@ private struct ItemView: View {
             marker
                 .frame(minWidth: Theme.Page.box)
                 // In the middle of the first line.
-                .frame(height: Theme.Page.text + Theme.Page.lineSpacing + 4)
+                .frame(height: style.size + style.lineSpacing + 4)
             Blocks(blocks: item.blocks, spacing: Theme.Page.itemGap)
                 .foregroundStyle(isDone ? Theme.muted : Theme.text)
         }
@@ -133,9 +148,9 @@ private struct ItemView: View {
     @ViewBuilder private var marker: some View {
         switch item.marker {
         case .bullet:
-            Text(verbatim: "•").font(Typeface.text(Theme.Page.text)).foregroundStyle(Theme.muted)
+            Text(verbatim: "•").font(Typeface.text(style.size)).foregroundStyle(Theme.muted)
         case .number(let number):
-            Text(verbatim: "\(number).").font(Typeface.text(Theme.Page.text)).monospacedDigit()
+            Text(verbatim: "\(number).").font(Typeface.text(style.size)).monospacedDigit()
                 .foregroundStyle(Theme.muted)
         case .box(let isDone):
             RoundedRectangle(cornerRadius: Theme.Page.boxRadius)
@@ -279,6 +294,7 @@ private struct UploadImage: View {
 private struct WebImage: View {
     let url: URL
     let alt: String
+    @Environment(\.markdownStyle) private var style
 
     var body: some View {
         Link(destination: url) {
@@ -287,7 +303,7 @@ private struct WebImage: View {
             } icon: {
                 Image(systemName: "photo")
             }
-            .font(Typeface.text(Theme.Page.text))
+            .font(Typeface.text(style.size))
         }
         .foregroundStyle(Theme.done)
         .help(url.absoluteString)

@@ -36,6 +36,7 @@ All need Command or the globe key, so no shell shortcut is lost. Those of the fi
 | ⇧⌘R | Show the next agent that waits for an answer, in any space, to watch it |
 | ⌥⌘↑, ⌥⌘↓ | Show the previous or next session of the space, to watch it. They go round at both ends |
 | ⌥⌘→ | Type in the shown session |
+| ⌃⌘T | Show or hide the ticket beside the shown terminal. The keys stay where they are |
 | ⌥⌘← | Go to the list of sessions, where ↑ and ↓ choose |
 | ⌘T | New terminal, in the space on screen |
 | ⌘1 to ⌘9 | Show the first nine terminals of the space, to watch them |

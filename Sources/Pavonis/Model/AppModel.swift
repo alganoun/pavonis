@@ -22,6 +22,8 @@ final class SessionItem: Identifiable {
     /// Ending it would interrupt something. Only an idle shell, or a program that says it is not working, is not.
     private(set) var isBusy = false
     private(set) var ticketChoice = TicketChoice.byBranch
+    /// Whether the user wants its ticket beside its terminal.
+    private(set) var wantsTicketPanel = false
 
     /// The path as it is shown.
     var folder: String { (path as NSString).abbreviatingWithTildeInPath }
@@ -44,6 +46,7 @@ final class SessionItem: Identifiable {
         set(\.isAgent, record.isAgent)
         set(\.isBusy, Self.isBusy(record))
         set(\.ticketChoice, TicketChoice(label: record.labels[Self.ticketLabel]))
+        set(\.wantsTicketPanel, record.labels[Self.panelLabel] == Self.ticketPanel)
     }
 
     /// What VoiceOver reads for its row.
@@ -55,6 +58,9 @@ final class SessionItem: Identifiable {
     nonisolated static let titleLabel = "pavonis.title"
     /// The ticket that the user chose for it, or that they removed.
     nonisolated static let ticketLabel = "pavonis.ticket"
+    /// What is open beside its terminal.
+    nonisolated static let panelLabel = "pavonis.panel"
+    nonisolated static let ticketPanel = "ticket"
 
     nonisolated static func isBusy(_ record: TerminalRecord) -> Bool {
         guard record.isLive else { return false }
@@ -581,11 +587,21 @@ final class AppModel {
         try await label(address, [SessionItem.ticketLabel: choice.label])
     }
 
-    /// Opens the page of the ticket of a session, in place of the one that was open in its space.
-    func showTicket(of address: String) {
-        guard let space = space(of: address), let row = ticket(of: address) else { return }
+    /// The ticket beside the terminal of the shown session. Nil when it is hidden, and when the session has none.
+    var ticketBeside: TicketList.Row? {
+        guard let selection, items[selection]?.wantsTicketPanel == true else { return nil }
+        return ticket(of: selection)
+    }
+
+    /// Shows or hides the ticket of a session beside its terminal. The core keeps it, as the name of the session.
+    func setTicketPanel(_ isOpen: Bool, for address: String) async throws {
+        try await label(address, [SessionItem.panelLabel: isOpen ? SessionItem.ticketPanel : ""])
+    }
+
+    /// Opens the page of a ticket of a space, in place of the one that was open.
+    func showPage(of iid: Int, in space: Space) {
         page = .tickets
         tickets.closePages(space.id)
-        tickets.open(row.issue.iid, in: space.id)
+        tickets.open(iid, in: space.id)
     }
 }

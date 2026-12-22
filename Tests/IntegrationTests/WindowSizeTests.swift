@@ -187,6 +187,52 @@ extension AppModelTests {
         }
     }
 
+    /// The first line that the user reads, above the screen of the core, whatever the width does to the lines.
+    @Test(arguments: [true, false]) func anotherWidthKeepsThePlaceInTheOutput(isTyping: Bool) async throws {
+        let long = String(repeating: "abcdefghij ", count: 8)
+        let script = """
+            stty -echo; printf ready; read go; i=1
+            while [ $i -le 200 ]; do echo "line $i \(long)"; i=$((i+1)); done
+            printf 'prompt\\nunder \(long)\\nunder \(long)\\nunder \(long)\\033[3A'; read go
+            """
+        try await withTyping(in: script) { core, model, _, connection, address in
+            let container = model.host.container
+            container.setFrameSize(CGSize(width: 960, height: 664))
+            try await eventually("the first width") { model.host.grid.map { $0.cols > 105 && $0.cols < 120 } == true }
+            if !isTyping {
+                model.setAccess(.watching)
+                // Another viewer gives it a size that has the normal font only in the first window.
+                let theirs = Grid(cols: 105, rows: 30)
+                _ = try await connection.attach(address, size: theirs) { _ in }
+                try await eventually("watching") { model.host.phase == .live && model.host.grid == theirs }
+            }
+            // Only what comes while it is on screen is kept above it.
+            try await core.hc("send", address, "go")
+            try await eventually("the output") { screen(of: model).contains("under ") }
+            let shown = try #require(view(of: model))
+            @MainActor func firstLine() -> String? {
+                shown.terminalContentSnapshot(region: .viewport)?.rows.first
+                    .map { $0.text.split(separator: " ").prefix(2).joined(separator: " ") }
+            }
+            shown.scrollUp(lines: 100)
+            let line = try #require(firstLine())
+            #expect(line.hasPrefix("line ") && line != "line 200")
+
+            for width in [620.0, 960] {
+                let (grid, points) = (model.host.grid, shown.font.pointSize)
+                container.setFrameSize(CGSize(width: width, height: 664))
+                try await eventually("the width \(width)") {
+                    isTyping ? model.host.grid != grid : shown.font.pointSize != points
+                }
+                // The core paints the screen again after it gave the size.
+                try await Task.sleep(for: .milliseconds(100))
+                #expect(view(of: model) === shown)
+                #expect(firstLine() == line, "at \(width)")
+                #expect(isTyping || model.host.grid == grid, "who only watches changes no size")
+            }
+        }
+    }
+
     /// The program draws only when its size changes: a screen broken by a turn would stay so.
     @Test func takingTurnsLeavesARightScreen() async throws {
         let program = """

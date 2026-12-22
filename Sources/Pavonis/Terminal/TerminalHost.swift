@@ -28,7 +28,6 @@ final class TerminalHost {
     @ObservationIgnored let container = TerminalContainer()
     @ObservationIgnored private var engine: TerminalEngine?
     @ObservationIgnored private var attachment: Attachment?
-    @ObservationIgnored private var shown: (record: TerminalRecord, connection: CoreConnection)?
     @ObservationIgnored private var refit: Task<Void, Never>?
 
     private let metal: Bool
@@ -62,7 +61,6 @@ final class TerminalHost {
         _ record: TerminalRecord, on connection: CoreConnection, access: Access, resumed: Bool = false
     ) {
         clear()
-        shown = (record, connection)
         phase = .opening
         self.access = access
         let engine = TerminalEngine(metal: metal)
@@ -115,6 +113,14 @@ final class TerminalHost {
         if let engine { container.window?.makeFirstResponder(engine.view) }
     }
 
+    /// Sends them back here, if the user types in the session and nothing else can be typed in.
+    /// SwiftUI leaves the keys to a selected text for a while after it took the text off the screen.
+    func takeKeyboardIfFree() {
+        guard takesKeys, let window = container.window else { return }
+        let isReadOnlyText = (window.firstResponder as? NSTextView)?.isEditable == false
+        if window.firstResponder === window || isReadOnlyText { takeKeyboard() }
+    }
+
     func clear() {
         end(.empty)
         // Before the stream closes: Core does not tell the program that it loses the focus with it.
@@ -122,7 +128,6 @@ final class TerminalHost {
         attachment?.close()
         attachment = nil
         refit?.cancel()
-        shown = nil
         engine = nil
         grid = nil
         openingTime = nil
@@ -188,7 +193,7 @@ final class TerminalHost {
     private var keepsLastScreen: Bool { phase == .ended || phase == .disconnected }
 
     /// When typing, Core takes the new size and paints the screen again if that changes it.
-    /// Otherwise another font size disturbs the screen, so the session is opened again and Core paints it afresh.
+    /// Otherwise the grid stays, and only its font follows.
     /// Once the user stops dragging: there is no point in doing it for every pixel.
     private func containerResized() {
         followCursor()
@@ -196,13 +201,14 @@ final class TerminalHost {
         guard engine != nil, !keepsLastScreen else { return }
         refit = Task {
             try? await Task.sleep(for: .milliseconds(120))
-            guard !Task.isCancelled, let engine, let shown, !keepsLastScreen else { return }
+            guard !Task.isCancelled, let engine, !keepsLastScreen else { return }
             if access == .typing, let size = windowGrid {
                 attachment?.resize(to: size)
                 if size != grid { return }
             }
             guard engine.needsRefit(in: container.contentSize) else { return }
-            show(shown.record, on: shown.connection, access: access)
+            fit()
+            followCursor()
         }
     }
 }

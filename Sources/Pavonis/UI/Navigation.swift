@@ -97,6 +97,10 @@ struct NavigationCommands: Commands {
                 Button("Session suivante") { go { model.showSession(1) } }
                     .keyboardShortcut(.downArrow, modifiers: [.command, .option])
                 Divider()
+                Button(model.ticketBeside == nil ? "Afficher le ticket" : "Masquer le ticket") {
+                    go { dialogs.toggleTicketPanel(in: model) }
+                }
+                .keyboardShortcut("t", modifiers: [.command, .control])
                 Button("Liste des sessions") { sidebar.takeKeyboard() }
                     .keyboardShortcut(.leftArrow, modifiers: [.command, .option])
                 Button("Écrire dans la session") { go { model.typeInShown() } }
