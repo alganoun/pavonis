@@ -31,6 +31,9 @@ public enum TicketGroup: String, Codable, CaseIterable, Sendable {
     }
 }
 
+/// How the tickets of a space are laid out.
+public enum TicketLayout: String, Codable, Sendable { case list, board }
+
 /// What the user chose to see in one space.
 public struct TicketView: Codable, Equatable, Sendable {
     public var isMine = false
@@ -40,9 +43,29 @@ public struct TicketView: Codable, Equatable, Sendable {
     /// Names of labels, here and in `projects`.
     public var labels: Set<String> = []
     public var projects: Set<String> = []
+    /// In the list and on the board.
     public var folded: Set<TicketGroup> = []
+    public var layout = TicketLayout.list
+    /// The columns taken off the board.
+    public var hidden: Set<TicketGroup> = []
 
     public init() {}
+
+    /// The file of the views is read as a whole: a key that an earlier version did not write must not lose the others.
+    public init(from decoder: any Decoder) throws {
+        let kept = try decoder.container(keyedBy: CodingKeys.self)
+        func read<Value: Decodable>(_ key: CodingKeys, into value: inout Value) throws {
+            value = try kept.decodeIfPresent(Value.self, forKey: key) ?? value
+        }
+        try read(.isMine, into: &isMine)
+        try read(.stage, into: &stage)
+        try read(.people, into: &people)
+        try read(.labels, into: &labels)
+        try read(.projects, into: &projects)
+        try read(.folded, into: &folded)
+        try read(.layout, into: &layout)
+        try read(.hidden, into: &hidden)
+    }
 
     public var hasFilters: Bool { !(people.isEmpty && labels.isEmpty && projects.isEmpty) }
 
@@ -128,6 +151,15 @@ public struct TicketList: Equatable, Sendable {
     public func groups(for view: TicketView) -> [Group] {
         let shown = Dictionary(grouping: rows.filter { matches($0, view) }, by: \.group)
         return TicketGroup.allCases.compactMap { group in shown[group].map { Group(id: group, rows: $0) } }
+    }
+
+    /// The columns of the board, from the groups of the list: each status of the stage, also without a ticket. The one of
+    /// contradictory labels is there only for the tickets that have them.
+    public static func columns(of groups: [Group], for stage: TicketStage) -> [Group] {
+        let order: [TicketGroup] = [.backlog, .inProgress, .inReview, .contradictory, .done]
+        return order.filter(stage.includes).compactMap { id in
+            groups.first { $0.id == id } ?? (id == .contradictory ? nil : Group(id: id, rows: []))
+        }
     }
 
     /// Within one kind of filter any choice will do; between kinds, all must.
