@@ -82,6 +82,8 @@ struct LaunchAgentSheet: View {
             .overlay { shape.strokeBorder(Theme.border) }
             .focused($focus, equals: .message)
             .accessibilityLabel("Message")
+            // Else its label is above it.
+            .alignmentGuide(.firstTextBaseline) { _ in Theme.LaunchAgent.firstLine }
     }
 
     private var buttons: some View {

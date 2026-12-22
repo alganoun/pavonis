@@ -81,6 +81,7 @@ struct SessionHeader: ToolbarContent {
                     .disabled(!model.isOnline)
                     .help("Lancer un agent")
                     .accessibilityLabel("Lancer un agent")
+                    .padding(.leading, Theme.LaunchAgent.gap)
                 }
                 .withoutGlass()
             }
