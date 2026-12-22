@@ -17,7 +17,7 @@ let package = Package(
         .target(name: "HerdrCore", dependencies: ["Programs"], swiftSettings: checked),
         // Follows the branch of a folder, and makes and removes worktrees. No UI.
         .target(name: "Git", dependencies: ["Programs"], swiftSettings: checked),
-        // Reads the tickets of a GitLab project, and keeps them on this Mac. No UI.
+        // Reads the tickets of a GitLab project, keeps them on this Mac and changes them when asked. No UI.
         .target(name: "GitLab", swiftSettings: checked),
         // Talks to cloud agents, through labels on a forge or the API of a vendor. No UI.
         .target(name: "CloudAgents", swiftSettings: checked),
