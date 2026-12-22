@@ -7,7 +7,8 @@ Pavonis.app ── HerdrCore (Swift) ── socket ── Herdr Core, session "p
 
 - **Herdr Core** runs the programs, keeps their screens and stores the spaces. It belongs to launchd, not to the app.
 - **`Sources/HerdrCore`** speaks to it: frames, requests, events, the spaces, and installing and starting it. No UI.
-- **`Sources/Git`** reads the branch of a folder and its remote `origin` from git's own files and follows them. No UI, and no git program runs.
+- **`Sources/Git`** reads the branch of a folder and its remote `origin` from git's own files and follows them, without the git program. `Repository` runs that program, to add and remove worktrees. No UI.
+- **`Sources/Programs`** runs a program and gives what it printed.
 - **`Sources/Pavonis/Model`** holds what the window shows, for the main thread. `AppModel` is the only source of truth.
 - **`Sources/Pavonis/Terminal`** draws one session with SwiftTerm. The bytes go straight from the connection to it, never
   through the model.

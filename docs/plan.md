@@ -17,7 +17,7 @@ keyboard (#17), and a standalone check that leaves the user's settings alone (#1
 
 GitLab projects in read-only mode, with an offline cache (#65), their tickets as a list (#66) and as a board (#67), a
 page for each ticket (#68), the epics or milestones with their progress (#69), the ticket of each session (#18), also beside
-its terminal (#19).
+its terminal (#19), and an agent started from a ticket in a git worktree of its own (#70).
 
 ## 1 · Workspace
 
@@ -43,7 +43,7 @@ Manual checks still open:
 
 ## 2 · GitLab tickets
 
-#70 start an agent from a ticket → #71 writing, last.
+#71 writing, last.
 
 ## 3 · Code review
 
