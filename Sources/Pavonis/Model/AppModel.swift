@@ -24,6 +24,8 @@ final class SessionItem: Identifiable {
     private(set) var ticketChoice = TicketChoice.byBranch
     /// Whether the user wants its ticket beside its terminal.
     private(set) var wantsTicketPanel = false
+    /// The folder of the worktree that Pavonis made for it.
+    private(set) var worktree: String?
 
     /// The path as it is shown.
     var folder: String { (path as NSString).abbreviatingWithTildeInPath }
@@ -47,6 +49,7 @@ final class SessionItem: Identifiable {
         set(\.isBusy, Self.isBusy(record))
         set(\.ticketChoice, TicketChoice(label: record.labels[Self.ticketLabel]))
         set(\.wantsTicketPanel, record.labels[Self.panelLabel] == Self.ticketPanel)
+        set(\.worktree, record.labels[Self.worktreeLabel].flatMap { $0.isEmpty ? nil : $0 })
     }
 
     /// What VoiceOver reads for its row.
@@ -61,6 +64,8 @@ final class SessionItem: Identifiable {
     /// What is open beside its terminal.
     nonisolated static let panelLabel = "pavonis.panel"
     nonisolated static let ticketPanel = "ticket"
+    /// The folder that Pavonis made for it, and removes only when asked.
+    nonisolated static let worktreeLabel = "pavonis.worktree"
 
     nonisolated static func isBusy(_ record: TerminalRecord) -> Bool {
         guard record.isLive else { return false }
@@ -473,10 +478,18 @@ final class AppModel {
         try await label(address, [SpaceList.label: space?.id ?? ""])
     }
 
-    /// Ends its program if it runs, then removes it from the list.
-    func close(_ address: String) async throws {
+    /// Ends its program if it runs, removes the folder that Pavonis made for it when asked, then removes it from the
+    /// list. A folder that cannot be removed leaves the session, ended, to try again.
+    func close(_ address: String, removingWorktree: Bool = false) async throws {
         guard let connection else { throw CoreError.disconnected }
         if sessions.terminals[address]?.isLive == true { try await connection.kill(address) }
+        // Asked again: work can have come since the question.
+        if removingWorktree, let found = await folderToClose(of: address) {
+            switch found {
+            case .kept(let folder, let reason): throw TicketAgentProblem.folderKept(folder, reason)
+            case .removable(let folder): try await repository(containing: folder).removeWorktree(folder)
+            }
+        }
         try await connection.remove(address)
     }
 
@@ -603,5 +616,94 @@ final class AppModel {
         page = .tickets
         tickets.closePages(space.id)
         tickets.open(iid, in: space.id)
+    }
+
+    // MARK: An agent on a ticket
+
+    /// What its sheet starts from. It reads the repository of the folder of the space and changes nothing.
+    func prepareAgent(on row: TicketList.Row, in space: Space) async throws -> AgentDraft {
+        let repository = try await repository(containing: space.folder)
+        let issue = row.issue
+        let usual = TicketAgent.branch(for: issue.iid, title: issue.title)
+        let free = try await repository.free(
+            branch: usual, folder: TicketAgent.folder(for: issue.iid, beside: repository.folder))
+        let agent = TicketAgent(
+            folder: (free.folder as NSString).abbreviatingWithTildeInPath, branch: free.branch,
+            start: try await repository.startingPoint(), message: TicketAgent.message(for: issue))
+        return AgentDraft(
+            agent: agent, leftOut: try await repository.hasChanges() ? space.folder : nil,
+            taken: free.branch == usual ? nil : usual)
+    }
+
+    /// Makes a branch and its folder for a ticket, starts an agent in it, then shows it to type in, with the ticket
+    /// beside it. When it cannot, nothing is left behind, unless the core did not answer.
+    func start(_ agent: TicketAgent, on iid: Int, in space: Space) async throws {
+        // Before anything is made: without the core, nothing could run in it.
+        guard isOnline else { throw CoreError.disconnected }
+        guard let project = tickets.entries[space.id]?.settings.project else { throw TicketAgentProblem.noProject }
+        let command = AgentCommand(text: agent.command)
+        guard !command.argv.isEmpty else { throw TicketAgentProblem.noCommand }
+        let repository = try await repository(containing: space.folder)
+        let worktree = try await repository.addWorktree(
+            at: (agent.folder.trimmingCharacters(in: .whitespaces) as NSString).expandingTildeInPath,
+            branch: agent.branch.trimmingCharacters(in: .whitespaces),
+            from: agent.start.trimmingCharacters(in: .whitespaces))
+        // Lost while git was at work: nothing has been asked of the core.
+        guard isOnline else {
+            try await repository.undo(worktree)
+            throw CoreError.disconnected
+        }
+        let labels = [
+            SpaceList.label: space.id,
+            TerminalRecord.agentLabel: "yes",
+            SessionItem.ticketLabel: TicketChoice.ticket(iid, in: project).label,
+            SessionItem.panelLabel: SessionItem.ticketPanel,
+            SessionItem.worktreeLabel: worktree.folder,
+        ]
+        do {
+            try await start(Launch(argv: command.argv(with: agent.message), folder: worktree.folder, labels: labels))
+        } catch CoreError.remote(let kind, let message) {
+            // The core said no: nothing runs there.
+            try await repository.undo(worktree)
+            throw CoreError.remote(kind: kind, message: message)
+        } catch {
+            throw TicketAgentProblem.unanswered(folder: worktree.folder, branch: worktree.branch)
+        }
+    }
+
+    /// What becomes of the folder that Pavonis made for a session, if it is closed now. Nil without one, and when it
+    /// is gone.
+    func folderToClose(of address: String) async -> Closing.Folder? {
+        guard let folder = items[address]?.worktree else { return nil }
+        do {
+            switch try await Repository.state(of: folder, environment: await gitEnvironment()) {
+            case .gone: return nil
+            case .hasWork: return .kept(folder, .hasWork)
+            case .clean: break
+            }
+        } catch {
+            return .kept(folder, .unreadable(error.localizedDescription))
+        }
+        // After git: a session may have come meanwhile.
+        return isInUse(folder, besides: address) ? .kept(folder, .shared) : .removable(folder)
+    }
+
+    /// Whether another running session was started in the folder or works in it now, or under it.
+    private func isInUse(_ folder: String, besides address: String) -> Bool {
+        func resolved(_ path: String) -> String { URL(filePath: path).resolvingSymlinksInPath().path }
+        let folder = resolved(folder)
+        return sessions.terminals.values.contains { record in
+            record.address != address && record.isLive
+                && [record.cwd, SessionItem.folder(of: record)].map(resolved).contains {
+                    $0 == folder || $0.hasPrefix(folder + "/")
+                }
+        }
+    }
+
+    /// Git runs as in the user's terminal, with their PATH, for their hooks.
+    private func gitEnvironment() async -> [String: String] { await shellVariables?.value ?? [:] }
+
+    private func repository(containing folder: String) async throws -> Repository {
+        try await Repository(containing: folder, environment: await gitEnvironment())
     }
 }
