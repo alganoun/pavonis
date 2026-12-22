@@ -8,9 +8,12 @@ struct TicketPage: View {
     let ticket: SpaceTickets.OpenTicket
     /// The web address of the project.
     let project: URL
+    /// The agents of the space that are on this ticket.
+    let agents: [SessionItem]
     /// False while something else in the window has the keyboard, such as the space selector.
     let takesKeys: Bool
     let openPage: (URL) -> Void
+    let show: (String) -> Void
     let retry: () -> Void
     let back: () -> Void
 
@@ -25,7 +28,7 @@ struct TicketPage: View {
                 if !isNarrow {
                     Theme.border.frame(width: Theme.Bar.line)
                     ScrollView {
-                        TicketProperties(row: row)
+                        properties
                             .padding(.horizontal, Theme.Page.panelInset)
                             .padding(.top, Theme.Page.panelTop)
                             .padding(.bottom, Theme.Page.bottom)
@@ -48,7 +51,7 @@ struct TicketPage: View {
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            if isNarrow { TicketProperties(row: row).padding(.top, Theme.Page.sectionTop) }
+            if isNarrow { properties.padding(.top, Theme.Page.sectionTop) }
             if let description = issue.description, !description.isEmpty {
                 MarkdownView(text: description, page: project).padding(.top, Theme.Page.textTop)
             }
@@ -57,6 +60,8 @@ struct TicketPage: View {
             activity
         }
     }
+
+    private var properties: TicketProperties { TicketProperties(row: row, agents: agents, show: show) }
 
     /// The epic and the milestone, when there is one.
     @ViewBuilder private var header: some View {
@@ -218,6 +223,8 @@ private struct MergeRequestCard: View {
 /// What the ticket is, beside its text. No control: nothing here changes GitLab.
 private struct TicketProperties: View {
     let row: TicketList.Row
+    let agents: [SessionItem]
+    let show: (String) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -275,15 +282,31 @@ private struct TicketProperties: View {
             if let day = row.issue.dueDate {
                 property("Échéance") { Text(verbatim: day.writtenDay(.abbreviated)) }
             }
+            if !agents.isEmpty { linked }
             if let branch = row.mergeRequest?.sourceBranch { self.branch(branch) }
         }
         .font(Typeface.text(Theme.TextSize.body))
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    @ViewBuilder private func branch(_ name: String) -> some View {
+    @ViewBuilder private var linked: some View {
         Theme.border.frame(height: Theme.Bar.line).padding(.vertical, Theme.Page.panelGap)
-        title("Branche").padding(.bottom, Theme.Page.panelTitleBottom)
+        title("Agents liés").padding(.bottom, Theme.Page.panelTitleBottom)
+        VStack(spacing: Theme.Page.valueGap) {
+            ForEach(agents) { agent in
+                AgentCard(item: agent) { show(agent.address) }
+            }
+        }
+    }
+
+    @ViewBuilder private func branch(_ name: String) -> some View {
+        // Under the agents, it is theirs.
+        if agents.isEmpty {
+            Theme.border.frame(height: Theme.Bar.line).padding(.vertical, Theme.Page.panelGap)
+            title("Branche").padding(.bottom, Theme.Page.panelTitleBottom)
+        } else {
+            Spacer().frame(height: Theme.Page.panelGap)
+        }
         HStack(alignment: .firstTextBaseline, spacing: Theme.Bar.branchGap) {
             BranchShape()
                 .stroke(style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
@@ -316,6 +339,34 @@ private struct TicketProperties: View {
         }
         .frame(minHeight: Theme.Page.panelRow)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// An agent that is on the ticket. A click shows it.
+private struct AgentCard: View {
+    let item: SessionItem
+    let open: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.card)
+        Button(action: open) {
+            HStack(spacing: Theme.Page.agentGap) {
+                AgentLogo(program: item.agent, isSelected: false)
+                Text(verbatim: item.program ?? item.title).lineLimit(1)
+                Spacer(minLength: 0)
+                if let status = item.status { StatusIcon(status: status) }
+            }
+            .padding(.horizontal, Theme.Page.agentInset)
+            .frame(height: Theme.Page.agentHeight)
+            .background(isHovered ? Theme.hover : Theme.raised, in: shape)
+            .overlay { shape.strokeBorder(Theme.border) }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .help(item.title)
+        .accessibilityLabel(item.spoken)
     }
 }
 

@@ -7,7 +7,7 @@ Pavonis.app ── HerdrCore (Swift) ── socket ── Herdr Core, session "p
 
 - **Herdr Core** runs the programs, keeps their screens and stores the spaces. It belongs to launchd, not to the app.
 - **`Sources/HerdrCore`** speaks to it: frames, requests, events, the spaces, and installing and starting it. No UI.
-- **`Sources/Git`** reads the branch of a folder from git's own files and follows it. No UI, and no git program runs.
+- **`Sources/Git`** reads the branch of a folder and its remote `origin` from git's own files and follows them. No UI, and no git program runs.
 - **`Sources/Pavonis/Model`** holds what the window shows, for the main thread. `AppModel` is the only source of truth.
 - **`Sources/Pavonis/Terminal`** draws one session with SwiftTerm. The bytes go straight from the connection to it, never
   through the model.
@@ -16,6 +16,7 @@ Pavonis.app ── HerdrCore (Swift) ── socket ── Herdr Core, session "p
 
 `Sources/GitLab` reads a project without UI. `TicketList` sorts and links its tickets once for each reading, then only
 filters them. `SpaceTickets` keeps the last snapshot, the state of the current read, the filters and the open tickets of each space.
+`TicketChoice` says which ticket a session is on.
 `Goal` is an epic or a milestone. `TicketList` gives the ones to show, with their tickets.
 `Markdown` turns a description or a comment into blocks, which `MarkdownView` draws. Foundation parses the syntax. Tests use a URLProtocol in `Tests/FakeGitLab`. For a window check, run
 `scripts/fake-gitlab.py 0` and use the local address it prints, the path `atelier/web` and a made-up value

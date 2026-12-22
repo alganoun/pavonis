@@ -50,23 +50,7 @@ struct SessionHeader: ToolbarContent {
             ToolbarItem(placement: .navigation) { TicketsTitle(model: model, width: titleWidth) }.withoutGlass()
         } else if let item {
             ToolbarItem(placement: .navigation) {
-                HStack(spacing: Theme.Bar.titleGap) {
-                    if item.isAgent {
-                        AgentLogo(program: item.agent, isSelected: false)
-                    } else {
-                        StatusIcon(status: item.status, size: Theme.Row.terminalIcon)
-                    }
-                    Text(item.title)
-                        .font(Typeface.text(Theme.TextSize.body, .medium))
-                        .foregroundStyle(Theme.text)
-                        .lineLimit(1)
-                        .frame(maxWidth: titleWidth, alignment: .leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.leading, Theme.Bar.titleInset)
-                .contentShape(.rect)
-                .contextMenu { SessionActions(item: item, model: model, dialogs: dialogs) }
-                .help("\(item.title)\n\(item.folder)")
+                SessionTitle(item: item, model: model, dialogs: dialogs, width: titleWidth)
             }
             .withoutGlass()
         }
@@ -85,6 +69,61 @@ struct SessionHeader: ToolbarContent {
         }
         ToolbarItem(placement: .primaryAction) { FullScreenButton(window: { model.host.container.window }) }
             .withoutGlass()
+    }
+}
+
+/// Which session is shown, with its ticket.
+private struct SessionTitle: View {
+    let item: SessionItem
+    let model: AppModel
+    let dialogs: Dialogs
+    /// The room of its text when there is no ticket.
+    let width: CGFloat
+
+    var body: some View {
+        HStack(spacing: Theme.Bar.titleGap) {
+            HStack(spacing: Theme.Bar.titleGap) {
+                if item.isAgent {
+                    AgentLogo(program: item.agent, isSelected: false)
+                } else {
+                    StatusIcon(status: item.status, size: Theme.Row.terminalIcon)
+                }
+                Text(item.title)
+                    .font(Typeface.text(Theme.TextSize.body, .medium))
+                    .foregroundStyle(Theme.text)
+                    .lineLimit(1)
+            }
+            .contentShape(.rect)
+            .contextMenu { SessionActions(item: item, model: model, dialogs: dialogs) }
+            .help("\(item.title)\n\(item.folder)")
+            if let row = model.ticket(of: item.address) { ticket(row) }
+        }
+        // Around the ticket too: the title gives up the room, never its button, as macOS hides an item that does not fit.
+        .frame(maxWidth: width + Theme.Row.tile + Theme.Bar.titleGap, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.leading, Theme.Bar.titleInset)
+        // Else macOS gives the label of the button to the texts beside it.
+        .accessibilityElement(children: .contain)
+    }
+
+    private func ticket(_ row: TicketList.Row) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.Page.backRadius)
+        return Button {
+            model.showTicket(of: item.address)
+        } label: {
+            Text(verbatim: "#\(row.issue.iid)")
+                .font(Typeface.code(Theme.TextSize.label))
+                .foregroundStyle(Theme.text)
+                .padding(.horizontal, Theme.Page.backInset)
+                .frame(height: Theme.Page.backHeight)
+                .background(Theme.raised, in: shape)
+                .overlay { shape.strokeBorder(Theme.border) }
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .help(row.issue.title)
+        .accessibilityLabel(Text(verbatim: "Ticket \(row.issue.iid), \(row.issue.title)"))
     }
 }
 

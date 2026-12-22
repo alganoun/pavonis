@@ -83,12 +83,13 @@ names them. Both are under the SIL Open Font License 1.1, which lets an app ship
 
 The picture above shows them, in a session open to type in. What still differs:
 
-- Other tickets bring the ticket number (#18), « Modifications » (#73) and the conversation view (#86).
+- Other tickets bring « Modifications » (#73) and the conversation view (#86).
 - « Contexte 61 % » and « Mode plan » are left out: Claude Code does not say them. See
   [decisions.md](../decisions.md#header-and-footer).
 - « Lecture seule » is not on the board, which shows a session to type in.
 - The header is 52 high, as macOS makes it, and not 44.
 - A status icon replaces the dot.
+- The picture was taken before the ticket number (#18), which is [below](#ticket-of-a-session).
 
 Sizes in points, measured on board 04. They live in `Theme.Bar`. The footer is 44 high, with a line 21 from each side.
 
@@ -213,8 +214,9 @@ too, and:
 The board is on the left, the window on the right. Sizes live in `Theme.Page`. What differs in the [list](#tickets) differs here
 too, and:
 
-- Other tickets bring « Agents liés » (#18), « Ticket + terminal » (#19), « Lancer un agent » (#70) and the menu that changes the
-  status (#71). The branch has a title of its own until the agents are above it.
+- Other tickets bring « Ticket + terminal » (#19), « Lancer un agent » (#70) and the menu that changes the status (#71).
+- The branch has a title of its own when no agent is above it. The picture was taken before « Agents liés » (#18), which is
+  [below](#ticket-of-a-session).
 - The button beside the one that copies opens the ticket on GitLab.
 - « Type » is not on the board. « Échéance » shows when the ticket has one.
 - The second name over the title is the milestone. The board does not say what it is.
@@ -226,6 +228,19 @@ too, and:
 - An image that cannot be read keeps its place and its description. A comment that cannot be read is counted at the end.
 - The scroll bars show because this Mac always shows them.
 
+## Ticket of a session
+
+![Boards 04 and 09, and the window](session-ticket.png)
+
+The boards are on the left, the window on the right. What still differs:
+
+- The icon beside `#1842` comes with the ticket beside its terminal (#19). Until then, the number opens the page.
+- The labels had no meaning in this project, so the ticket is in « Backlog » and shows all of them.
+
+![The search for a ticket, and the smallest window](session-ticket-states.png)
+
+- No board shows the sheet. It opens from the menu « Ticket » of a session, on the ticket that the session has.
+- A long title is cut, never the number.
 ## Page of an epic or a milestone
 
 ![Board 10 and the window, with the same tickets](epic.png)
