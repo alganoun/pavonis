@@ -19,6 +19,10 @@ struct TicketEditing {
     /// The ticket with what the user chose for it, which the menus tick.
     func wanted(_ issue: Issue) -> Issue { entry?.wanted(issue) ?? issue }
 
+    func description(of issue: Issue) -> String? {
+        entry?.description(of: issue) ?? issue.description
+    }
+
     func status(of issue: Issue) -> TicketStatus? { rules.status(of: wanted(issue)) }
 
     /// False for a status that no label of the project means.
