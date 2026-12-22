@@ -117,16 +117,20 @@ public final class FakeGitLab: Sendable {
         {
             return .reply(headers: ["Content-Type": "image/png"], body: image)
         }
+        let one = request.path.wholeMatch(of: /.*\/atelier%2Fweb\/issues\/([0-9]+)/).flatMap { Int($0.1) }
+        if let one {
+            let found = issues(count).first { $0["iid"] as? Int == one }
+            guard let found, let body = try? JSONSerialization.data(withJSONObject: found) else { return notFound }
+            return .reply(body: body)
+        }
         /// The ticket whose comments are asked.
         let noted = request.path.wholeMatch(of: /.*\/atelier%2Fweb\/issues\/([0-9]+)\/notes/).flatMap { Int($0.1) }
         guard let file = noted == nil ? files[request.path] : "comments", var all = list(file) else {
             return notFound
         }
-        if file == "issues", let count { all = repeated(all, count) }
+        if file == "issues" { all = issues(count) }
         if let noted {
-            let issues = list("issues") ?? []
-            let known = count.map { repeated(issues, $0) } ?? issues
-            guard known.contains(where: { $0["iid"] as? Int == noted }) else { return notFound }
+            guard issues(count).contains(where: { $0["iid"] as? Int == noted }) else { return notFound }
             all = all.filter { $0["noteable_iid"] as? Int == noted }
         }
         let kept = all.filter { item in
@@ -149,6 +153,11 @@ public final class FakeGitLab: Sendable {
         let items = Array(kept.dropFirst((page - 1) * size).prefix(size))
         let body = try? JSONSerialization.data(withJSONObject: items)
         return .reply(headers: ["X-Next-Page": page * size < kept.count ? "\(page + 1)" : ""], body: body ?? Data())
+    }
+
+    private static func issues(_ count: Int?) -> [[String: Any]] {
+        let issues = list("issues") ?? []
+        return count.map { repeated(issues, $0) } ?? issues
     }
 
     /// The copies have numbers of their own, and were updated up to two months before. `fake-gitlab.py` does the same.
