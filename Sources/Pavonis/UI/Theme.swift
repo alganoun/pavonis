@@ -377,6 +377,43 @@ enum Theme {
 
         /// What an arrow key scrolls.
         static let arrowStep: CGFloat = 40
+
+        /// A menu that changes a property, measured on board 09.
+        static let menuWidth: CGFloat = 96
+        static let menuHeight: CGFloat = 26
+        static let menuInset: CGFloat = 11
+        static let menuTrailing: CGFloat = 5
+
+        /// Where a comment is written. No board shows it.
+        static let commentField: CGFloat = 76
+        static let fieldInset: CGFloat = 8
+        /// What a text view puts at the left of its text.
+        static let editorInset: CGFloat = 5
+    }
+
+    /// What makes a new ticket: its sheet, which no board shows, and its buttons, measured on boards 07, 08 and 10.
+    enum NewTicket {
+        static let width: CGFloat = 520
+        static let description: CGFloat = 140
+        /// In the title bar: « Nouveau ticket » of the tickets, « Ajouter un ticket » of a goal, and the `+` alone.
+        static let button: CGFloat = 141
+        static let goalButton: CGFloat = 138
+        static let shortButton: CGFloat = 40
+        static let icon: CGFloat = 11
+        static let iconGap: CGFloat = 8
+        /// What the title keeps beside the button, else the button is only its `+`.
+        static let title: CGFloat = 200
+        /// From the centre of the `+` of a group of the list to the end of its header.
+        static let headerCentre: CGFloat = 23
+        static let columnGap: CGFloat = 4
+    }
+
+    /// The bar of a change, at the bottom of the tickets page. No board shows it.
+    enum Change {
+        static let inset: CGFloat = 16
+        static let padding: CGFloat = 10
+        /// More differences than this are only counted.
+        static let lines = 6
     }
 
     /// The ticket beside its terminal, in points, measured on board 16. What it does not say is in `Page`.

@@ -103,6 +103,13 @@ On the page of a ticket:
 | Space, ⇧Space, Page Down, Page Up | Scroll by a screen |
 | Home, End | Go to the top or the bottom |
 
+When the project allows changes:
+
+| Key | Action |
+|---|---|
+| ⌘↩ | Send the comment being written, else the change in the bar. After a failure or a warning, the bar needs a click |
+| Esc | In the comment field, leave it. The text stays |
+
 In the sheet « Choisir un ticket », the search field has the keys. It takes a number or a part of the title.
 
 | Key | Action |

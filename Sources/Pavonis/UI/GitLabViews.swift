@@ -173,15 +173,26 @@ struct ProjectSheet: View {
                 }
             }
             .onSubmit { run(next) }
-            Text("Pavonis lit seulement : le droit « read_api » suffit. Le token va dans le Trousseau de ce Mac.")
-                .font(Typeface.text(Theme.TextSize.secondary)).foregroundStyle(Theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
+            Text(
+                "Pour lire les tickets, le droit « read_api » suffit. Pour les changer, il faut « api ». "
+                    + "Le token va dans le Trousseau de ce Mac."
+            )
+            .font(Typeface.text(Theme.TextSize.secondary)).foregroundStyle(Theme.muted)
+            .fixedSize(horizontal: false, vertical: true)
             if isVerified, let verified = checked {
                 LabelList(
                     labels: verified.labels,
                     rules: Binding(
                         get: { checked?.settings.labels ?? verified.settings.labels },
                         set: { checked?.settings.labels = $0 }))
+                Toggle(
+                    "Autoriser les changements dans GitLab",
+                    isOn: Binding(
+                        get: { checked?.settings.allowsWriting ?? false },
+                        set: { checked?.settings.allowsWriting = $0 })
+                )
+                .toggleStyle(.switch)
+                .controlSize(.small)
             }
             if let problem { Text(problem).foregroundStyle(Theme.error).fixedSize(horizontal: false, vertical: true) }
             HStack {

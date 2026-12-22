@@ -69,6 +69,8 @@ final class Dialogs {
         case ticket(SessionItem)
         /// An agent on a ticket, in a folder of its own.
         case launch(TicketList.Row, in: Space)
+        /// With what its header or its goal chooses for it.
+        case newTicket(in: Space, status: TicketStatus = .backlog, goal: String? = nil)
 
         var id: String {
             switch self {
@@ -79,6 +81,7 @@ final class Dialogs {
             case .rename(let item): "rename " + item.address
             case .ticket(let item): "ticket " + item.address
             case .launch(let row, let space): "launch \(space.id) \(row.issue.iid)"
+            case .newTicket(let space, _, _): "new ticket " + space.id
             }
         }
     }
@@ -158,6 +161,8 @@ private struct DialogsModifier: ViewModifier {
                 case .rename(let item): RenameSheet(item: item, model: model)
                 case .ticket(let item): TicketSheet(item: item, model: model)
                 case .launch(let row, let space): LaunchAgentSheet(row: row, space: space, model: model)
+                case .newTicket(let space, let status, let goal):
+                    NewTicketSheet(space: space, status: status, goal: goal, tickets: model.tickets)
                 }
             }
             .alert(

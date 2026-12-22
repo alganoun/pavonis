@@ -424,19 +424,21 @@ import Testing
         }
     }
 
-    @Test func verifyingAProjectKeepsLabelRulesOnlyForThatProject() throws {
+    @Test func verifyingAProjectKeepsLabelRulesAndTheSwitchOnlyForThatProject() throws {
         let original = try GitLabProject(host: "gitlab.example", path: "atelier/web")
         let rules = LabelRules(["work": .status(.inProgress)])
-        let previous = ProjectSettings(project: original, labels: rules)
-        for (host, path, expected) in [
-            ("https://GitLab.example/", "/atelier/web/", rules),
-            ("gitlab.example", "atelier/docs", LabelRules()),
-            ("another.example", "atelier/web", LabelRules()),
+        let previous = ProjectSettings(project: original, labels: rules, allowsWriting: true)
+        for (host, path, expected, allowsWriting) in [
+            ("https://GitLab.example/", "/atelier/web/", rules, true),
+            ("gitlab.example", "atelier/docs", LabelRules(), false),
+            ("another.example", "atelier/web", LabelRules(), false),
         ] {
             let draft = ProjectDraft(host: host, path: path)
             let project = try draft.checked().project
             let verified = ProjectDraft.Verified(draft: draft, project: project, labels: [], keeping: previous)
-            #expect(verified.settings == ProjectSettings(project: project, labels: expected))
+            #expect(
+                verified.settings
+                    == ProjectSettings(project: project, labels: expected, allowsWriting: allowsWriting))
         }
     }
 }

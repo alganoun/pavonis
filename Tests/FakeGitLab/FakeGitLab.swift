@@ -4,7 +4,8 @@ import GitLab
 import Synchronization
 import Testing
 
-/// A GitLab on a `FakeServer`, with the made-up project of the boards. It only takes requests that read.
+/// A GitLab on a `FakeServer`, with the made-up project of the boards. It only takes requests that read, unless a test
+/// says that it writes.
 public final class FakeGitLab: Sendable {
     public typealias Request = FakeServer.Request
 
@@ -29,39 +30,45 @@ public final class FakeGitLab: Sendable {
     /// Apart, as the server needs it before the rest is there.
     private final class Answering: Sendable {
         struct State {
+            var store: FakeStore
             var rule: @Sendable (Request) -> Answer = { _ in .project }
             var held: [@Sendable () -> Void] = []
         }
 
-        let state = Mutex(State())
+        let state: Mutex<State>
+
+        init(tickets: Int?) { state = Mutex(State(store: FakeStore(tickets: tickets))) }
     }
 
-    /// Fails the test if anything but a read was asked, whatever the test is about.
+    /// Fails the test if anything but a read was asked, whatever the test is about, unless `writes` is true.
     /// With `tickets`, the project is a big one: the made-up issues come again until there are that many.
     public static func with(
-        tickets: Int? = nil, isolation: isolated (any Actor)? = #isolation,
+        tickets: Int? = nil, writes: Bool = false, isolation: isolated (any Actor)? = #isolation,
         _ body: (FakeGitLab) async throws -> Void
     ) async throws {
         let server = FakeGitLab(tickets: tickets)
         try await body(server)
         for request in server.requests {
-            #expect(request.method == "GET" && request.body.isEmpty, "\(request.method) \(request.path)")
+            let isRead = request.method == "GET" && request.body.isEmpty
+            #expect(isRead || writes && request.method != "GET", "\(request.method) \(request.path)")
         }
     }
 
     private init(tickets: Int?) {
-        let answering = Answering()
+        let answering = Answering(tickets: tickets)
         self.answering = answering
         server = FakeServer { request in
             answering.state.withLock { state in
                 switch state.rule(request) {
-                case .project: return Self.byProject(request, tickets)
+                case .project: return Self.byProject(request, &state.store)
                 case .status(let status, let headers, let body):
                     return .reply(status: status, headers: headers, body: Data(body.utf8))
                 case .failure(let code): return .failure(URLError(code))
                 case .held:
                     let (answers, held) = AsyncStream<FakeServer.Answer>.makeStream()
-                    state.held.append { held.yield(Self.byProject(request, tickets)) }
+                    state.held.append {
+                        held.yield(answering.state.withLock { Self.byProject(request, &$0.store) })
+                    }
                     return .later(answers)
                 }
             }
@@ -80,6 +87,24 @@ public final class FakeGitLab: Sendable {
     public var project: GitLabProject { get throws { try GitLabProject(host: host, path: "atelier/web") } }
     public var token: GitLabToken { get throws { try #require(GitLabToken(Self.secret)) } }
     public var requests: [Request] { server.requests }
+    /// Those that are not a GET.
+    public var writes: [Request] { requests.filter { $0.method != "GET" } }
+
+    /// Changes a ticket as another person would, between two requests. The fields are those of GitLab.
+    public func change(_ iid: Int, to fields: [String: any Sendable]) {
+        let changed = answering.state.withLock { state in
+            state.store.change(iid) { issue in for (key, value) in fields { issue[key] = value } } != nil
+        }
+        #expect(changed, "no ticket #\(iid)")
+    }
+
+    /// Adds a comment of another person of the project, and gives its number.
+    @discardableResult public func comment(_ body: String, on iid: Int) throws -> Int {
+        let id = answering.state.withLock { state in
+            state.store.comment(body, on: iid, by: state.store.member(12) ?? [:])?["id"] as? Int
+        }
+        return try #require(id)
+    }
 
     /// Changes what the next requests get.
     public func answers(_ rule: @escaping @Sendable (Request) -> Answer) { answering.state.withLock { $0.rule = rule } }
@@ -95,38 +120,40 @@ public final class FakeGitLab: Sendable {
     }
 
     /// As GitLab answers, with the filters and the pages that the reader uses.
-    private static func byProject(_ request: Request, _ count: Int?) -> FakeServer.Answer {
+    private static func byProject(_ request: Request, _ store: inout FakeStore) -> FakeServer.Answer {
         guard request.headers["PRIVATE-TOKEN"] == secret else {
             return .reply(status: 401, body: #"{"message":"401 Unauthorized"}"#)
         }
-        guard request.method == "GET" else { return .reply(status: 405) }
+        guard request.method == "GET" else { return store.write(request) }
         let files = [
             "/api/v4/projects/42/issues": "issues", "/api/v4/projects/42/labels": "labels",
             "/api/v4/projects/42/members/all": "members", "/api/v4/projects/42/merge_requests": "merge_requests",
             "/api/v4/groups/atelier/epics": "epics",
         ]
         let alone = ["/api/v4/projects/atelier%2Fweb": "project", "/api/v4/user": "user"]
-        if let file = alone[request.path], let data = data(of: file) {
+        if let file = alone[request.path], let data = FakeStore.data(of: file) {
             return .reply(body: data)
         }
-        let notFound = FakeServer.Answer.reply(status: 404, body: #"{"message":"404 Not Found"}"#)
         let ofProject = "/api/v4/projects/atelier%2Fweb/"
         let uploads = ofProject + "uploads/0123456789abcdef0123456789abcdef/"
         if request.path == uploads + "remboursement.png",
-            let image = data(of: "remboursement", "png")
+            let image = FakeStore.data(of: "remboursement", "png")
         {
             return .reply(headers: ["Content-Type": "image/png"], body: image)
         }
+        let one = request.path.wholeMatch(of: /.*\/atelier%2Fweb\/issues\/([0-9]+)/).flatMap { Int($0.1) }
+        if let one {
+            let found = store.list("issues")?.first { $0["iid"] as? Int == one }
+            return found.map { FakeStore.reply(200, $0) } ?? FakeStore.notFound
+        }
         /// The ticket whose comments are asked.
         let noted = request.path.wholeMatch(of: /.*\/atelier%2Fweb\/issues\/([0-9]+)\/notes/).flatMap { Int($0.1) }
-        guard let file = noted == nil ? files[request.path] : "comments", var all = list(file) else {
-            return notFound
+        guard let file = noted == nil ? files[request.path] : "comments", var all = store.list(file) else {
+            return FakeStore.notFound
         }
-        if file == "issues", let count { all = repeated(all, count) }
         if let noted {
-            let issues = list("issues") ?? []
-            let known = count.map { repeated(issues, $0) } ?? issues
-            guard known.contains(where: { $0["iid"] as? Int == noted }) else { return notFound }
+            let issues = store.list("issues") ?? []
+            guard issues.contains(where: { $0["iid"] as? Int == noted }) else { return FakeStore.notFound }
             all = all.filter { $0["noteable_iid"] as? Int == noted }
         }
         let kept = all.filter { item in
@@ -149,33 +176,6 @@ public final class FakeGitLab: Sendable {
         let items = Array(kept.dropFirst((page - 1) * size).prefix(size))
         let body = try? JSONSerialization.data(withJSONObject: items)
         return .reply(headers: ["X-Next-Page": page * size < kept.count ? "\(page + 1)" : ""], body: body ?? Data())
-    }
-
-    /// The copies have numbers of their own, and were updated up to two months before. `fake-gitlab.py` does the same.
-    private static func repeated(_ issues: [[String: Any]], _ count: Int) -> [[String: Any]] {
-        let format = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
-        return (0..<count).map { index in
-            var issue = issues[index % issues.count]
-            guard index >= issues.count, let iid = issue["iid"] as? Int, let page = issue["web_url"] as? String,
-                let updated = (issue["updated_at"] as? String).flatMap({ try? format.parse($0) })
-            else { return issue }
-            let new = 2000 + index
-            issue["id"] = 60000 + index
-            issue["iid"] = new
-            issue["web_url"] = page.replacingOccurrences(of: "/\(iid)", with: "/\(new)")
-            issue["updated_at"] = updated.addingTimeInterval(-Double(index * 7 % 60) * 86400).formatted(format)
-            return issue
-        }
-    }
-
-    private static func list(_ file: String) -> [[String: Any]]? {
-        data(of: file).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [[String: Any]] }
-    }
-
-    private static func data(of file: String, _ kind: String = "json") -> Data? {
-        Bundle.module.url(forResource: file, withExtension: kind, subdirectory: "Project").flatMap {
-            try? Data(contentsOf: $0)
-        }
     }
 }
 

@@ -276,6 +276,8 @@ struct TicketsScreen: View {
     let selector: SpaceSelector
     let openPage: (URL) -> Void
     @State private var scroll = BoardScroll()
+    /// The keys are in the comment field of the open ticket.
+    @FocusState private var isCommenting: Bool
 
     var body: some View {
         let space = model.currentSpace
@@ -288,33 +290,45 @@ struct TicketsScreen: View {
         // A page has the keys in place of what is under it.
         let isCovered = opened != nil || goal != nil
         let takesKeys = !selector.isOpen && !isCovered
-        ZStack {
-            // Stays under the open pages, so that going back finds its scroll and its selection.
-            VStack(spacing: 0) {
-                if let space, let entry, let list = entry.list {
-                    TicketsBar(
-                        view: view(of: space, entry.view), list: list, total: total, columns: columns,
-                        scroll: scroll, canScroll: reason == nil)
-                }
-                if let reason {
-                    // Over the page, as over the terminal: macOS measures the least height of the page at almost no width,
-                    // where the text of the card is taller than the window.
-                    Color.clear.overlay { card(reason, space) }
-                } else if let space, let entry {
-                    tickets(of: space, entry.view, groups: groups, columns: columns, takesKeys: takesKeys)
+        let editing = space.flatMap { TicketEditing(model.tickets, space: $0.id) }
+        VStack(spacing: 0) {
+            ZStack {
+                // Stays under the open pages, so that going back finds its scroll and its selection.
+                VStack(spacing: 0) {
+                    if let space, let entry, let list = entry.list {
+                        TicketsBar(
+                            view: view(of: space, entry.view), list: list, total: total, columns: columns,
+                            scroll: scroll, canScroll: reason == nil)
+                    }
+                    if let reason {
+                        // Over the page, as over the terminal: macOS measures the least height of the page at
+                        // almost no width, where the text of the card is taller than the window.
+                        Color.clear.overlay { card(reason, space) }
+                    } else if let space, let entry {
+                        tickets(
+                            of: space, entry.view, editing, groups: groups, columns: columns, takesKeys: takesKeys
+                        )
                         // Each space has a list or a board of its own, from its top.
                         .id(space.id)
+                    }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .accessibilityHidden(isCovered)
+                .allowsHitTesting(!isCovered)
+                if let space, let goal, let issue = entry?.list?.rows.first?.issue {
+                    page(of: goal, issue.projectPage ?? issue.webUrl, space, isCovered: opened != nil)
+                        .accessibilityHidden(opened != nil)
+                        .allowsHitTesting(opened == nil)
+                }
+                if let space, let entry, let opened { page(of: opened, entry, space, editing) }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .accessibilityHidden(isCovered)
-            .allowsHitTesting(!isCovered)
-            if let space, let goal, let issue = entry?.list?.rows.first?.issue {
-                page(of: goal, issue.projectPage ?? issue.webUrl, space, isCovered: opened != nil)
-                    .accessibilityHidden(opened != nil)
-                    .allowsHitTesting(opened == nil)
+            if let space, editing != nil, let entry, let change = entry.change {
+                ChangeBar(
+                    change: change, rules: entry.settings.labels, takesReturn: !isCommenting && !selector.isOpen,
+                    send: { model.tickets.sendChange(in: space.id) },
+                    cancel: { model.tickets.cancelChange(in: space.id) },
+                    undo: { model.tickets.undoChange(in: space.id) })
             }
-            if let space, let entry, let opened { page(of: opened, entry, space) }
         }
         .overlay(alignment: .top) { Theme.border.frame(height: Theme.Bar.line) }
         .background(Theme.surface)
@@ -335,13 +349,16 @@ struct TicketsScreen: View {
         .id("\(space.id) \(goal.id)")
     }
 
-    private func page(of row: TicketList.Row, _ entry: SpaceTickets.Entry, _ space: Space) -> some View {
+    private func page(
+        of row: TicketList.Row, _ entry: SpaceTickets.Entry, _ space: Space, _ editing: TicketEditing?
+    ) -> some View {
         let iid = row.issue.iid
         let agents = model.agents(on: iid)
         // Every address of the tickets has a project before its number: its own one, whatever it looks like.
         let project = row.issue.projectPage ?? row.issue.webUrl
         return TicketPage(
-            row: row, discussion: entry.discussions[iid], project: project, agents: agents,
+            row: row, editing: editing, commentFocus: $isCommenting, discussion: entry.discussions[iid],
+            project: project, agents: agents,
             beside: agents.first { $0.address == model.selection } ?? agents.first,
             takesKeys: !selector.isOpen, openPage: openPage, show: { model.show(session: $0) },
             showBeside: { address in
@@ -359,20 +376,24 @@ struct TicketsScreen: View {
     }
 
     @ViewBuilder private func tickets(
-        of space: Space, _ view: TicketView, groups: [TicketList.Group], columns: [TicketList.Group], takesKeys: Bool
+        of space: Space, _ view: TicketView, _ editing: TicketEditing?, groups: [TicketList.Group],
+        columns: [TicketList.Group], takesKeys: Bool
     ) -> some View {
         let fold = { (group: TicketGroup) in
             model.tickets.change(space.id) { $0.folded.formSymmetricDifference([group]) }
         }
         let open = { (iid: Int) in model.tickets.open(iid, in: space.id) }
+        let add = { (status: TicketStatus) in dialogs.sheet = .newTicket(in: space, status: status) }
         switch view.layout {
         case .list:
             TicketRows(
-                items: TicketItem.all(of: groups, folded: view.folded), folded: view.folded,
+                items: TicketItem.all(of: groups, folded: view.folded), editing: editing, add: add,
+                folded: view.folded,
                 takesKeys: takesKeys, open: open, openPage: openPage, fold: fold)
         case .board:
             TicketBoard(
-                columns: columns.filter { !view.hidden.contains($0.id) }, folded: view.folded,
+                columns: columns.filter { !view.hidden.contains($0.id) }, editing: editing, add: add,
+                folded: view.folded,
                 takesKeys: takesKeys, scroll: scroll, open: open, openPage: openPage, fold: fold
             ) { group in
                 model.tickets.change(space.id) { _ = $0.hidden.insert(group) }

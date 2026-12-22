@@ -1,7 +1,7 @@
 import GitLab
 import SwiftUI
 
-/// How far an epic or a milestone is, and its tickets. Read-only: nothing here changes GitLab.
+/// How far an epic or a milestone is, and its tickets.
 struct GoalPage: View {
     let progress: GoalProgress
     /// The web address of the project.

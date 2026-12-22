@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """The made-up project of the tests as a GitLab server on this Mac, to try the real window.
 
-usage: fake-gitlab.py [port] [--tickets N] [--no-epics]
+usage: fake-gitlab.py [port] [--tickets N] [--no-epics] [--writes]
 The port is 8929 by default. In Pavonis: 127.0.0.1:8929, atelier/web, any token but "refused".
 With --tickets, the project is a big one: the made-up issues come again until there are N.
 With --no-epics, it has the free plan of GitLab: Pavonis shows its milestones.
+With --writes, it takes the changes that Pavonis sends and keeps them in memory, never in the JSON files. Without it,
+they get a 403. FakeGitLab does the same.
 A number on the standard input, such as 429, is the status of every answer from then on. An empty line ends that.
 """
 
@@ -28,6 +30,21 @@ lists = {
 }
 image = "projects/atelier%2Fweb/uploads/0123456789abcdef0123456789abcdef/remboursement.png"
 error = None
+# With --writes, the lists by their name, as they were first read and then written to.
+kept = {}
+lock = threading.Lock()
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def numbered(items, key):
+    return max((item[key] for item in items if isinstance(item.get(key), int)), default=0) + 1
+
+
+def one_of(name):
+    return json.loads((project / f"{name}.json").read_text())
 
 
 def repeated(issues, count):
@@ -48,13 +65,23 @@ class GitLab(BaseHTTPRequestHandler):
         self.send(status, json.dumps(value).encode(), **headers)
 
     def items(self, name):
-        items = json.loads((project / f"{name}.json").read_text())
+        if name in kept:
+            return kept[name]
+        items = one_of(name)
         if name == "issues" and arguments.tickets is not None:
             items = list(repeated(items, arguments.tickets))
         if arguments.no_epics:
             for item in items:
                 item.pop("epic", None)
+        if arguments.writes:
+            kept[name] = items
         return items
+
+    def issue(self, iid):
+        return next((issue for issue in self.items("issues") if issue["iid"] == iid), None)
+
+    def not_found(self):
+        self.reply(404, {"message": "404 Not Found"})
 
     def send(self, status, body, **headers):
         self.send_response(status)
@@ -77,6 +104,10 @@ class GitLab(BaseHTTPRequestHandler):
             return self.reply(200, json.loads((project / f"{alone[path]}.json").read_text()))
         if path == image:
             return self.send(200, (project / "remboursement.png").read_bytes(), Content_Type="image/png")
+        one = re.fullmatch(r"projects/atelier%2Fweb/issues/(\d+)", path)
+        if one:
+            found = self.issue(int(one[1]))
+            return self.reply(200, found) if found else self.not_found()
         noted = re.fullmatch(r"projects/atelier%2Fweb/issues/(\d+)/notes", path)
         name = "comments" if noted else lists.get(path)
         if name is None or (name == "epics" and arguments.no_epics):
@@ -92,11 +123,114 @@ class GitLab(BaseHTTPRequestHandler):
         more = str(page + 1) if page * size < len(items) else ""
         self.reply(200, items[(page - 1) * size : page * size], X_Next_Page=more)
 
+    def do_PUT(self):
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        if error:
+            return self.reply(error, {"message": str(error)}, **({"Retry_After": "120"} if error == 429 else {}))
+        if self.headers.get("PRIVATE-TOKEN", "refused") == "refused":
+            return self.reply(401, {"message": "401 Unauthorized"})
+        if not arguments.writes:
+            return self.reply(403, {"message": "403 Forbidden"})
+        if body and self.headers.get("Content-Type") != "application/json":
+            return self.reply(415, {"message": "415 Unsupported Media Type"})
+        try:
+            fields = json.loads(body or b"{}")
+        except ValueError:
+            return self.reply(400, {"message": "400 Bad request"})
+        path = urllib.parse.urlsplit(self.path).path.removeprefix("/api/v4/")
+        match = re.fullmatch(r"projects/atelier%2Fweb/issues(?:/(\d+)(/notes(?:/(\d+))?)?)?", path)
+        if not match:
+            return self.not_found()
+        iid, notes, note = int(match[1]) if match[1] else None, bool(match[2]), int(match[3]) if match[3] else None
+        route = (self.command, iid is not None, notes, note is not None)
+        with lock:
+            if route == ("POST", False, False, False):
+                return self.create(fields)
+            if iid is not None and not self.issue(iid):
+                return self.not_found()
+            if route == ("PUT", True, False, False):
+                return self.reply(200, self.change(iid, fields))
+            if route == ("POST", True, True, False):
+                return self.comment(iid, fields)
+            if route == ("DELETE", True, True, True):
+                return self.remove(iid, note)
+        self.reply(405, {"message": "405 Method Not Allowed"})
+
+    do_POST = do_DELETE = do_PUT
+
+    def apply(self, issue, fields):
+        """Scoped labels are left as they are."""
+        issue.update({key: fields[key] for key in ("title", "description") if key in fields})
+        removed = fields.get("remove_labels", "").split(",")
+        labels = [label for label in issue["labels"] if label not in removed]
+        added = fields.get("add_labels", fields.get("labels", ""))
+        issue["labels"] = labels + [label for label in added.split(",") if label and label not in labels]
+        if "assignee_ids" in fields:
+            members = {member["id"]: member for member in self.items("members")}
+            # Zero is nobody.
+            issue["assignees"] = [members[id] for id in fields["assignee_ids"] if id in members]
+        if fields.get("state_event") == "close":
+            issue.update(state="closed", closed_at=issue["updated_at"])
+        elif fields.get("state_event") == "reopen":
+            issue.update(state="opened", closed_at=None)
+
+    def change(self, iid, fields):
+        issue = self.issue(iid)
+        issue["updated_at"] = now()
+        self.apply(issue, fields)
+        return issue
+
+    def create(self, fields):
+        if not fields.get("title"):
+            return self.reply(400, {"message": "400 Bad request"})
+        issues = self.items("issues")
+        iid, date = numbered(issues, "iid"), now()
+        issue = dict(
+            id=numbered(issues, "id"), iid=iid, project_id=42, title="", description=None, state="opened",
+            labels=[], assignees=[], author=one_of("user"), due_date=None, created_at=date, updated_at=date,
+            closed_at=None, web_url=f"https://gitlab.example/atelier/web/-/issues/{iid}", user_notes_count=0,
+            merge_requests_count=0,
+        )
+        self.apply(issue, fields)
+        milestones = [other["milestone"] for other in issues if other.get("milestone")]
+        epics = [] if arguments.no_epics else self.items("epics")
+        for key, items in (("milestone", milestones), ("epic", epics)):
+            found = next((item for item in items if item["id"] == fields.get(f"{key}_id")), None)
+            if found:
+                issue[key] = found
+        issues.append(issue)
+        self.reply(201, issue)
+
+    def comment(self, iid, fields):
+        if not fields.get("body"):
+            return self.reply(400, {"message": "400 Bad request"})
+        comments = self.items("comments")
+        note = dict(
+            id=numbered(comments, "id"), body=fields["body"], author=one_of("user"), created_at=now(), system=False,
+            noteable_iid=iid,
+        )
+        comments.append(note)
+        self.change(iid, {})
+        self.issue(iid)["user_notes_count"] += 1
+        self.reply(201, note)
+
+    def remove(self, iid, id):
+        comments = self.items("comments")
+        found = next((note for note in comments if note.get("id") == id and note.get("noteable_iid") == iid), None)
+        if not found:
+            return self.not_found()
+        comments.remove(found)
+        self.change(iid, {})
+        self.issue(iid)["user_notes_count"] -= 1
+        self.send_response(204)
+        self.end_headers()
+
 
 parser = argparse.ArgumentParser()
 parser.add_argument("port", nargs="?", type=int, default=8929)
 parser.add_argument("--tickets", type=int)
 parser.add_argument("--no-epics", action="store_true")
+parser.add_argument("--writes", action="store_true")
 arguments = parser.parse_args()
 server = ThreadingHTTPServer(("127.0.0.1", arguments.port), GitLab)
 threading.Thread(target=server.serve_forever, daemon=True).start()
