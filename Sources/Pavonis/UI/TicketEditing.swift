@@ -28,6 +28,17 @@ struct TicketEditing {
 
     func move(_ issue: Issue, to status: TicketStatus) { tickets.move(issue.iid, to: status, in: space) }
 
+    /// A card left on a column, given by the address of its ticket. False for anything else, and for the column of
+    /// labels that contradict each other, which no status means.
+    func drop(_ urls: [URL], on group: TicketGroup) -> Bool {
+        guard let status = group.status, let url = urls.first,
+            case .ticket(let iid) = tickets.destination(of: url, in: space), let issue = entry?.list?.row(iid)?.issue,
+            canMove(issue, to: status)
+        else { return false }
+        move(issue, to: status)
+        return true
+    }
+
     /// Those of the project.
     var members: [Person] { entry?.tickets?.members ?? [] }
 
@@ -53,6 +64,19 @@ struct TicketEditing {
     }
 
     func comment(on iid: Int) -> CommentDraft { entry?.commentDrafts[iid] ?? CommentDraft() }
+}
+
+extension TicketGroup {
+    /// Nil for labels that contradict each other.
+    var status: TicketStatus? {
+        switch self {
+        case .backlog: .backlog
+        case .inProgress: .inProgress
+        case .inReview: .inReview
+        case .done: .done
+        case .contradictory: nil
+        }
+    }
 }
 
 /// The statuses, as the items of a menu.

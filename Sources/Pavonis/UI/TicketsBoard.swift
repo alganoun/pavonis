@@ -6,6 +6,8 @@ import SwiftUI
 struct TicketBoard: View {
     /// Without the hidden ones.
     let columns: [TicketList.Group]
+    /// With it, a card can be dragged to another column, or moved from its menu.
+    var editing: TicketEditing?
     let folded: Set<TicketGroup>
     /// False while something else in the window has the keyboard, such as the space selector.
     let takesKeys: Bool
@@ -62,13 +64,15 @@ struct TicketBoard: View {
                 FoldedColumn(group: group) { fold(group.id) }
             } else {
                 BoardColumn(
-                    group: group, selection: selection, moves: moves, select: { selection = $0 }, open: open,
+                    group: group, editing: editing, selection: selection, moves: moves,
+                    select: { selection = $0 }, open: open,
                     openPage: openPage, fold: { fold(group.id) }, hide: { hide(group.id) })
             }
         }
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Theme.Board.columnFill, in: .rect(cornerRadius: Theme.Board.columnRadius))
         .clipShape(.rect(cornerRadius: Theme.Board.columnRadius))
+        .modifier(DropColumn(group: group.id, editing: editing))
     }
 
     private func move(_ move: BoardMove) {
@@ -206,8 +210,43 @@ struct BoardKeys: NSViewRepresentable {
     func updateNSView(_ view: Catcher, context: Context) { (view.move, view.open) = (move, open) }
 }
 
+/// Takes the cards that are dragged to a column, and shows which one would take them.
+private struct DropColumn: ViewModifier {
+    let group: TicketGroup
+    let editing: TicketEditing?
+    @State private var isTargeted = false
+
+    func body(content: Content) -> some View {
+        if let editing, group.status != nil {
+            content
+                .overlay {
+                    if isTargeted {
+                        RoundedRectangle(cornerRadius: Theme.Board.columnRadius).strokeBorder(Theme.accent)
+                    }
+                }
+                .dropDestination(for: URL.self) { urls, _ in
+                    editing.drop(urls, on: group)
+                } isTargeted: {
+                    isTargeted = $0
+                }
+        } else {
+            content
+        }
+    }
+}
+
+/// Lets a card be dragged, as the address of its ticket, while writing is allowed.
+private struct DraggableCard: ViewModifier {
+    let address: URL?
+
+    func body(content: Content) -> some View {
+        if let address { content.draggable(address) } else { content }
+    }
+}
+
 private struct BoardColumn: View {
     let group: TicketList.Group
+    let editing: TicketEditing?
     let selection: Int?
     let moves: Int
     let select: (Int) -> Void
@@ -224,7 +263,7 @@ private struct BoardColumn: View {
                     LazyVStack(spacing: Theme.Board.cardGap) {
                         ForEach(group.rows) { row in
                             BoardCard(
-                                row: row, isSelected: selection == row.id, select: select, open: open,
+                                row: row, editing: editing, isSelected: selection == row.id, select: select, open: open,
                                 openPage: openPage)
                         }
                     }
@@ -332,6 +371,7 @@ private struct FoldedColumn: View {
 /// A ticket on three lines: its number, its title, then its priority and what it is about.
 private struct BoardCard: View {
     let row: TicketList.Row
+    let editing: TicketEditing?
     let isSelected: Bool
     let select: (Int) -> Void
     let open: (Int) -> Void
@@ -355,7 +395,9 @@ private struct BoardCard: View {
         // The first click of a double one selects at once: it does not wait for the second.
         .onTapGesture(count: 2) { open(issue.iid) }
         .simultaneousGesture(TapGesture().onEnded { select(row.id) })
+        .modifier(DraggableCard(address: editing == nil ? nil : issue.webUrl))
         .contextMenu {
+            if let editing { Menu("Statut") { StatusChoices(issue: issue, editing: editing) } }
             if let page = issue.page { Button("Ouvrir dans GitLab") { openPage(page) } }
         }
         .accessibilityElement(children: .ignore)

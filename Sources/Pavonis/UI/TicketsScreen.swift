@@ -305,9 +305,11 @@ struct TicketsScreen: View {
                         // almost no width, where the text of the card is taller than the window.
                         Color.clear.overlay { card(reason, space) }
                     } else if let space, let entry {
-                        tickets(of: space, entry.view, groups: groups, columns: columns, takesKeys: takesKeys)
-                            // Each space has a list or a board of its own, from its top.
-                            .id(space.id)
+                        tickets(
+                            of: space, entry.view, editing, groups: groups, columns: columns, takesKeys: takesKeys
+                        )
+                        // Each space has a list or a board of its own, from its top.
+                        .id(space.id)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -374,7 +376,8 @@ struct TicketsScreen: View {
     }
 
     @ViewBuilder private func tickets(
-        of space: Space, _ view: TicketView, groups: [TicketList.Group], columns: [TicketList.Group], takesKeys: Bool
+        of space: Space, _ view: TicketView, _ editing: TicketEditing?, groups: [TicketList.Group],
+        columns: [TicketList.Group], takesKeys: Bool
     ) -> some View {
         let fold = { (group: TicketGroup) in
             model.tickets.change(space.id) { $0.folded.formSymmetricDifference([group]) }
@@ -383,11 +386,11 @@ struct TicketsScreen: View {
         switch view.layout {
         case .list:
             TicketRows(
-                items: TicketItem.all(of: groups, folded: view.folded), folded: view.folded,
+                items: TicketItem.all(of: groups, folded: view.folded), editing: editing, folded: view.folded,
                 takesKeys: takesKeys, open: open, openPage: openPage, fold: fold)
         case .board:
             TicketBoard(
-                columns: columns.filter { !view.hidden.contains($0.id) }, folded: view.folded,
+                columns: columns.filter { !view.hidden.contains($0.id) }, editing: editing, folded: view.folded,
                 takesKeys: takesKeys, scroll: scroll, open: open, openPage: openPage, fold: fold
             ) { group in
                 model.tickets.change(space.id) { _ = $0.hidden.insert(group) }

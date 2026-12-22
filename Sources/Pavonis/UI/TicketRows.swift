@@ -27,6 +27,8 @@ enum TicketItem: Identifiable {
 
 struct TicketRows: View {
     let items: [TicketItem]
+    /// With it, the menu of a ticket moves it to another status.
+    var editing: TicketEditing?
     let folded: Set<TicketGroup>
     /// False while something else in the window has the keyboard, such as the space selector.
     let takesKeys: Bool
@@ -58,7 +60,10 @@ struct TicketRows: View {
         .scrollContentBackground(.hidden)
         // A double click, and Return.
         .contextMenu(forSelectionType: TicketItem.ID.self) { ids in
-            if let page = issue(of: ids)?.page { Button("Ouvrir dans GitLab") { openPage(page) } }
+            if let issue = issue(of: ids) {
+                if let editing { Menu("Statut") { StatusChoices(issue: issue, editing: editing) } }
+                if let page = issue.page { Button("Ouvrir dans GitLab") { openPage(page) } }
+            }
         } primaryAction: { ids in
             if let issue = issue(of: ids) { open(issue.iid) }
         }
