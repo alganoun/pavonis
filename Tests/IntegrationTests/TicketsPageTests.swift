@@ -24,6 +24,7 @@ extension AppModelTests {
         let opened: Opened
 
         var table: NSTableView? { window.firstResponder as? NSTableView }
+        var board: BoardKeys.Catcher? { window.firstResponder as? BoardKeys.Catcher }
 
         /// The numbers of the tickets opened so far.
         var numbers: [String] { opened.pages.map(\.lastPathComponent) }
@@ -40,13 +41,57 @@ extension AppModelTests {
 
         func down() throws { try press(kVK_DownArrow, NSDownArrowFunctionKey, [.function, .numericPad]) }
         func up() throws { try press(kVK_UpArrow, NSUpArrowFunctionKey, [.function, .numericPad]) }
+        func left() throws { try press(kVK_LeftArrow, NSLeftArrowFunctionKey, [.function, .numericPad]) }
+        func right() throws { try press(kVK_RightArrow, NSRightArrowFunctionKey, [.function, .numericPad]) }
         func enter() throws { try press(kVK_Return, 13) }
+        func keypadEnter() throws { try press(kVK_ANSI_KeypadEnter, 3, .numericPad) }
+
+        func draw() {
+            window.layoutIfNeeded()
+            window.displayIfNeeded()
+        }
+
+        func showBoard() async throws {
+            model.tickets.change(space.id) { $0.layout = .board }
+            model.page = .tickets
+            try await expectBoard("the board has the keys")
+        }
+
+        /// Waits until the board is drawn and has the keys.
+        func expectBoard(_ what: Testing.Comment) async throws {
+            try await eventually(what) {
+                draw()
+                return board != nil && sideways != nil
+            }
+        }
+
+        /// The scroll view of the board, and those of its open columns from the left.
+        var sideways: NSScrollView? {
+            window.contentView.flatMap { scrollViews(in: $0).first { !scrollViews(in: $0.contentView).isEmpty } }
+        }
+        var columns: [NSScrollView] {
+            guard let sideways else { return [] }
+            func x(_ view: NSView) -> CGFloat { view.convert(view.bounds, to: nil).minX }
+            return scrollViews(in: sideways.contentView).sorted { x($0) < x($1) }
+        }
+
+        private func scrollViews(in view: NSView) -> [NSScrollView] {
+            view.subviews.flatMap { ($0 as? NSScrollView).map { [$0] } ?? scrollViews(in: $0) }
+        }
+
+        /// Changes what is shown, and waits until the board has as many open columns.
+        func change(expecting count: Int, _ edit: (inout TicketView) -> Void) async throws {
+            model.tickets.change(space.id, edit)
+            try await eventually("\(count) open columns, not \(columns.count)") {
+                draw()
+                return columns.count == count
+            }
+        }
 
         /// Waits until the list of the tickets has `rows` rows and the keys.
         func expectList(of rows: Int, _ what: Testing.Comment) async throws {
             try await eventually(what) {
-                window.layoutIfNeeded()
-                window.displayIfNeeded()
+                draw()
                 return table?.numberOfRows == rows
             }
         }
@@ -113,6 +158,90 @@ extension AppModelTests {
         }
     }
 
+    @Test func theArrowsAndReturnGoFromCardToCardOnTheBoard() async throws {
+        try await withTickets { tickets in
+            try await tickets.showBoard()
+            #expect(tickets.columns.count == 4)
+            // Backlog: 1801, 1830, 1810. En cours: 1844, 1842, 1843. En revue: 1812, 1789. Terminé: 1831, 1829.
+            try tickets.down()
+            try tickets.down()
+            try tickets.right()
+            try tickets.enter()
+            try await eventually("1842 opens, not \(tickets.numbers)") { tickets.numbers == ["1842"] }
+            try tickets.down()
+            try tickets.left()
+            try tickets.keypadEnter()
+            try await eventually("1810 opens, not \(tickets.numbers)") { tickets.numbers == ["1842", "1810"] }
+            try tickets.up()
+            try tickets.enter()
+            try await eventually("1830 opens, not \(tickets.numbers)") { tickets.numbers.last == "1830" }
+
+            // The last column is out of sight in this window.
+            let width = tickets.window.frame.width
+            @MainActor func edges(_ column: NSScrollView) -> (left: CGFloat, right: CGFloat) {
+                let frame = column.convert(column.bounds, to: nil)
+                return (frame.minX, frame.maxX)
+            }
+            let first = try edges(#require(tickets.columns.first)).left
+            #expect(try edges(#require(tickets.columns.last)).right > width)
+            try tickets.right()
+            try tickets.right()
+            try tickets.right()
+            try await eventually("the last column comes into sight") {
+                tickets.draw()
+                return edges(tickets.columns[3]).right <= width
+            }
+            try tickets.enter()
+            try await eventually("1829 opens, not \(tickets.numbers)") { tickets.numbers.last == "1829" }
+
+            try tickets.left()
+            try tickets.left()
+            try tickets.left()
+            try await eventually("and the first one comes back, beside the sidebar") {
+                tickets.draw()
+                return edges(tickets.columns[0]).left == first
+            }
+        }
+    }
+
+    @Test func theArrowsSkipTheColumnsThatAreFoldedOrHidden() async throws {
+        try await withTickets { tickets in
+            try await tickets.showBoard()
+            try await tickets.change(expecting: 3) { $0.hidden = [.inProgress] }
+            try tickets.down()
+            try tickets.right()
+            try tickets.enter()
+            try await eventually("1812 opens, not \(tickets.numbers)") { tickets.numbers == ["1812"] }
+
+            // The selected card goes away with its column: the next arrow starts again.
+            try await tickets.change(expecting: 2) { $0.folded = [.inReview] }
+            try tickets.down()
+            try tickets.enter()
+            try await eventually("1801 opens, not \(tickets.numbers)") { tickets.numbers.last == "1801" }
+            try tickets.right()
+            try tickets.enter()
+            try await eventually("1831 opens, not \(tickets.numbers)") { tickets.numbers.last == "1831" }
+        }
+    }
+
+    @Test func theSpaceSelectorGivesTheKeysBackToTheBoard() async throws {
+        try await withTickets { tickets in
+            try await tickets.showBoard()
+            try tickets.down()
+            tickets.sidebar.selector.toggle()
+            try await eventually("the search field") {
+                tickets.window.layoutIfNeeded()
+                return tickets.window.firstResponder is NSTextView
+            }
+            tickets.sidebar.selector.close()
+            try await tickets.expectBoard("the board again")
+            // The selection stayed.
+            try tickets.down()
+            try tickets.enter()
+            try await eventually("1830 opens, not \(tickets.numbers)") { tickets.numbers == ["1830"] }
+        }
+    }
+
     @Test func theRowsOfTheTicketsHaveTheSizesOfTheBoard() async throws {
         try await withTickets { tickets in
             tickets.model.page = .tickets
@@ -137,7 +266,8 @@ extension AppModelTests {
         }
     }
 
-    @Test func noKeyReachesASessionFromTheTickets() async throws {
+    @Test(arguments: [TicketLayout.list, .board])
+    func noKeyReachesASessionFromTheTickets(_ layout: TicketLayout) async throws {
         try await withTickets { tickets in
             let model = tickets.model
             let address = try await tickets.core.run(#"while read line; do printf "[got:$line]"; done"#)
@@ -146,9 +276,13 @@ extension AppModelTests {
             try await startTyping(in: model)
             let typed = try #require(view(of: model))
 
+            model.tickets.change(tickets.space.id) { $0.layout = layout }
             model.page = .tickets
             #expect(model.host.access == .watching)
-            try await tickets.expectList(of: 14, "the list has the keys")
+            switch layout {
+            case .list: try await tickets.expectList(of: 14, "the list has the keys")
+            case .board: try await tickets.expectBoard("the board has the keys")
+            }
             // Neither the terminal that was typed in, nor the one that now watches, nor the window sends anything.
             typed.send(txt: "old\r")
             try await eventually("watched again") { model.host.phase == .live }
@@ -265,6 +399,36 @@ extension AppModelTests {
                 steps.append(clock.now - start)
             }
             print("1,000 tickets: a step takes \(steps.sorted()[10]) (median), \(steps.sorted()[19]) at most")
+        }
+    }
+
+    @Test func aThousandTicketsAreShownOnTheBoardAndMovedThrough() async throws {
+        try await withTickets(count: 1000) { tickets in
+            let clock = ContinuousClock()
+            var start = clock.now
+            try await tickets.showBoard()
+            print("1,000 tickets: the board shows in \(clock.now - start)")
+            let column = try #require(tickets.columns.first)
+            var offset: CGFloat { column.documentVisibleRect.minY }
+            #expect(offset == 0)
+            // Down to the bottom of what is in sight: from there each step scrolls, so its end can be seen.
+            for _ in 1...10 { try tickets.down() }
+            try await eventually("the column follows the selection") {
+                tickets.draw()
+                return offset > 0
+            }
+            var steps: [Duration] = []
+            for _ in 1...20 {
+                let before = offset
+                start = clock.now
+                try tickets.down()
+                try await eventually("the next one") {
+                    tickets.draw()
+                    return offset > before
+                }
+                steps.append(clock.now - start)
+            }
+            print("1,000 tickets: a board step takes \(steps.sorted()[10]) (median), \(steps.sorted()[19]) at most")
         }
     }
 }

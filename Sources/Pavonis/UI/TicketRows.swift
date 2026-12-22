@@ -80,17 +80,20 @@ struct TicketRows: View {
         }
     }
 
-    /// The page on GitLab of the ticket among `ids`, when its address is one of the web. The server writes it.
+    /// The page on GitLab of the ticket among `ids`.
     private func page(of ids: Set<TicketItem.ID>) -> URL? {
-        for case .ticket(let row) in items where ids.contains(.ticket(row.id)) {
-            return row.issue.webUrl.isWebPage ? row.issue.webUrl : nil
-        }
+        for case .ticket(let row) in items where ids.contains(.ticket(row.id)) { return row.issue.page }
         return nil
     }
 }
 
 extension URL {
     var isWebPage: Bool { ["http", "https"].contains(scheme?.lowercased()) }
+}
+
+extension Issue {
+    /// Its page on GitLab, when the address is one of the web. The server writes it.
+    var page: URL? { webUrl.isWebPage ? webUrl : nil }
 }
 
 /// A group of tickets. A click anywhere on it folds it.
@@ -169,7 +172,7 @@ private struct TicketRow: View {
         .onHover { isHovered = $0 }
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spoken)
+        .accessibilityLabel(row.spoken)
     }
 
     /// The priority, the number and the status.
@@ -177,9 +180,7 @@ private struct TicketRow: View {
         let width = Theme.Tickets.symbolWidth
         Group {
             if let priority = row.priority {
-                Image(systemName: priority.symbol)
-                    .foregroundStyle(priority == .urgent ? Theme.waiting : Theme.muted)
-                    .help("Priorité : \(LabelMeaning.priority(priority).title)")
+                PriorityIcon(priority: priority)
             } else {
                 Color.clear.frame(height: 0)
             }
@@ -201,29 +202,21 @@ private struct TicketRow: View {
     /// The merge request, the type and the project.
     @ViewBuilder private var chips: some View {
         if let request = row.mergeRequest {
-            Chip(icon: nil, color: Theme.working, text: "!\(request.iid)", isCompact: isCompact)
-                .help("!\(request.iid) · \(request.title)")
-                .padding(.trailing, Theme.Tickets.chipGap)
+            Chip.request(request, isCompact: isCompact).padding(.trailing, Theme.Tickets.chipGap)
         }
         Group {
             if let type = row.type {
-                Chip(
-                    icon: type == .bug ? "ladybug" : "checklist", color: type == .bug ? Theme.waiting : Theme.muted,
-                    text: LabelMeaning.type(type).title, isCompact: isCompact, width: Theme.Tickets.typeWidth)
+                Chip.type(type, isCompact: isCompact, width: Theme.Tickets.typeWidth)
             } else {
                 Chip.room(isCompact: isCompact, width: Theme.Tickets.typeWidth)
             }
         }
         .padding(.trailing, Theme.Tickets.chipGap)
         Group {
-            if let project = row.projects.first {
-                Chip(
-                    icon: "cube", color: Theme.label(project.color), text: LabelRules.shortName(project.name),
-                    isCompact: isCompact, width: Theme.Tickets.projectWidth
-                )
-                .help(row.projects.map { LabelRules.shortName($0.name) }.joined(separator: ", "))
-            } else {
+            if row.projects.isEmpty {
                 Chip.room(isCompact: isCompact, width: Theme.Tickets.projectWidth)
+            } else {
+                Chip.projects(row.projects, isCompact: isCompact, width: Theme.Tickets.projectWidth)
             }
         }
         .padding(.trailing, Theme.Tickets.projectRight - Theme.Tickets.avatarRight - Theme.Tickets.avatar)
@@ -231,8 +224,7 @@ private struct TicketRow: View {
 
     /// Who has it, and when it was last updated.
     @ViewBuilder private var end: some View {
-        Avatar(person: issue.assignees.first)
-            .help(issue.assignees.isEmpty ? "Sans personne" : issue.assignees.map(\.name).joined(separator: ", "))
+        Avatar(people: issue.assignees)
             .padding(.trailing, Theme.Tickets.avatarRight - Theme.Tickets.dateRight - Theme.Tickets.dateWidth)
         Text(issue.updatedAt.ticketDay())
             .font(Typeface.text(Theme.TextSize.label))
@@ -243,22 +235,33 @@ private struct TicketRow: View {
             .help("Mis à jour le \(issue.updatedAt.longDayAndTime)")
             .padding(.trailing, Theme.Tickets.dateRight - Theme.Tickets.margin)
     }
+}
 
-    private var spoken: String {
-        let priority = row.priority.map { "priorité \(LabelMeaning.priority($0).title.lowercased())" }
-        let type = row.type.map { LabelMeaning.type($0).title }
-        let projects = row.projects.map { LabelRules.shortName($0.name) }
-        let request = row.mergeRequest.map { "merge request \($0.iid)" }
+extension TicketList.Row {
+    /// What VoiceOver says of a ticket, in the list and on the board.
+    var spoken: String {
+        let said = priority.map { "priorité \(LabelMeaning.priority($0).title.lowercased())" }
+        let kind = type.map { LabelMeaning.type($0).title }
+        let names = projects.map { LabelRules.shortName($0.name) }
+        let request = mergeRequest.map { "merge request \($0.iid)" }
         let parts: [String?] =
-            ["#\(issue.iid)", issue.title, row.group.title, priority, type] + projects + [request]
+            ["#\(issue.iid)", issue.title, group.title, said, kind] + names + [request]
             + issue.assignees.map(\.name) + [issue.updatedAt.ticketDay()]
         return parts.compactMap(\.self).joined(separator: ", ")
     }
 }
 
-extension TicketPriority {
-    fileprivate var symbol: String {
-        switch self {
+struct PriorityIcon: View {
+    let priority: TicketPriority
+
+    var body: some View {
+        Image(systemName: symbol)
+            .foregroundStyle(priority == .urgent ? Theme.waiting : Theme.muted)
+            .help("Priorité : \(LabelMeaning.priority(priority).title)")
+    }
+
+    private var symbol: String {
+        switch priority {
         case .urgent: "bolt"
         case .high: "chevron.up.2"
         case .medium: "equal"
@@ -268,7 +271,7 @@ extension TicketPriority {
 }
 
 /// An icon and a word in a border. In a narrow list, the icon alone.
-private struct Chip: View {
+struct Chip: View {
     /// Nil for a merge request: the symbol of macOS cannot be read at this size.
     let icon: String?
     let color: Color
@@ -276,12 +279,38 @@ private struct Chip: View {
     let isCompact: Bool
     /// Nil to take the room of its text.
     var width: CGFloat?
+    /// Gets shorter than its text where there is no room for it.
+    var canTruncate = false
 
     private static let compactWidth = Theme.Tickets.chipIcon + 2 * Theme.Tickets.chipInset
 
     /// Keeps the columns when a ticket has nothing to put there.
     static func room(isCompact: Bool, width: CGFloat) -> some View {
         Color.clear.frame(width: isCompact ? compactWidth : width, height: Theme.Tickets.chipHeight)
+    }
+
+    static func request(_ request: MergeRequest, isCompact: Bool = false) -> some View {
+        Chip(icon: nil, color: Theme.working, text: "!\(request.iid)", isCompact: isCompact)
+            .help("!\(request.iid) · \(request.title)")
+    }
+
+    static func type(_ type: TicketType, isCompact: Bool = false, width: CGFloat? = nil) -> some View {
+        Chip(
+            icon: type == .bug ? "ladybug" : "checklist", color: type == .bug ? Theme.waiting : Theme.muted,
+            text: LabelMeaning.type(type).title, isCompact: isCompact, width: width)
+    }
+
+    /// The first project, with all of them in its tooltip. Nothing without one.
+    @ViewBuilder static func projects(
+        _ projects: [GitLab.Label], isCompact: Bool = false, width: CGFloat? = nil, canTruncate: Bool = false
+    ) -> some View {
+        if let first = projects.first {
+            Chip(
+                icon: "cube", color: Theme.label(first.color), text: LabelRules.shortName(first.name),
+                isCompact: isCompact, width: width, canTruncate: canTruncate
+            )
+            .help(projects.map { LabelRules.shortName($0.name) }.joined(separator: ", "))
+        }
     }
 
     var body: some View {
@@ -303,7 +332,7 @@ private struct Chip: View {
         .padding(.horizontal, Theme.Tickets.chipInset)
         .frame(width: isCompact ? Self.compactWidth : width, height: Theme.Tickets.chipHeight, alignment: .leading)
         .overlay { RoundedRectangle(cornerRadius: Theme.Tickets.chipRadius).strokeBorder(Theme.border) }
-        .fixedSize()
+        .fixedSize(horizontal: !canTruncate, vertical: true)
     }
 }
 
@@ -324,13 +353,13 @@ private struct MergeRequestShape: Shape {
     }
 }
 
-/// The initials of a person, or an empty ring for nobody.
-private struct Avatar: View {
-    let person: Person?
+/// The initials of the first person, or an empty ring for nobody. Its tooltip names them all.
+struct Avatar: View {
+    let people: [Person]
 
     var body: some View {
         Group {
-            if let person {
+            if let person = people.first {
                 Circle()
                     .fill(Theme.Tickets.people[person.id % Theme.Tickets.people.count])
                     .overlay {
@@ -343,6 +372,7 @@ private struct Avatar: View {
             }
         }
         .frame(width: Theme.Tickets.avatar, height: Theme.Tickets.avatar)
+        .help(people.isEmpty ? "Sans personne" : people.map(\.name).joined(separator: ", "))
     }
 }
 
@@ -368,7 +398,7 @@ extension TicketGroup {
 }
 
 /// The hexagon of a status, each one with its own drawing, so that none needs its color.
-private struct TicketStatusIcon: View {
+struct TicketStatusIcon: View {
     let group: TicketGroup
 
     var body: some View {
