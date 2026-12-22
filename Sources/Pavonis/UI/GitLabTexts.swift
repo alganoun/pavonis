@@ -40,6 +40,42 @@ extension GitLabProblem {
         }
     }
 
+    /// What to say when something could not be sent. After a lost answer, never that nothing changed.
+    var writeMessage: String {
+        guard !mayHaveBeenReceived else {
+            return "Pas de réponse de GitLab : il l’a peut-être reçu. Vérifie avant de réessayer."
+        }
+        return "\(refusal) Rien n’a été changé."
+    }
+
+    /// The same for a new ticket, which the list shows if it was made.
+    var creationMessage: String {
+        mayHaveBeenReceived
+            ? "Pas de réponse de GitLab : il l’a peut-être reçu. Regarde dans la liste avant de réessayer."
+            : writeMessage
+    }
+
+    private var refusal: String {
+        switch self {
+        case .noToken: "Ajoute un token GitLab avec le droit « api »."
+        case .tokenRefused:
+            "Token refusé : il a expiré ou a été révoqué. Crées-en un dans GitLab avec le droit « api »."
+        case .notAllowed:
+            "Accès refusé : il faut un token avec le droit « api », et un rôle dans le projet qui le permet."
+        case .projectNotFound:
+            "GitLab ne le trouve pas. Actualise les tickets, et vérifie que ton rôle permet de le changer."
+        case .moved: "Le projet ou le serveur a changé d’adresse. Vérifie l’hôte et le chemin."
+        case .notTrusted: "Le certificat du serveur n’est pas reconnu par macOS."
+        case .tooManyRequests(let until?): "GitLab demande d’attendre jusqu’à \(until.clockTime)."
+        case .tooManyRequests: "GitLab demande d’attendre quelques minutes."
+        case .serverFailed(let status): "GitLab l’a refusé (erreur \(status))."
+        case .keychain(let status):
+            "macOS n’a pas laissé Pavonis utiliser le Trousseau (erreur \(status)). Accepte sa demande."
+        // Their answer is lost, so they are not refusals.
+        case .noNetwork, .unreachable, .notUnderstood: "GitLab · \(title)."
+        }
+    }
+
     /// Whether the settings of the project are the place to repair it.
     var isInSettings: Bool {
         switch self {

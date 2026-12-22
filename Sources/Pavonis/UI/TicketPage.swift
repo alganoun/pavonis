@@ -2,9 +2,13 @@ import AppKit
 import GitLab
 import SwiftUI
 
-/// Everything needed to start working on a ticket, read-only: nothing here changes GitLab.
+/// Everything needed to start working on a ticket. What it changes is only prepared: the bar under it sends it.
 struct TicketPage: View {
     let row: TicketList.Row
+    /// Nil while the switch of the project is off: nothing can be changed.
+    var editing: TicketEditing?
+    /// The keys are in the comment field.
+    var commentFocus: FocusState<Bool>.Binding
     let discussion: SpaceTickets.Discussion?
     /// The web address of the project.
     let project: URL
@@ -56,18 +60,33 @@ struct TicketPage: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             if isNarrow { properties.padding(.top, Theme.Page.sectionTop) }
-            if let description = issue.description, !description.isEmpty {
-                MarkdownView(text: description, page: project).padding(.top, Theme.Page.textTop)
+            if let description, !description.isEmpty {
+                MarkdownView(text: description, page: project)
+                    .environment(
+                        \.boxTick, editing.map { BoxTick(tickets: $0.tickets, space: $0.space, iid: issue.iid) }
+                    )
+                    .padding(.top, Theme.Page.textTop)
             }
             development
             Theme.border.frame(height: Theme.Bar.line).padding(.top, Theme.Page.lineTop)
             heading("Activité").padding(.top, Theme.Page.activityTop)
             TicketComments(discussion: discussion, project: project, retry: retry)
+            if let editing {
+                CommentField(editing: editing, iid: issue.iid, isRead: discussion?.comments != nil, focus: commentFocus)
+                    .padding(.top, Theme.Page.commentTop)
+            }
         }
     }
 
+    /// With the boxes that were ticked and are not sent yet.
+    private var description: String? {
+        guard let editing else { return issue.description }
+        return editing.description(of: issue)
+    }
+
     private var properties: TicketProperties {
-        TicketProperties(row: row, agents: agents, beside: beside, show: show, showBeside: showBeside)
+        TicketProperties(
+            row: row, editing: editing, agents: agents, beside: beside, show: show, showBeside: showBeside)
     }
 
     /// The epic and the milestone, when there is one.
@@ -240,9 +259,10 @@ private struct MergeRequestCard: View {
     }
 }
 
-/// What the ticket is, beside its text. No control: nothing here changes GitLab.
+/// What the ticket is, beside its text, as GitLab has it. The menus prepare a change.
 private struct TicketProperties: View {
     let row: TicketList.Row
+    let editing: TicketEditing?
     let agents: [SessionItem]
     /// The one that « Ticket + terminal » shows.
     let beside: SessionItem?
@@ -252,9 +272,15 @@ private struct TicketProperties: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             title("Propriétés").padding(.bottom, Theme.Page.panelTitleBottom)
-            property("Statut") {
+            property("Statut", isControl: editing != nil) {
                 TicketStatusIcon(group: row.group)
-                Text(row.group.title)
+                if let editing {
+                    PillMenu(title: row.group.title, name: "Statut") {
+                        StatusChoices(issue: row.issue, editing: editing)
+                    }
+                } else {
+                    Text(row.group.title)
+                }
             }
             if let priority = row.priority {
                 property("Priorité") {
@@ -269,14 +295,13 @@ private struct TicketProperties: View {
                     Text(LabelMeaning.type(type).title)
                 }
             }
-            property("Assigné à") {
-                VStack(alignment: .leading, spacing: Theme.Page.valueGap) {
-                    if row.issue.assignees.isEmpty { Text("Personne") }
-                    ForEach(row.issue.assignees) { person in
-                        HStack(spacing: Theme.Page.valueGap) {
-                            Avatar(people: [person])
-                            Text(verbatim: person.name)
-                        }
+            property("Assigné à", isControl: editing != nil) {
+                if let editing {
+                    assigneeMenu(editing)
+                } else {
+                    VStack(alignment: .leading, spacing: Theme.Page.valueGap) {
+                        if row.issue.assignees.isEmpty { Text("Personne") }
+                        ForEach(row.issue.assignees) { person($0) }
                     }
                 }
             }
@@ -292,13 +317,14 @@ private struct TicketProperties: View {
                     }
                 }
             }
-            if !row.labels.isEmpty {
-                property("Labels") {
+            if !row.labels.isEmpty || editing != nil {
+                property("Labels", isControl: editing != nil) {
                     Wrapping(spacing: Theme.Tickets.chipIconGap) {
                         ForEach(row.labels) { label in
                             Tag(text: label.name)
                                 .help(label.description ?? label.name)
                         }
+                        if let editing { labelMenu(editing) }
                     }
                 }
             }
@@ -310,6 +336,62 @@ private struct TicketProperties: View {
         }
         .font(Typeface.text(Theme.TextSize.body))
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func person(_ person: Person) -> some View {
+        HStack(spacing: Theme.Page.valueGap) {
+            Avatar(people: [person])
+            Text(verbatim: person.name)
+        }
+    }
+
+    /// It gives the ticket to one person, or to nobody.
+    private func assigneeMenu(_ editing: TicketEditing) -> some View {
+        let chosen = editing.wanted(row.issue).assignees.map(\.id)
+        let assignees = row.issue.assignees
+        return VStack(alignment: .leading, spacing: Theme.Page.valueGap) {
+            HStack(spacing: Theme.Page.valueGap) {
+                Avatar(people: assignees)
+                PillMenu(title: assignees.first?.name ?? "Personne", name: "Assigné à") {
+                    Toggle(
+                        "Personne",
+                        isOn: Binding(get: { chosen.isEmpty }, set: { _ in editing.assign(nil, to: row.issue) }))
+                    ForEach(editing.members) { member in
+                        Toggle(
+                            member.name,
+                            isOn: Binding(
+                                get: { chosen == [member.id] }, set: { _ in editing.assign(member, to: row.issue) }))
+                    }
+                }
+            }
+            ForEach(assignees.dropFirst()) { person($0) }
+        }
+    }
+
+    private func labelMenu(_ editing: TicketEditing) -> some View {
+        let chosen = editing.wanted(row.issue).labels
+        let shape = RoundedRectangle(cornerRadius: Theme.Tickets.chipRadius)
+        return Menu {
+            ForEach(editing.labels, id: \.self) { label in
+                Toggle(
+                    label,
+                    isOn: Binding(get: { chosen.contains(label) }, set: { _ in editing.toggle(label, of: row.issue) }))
+            }
+        } label: {
+            Image(systemName: "plus")
+                .font(.system(size: Theme.TextSize.label, weight: .medium))
+                .foregroundStyle(Theme.muted)
+                .frame(width: Theme.Page.stateHeight, height: Theme.Page.stateHeight)
+                .overlay { shape.strokeBorder(Theme.border) }
+                .contentShape(.rect)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .disabled(editing.labels.isEmpty)
+        .help("Changer les labels")
+        .accessibilityLabel("Changer les labels")
     }
 
     @ViewBuilder private var linked: some View {
@@ -361,7 +443,10 @@ private struct TicketProperties: View {
             .accessibilityAddTraits(.isHeader)
     }
 
-    private func property(_ name: String, @ViewBuilder value: () -> some View) -> some View {
+    /// Read as one by VoiceOver, unless it holds a control.
+    private func property(
+        _ name: String, isControl: Bool = false, @ViewBuilder value: () -> some View
+    ) -> some View {
         HStack(alignment: .top, spacing: 0) {
             Text(name)
                 .font(Typeface.text(Theme.TextSize.label))
@@ -371,7 +456,41 @@ private struct TicketProperties: View {
                 .frame(minHeight: Theme.Page.stateHeight)
         }
         .frame(minHeight: Theme.Page.panelRow)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: isControl ? .contain : .combine)
+    }
+}
+
+/// The value of a property with its menu, as on board 09.
+private struct PillMenu<Items: View>: View {
+    let title: String
+    let name: String
+    @ViewBuilder let items: Items
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.button)
+        Menu {
+            items
+        } label: {
+            HStack(spacing: Theme.Space.x1) {
+                Text(verbatim: title).lineLimit(1).truncationMode(.tail)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: Theme.TextSize.secondary, weight: .semibold))
+            }
+            .padding(.leading, Theme.Page.menuInset)
+            .padding(.trailing, Theme.Page.menuTrailing)
+            .frame(width: Theme.Page.menuWidth, height: Theme.Page.menuHeight)
+            .background(Theme.hover, in: shape)
+            .overlay { shape.strokeBorder(Theme.edge) }
+            .contentShape(.rect)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(title)
+        .accessibilityLabel(name)
+        .accessibilityValue(title)
     }
 }
 
@@ -658,7 +777,8 @@ final class PageScroll {
 }
 
 /// Gives the keys of the window to the page, as `BoardKeys` does for the board. A selected text takes the focus and
-/// keeps its keys to itself, so Esc and the scrolling are watched for in the whole window.
+/// keeps its keys to itself, so Esc and the scrolling are watched for in the whole window. A text that is being
+/// written keeps them all, and Esc leaves it for the page.
 struct PageKeys: NSViewRepresentable {
     let press: (PageKey) -> Void
 
@@ -692,6 +812,12 @@ struct PageKeys: NSViewRepresentable {
         }
 
         private func take(_ event: NSEvent) -> Bool {
+            if let field = window?.firstResponder as? NSTextView, field.isEditable {
+                // While an input method composes, Esc is for it.
+                guard PageKey(event) == .back, !field.hasMarkedText() else { return false }
+                window?.makeFirstResponder(self)
+                return true
+            }
             guard let key = PageKey(event) else { return false }
             press(key)
             return true

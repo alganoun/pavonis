@@ -28,7 +28,7 @@ enum PageLink: Equatable {
 }
 
 /// The GitLab project of each space and its tickets, for the main thread. Files, the Keychain and the network are used
-/// away from it.
+/// away from it. What changes GitLab is in `TicketWriting.swift`.
 @MainActor
 @Observable
 final class SpaceTickets {
@@ -58,7 +58,11 @@ final class SpaceTickets {
         /// The number of the open ticket, after those that its links were followed from.
         fileprivate(set) var path: [Int] = []
         /// Of the tickets that were on screen, by their number. Kept until Pavonis quits.
-        fileprivate(set) var discussions: [Int: Discussion] = [:]
+        var discussions: [Int: Discussion] = [:]
+        /// The one change of a ticket that the user prepares or has just sent.
+        var change: PendingChange?
+        /// What is typed under each ticket, by its number. Kept as long as the project of the space.
+        var commentDrafts: [Int: CommentDraft] = [:]
         /// Made once for each reading, not each time the window draws.
         private(set) var list: TicketList?
         fileprivate var endedAt: Date?
@@ -86,14 +90,17 @@ final class SpaceTickets {
         }
     }
 
-    /// By the id of the space. A space without a project has none.
-    private(set) var entries: [String: Entry]
+    /// By the id of the space. A space without a project has none. Only this class writes it.
+    var entries: [String: Entry]
     /// Nil to keep nothing.
-    private let files: GitLabFiles?
-    private let tokens: any TokenStore
-    private let session: URLSession
+    let files: GitLabFiles?
+    let tokens: any TokenStore
+    let session: URLSession
     private let now: @Sendable () -> Date
     @ObservationIgnored private var readings: [String: Task<Void, Never>] = [:]
+    /// What is being sent, so that a change of the settings can stop it and wait for it.
+    @ObservationIgnored var writings: [Writing: Task<Void, Never>] = [:]
+    @ObservationIgnored var creations: [String: Task<Int, any Error>] = [:]
     /// One at most for each ticket, so that an older answer never replaces a newer one.
     @ObservationIgnored private var commentReadings: [CommentReading: Task<Void, Never>] = [:]
 
@@ -265,6 +272,12 @@ final class SpaceTickets {
     func save(_ settings: ProjectSettings, token: GitLabToken?, for space: String) async throws {
         let (files, tokens) = (files, tokens)
         let isSameProject = entries[space]?.settings.project == settings.project
+        // Before anything is waited for: from this click on, nothing more is sent.
+        if !settings.allowsWriting {
+            entries[space]?.settings.allowsWriting = false
+            entries[space]?.change = nil
+        }
+        let sendings = stopWritings(space)
         try await Self.away {
             if let token { try tokens.save(token, for: settings.project.host) }
             try files?.save(settings, of: space)
@@ -273,10 +286,12 @@ final class SpaceTickets {
         }
         // A reading that runs may use the token that was just replaced.
         await stop(space)?.value
+        for sending in sendings { await sending.value }
         var entry = Entry(settings)
         if let known = entries[space], known.settings.project == settings.project {
             (entry.tickets, entry.view, entry.path) = (known.tickets, known.view, known.path)
             (entry.goal, entry.discussions) = (known.goal, known.discussions)
+            (entry.change, entry.commentDrafts) = (known.change, known.commentDrafts)
         }
         entries[space] = entry
         read(space)
@@ -301,6 +316,7 @@ final class SpaceTickets {
     /// Takes the project away from a space, with its tickets. Its token stays: other spaces may use it.
     func remove(_ space: String) async throws {
         let files = files
+        let sendings = stopWritings(space)
         try await Self.away {
             try files?.save(nil, of: space)
             try files?.save(view: nil, of: space)
@@ -308,6 +324,8 @@ final class SpaceTickets {
         let reading = stop(space)
         entries[space] = nil
         await reading?.value
+        // They keep in the cache what GitLab answered, which must not come back after this.
+        for sending in sendings { await sending.value }
         await Self.away { files?.removeTickets(of: space) }
     }
 
@@ -317,7 +335,7 @@ final class SpaceTickets {
     }
 
     @discardableResult
-    private func stop(_ space: String) -> Task<Void, Never>? {
+    func stop(_ space: String) -> Task<Void, Never>? {
         let reading = readings.removeValue(forKey: space)
         reading?.cancel()
         return reading
@@ -334,13 +352,13 @@ final class SpaceTickets {
     }
 
     /// The Keychain can wait for an answer of the user, so this takes no thread of Swift's own.
-    private nonisolated static func away<V: Sendable>(_ work: @escaping @Sendable () throws -> V) async throws -> V {
+    nonisolated static func away<V: Sendable>(_ work: @escaping @Sendable () throws -> V) async throws -> V {
         try await withCheckedThrowingContinuation { done in
             DispatchQueue.global(qos: .userInitiated).async { done.resume(with: Result(catching: work)) }
         }
     }
 
-    private nonisolated static func away<V: Sendable>(_ work: @escaping @Sendable () -> V) async -> V {
+    nonisolated static func away<V: Sendable>(_ work: @escaping @Sendable () -> V) async -> V {
         await withCheckedContinuation { done in
             DispatchQueue.global(qos: .userInitiated).async { done.resume(returning: work()) }
         }

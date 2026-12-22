@@ -27,6 +27,10 @@ enum TicketItem: Identifiable {
 
 struct TicketRows: View {
     let items: [TicketItem]
+    /// With it, the menu of a ticket moves it to another status.
+    var editing: TicketEditing?
+    /// Writes a new ticket in the status of a group.
+    var add: (TicketStatus) -> Void = { _ in }
     let folded: Set<TicketGroup>
     /// False while something else in the window has the keyboard, such as the space selector.
     let takesKeys: Bool
@@ -58,7 +62,10 @@ struct TicketRows: View {
         .scrollContentBackground(.hidden)
         // A double click, and Return.
         .contextMenu(forSelectionType: TicketItem.ID.self) { ids in
-            if let page = issue(of: ids)?.page { Button("Ouvrir dans GitLab") { openPage(page) } }
+            if let issue = issue(of: ids) {
+                if let editing { Menu("Statut") { StatusChoices(issue: issue, editing: editing) } }
+                if let page = issue.page { Button("Ouvrir dans GitLab") { openPage(page) } }
+            }
         } primaryAction: { ids in
             if let issue = issue(of: ids) { open(issue.iid) }
         }
@@ -75,6 +82,12 @@ struct TicketRows: View {
         case .header(let group, let isFirst):
             // The space around a header is padding: the list gives the top inset of a row to its bottom too.
             TicketHeader(group: group, isFolded: folded.contains(group.id)) { fold(group.id) }
+                .overlay(alignment: .trailing) {
+                    if let status = editing?.newStatus(in: group.id) {
+                        AddTicketButton(group: group.id) { add(status) }
+                            .padding(.trailing, Theme.NewTicket.headerCentre - Theme.Space.x6 / 2)
+                    }
+                }
                 .padding(.top, isFirst ? 0 : Theme.Tickets.headerTop)
                 .padding(.bottom, Theme.Tickets.headerBottom)
         case .ticket(let ticket):
@@ -99,7 +112,26 @@ extension Issue {
     var page: URL? { webUrl.isWebPage ? webUrl : nil }
 }
 
-/// A group of tickets. A click anywhere on it folds it.
+/// The `+` of a column or of a group.
+struct AddTicketButton: View {
+    let group: TicketGroup
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "plus")
+                .font(.system(size: Theme.iconSize, weight: .medium))
+                .foregroundStyle(Theme.muted)
+                .frame(width: Theme.Space.x6, height: Theme.Space.x6)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .help("Nouveau ticket · \(group.title)")
+        .accessibilityLabel("Nouveau ticket \(group.title)")
+    }
+}
+
+/// A group of tickets. A click anywhere on it folds it, but on its `+`.
 private struct TicketHeader: View {
     let group: TicketList.Group
     let isFolded: Bool

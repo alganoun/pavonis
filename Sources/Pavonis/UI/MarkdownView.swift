@@ -18,6 +18,8 @@ extension EnvironmentValues {
     /// Nil where there is no project to read from.
     @Entry var uploads: UploadReader?
     @Entry var markdownStyle = MarkdownStyle.page
+    /// Nil where the boxes cannot be ticked: in a comment, beside a terminal, and while writing is off.
+    @Entry var boxTick: BoxTick?
 }
 
 /// The size of the text of a description or a comment, and what is added between its lines.
@@ -127,12 +129,13 @@ private struct MarkdownText: View {
     }
 }
 
-/// A list item: its bullet, its number or its box, which is never a control.
+/// A list item: its bullet, its number or its box, which is a control only where `boxTick` says so.
 private struct ItemView: View {
     let item: Markdown.Item
     @Environment(\.markdownStyle) private var style
+    @Environment(\.boxTick) private var tick
 
-    private var isDone: Bool { item.marker == .box(isDone: true) }
+    private var isDone: Bool { if case .box(true, _) = item.marker { true } else { false } }
 
     var body: some View {
         HStack(alignment: .top, spacing: Theme.Page.markerGap) {
@@ -152,20 +155,36 @@ private struct ItemView: View {
         case .number(let number):
             Text(verbatim: "\(number).").font(Typeface.text(style.size)).monospacedDigit()
                 .foregroundStyle(Theme.muted)
-        case .box(let isDone):
-            RoundedRectangle(cornerRadius: Theme.Page.boxRadius)
-                .strokeBorder(Theme.muted, lineWidth: Theme.Page.boxLine)
-                .overlay {
-                    if isDone {
-                        Image(systemName: "checkmark")
-                            .font(.system(size: Theme.TextSize.secondary, weight: .bold))
-                            .foregroundStyle(Theme.working)
-                    }
+        case .box(let isDone, let line):
+            if let tick {
+                Button {
+                    tick.toggle(line: line)
+                } label: {
+                    box(isDone).contentShape(.rect)
                 }
-                .frame(width: Theme.Page.box, height: Theme.Page.box)
-                .accessibilityElement()
+                .buttonStyle(.plain)
+                .help(isDone ? "Décocher" : "Cocher")
                 .accessibilityLabel(isDone ? "Fait" : "À faire")
+                .accessibilityAddTraits(.isToggle)
+            } else {
+                box(isDone)
+                    .accessibilityElement()
+                    .accessibilityLabel(isDone ? "Fait" : "À faire")
+            }
         }
+    }
+
+    private func box(_ isDone: Bool) -> some View {
+        RoundedRectangle(cornerRadius: Theme.Page.boxRadius)
+            .strokeBorder(Theme.muted, lineWidth: Theme.Page.boxLine)
+            .overlay {
+                if isDone {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: Theme.TextSize.secondary, weight: .bold))
+                        .foregroundStyle(Theme.working)
+                }
+            }
+            .frame(width: Theme.Page.box, height: Theme.Page.box)
     }
 }
 

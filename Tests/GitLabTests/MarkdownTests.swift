@@ -51,7 +51,7 @@ import Testing
         switch marker {
         case .bullet: "-"
         case .number(let number): "\(number)."
-        case .box(let isDone): isDone ? "[x]" : "[ ]"
+        case .box(let isDone, _): isDone ? "[x]" : "[ ]"
         }
     }
 
@@ -117,6 +117,68 @@ import Testing
                 #"list ["3. [\"trois\"]", "4. [\"quatre\", \"list [\\\"- [\\\\\\\"a\\\\\\\", "#
                     + #"\\\\\\\"suite\\\\\\\"]\\\"]\"]"]"#,
             ])
+    }
+
+    /// The lines of the boxes of a text, in their order.
+    private func lines(_ blocks: [Markdown.Block]) -> [Int] {
+        blocks.flatMap { block -> [Int] in
+            switch block {
+            case .quote(let inside): lines(inside)
+            case .list(let items):
+                items.flatMap { item in
+                    if case .box(_, let line) = item.marker { [line] + lines(item.blocks) } else { lines(item.blocks) }
+                }
+            default: []
+            }
+        }
+    }
+
+    @Test(arguments: [
+        ("- [ ] a\n- [x] b", [1, 2]),
+        ("Un\r\n\r\n- [ ] a\r\n- [x] b\r\n  - [ ] c", [3, 4, 5]),
+        ("Un\r\r- [ ] a\r- [x] b\r", [3, 4]),
+        ("\n\n\n- [ ] a\n\n\n- [x] b", [4, 7]),
+        ("- a\n  - [ ] b\n    - [x] c\n- [ ] d", [2, 3, 4]),
+        ("> - [ ] a\n\n> > 1. [ ] b\n> > 10. [x] c", [1, 3, 4]),
+        ("<details>\n<summary>s</summary>\n\n- [ ] a\n\n</details>\n\n<!-- c\n-->\n- [ ] b", [4, 10]),
+        ("-\n  [ ] a\n-\t[x] a", [2, 3]),
+        ("\u{FEFF}- [ ] é\n- [x] 👍", [1, 2]),
+        ("a\u{2028}b\u{85}c\u{c}d\n\n- [ ] a", [3]),
+        ("```\n- [ ] a\n```\n- [ ] b", [4]),
+        ("<p>x</p>\n- [ ] a", []),
+        ("- \\[ ] a\n- &#91; ] b", []),
+        ("- [ ]<br>a\n- [x]**b**", [1, 2]),
+        ("> - [a]: /u \"t\"\n> [b]: <v>\n> [ ] a\n> - [ ] b", [3, 4]),
+        ("- [a]: /u \"long\n  [ ] title\"\n  [ ] a", []),
+    ])
+    func aBoxKnowsTheLineOfItsSource(_ markdown: String, _ expected: [Int]) throws {
+        #expect(lines(try blocks(markdown)) == expected)
+        let count = markdown.utf8.split(omittingEmptySubsequences: false) { $0 == 10 || $0 == 13 }.count
+        for line in 0...count + 1 {
+            let toggled = Markdown.toggling(boxAt: line, in: markdown)
+            #expect((toggled != nil) == expected.contains(line), "line \(line)")
+            guard let toggled else { continue }
+            // One byte changes, and the same call puts it back.
+            #expect(zip(toggled.utf8, markdown.utf8).filter { $0 != $1 }.count == 1)
+            let read = try blocks(toggled)
+            #expect(toggled.utf8.count == markdown.utf8.count && lines(read) == expected)
+            let back = try #require(Markdown.toggling(boxAt: line, in: toggled))
+            #expect(Array(back.utf8) == Array(markdown.replacing("[X]", with: "[x]").utf8))
+        }
+    }
+
+    @Test func togglingTicksOneBoxAndNothingElse() {
+        let text = "# T\r\n\r\n- [ ] un [ ]\r\n- [X] deux\r\n"
+        #expect(Markdown.toggling(boxAt: 3, in: text) == "# T\r\n\r\n- [x] un [ ]\r\n- [X] deux\r\n")
+        #expect(Markdown.toggling(boxAt: 4, in: text) == "# T\r\n\r\n- [ ] un [ ]\r\n- [ ] deux\r\n")
+        #expect(Markdown.toggling(boxAt: 1, in: text) == nil)
+    }
+
+    /// The parser says the line of the definition, which reads as a ticked box.
+    @Test func aDefinitionIsNeverTakenForABox() {
+        let text = "- [x]: /u\n  [ ] a"
+        #expect(Markdown.toggling(boxAt: 1, in: text) == nil)
+        #expect(Markdown.toggling(boxAt: 2, in: text) == "- [x]: /u\n  [x] a")
     }
 
     @Test func emptyCellsAndRowsStayInTheirPlace() throws {

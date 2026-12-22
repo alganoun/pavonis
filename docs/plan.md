@@ -15,9 +15,10 @@ footer of a session (#62), the first launch (#64), a lost connection shown as su
 space (#16), the fonts and spacing of the boards (#63), large grids that stay readable (#40), the whole demo with the
 keyboard (#17), and a standalone check that leaves the user's settings alone (#103). See the workspace checks below (#53).
 
-GitLab projects in read-only mode, with an offline cache (#65), their tickets as a list (#66) and as a board (#67), a
+GitLab projects with an offline cache (#65), their tickets as a list (#66) and as a board (#67), a
 page for each ticket (#68), the epics or milestones with their progress (#69), the ticket of each session (#18), also beside
-its terminal (#19), and an agent started from a ticket in a git worktree of its own (#70).
+its terminal (#19), an agent started from a ticket in a git worktree of its own (#70), and changes sent to GitLab when the user
+asks (#71). These were tried on a fake server only.
 
 The model of cloud agents and the protocol of their providers (#26), not used by the app yet.
 
@@ -45,7 +46,7 @@ Manual checks still open:
 
 ## 2 · GitLab tickets
 
-#71 writing, last.
+All tickets are done. The user has yet to try it, on a test project for the changes (#71).
 
 ## 3 · Code review
 

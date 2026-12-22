@@ -54,6 +54,43 @@ import Testing
         }
     }
 
+    /// The file as it was written before there was a switch.
+    @Test func aProjectKeptBeforeTheSwitchDoesNotAllowWriting() async throws {
+        try await with { files, folder in
+            let kept = folder.appending(path: "GitLab")
+            try FileManager.default.createDirectory(at: kept, withIntermediateDirectories: true)
+            let before = """
+                {
+                  "one" : {
+                    "labels" : {
+                      "meanings" : {
+                        "statut::en cours" : {
+                          "status" : {
+                            "_0" : "inProgress"
+                          }
+                        }
+                      }
+                    },
+                    "project" : {
+                      "host" : "gitlab.example",
+                      "path" : "atelier/web"
+                    }
+                  }
+                }
+                """
+            try Data(before.utf8).write(to: kept.appending(path: "projects.json"))
+            var settings = ProjectSettings(
+                project: try GitLabProject(host: "gitlab.example", path: "atelier/web"),
+                labels: LabelRules(["statut::en cours": .status(.inProgress)]))
+            #expect(files.settings() == ["one": settings])
+            #expect(files.settings()["one"]?.allowsWriting == false)
+
+            settings.allowsWriting = true
+            try files.save(settings, of: "one")
+            #expect(files.settings()["one"]?.allowsWriting == true)
+        }
+    }
+
     @Test func theViewOfEachSpaceIsKept() async throws {
         try await with { files, _ in
             var view = TicketView()
