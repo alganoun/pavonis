@@ -214,7 +214,7 @@ public struct Repository: Sendable {
 }
 
 /// The `git` command, as the user's terminal would run it.
-private struct Git: Sendable {
+struct Git: Sendable {
     typealias Answer = (status: Int32, output: String, errors: String)
 
     let environment: [String: String]

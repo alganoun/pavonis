@@ -17,6 +17,8 @@ let package = Package(
         .target(name: "HerdrCore", dependencies: ["Programs"], swiftSettings: checked),
         // Follows the branch of a folder, and makes and removes worktrees. No UI.
         .target(name: "Git", dependencies: ["Programs"], swiftSettings: checked),
+        // Reads folders and text files, follows their changes and colors code. No UI.
+        .target(name: "Files", swiftSettings: checked),
         // Reads the tickets of a GitLab project, keeps them on this Mac and changes them when asked. No UI.
         .target(name: "GitLab", swiftSettings: checked),
         // Talks to cloud agents, through labels on a forge or the API of a vendor. No UI.
@@ -24,6 +26,7 @@ let package = Package(
         .executableTarget(
             name: "Pavonis",
             dependencies: [
+                "Files",
                 "Git",
                 "GitLab",
                 "HerdrCore",
@@ -40,6 +43,7 @@ let package = Package(
 
         // Unit tests: no Herdr Core needed.
         .testTarget(name: "HerdrCoreTests", dependencies: ["HerdrCore"], swiftSettings: checked),
+        .testTarget(name: "FilesTests", dependencies: ["Files"], swiftSettings: checked),
         .testTarget(name: "GitTests", dependencies: ["Git", "Programs"], swiftSettings: checked),
         // The HTTP server of the tests, in the process.
         .target(name: "FakeServer", path: "Tests/FakeServer", swiftSettings: checked),
@@ -53,7 +57,8 @@ let package = Package(
         .testTarget(
             name: "PavonisTests",
             dependencies: [
-                "FakeGitLab", "GitLab", "HerdrCore", "Pavonis", .product(name: "SwiftTerm", package: "SwiftTerm"),
+                "FakeGitLab", "Files", "GitLab", "HerdrCore", "Pavonis",
+                .product(name: "SwiftTerm", package: "SwiftTerm"),
             ],
             swiftSettings: checked
         ),
@@ -61,7 +66,7 @@ let package = Package(
         .testTarget(
             name: "IntegrationTests",
             dependencies: [
-                "FakeGitLab", "Git", "GitLab", "HerdrCore", "Pavonis", "Programs",
+                "FakeGitLab", "Files", "Git", "GitLab", "HerdrCore", "Pavonis", "Programs",
                 .product(name: "SwiftTerm", package: "SwiftTerm"),
             ],
             swiftSettings: checked
