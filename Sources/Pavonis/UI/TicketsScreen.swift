@@ -283,7 +283,8 @@ struct TicketsScreen: View {
             // Every address of the tickets has a project before its number: its own one, whatever it looks like.
             let project = row.issue.projectPage ?? row.issue.webUrl
             TicketPage(
-                row: row, ticket: ticket, project: project, takesKeys: !selector.isOpen, openPage: openPage,
+                row: row, ticket: ticket, project: project, agents: model.agents(on: row.issue.iid),
+                takesKeys: !selector.isOpen, openPage: openPage, show: { model.show(session: $0) },
                 retry: { model.tickets.readComments(space.id) }, back: { model.tickets.goBack(space.id) }
             )
             .environment(

@@ -353,6 +353,8 @@ enum Theme {
         static let cardLines: CGFloat = 8
         static let stateHeight: CGFloat = 24
         static let stateInset: CGFloat = 8
+        /// The card of an agent that is on the ticket.
+        static let agentHeight: CGFloat = 36.5
 
         /// Under the avatar of a comment, its text.
         static let commentInset: CGFloat = 30
@@ -371,6 +373,16 @@ enum Theme {
 
         /// What an arrow key scrolls.
         static let arrowStep: CGFloat = 40
+    }
+
+    /// The sheet that chooses the ticket of a session.
+    enum Picker {
+        static let width: CGFloat = 460
+        static let list: CGFloat = 260
+        static let row: CGFloat = 30
+        /// Holds `#` and seven digits.
+        static let number: CGFloat = 62
+        static let field: CGFloat = 32
     }
 
     /// The color of a label, as GitLab writes it: `#RRGGBB`.

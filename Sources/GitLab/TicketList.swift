@@ -166,6 +166,19 @@ public struct TicketList: Equatable, Sendable {
 
     public func row(_ iid: Int) -> Row? { rows.first { $0.issue.iid == iid } }
 
+    /// For a number, with or without `#`, the tickets whose number starts with it, the exact one first. Else those whose
+    /// title holds the text, whatever its case and accents. All of them when nothing is typed.
+    public func search(_ text: String) -> [Row] {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let number = String(text.drop { $0 == "#" })
+        guard !number.isEmpty else { return rows }
+        guard number.allSatisfy({ "0"..."9" ~= $0 }) else {
+            return rows.filter { $0.issue.title.localizedStandardContains(text) }
+        }
+        let found = rows.filter { String($0.issue.iid).hasPrefix(number) }
+        return found.filter { String($0.issue.iid) == number } + found.filter { String($0.issue.iid) != number }
+    }
+
     /// Without the empty ones. A folded group keeps its rows.
     public func groups(for view: TicketView) -> [Group] {
         let shown = Dictionary(grouping: rows.filter { matches($0, view) }, by: \.group)

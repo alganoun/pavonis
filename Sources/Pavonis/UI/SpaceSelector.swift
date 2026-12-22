@@ -224,6 +224,7 @@ struct SpacePanel: View {
                 .font(.system(size: Theme.TextSize.body + 2))
                 .foregroundStyle(Theme.muted)
             SearchField(
+                name: "Rechercher un espace",
                 onChange: { search.search($0, in: model.sections) },
                 onMove: { move($0, scroller) },
                 onChoose: {
@@ -418,14 +419,16 @@ private struct SpaceRow: View {
     }
 }
 
-/// A field for typing the name of a space. The keys that move the choice come from the field itself, as commands of
-/// the text system, so that an input method keeps the ones it uses.
-private struct SearchField: NSViewRepresentable {
+/// A field for searching a list. The keys that move the choice come from the field itself, as commands of the text
+/// system, so that an input method keeps the ones it uses.
+struct SearchField: NSViewRepresentable {
+    /// What it searches: its placeholder and what VoiceOver reads.
+    var name: String
     var onChange: (String) -> Void
     var onMove: (Int) -> Void
     var onChoose: () -> Void
     var onCancel: () -> Void
-    var onLostKeyboard: () -> Void
+    var onLostKeyboard: () -> Void = {}
 
     final class Field: NSTextField {
         override func viewDidMoveToWindow() {
@@ -484,10 +487,10 @@ private struct SearchField: NSViewRepresentable {
         field.font = font
         field.textColor = NSColor(Theme.text)
         field.placeholderAttributedString = NSAttributedString(
-            string: "Rechercher un espace…", attributes: [.font: font, .foregroundColor: NSColor(Theme.muted)])
+            string: name + "…", attributes: [.font: font, .foregroundColor: NSColor(Theme.muted)])
         field.usesSingleLineMode = true
         field.lineBreakMode = .byTruncatingTail
-        field.setAccessibilityLabel("Rechercher un espace")
+        field.setAccessibilityLabel(name)
         return field
     }
 
