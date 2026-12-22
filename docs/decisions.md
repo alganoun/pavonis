@@ -256,6 +256,23 @@ Ghostty was better at one thing, the end of a drag. The throughput of both is fa
 
 The tries and the figures are in [measurements.md](measurements.md).
 
+## Tickets
+
+Decided on 22 December 2026.
+
+- **No key reaches a session while the tickets are on screen.** Going to them stops the typing, and the terminal stays under
+  them, since taking it out would open it again. Whatever shows a session comes back to the agents.
+- **Return or a double click opens the ticket in the browser**, until Pavonis has a page for it (#68).
+- **A merge request is beside a ticket only when its description says that it closes it**, as GitLab reads it. The name of its
+  branch is not enough. Only open ones are shown, and the newest when there are several.
+- **« Actifs » is in progress, in review, and contradictory labels**, since these say that work has started.
+- **In a group, the most urgent comes first, then the one updated last.** The date is the one of the last update.
+- **Filters: any choice of a kind will do, and every kind must match.** They are kept for each space with the folded groups, on
+  this Mac, beside the project of the space. Another project clears them.
+- **« Mes tickets » needs the account of the token**, which GitLab gives with the right « read_api ». When it does not, the list
+  says so rather than show nothing.
+- **Pavonis opens on the agents**, never on the tickets: what waits for the user comes first.
+
 ## GitLab projects
 
 - Each space has its own project and label rules. Spaces on the same host share one Keychain item.
