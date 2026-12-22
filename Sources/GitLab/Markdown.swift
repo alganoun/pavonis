@@ -24,7 +24,8 @@ public struct Markdown: Equatable, Sendable {
     public enum Marker: Equatable, Sendable {
         case bullet
         case number(Int)
-        case box(isDone: Bool)
+        /// A task box, with the line of the source that it is on, from 1: see `toggling`.
+        case box(isDone: Bool, line: Int)
     }
 
     public struct Table: Equatable, Sendable {
@@ -60,17 +61,90 @@ public struct Markdown: Equatable, Sendable {
     public init(_ text: String, page: URL) {
         var options = AttributedString.MarkdownParsingOptions()
         options.interpretedSyntax = .full
-        guard let parsed = try? AttributedString(markdown: text, options: options) else {
+        options.appliesSourcePositionAttributes = true
+        guard var parsed = try? AttributedString(markdown: text, options: options) else {
             blocks = [.text(AttributedString(text))]
             return
         }
+        let boxes = Self.boxes(in: text, parsed)
+        // With their positions, stretches of text that are one without them stay apart, as two tags of HTML do.
+        parsed.markdownSourcePosition = nil
         let runs = parsed.runs.map { run in
             Run(
                 text: String(parsed[run.range].characters),
                 path: run.presentationIntent?.components.reversed() ?? [],
                 intent: run.inlinePresentationIntent ?? [], link: run.link, image: run.imageURL)
         }
-        blocks = Builder(page: page).blocks(runs[...], depth: 0)
+        blocks = Builder(page: page, boxes: boxes).blocks(runs[...], depth: 0)
+    }
+
+    /// The text with the task box of this line ticked or not, and nothing else changed. Nil when the line has no box.
+    public static func toggling(boxAt line: Int, in text: String) -> String? {
+        guard hasBox(at: line, in: Markdown(text, page: URL(filePath: "/")).blocks),
+            case .box(let mark) = lineStarts(in: text)[line]
+        else { return nil }
+        var toggled = text
+        toggled.replaceSubrange(mark...mark, with: text[mark] == " " ? "x" : " ")
+        return toggled
+    }
+
+    private static func hasBox(at line: Int, in blocks: [Block]) -> Bool {
+        blocks.contains { block in
+            switch block {
+            case .quote(let inside): hasBox(at: line, in: inside)
+            case .list(let items):
+                items.contains { item in
+                    if case .box(_, line) = item.marker { true } else { hasBox(at: line, in: item.blocks) }
+                }
+            default: false
+            }
+        }
+    }
+
+    /// What a line starts with, after the marks of quotes and lists.
+    private enum LineStart {
+        /// A box, with the place of what is between its brackets.
+        case box(mark: String.Index)
+        /// A whole link reference definition. The parser takes it out of its paragraph, and then counts the lines of
+        /// what follows as if it had never been there.
+        case definition
+    }
+
+    /// By the number of the line. A line ends at `\n`, `\r\n` or `\r`, as the parser counts them.
+    private static func lineStarts(in text: String) -> [Int: LineStart] {
+        let lines = text.split(omittingEmptySubsequences: false) { $0 == "\n" || $0 == "\r\n" || $0 == "\r" }
+        let definition =
+            /\[(?:[^\[\]\\]|\\.)+\]:[ \t]*(?:<[^<>]*>|[^ \t<]+)(?:[ \t]+(?:"[^"]*"|'[^']*'|\([^()]*\)))?[ \t]*/
+        var starts: [Int: LineStart] = [:]
+        for (number, line) in zip(1..., lines) {
+            // The first one is a byte order mark.
+            let rest = line.drop { "\u{FEFF} \t>*+-.)0123456789".contains($0) }
+            if rest.prefixMatch(of: /\[[ xX]\](?!:)/) != nil {
+                starts[number] = .box(mark: rest.index(after: rest.startIndex))
+            } else if rest.wholeMatch(of: definition) != nil {
+                starts[number] = .definition
+            }
+        }
+        return starts
+    }
+
+    /// The line of the box of each list item that has one, by the identity of the item. The source must have the box
+    /// there: `\[ ]` reads as one, and is not one.
+    private static func boxes(in text: String, _ parsed: AttributedString) -> [Int: Int] {
+        let starts = lineStarts(in: text)
+        var lines: [Int: Int] = [:]
+        var seen: Set<Int> = []
+        for run in parsed.runs {
+            for component in run.presentationIntent?.components ?? [] {
+                // The first run of an item says where it starts.
+                guard case .listItem = component.kind, seen.insert(component.identity).inserted,
+                    var line = run.markdownSourcePosition?.startLine
+                else { continue }
+                while case .definition = starts[line] { line += 1 }
+                if case .box = starts[line] { lines[component.identity] = line }
+            }
+        }
+        return lines
     }
 }
 
@@ -93,6 +167,8 @@ private enum Piece {
 
 private struct Builder {
     let page: URL
+    /// The line of the box of a list item, by its identity.
+    let boxes: [Int: Int]
 
     /// Blocks nested deeper than this are shown as text: a view for each level would end the stack.
     private static let deepest = 32
@@ -136,13 +212,15 @@ private struct Builder {
         groups(runs, at: depth).map { item in
             var content = Array(item)
             var marker = Markdown.Marker.bullet
-            if isNumbered, case .listItem(let number) = content.first?.block(depth)?.kind { marker = .number(number) }
+            let own = content.first?.block(depth)
+            if isNumbered, case .listItem(let number) = own?.kind { marker = .number(number) }
             // A task box stays as text at the start of its item.
             if let first = content.first, first.intent.isEmpty, first.link == nil,
                 first.block(depth + 1)?.kind == .paragraph,
-                let box = first.text.prefixMatch(of: /\[([ xX])\](?: |$)/)
+                let box = first.text.prefixMatch(of: /\[([ xX])\](?: |$)/),
+                let line = own.flatMap({ boxes[$0.identity] })
             {
-                marker = .box(isDone: box.1 != " ")
+                marker = .box(isDone: box.1 != " ", line: line)
                 content[0].text.removeSubrange(box.range)
             }
             return Markdown.Item(marker: marker, blocks: blocks(content[...], depth: depth + 1))
