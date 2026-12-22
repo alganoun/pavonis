@@ -25,18 +25,16 @@ struct SessionHeader: ToolbarContent {
     }
 
     /// The room of the title of a ticket, beside its buttons.
-    private func width(beside isCompact: Bool) -> CGFloat {
-        let buttons = Theme.Page.copyWidth + (isCompact ? Theme.Page.copyWidth : Theme.Page.openWidth)
-        let others = Theme.Page.besideTitle + buttons + (hasSidebar ? 0 : Theme.Bar.windowButtons)
+    private var ticketWidth: CGFloat {
+        let others = Theme.Page.besideTitle + 2 * Theme.Page.actionWidth + (hasSidebar ? 0 : Theme.Bar.windowButtons)
         return max(0, room - others)
     }
 
     var body: some ToolbarContent {
         let ticket = ticket
-        let isCompact = room < Theme.Page.compactBar
         if let ticket {
             ToolbarItem(placement: .navigation) {
-                TicketPageTitle(row: ticket.row, behind: ticket.behind, width: width(beside: isCompact)) {
+                TicketPageTitle(row: ticket.row, behind: ticket.behind, width: ticketWidth) {
                     model.tickets.goBack(ticket.space)
                 }
             }
@@ -69,7 +67,7 @@ struct SessionHeader: ToolbarContent {
         ToolbarItem(placement: .primaryAction) { Spacer() }.withoutGlass()
         if let ticket {
             ToolbarItem(placement: .primaryAction) {
-                TicketActions(issue: ticket.row.issue, isCompact: isCompact, openPage: openPage, copy: copy)
+                TicketActions(issue: ticket.row.issue, openPage: openPage, copy: copy)
             }
             .withoutGlass()
         }

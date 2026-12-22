@@ -301,7 +301,7 @@ enum Theme {
         /// The panel of the properties, with the line at its left, and the space around what it holds.
         static let panel: CGFloat = 239
         static let panelInset: CGFloat = 17
-        static let panelTop: CGFloat = 24
+        static let panelTop: CGFloat = 23
         static let panelTitleBottom: CGFloat = 17
         static let panelLabel: CGFloat = 85
         static let panelRow: CGFloat = 34
@@ -310,9 +310,11 @@ enum Theme {
 
         /// Around the column, and above what follows the line of the epic, the title and a section.
         static let margin: CGFloat = 30
-        static let top: CGFloat = 29
+        static let top: CGFloat = 28
         static let bottom: CGFloat = 40
         static let titleTop: CGFloat = 17
+        /// The letters of the title are closer than in Geist.
+        static let titleTracking: CGFloat = -1
         static let textTop: CGFloat = 16
         static let sectionTop: CGFloat = 24
         static let sectionGap: CGFloat = 10
@@ -363,12 +365,9 @@ enum Theme {
         static let backInset: CGFloat = 12
         static let backRadius: CGFloat = 8
         static let backGap: CGFloat = 7
-        static let copyWidth: CGFloat = 38
+        static let actionWidth: CGFloat = 38
         /// What the full screen button and the space around the items take beside the buttons of a ticket.
         static let besideTitle: CGFloat = 112
-        static let openWidth: CGFloat = 164
-        /// In a narrower title bar, the button that opens GitLab is its icon only.
-        static let compactBar: CGFloat = 640
 
         /// What an arrow key scrolls.
         static let arrowStep: CGFloat = 40

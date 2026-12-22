@@ -35,6 +35,8 @@ struct TicketPage: View {
                 }
             }
         }
+        // Under the line. A scroll view that touches the title bar would draw its text behind the title.
+        .padding(.top, Theme.Bar.line)
         .background(Theme.surface)
     }
 
@@ -45,6 +47,7 @@ struct TicketPage: View {
                 header
                 Text(verbatim: issue.title)
                     .font(Typeface.text(Theme.TextSize.page, .semibold))
+                    .tracking(Theme.Page.titleTracking)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
@@ -412,6 +415,7 @@ struct TicketPageTitle: View {
                     Image(systemName: "arrow.left")
                     Text(verbatim: target).monospacedDigit()
                 }
+                .foregroundStyle(Theme.muted)
                 .padding(.horizontal, Theme.Page.backInset)
                 .frame(height: Theme.Page.backHeight)
                 .background(Theme.raised, in: shape)
@@ -435,6 +439,8 @@ struct TicketPageTitle: View {
         .frame(maxWidth: width, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
         .padding(.leading, Theme.Bar.titleInset)
+        // Else macOS gives the label of the button to the texts beside it.
+        .accessibilityElement(children: .contain)
     }
 
     private var separator: some View {
@@ -464,26 +470,16 @@ enum TicketCopy: CaseIterable {
 /// What can be done with a ticket without changing it.
 struct TicketActions: View {
     let issue: Issue
-    let isCompact: Bool
     let openPage: (URL) -> Void
     let copy: (String) -> Void
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Theme.Page.backRadius)
         HStack(spacing: Theme.Page.valueGap) {
             if let page = issue.page {
                 Button {
                     openPage(page)
                 } label: {
-                    HStack(spacing: Theme.Page.backGap) {
-                        Image(systemName: "arrow.up.right.square")
-                        if !isCompact { Text("Ouvrir dans GitLab") }
-                    }
-                    .padding(.horizontal, Theme.Page.backInset)
-                    .frame(height: Theme.Page.backHeight)
-                    .background(Theme.raised, in: shape)
-                    .overlay { shape.strokeBorder(Theme.border) }
-                    .contentShape(.rect)
+                    symbol("arrow.up.right.square")
                 }
                 .buttonStyle(.plain)
                 .help("Ouvrir dans GitLab")
@@ -494,11 +490,7 @@ struct TicketActions: View {
                     Button(choice.title) { take(choice) }
                 }
             } label: {
-                Image(systemName: "square.on.square")
-                    .frame(width: Theme.Page.copyWidth, height: Theme.Page.backHeight)
-                    .background(Theme.raised, in: shape)
-                    .overlay { shape.strokeBorder(Theme.border) }
-                    .contentShape(.rect)
+                symbol("square.on.square")
             }
             .menuStyle(.button)
             .buttonStyle(.plain)
@@ -509,6 +501,16 @@ struct TicketActions: View {
         .font(Typeface.text(Theme.TextSize.body, .medium))
         .foregroundStyle(Theme.text)
         .fixedSize()
+    }
+
+    /// Without words: macOS hides an item that is too wide for one moment, while the window gets smaller.
+    private func symbol(_ name: String) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.Page.backRadius)
+        return Image(systemName: name)
+            .frame(width: Theme.Page.actionWidth, height: Theme.Page.backHeight)
+            .background(Theme.raised, in: shape)
+            .overlay { shape.strokeBorder(Theme.border) }
+            .contentShape(.rect)
     }
 
     func take(_ choice: TicketCopy) { copy(choice.text(of: issue)) }
