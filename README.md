@@ -91,10 +91,13 @@ command and never touch the core you use. GitHub Actions runs all of this on eve
 |---|---|
 | `Sources/HerdrCore` | Connection, frames, events, spaces, and the core that the app starts. No UI. |
 | `Sources/Git` | The branch of a folder, and the worktrees of the agents. No UI. |
+| `Sources/CloudAgents` | Cloud agents, their statuses, and what a provider of them does. No UI, not used by the app yet. |
 | `Sources/Pavonis/Terminal` | SwiftTerm, its input and its style, and the view that hosts it |
 | `Sources/Pavonis/Model`, `UI` | Sessions, sidebar, window |
 | `Sources/pavonis-probe` | Read-only diagnostic |
 | `Tests/HerdrCoreTests` | Protocol, events and connection, against a scripted fake core |
+| `Tests/CloudAgentsTests` | Two fake providers on a fake HTTP server |
+| `Tests/FakeServer`, `Tests/FakeGitLab` | The fake HTTP server, and a made-up GitLab project on it |
 | `Tests/PavonisTests` | Titles, font size, terminal view, keyboard, launch options |
 | `Tests/IntegrationTests` | The connection and the app's model on a real core |
 

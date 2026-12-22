@@ -9,6 +9,7 @@ Pavonis.app ── HerdrCore (Swift) ── socket ── Herdr Core, session "p
 - **`Sources/HerdrCore`** speaks to it: frames, requests, events, the spaces, and installing and starting it. No UI.
 - **`Sources/Git`** reads the branch of a folder and its remote `origin` from git's own files and follows them, without the git program. `Repository` runs that program, to add and remove worktrees. No UI.
 - **`Sources/Programs`** runs a program and gives what it printed.
+- **`Sources/CloudAgents`** says what a cloud agent is and what a provider of them does. No UI. The app does not use it yet.
 - **`Sources/Pavonis/Model`** holds what the window shows, for the main thread. `AppModel` is the only source of truth.
 - **`Sources/Pavonis/Terminal`** draws one session with SwiftTerm. The bytes go straight from the connection to it, never
   through the model.
@@ -20,9 +21,12 @@ filters them. `SpaceTickets` keeps the last snapshot, the state of the current r
 read in each space. The page of a ticket and the panel beside a terminal show the same comments.
 `TicketChoice` says which ticket a session is on.
 `Goal` is an epic or a milestone. `TicketList` gives the ones to show, with their tickets.
-`Markdown` turns a description or a comment into blocks, which `MarkdownView` draws. Foundation parses the syntax. Tests use a URLProtocol in `Tests/FakeGitLab`. For a window check, run
+`Markdown` turns a description or a comment into blocks, which `MarkdownView` draws. Foundation parses the syntax. Tests use the made-up project in `Tests/FakeGitLab`. For a window check, run
 `scripts/fake-gitlab.py 0` and use the local address it prints, the path `atelier/web` and a made-up value
 in the secure field. Add `--tickets 1000` for a big project, or `--no-epics` for one that shows milestones. Enter 429 in the server terminal to simulate a rate limit, then a blank line to clear it.
+
+`Tests/FakeServer` is the HTTP server of the tests, for GitLab and for cloud agents. It answers in the process, through
+`URLProtocol`, and nothing reaches the network.
 
 ## What the core taught
 
