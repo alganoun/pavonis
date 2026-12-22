@@ -81,7 +81,7 @@ import Testing
             #expect(path(tickets) == [])
             tickets.open(1842, in: "one")
             tickets.open(1843, in: "one")
-            tickets.closeTicket("one")
+            tickets.closePages("one")
             #expect(path(tickets) == [])
 
             // Choosing a view in the sidebar shows it, also when it is the one that was already chosen.
@@ -153,6 +153,38 @@ import Testing
             tickets.read("one")
             _ = try await ended(tickets)
             #expect(path(tickets) == [1842])
+        }
+    }
+
+    @Test func aGoalStaysUnderItsTicketsUntilItIsLeftOrGone() async throws {
+        try await withRead { server, tickets in
+            @MainActor func goal() -> String? { tickets.entries["one"]?.openedGoal?.id }
+            tickets.open(goal: "epic 9", in: "one")
+            #expect(tickets.entries["one"]?.goal == nil)
+            tickets.open(1801, in: "one")
+            tickets.open(goal: "epic 61", in: "one")
+            #expect(goal() == "epic 61" && path(tickets) == [], "in place of the ticket")
+
+            tickets.open(1842, in: "one")
+            tickets.goBack("one")
+            #expect(goal() == "epic 61" && path(tickets) == [])
+            let same = try #require(tickets.entries["one"]?.settings)
+            try await tickets.save(same, token: nil, for: "one")
+            _ = try await ended(tickets)
+            #expect(goal() == "epic 61", "the same project keeps what is open")
+            tickets.goBack("one")
+            #expect(goal() == nil)
+
+            tickets.open(goal: "epic 61", in: "one")
+            tickets.choose("one") { $0.goals = ["epic 61"] }
+            #expect(goal() == nil)
+
+            tickets.open(goal: "epic 61", in: "one")
+            tickets.open(1842, in: "one")
+            server.answers { $0.path.hasSuffix("/epics") ? .status(200, body: "[]") : .project }
+            tickets.read("one")
+            _ = try await ended(tickets)
+            #expect(tickets.entries["one"]?.goal == nil && path(tickets) == [1842], "the epic was closed")
         }
     }
 

@@ -54,6 +54,8 @@ final class SpaceTickets {
         var reading = Reading.notYet
         /// What the user chose to see.
         fileprivate(set) var view: TicketView
+        /// The id of the goal whose page is open, under the open tickets.
+        fileprivate(set) var goal: String?
         /// The open ticket, after those that its links were followed from.
         fileprivate(set) var path: [OpenTicket] = []
         /// Made once for each reading, not each time the window draws.
@@ -64,7 +66,9 @@ final class SpaceTickets {
             (self.settings, self.view) = (settings, view)
         }
 
-        /// The row of the open ticket. Nil when the list is what shows.
+        var openedGoal: GoalProgress? { goal.flatMap { list?.goal($0) } }
+
+        /// The row of the open ticket. Nil when the list or a goal is what shows.
         var opened: TicketList.Row? { path.last.flatMap { list?.row($0.iid) } }
 
         private mutating func listTickets() { list = tickets.map { TicketList($0, rules: settings.labels) } }
@@ -152,7 +156,7 @@ final class SpaceTickets {
                 entries[space]?.tickets = tickets
                 entries[space]?.reading = .done
                 // The open ticket may have new comments.
-                dropGoneTickets(space)
+                dropGonePages(space)
                 readComments(space)
             case .failure(let problem): entries[space]?.reading = .failed(problem)
             }
@@ -160,7 +164,14 @@ final class SpaceTickets {
         }
     }
 
-    // MARK: The open ticket
+    // MARK: The open pages
+
+    /// Opens the page of a goal of the list, in place of what is open.
+    func open(goal: String, in space: String) {
+        guard entries[space]?.list?.goal(goal) != nil else { return }
+        closePages(space)
+        entries[space]?.goal = goal
+    }
 
     /// Opens the page of a ticket of the list, over the one that is open, and reads its comments.
     func open(_ iid: Int, in space: String) {
@@ -169,10 +180,10 @@ final class SpaceTickets {
         readComments(space)
     }
 
-    /// Follows a link of the open ticket. One to a ticket of the list opens here; the address of any other page of the
+    /// Follows a link of the open page. One to a ticket of the list opens here; the address of any other page of the
     /// web is given back, for the browser.
     func follow(_ url: URL, in space: String) -> URL? {
-        guard let entry = entries[space], let project = entry.opened?.issue.projectPage else {
+        guard let entry = entries[space], let project = entry.list?.rows.first?.issue.projectPage else {
             return url.isWebPage ? url : nil
         }
         switch PageLink(url, project: project, isListed: { entry.list?.row($0) != nil }) {
@@ -183,15 +194,21 @@ final class SpaceTickets {
         return nil
     }
 
-    /// Back to the ticket under the open one, or to the tickets.
-    func goBack(_ space: String) { _ = entries[space]?.path.popLast() }
+    /// Back to the ticket or the goal under the open page, or to the tickets.
+    func goBack(_ space: String) {
+        if entries[space]?.path.popLast() == nil { entries[space]?.goal = nil }
+    }
 
     /// Back to the tickets, whatever was followed.
-    func closeTicket(_ space: String) { entries[space]?.path = [] }
+    func closePages(_ space: String) {
+        entries[space]?.path = []
+        entries[space]?.goal = nil
+    }
 
-    /// A ticket that left the list has no page any more.
-    private func dropGoneTickets(_ space: String) {
+    /// A ticket or a goal that left the list has no page any more.
+    private func dropGonePages(_ space: String) {
         guard let entry = entries[space] else { return }
+        if entry.openedGoal == nil { entries[space]?.goal = nil }
         var path: [OpenTicket] = []
         // Without the one between them, two pages of the same ticket are one.
         for ticket in entry.path where entry.list?.row(ticket.iid) != nil && path.last?.iid != ticket.iid {
@@ -264,6 +281,7 @@ final class SpaceTickets {
         var entry = Entry(settings)
         if let known = entries[space], known.settings.project == settings.project {
             (entry.tickets, entry.view, entry.path) = (known.tickets, known.view, known.path)
+            entry.goal = known.goal
         }
         entries[space] = entry
         read(space)
@@ -279,10 +297,10 @@ final class SpaceTickets {
         try? files?.save(view: view, of: space)
     }
 
-    /// Puts a view of the tickets on screen, in place of the page of a ticket.
+    /// Puts a view of the tickets on screen, in place of the open pages.
     func choose(_ space: String, _ edit: (inout TicketView) -> Void) {
         change(space, edit)
-        closeTicket(space)
+        closePages(space)
     }
 
     /// Takes the project away from a space, with its tickets. Its token stays: other spaces may use it.

@@ -173,10 +173,11 @@ plainly allows a bare logo in another app**, so ask them before sharing Pavonis,
 
 The board is on the left, the window on the right. Sizes live in `Theme.Tickets`. What still differs:
 
-- Other tickets bring the inbox (#82), the epics (#69), the merge requests (#77), the search (#83), « Nouveau
+- Other tickets bring the inbox (#82), the merge requests (#77), the search (#83), « Nouveau
   ticket » and every `+` (#71). The star, the bell, the display options of the list and « Brief » have no feature yet.
 - Without them, « Vues » is higher in the sidebar and the buttons of the bar are more to the right.
-- The picture was taken before the board (#67), which added « Tableau » and the button beside the filters.
+- The picture was taken before the board (#67), which added « Tableau » and the button beside the filters, and before the
+  epics (#69).
 - The header is 52 high, as macOS makes it, and not 44. The top of the sidebar is 6 lower, and the bar is closer to the line.
 - Icons are those of macOS, except the statuses and the merge request, which are drawn as on the board.
 - The lit row, #1842, is under the mouse.
@@ -224,6 +225,23 @@ too, and:
 - Under 620 wide, the properties are under the title.
 - An image that cannot be read keeps its place and its description. A comment that cannot be read is counted at the end.
 - The scroll bars show because this Mac always shows them.
+
+## Page of an epic or a milestone
+
+![Board 10 and the window, with the same tickets](epic.png)
+
+The board is on the left, the window on the right. Sizes live in `Theme.Goal`. What differs in the [list](#tickets) differs here
+too, and:
+
+- « Ajouter un ticket » and the `+` of « Epics » come with #71.
+- GitLab has one title for an epic. The board has a short one in the sidebar and a long one on the page.
+- The most urgent ticket comes first, as in the list. The board follows the dates.
+- The person has their whole name.
+
+![A milestone, an epic of 600 tickets, the smallest window](epic-states.png)
+
+- A milestone has no person, because GitLab does not say who created it.
+- With many tickets, the bar has one part for each status.
 
 ## GitLab connection
 

@@ -44,10 +44,11 @@ public struct GitLabReader: Sendable {
         return try await labels(id)
     }
 
-    /// Every open ticket and the ones closed lately, with what goes with them.
+    /// Every open ticket, the ones closed lately and all those of an open goal, with what goes with them.
     public func tickets(now: Date = .now) async throws -> Tickets {
         let facts = try await facts()
-        let recent = ["updated_after": now.addingTimeInterval(-Double(Self.closedFor) * 86400).ISO8601Format()]
+        let limit = now.addingTimeInterval(-Double(Self.closedFor) * 86400).ISO8601Format()
+        let recent = ["updated_after": limit]
         async let open = all("/projects/\(facts.id)/issues", ["state": "opened"], as: Issue.self)
         async let closed = all("/projects/\(facts.id)/issues", recent + ["state": "closed"], as: Issue.self)
         async let labels = labels(facts.id)
@@ -66,9 +67,39 @@ public struct GitLabReader: Sendable {
             if let open = try await openRequests, let merged = try await merged { Self.latest(open + merged) } else {
                 nil
             }
-        return try await Tickets(
+        var tickets = try await Tickets(
             project: project, readAt: now, issues: issues, labels: labels, members: members, epics: epics,
             mergeRequests: requests, me: me)
+        // Old tickets can be in an epic that no newer one names, which then shows too.
+        var asked: Set<String> = []
+        while true {
+            let goals = tickets.goals.filter { !asked.contains($0.id) }
+            if goals.isEmpty { return tickets }
+            asked.formUnion(goals.map(\.id))
+            tickets.issues = Self.latest(
+                tickets.issues + (try await oldTickets(of: goals, before: limit, in: facts.id)))
+        }
+    }
+
+    /// The tickets of these goals that were closed too long ago for the others. Without them, a goal would seem to go
+    /// backward as its first tickets get old.
+    private func oldTickets(of goals: [Goal], before limit: String, in id: Int) async throws -> [Issue] {
+        try await withThrowingTaskGroup(of: [Issue].self) { group in
+            for goal in goals {
+                let filter =
+                    switch goal.kind {
+                    case .epic: ["epic_id": "\(goal.number)"]
+                    case .milestone: ["milestone": goal.title]
+                    }
+                group.addTask {
+                    // GitLab can add the tickets of a child epic, or of another milestone with the same title.
+                    try await all(
+                        "/projects/\(id)/issues", filter + ["state": "closed", "updated_before": limit], as: Issue.self
+                    ).filter { $0.goals.contains { $0.id == goal.id } }
+                }
+            }
+            return try await group.reduce(into: []) { $0 += $1 }
+        }
     }
 
     /// The comments of a ticket, the oldest first.
@@ -121,7 +152,9 @@ public struct GitLabReader: Sendable {
         guard namespace.kind == "group" else { return nil }
         return try await ifAny {
             try await all(
-                "/groups/\(Self.escape(namespace.fullPath))/epics", ["include_ancestor_groups": "true"], as: Epic.self)
+                "/groups/\(Self.escape(namespace.fullPath))/epics",
+                ["include_ancestor_groups": "true", "state": "opened"],
+                as: Epic.self)
         }
     }
 
@@ -180,6 +213,8 @@ public struct GitLabReader: Sendable {
         var address = project.api
         address.percentEncodedPath = "/api/v4" + path
         if !query.isEmpty { address.queryItems = query.map(URLQueryItem.init).sorted { $0.name < $1.name } }
+        // Left as it is, GitLab would read a space.
+        address.percentEncodedQuery = address.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         guard let url = address.url else { throw GitLabProblem.projectNotFound }
         var request = URLRequest(url: url)
         request.setValue(token.secret, forHTTPHeaderField: "PRIVATE-TOKEN")

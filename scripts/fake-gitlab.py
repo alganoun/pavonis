@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """The made-up project of the tests as a GitLab server on this Mac, to try the real window.
 
-usage: fake-gitlab.py [port] [--tickets N]
+usage: fake-gitlab.py [port] [--tickets N] [--no-epics]
 The port is 8929 by default. In Pavonis: 127.0.0.1:8929, atelier/web, any token but "refused".
 With --tickets, the project is a big one: the made-up issues come again until there are N.
+With --no-epics, it has the free plan of GitLab: Pavonis shows its milestones.
 A number on the standard input, such as 429, is the status of every answer from then on. An empty line ends that.
 """
 
@@ -49,7 +50,10 @@ class GitLab(BaseHTTPRequestHandler):
     def items(self, name):
         items = json.loads((project / f"{name}.json").read_text())
         if name == "issues" and arguments.tickets is not None:
-            return list(repeated(items, arguments.tickets))
+            items = list(repeated(items, arguments.tickets))
+        if arguments.no_epics:
+            for item in items:
+                item.pop("epic", None)
         return items
 
     def send(self, status, body, **headers):
@@ -75,7 +79,7 @@ class GitLab(BaseHTTPRequestHandler):
             return self.send(200, (project / "remboursement.png").read_bytes(), Content_Type="image/png")
         noted = re.fullmatch(r"projects/atelier%2Fweb/issues/(\d+)/notes", path)
         name = "comments" if noted else lists.get(path)
-        if name is None:
+        if name is None or (name == "epics" and arguments.no_epics):
             return self.reply(404, {"message": "404 Not Found"})
         items = self.items(name)
         if noted:
@@ -92,6 +96,7 @@ class GitLab(BaseHTTPRequestHandler):
 parser = argparse.ArgumentParser()
 parser.add_argument("port", nargs="?", type=int, default=8929)
 parser.add_argument("--tickets", type=int)
+parser.add_argument("--no-epics", action="store_true")
 arguments = parser.parse_args()
 server = ThreadingHTTPServer(("127.0.0.1", arguments.port), GitLab)
 threading.Thread(target=server.serve_forever, daemon=True).start()
