@@ -16,7 +16,7 @@ space (#16), the fonts and spacing of the boards (#63), large grids that stay re
 keyboard (#17), and a standalone check that leaves the user's settings alone (#103). See the workspace checks below (#53).
 
 GitLab projects in read-only mode, with an offline cache (#65), their tickets as a list (#66) and as a board (#67), a
-page for each ticket (#68), and the ticket of each session (#18).
+page for each ticket (#68), the epics or milestones with their progress (#69), and the ticket of each session (#18).
 
 ## 1 · Workspace
 
@@ -42,7 +42,8 @@ Manual checks still open:
 
 ## 2 · GitLab tickets
 
-#69 epic → #19 ticket beside its terminal → #70 start an agent from it → #71 writing, last.
+#18 ticket of a session, with « Agents liés » on the page of the ticket → #19 beside its terminal →
+#70 start an agent from it → #71 writing, last.
 
 ## 3 · Code review
 

@@ -585,7 +585,7 @@ final class AppModel {
     func showTicket(of address: String) {
         guard let space = space(of: address), let row = ticket(of: address) else { return }
         page = .tickets
-        tickets.closeTicket(space.id)
+        tickets.closePages(space.id)
         tickets.open(row.issue.iid, in: space.id)
     }
 }

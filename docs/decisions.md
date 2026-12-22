@@ -285,6 +285,17 @@ Decided on 22 December 2026.
 - **The page shows the comments that people wrote**, not the changes that GitLab notes by itself.
 - **Every merge request that closes the ticket is on its page**, also the merged ones. The branch is the one of the newest open one.
 - **Only images of the project are downloaded.** Another server would learn who reads the ticket, so its image is a link.
+- **The sidebar shows the epics or the milestones, never both**, and its title says which. Milestones show when no open epic has a
+  ticket of the project: epics need a paid plan.
+- **Only open ones are shown, when a ticket of the project that is open or was closed in the last 90 days is in them.** Epics
+  belong to a group, so many are about other projects. The first one due comes first.
+- **All their tickets of the project count, also those closed long ago.** Pavonis asks for these one epic at a time, else the progress
+  would go backward after 90 days. They are in the list too, without their merge requests when these are as old.
+- **An image in the description of an epic is not shown**, only its place: the group keeps it, and Pavonis reads files of the project.
+- **Tickets of other projects and of child epics do not count.** Pavonis cannot open them. The tooltip of the progress names the project.
+- **The status of an epic comes from its tickets:** « Backlog » when none has started, « Terminé » when all are done, else « En cours ».
+- **The person is the one who created the epic**, as the API that Pavonis reads names no other. A milestone has none.
+- **« Voir la liste » replaces the filters of the list by one on the epic.**
 - **Pavonis opens on the agents**, never on the tickets: what waits for the user comes first.
 
 ## The ticket of a session
@@ -320,7 +331,7 @@ Decided on 22 December 2026. The rule is `TicketChoice`.
 - An image is the exception: a GitLab that keeps its files on another server sends there. Pavonis follows that one redirect over
   HTTPS, without the token. Images need GitLab 17.4 or later.
 - Read all open issues and merge requests. Limit closed issues and merged requests to those updated in the
-  last 90 days to bound the first download. Read comments on demand.
+  last 90 days to bound the first download, plus every closed issue of an open epic or milestone. Read comments on demand.
 - Keep the last successful snapshot under Application Support, separate for each core and space. Load it
   before asking GitLab. A failed refresh leaves it intact. On space selection or app activation, refresh after
   five minutes, or after 30 seconds for a failure. Respect a longer server delay for automatic retries.

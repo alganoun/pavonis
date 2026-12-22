@@ -84,7 +84,7 @@ import Testing
             two.stage = .backlog
             #expect(files.views() == ["one": one, "two": two])
 
-            (two.layout, two.hidden) = (.board, [.done, .contradictory])
+            (two.layout, two.hidden, two.goals) = (.board, [.done, .contradictory], ["epic 61"])
             try files.save(view: two, of: "two")
             #expect(files.views() == ["one": one, "two": two])
         }

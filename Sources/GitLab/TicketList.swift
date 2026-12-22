@@ -43,6 +43,8 @@ public struct TicketView: Codable, Equatable, Sendable {
     /// Names of labels, here and in `projects`.
     public var labels: Set<String> = []
     public var projects: Set<String> = []
+    /// Ids of goals.
+    public var goals: Set<String> = []
     /// In the list and on the board.
     public var folded: Set<TicketGroup> = []
     public var layout = TicketLayout.list
@@ -62,14 +64,15 @@ public struct TicketView: Codable, Equatable, Sendable {
         try read(.people, into: &people)
         try read(.labels, into: &labels)
         try read(.projects, into: &projects)
+        try read(.goals, into: &goals)
         try read(.folded, into: &folded)
         try read(.layout, into: &layout)
         try read(.hidden, into: &hidden)
     }
 
-    public var hasFilters: Bool { !(people.isEmpty && labels.isEmpty && projects.isEmpty) }
+    public var hasFilters: Bool { !(people.isEmpty && labels.isEmpty && projects.isEmpty && goals.isEmpty) }
 
-    public mutating func clearFilters() { (people, labels, projects) = ([], [], []) }
+    public mutating func clearFilters() { (people, labels, projects, goals) = ([], [], [], []) }
 }
 
 /// The tickets of one reading, ready to be shown: each one is resolved and sorted once, then only filtered.
@@ -99,7 +102,7 @@ public struct TicketList: Equatable, Sendable {
     }
 
     public enum Filter: CaseIterable, Sendable {
-        case person, label, project
+        case person, label, project, goal
 
         /// Where a view keeps what was chosen.
         public var chosen: WritableKeyPath<TicketView, Set<String>> {
@@ -107,24 +110,29 @@ public struct TicketList: Equatable, Sendable {
             case .person: \.people
             case .label: \.labels
             case .project: \.projects
+            case .goal: \.goals
             }
         }
     }
 
     public struct Choice: Identifiable, Equatable, Sendable {
-        /// The username, or the whole name of the label.
+        /// The username, the whole name of the label, or the id of the goal.
         public let id: String
         public let name: String
     }
 
     public let rows: [Row]
+    /// All epics, or all milestones.
+    public let goals: [GoalProgress]
     private let me: Person?
+    /// Also those of the goals that are closed.
+    private let goalTitles: [String: String]
     private let offered: [Filter: [Choice]]
 
     public init(_ tickets: Tickets, rules: LabelRules) {
         let labels = Dictionary(tickets.labels.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
         let requests = Self.closingRequests(of: tickets)
-        rows = tickets.issues.map { issue in
+        let rows = tickets.issues.map { issue in
             let group = TicketGroup(rules.status(of: issue))
             let (priority, type) = (rules.priority(of: issue), rules.type(of: issue))
             let isUntold = { (name: String) in
@@ -142,7 +150,13 @@ public struct TicketList: Equatable, Sendable {
                 labels: issue.labels.filter(isUntold).compactMap { labels[$0] },
                 mergeRequests: requests[issue.iid] ?? [])
         }.sorted(by: Self.isBefore)
+        self.rows = rows
         me = tickets.me
+        goalTitles = Dictionary(
+            tickets.issues.flatMap(\.goals).map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
+        var held: [String: [Row]] = [:]
+        for row in rows { for goal in row.issue.goals { held[goal.id, default: []].append(row) } }
+        goals = tickets.goals.map { GoalProgress(goal: $0, groups: Self.groups(of: held[$0.id] ?? [])) }
 
         let assignees = Dictionary(
             tickets.issues.flatMap(\.assignees).map { ($0.username, $0.name) }, uniquingKeysWith: { first, _ in first })
@@ -152,6 +166,7 @@ public struct TicketList: Equatable, Sendable {
             .label: Self.sorted(labels.keys.filter { !isProject($0) }.map { Choice(id: $0, name: $0) }),
             .project: Self.sorted(
                 labels.keys.filter(isProject).map { Choice(id: $0, name: LabelRules.shortName($0)) }),
+            .goal: Self.sorted(goals.map { Choice(id: $0.id, name: $0.goal.title) }),
         ]
     }
 
@@ -160,8 +175,14 @@ public struct TicketList: Equatable, Sendable {
         let known = offered[filter] ?? []
         let gone = view[keyPath: filter.chosen].subtracting(known.map(\.id))
         guard !gone.isEmpty else { return known }
-        return Self.sorted(
-            known + gone.map { Choice(id: $0, name: filter == .project ? LabelRules.shortName($0) : $0) })
+        let name = { (id: String) in
+            switch filter {
+            case .person, .label: id
+            case .project: LabelRules.shortName(id)
+            case .goal: goalTitles[id] ?? id.capitalized
+            }
+        }
+        return Self.sorted(known + gone.map { Choice(id: $0, name: name($0)) })
     }
 
     public func row(_ iid: Int) -> Row? { rows.first { $0.issue.iid == iid } }
@@ -179,9 +200,13 @@ public struct TicketList: Equatable, Sendable {
         return found.filter { String($0.issue.iid) == number } + found.filter { String($0.issue.iid) != number }
     }
 
+    public func goal(_ id: String) -> GoalProgress? { goals.first { $0.id == id } }
+
     /// Without the empty ones. A folded group keeps its rows.
-    public func groups(for view: TicketView) -> [Group] {
-        let shown = Dictionary(grouping: rows.filter { matches($0, view) }, by: \.group)
+    public func groups(for view: TicketView) -> [Group] { Self.groups(of: rows.filter { matches($0, view) }) }
+
+    private static func groups(of rows: [Row]) -> [Group] {
+        let shown = Dictionary(grouping: rows, by: \.group)
         return TicketGroup.allCases.compactMap { group in shown[group].map { Group(id: group, rows: $0) } }
     }
 
@@ -202,6 +227,7 @@ public struct TicketList: Equatable, Sendable {
             && (view.people.isEmpty || issue.assignees.contains { view.people.contains($0.username) })
             && (view.labels.isEmpty || !view.labels.isDisjoint(with: issue.labels))
             && (view.projects.isEmpty || !view.projects.isDisjoint(with: issue.labels))
+            && (view.goals.isEmpty || issue.goals.contains { view.goals.contains($0.id) })
     }
 
     /// The most urgent first, then the one updated last.

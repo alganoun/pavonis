@@ -16,7 +16,6 @@ struct TicketPage: View {
     let show: (String) -> Void
     let retry: () -> Void
     let back: () -> Void
-    @State private var scroll = PageScroll()
 
     private var issue: Issue { row.issue }
 
@@ -44,44 +43,21 @@ struct TicketPage: View {
     }
 
     private func column(isNarrow: Bool) -> some View {
-        @Bindable var scroll = scroll
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                header
-                Text(verbatim: issue.title)
-                    .font(Typeface.text(Theme.TextSize.page, .semibold))
-                    .tracking(Theme.Page.titleTracking)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                if isNarrow { properties.padding(.top, Theme.Page.sectionTop) }
-                if let description = issue.description, !description.isEmpty {
-                    MarkdownView(text: description, page: project).padding(.top, Theme.Page.textTop)
-                }
-                development
-                Theme.border.frame(height: Theme.Bar.line).padding(.top, Theme.Page.lineTop)
-                activity
+        PageColumn(top: Theme.Page.top, takesKeys: takesKeys, back: back) {
+            header
+            Text(verbatim: issue.title)
+                .font(Typeface.text(Theme.TextSize.page, .semibold))
+                .tracking(Theme.Page.titleTracking)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            if isNarrow { properties.padding(.top, Theme.Page.sectionTop) }
+            if let description = issue.description, !description.isEmpty {
+                MarkdownView(text: description, page: project).padding(.top, Theme.Page.textTop)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, Theme.Page.margin)
-            .padding(.top, Theme.Page.top)
-            .padding(.bottom, Theme.Page.bottom)
-        }
-        .scrollPosition($scroll.position)
-        .onScrollGeometryChange(for: PageScroll.Place.self) {
-            PageScroll.Place(
-                offset: $0.contentOffset.y + $0.contentInsets.top,
-                height: $0.containerSize.height - $0.contentInsets.top - $0.contentInsets.bottom,
-                content: $0.contentSize.height)
-        } action: { _, place in
-            scroll.place = place
-        }
-        .background {
-            if takesKeys {
-                PageKeys { key in
-                    if key == .back { back() } else { scroll.press(key) }
-                }
-            }
+            development
+            Theme.border.frame(height: Theme.Bar.line).padding(.top, Theme.Page.lineTop)
+            activity
         }
     }
 
@@ -93,7 +69,7 @@ struct TicketPage: View {
         if !names.isEmpty {
             HStack(spacing: Theme.Page.headerGap) {
                 HStack(spacing: Theme.Page.headerIconGap) {
-                    Image(systemName: "target").accessibilityHidden(true)
+                    Image(systemName: Goal.symbol).accessibilityHidden(true)
                     Text(verbatim: names[0])
                 }
                 if names.count > 1 {
@@ -297,23 +273,14 @@ private struct TicketProperties: View {
                 property("Labels") {
                     Wrapping(spacing: Theme.Tickets.chipIconGap) {
                         ForEach(row.labels) { label in
-                            Text(verbatim: label.name)
-                                .font(Typeface.text(Theme.TextSize.label))
-                                .lineLimit(1)
-                                .padding(.horizontal, Theme.Page.stateInset)
-                                .frame(height: Theme.Page.stateHeight)
-                                .background(Theme.raised, in: .rect(cornerRadius: Theme.Tickets.chipRadius))
-                                .overlay {
-                                    RoundedRectangle(cornerRadius: Theme.Tickets.chipRadius)
-                                        .strokeBorder(Theme.border)
-                                }
+                            Tag(text: label.name)
                                 .help(label.description ?? label.name)
                         }
                     }
                 }
             }
             if let day = row.issue.dueDate {
-                property("Échéance") { Text(verbatim: Self.written(day)) }
+                property("Échéance") { Text(verbatim: day.writtenDay(.abbreviated)) }
             }
             if !agents.isEmpty { linked }
             if let branch = row.mergeRequest?.sourceBranch { self.branch(branch) }
@@ -373,17 +340,6 @@ private struct TicketProperties: View {
         .frame(minHeight: Theme.Page.panelRow)
         .accessibilityElement(children: .combine)
     }
-
-    /// "18 déc.", with the year when it is another one. GitLab gives a day without a time zone.
-    private static func written(_ day: String) -> String {
-        let parts = day.split(separator: "-").compactMap { Int($0) }
-        guard parts.count == 3,
-            let date = Calendar.current.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
-        else { return day }
-        let french = Date.FormatStyle(locale: Locale(identifier: "fr_FR")).day().month(.abbreviated)
-        let isThisYear = Calendar.current.isDate(date, equalTo: .now, toGranularity: .year)
-        return date.formatted(isThisYear ? french : french.year())
-    }
 }
 
 /// An agent that is on the ticket. A click shows it.
@@ -415,7 +371,7 @@ private struct AgentCard: View {
 }
 
 /// Views side by side, on as many lines as they need.
-private struct Wrapping: Layout {
+struct Wrapping: Layout {
     let spacing: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -452,19 +408,18 @@ private struct Wrapping: Layout {
 /// Where the open ticket is, in place of the title of the tickets.
 struct TicketPageTitle: View {
     let row: TicketList.Row
-    /// The ticket that the back button goes to. Nil for the tickets.
-    let behind: Int?
+    /// What the back button goes to.
+    let behind: String
     let width: CGFloat
     let back: () -> Void
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Page.backRadius)
-        let target = behind.map { "#\($0)" } ?? "Tickets"
         HStack(spacing: Theme.Bar.titleGap) {
             Button(action: back) {
                 HStack(spacing: Theme.Page.backGap) {
                     Image(systemName: "arrow.left")
-                    Text(verbatim: target).monospacedDigit()
+                    Text(verbatim: behind).monospacedDigit()
                 }
                 .foregroundStyle(Theme.muted)
                 .padding(.horizontal, Theme.Page.backInset)
@@ -476,7 +431,7 @@ struct TicketPageTitle: View {
             .buttonStyle(.plain)
             .fixedSize()
             .help("Retour (Échap)")
-            .accessibilityLabel("Retour : \(target)")
+            .accessibilityLabel("Retour : \(behind)")
             separator
             if let project = row.projects.first {
                 Text(verbatim: LabelRules.shortName(project.name)).foregroundStyle(Theme.muted)
@@ -568,6 +523,42 @@ struct TicketActions: View {
 }
 
 // MARK: Keys and scrolling
+
+/// The text of a page, which the keys scroll. Esc goes back.
+struct PageColumn<Content: View>: View {
+    let top: CGFloat
+    let takesKeys: Bool
+    let back: () -> Void
+    @ViewBuilder let content: Content
+    @State private var scroll = PageScroll()
+
+    var body: some View {
+        @Bindable var scroll = scroll
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) { content }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Theme.Page.margin)
+                .padding(.top, top)
+                .padding(.bottom, Theme.Page.bottom)
+        }
+        .scrollPosition($scroll.position)
+        .onScrollGeometryChange(for: PageScroll.Place.self) {
+            PageScroll.Place(
+                offset: $0.contentOffset.y + $0.contentInsets.top,
+                height: $0.containerSize.height - $0.contentInsets.top - $0.contentInsets.bottom,
+                content: $0.contentSize.height)
+        } action: { _, place in
+            scroll.place = place
+        }
+        .background {
+            if takesKeys {
+                PageKeys { key in
+                    if key == .back { back() } else { scroll.press(key) }
+                }
+            }
+        }
+    }
+}
 
 /// What a key does on the page.
 enum PageKey: Equatable {
