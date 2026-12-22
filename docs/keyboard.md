@@ -102,6 +102,14 @@ On the page of a ticket:
 | Space, ⇧Space, Page Down, Page Up | Scroll by a screen |
 | Home, End | Go to the top or the bottom |
 
+In the sheet « Choisir un ticket », the search field has the keys. It takes a number or a part of the title.
+
+| Key | Action |
+|---|---|
+| ↑, ↓ | Move the choice, and go round at both ends |
+| ↵ | Give the chosen ticket to the session |
+| Esc | Close it |
+
 ## Without a session
 
 These keys are for the card in the middle of the window, and only while the space selector is closed.

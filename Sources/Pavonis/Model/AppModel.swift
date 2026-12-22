@@ -1,5 +1,6 @@
 import Foundation
 import Git
+import GitLab
 import HerdrCore
 import Observation
 
@@ -10,7 +11,8 @@ import Observation
 final class SessionItem: Identifiable {
     let address: String
     private(set) var title = ""
-    private(set) var folder = ""
+    /// Where its program works, as the core says it.
+    private(set) var path = ""
     /// The program to show: its name when we know it, else what the core says runs. Nil when it does not say.
     private(set) var program: String?
     private(set) var agent: AgentProgram?
@@ -19,6 +21,10 @@ final class SessionItem: Identifiable {
     private(set) var isAgent = false
     /// Ending it would interrupt something. Only an idle shell, or a program that says it is not working, is not.
     private(set) var isBusy = false
+    private(set) var ticketChoice = TicketChoice.byBranch
+
+    /// The path as it is shown.
+    var folder: String { (path as NSString).abbreviatingWithTildeInPath }
 
     nonisolated var id: String { address }
 
@@ -29,7 +35,7 @@ final class SessionItem: Identifiable {
 
     func update(_ record: TerminalRecord) {
         set(\.title, Self.title(of: record))
-        set(\.folder, (Self.folder(of: record) as NSString).abbreviatingWithTildeInPath)
+        set(\.path, Self.folder(of: record))
         let agent = AgentProgram(record)
         set(\.agent, agent)
         set(\.program, agent?.name ?? Self.program(of: record))
@@ -37,6 +43,7 @@ final class SessionItem: Identifiable {
         set(\.isLive, record.isLive)
         set(\.isAgent, record.isAgent)
         set(\.isBusy, Self.isBusy(record))
+        set(\.ticketChoice, TicketChoice(label: record.labels[Self.ticketLabel]))
     }
 
     /// What VoiceOver reads for its row.
@@ -46,6 +53,8 @@ final class SessionItem: Identifiable {
 
     /// The name the user gave it, in place of the program's title.
     nonisolated static let titleLabel = "pavonis.title"
+    /// The ticket that the user chose for it, or that they removed.
+    nonisolated static let ticketLabel = "pavonis.ticket"
 
     nonisolated static func isBusy(_ record: TerminalRecord) -> Bool {
         guard record.isLive else { return false }
@@ -112,16 +121,18 @@ final class AppModel {
                 // A shown session is always in the current section.
                 if let selection, let section = Self.section(holding: selection, in: sections) { shown = section.id }
                 openSelection(selection == typeOnSelect ? .typing : .watching)
-                followBranch()
+                followBranches()
                 remember()
             }
             typeOnSelect = nil
         }
     }
-    /// The git branch of the folder of the shown session. Nil when it has none, and until it is read.
-    private(set) var branch: String?
-    @ObservationIgnored private var branchFolder: String?
-    @ObservationIgnored private var branchReader: Task<Void, Never>?
+    /// The git branch of each folder of the sessions of the current section, by their path. None outside git, and
+    /// until it is read.
+    private(set) var branches: [String: GitBranch] = [:]
+    @ObservationIgnored private var branchReaders: [String: Task<Void, Never>] = [:]
+    /// The git branch of the folder of the shown session.
+    var branch: String? { selection.flatMap { items[$0] }.flatMap { branches[$0.path]?.name } }
 
     /// The id of the section on screen. Use `current`: this one can name a section that is gone.
     private var shown: String?
@@ -310,17 +321,18 @@ final class AppModel {
 
     private func refresh(_ address: String, after change: CoreEvent.Change) {
         if let record = sessions.terminals[address], let item = items[address] {
-            let wasAgent = item.isAgent
+            let (wasAgent, path) = (item.isAgent, item.path)
             item.update(record)
             switch change {
             case .labels, .restarted: refreshSections()
             case .status where wasAgent != item.isAgent: refreshSections()
             default: break
             }
+            // Not at each event: a title can change many times a second.
+            if item.path != path { followBranches() }
         } else {
             refreshAll()
         }
-        if address == selection { followBranch() }
         // A lost program closes its stream and comes back as a new shell.
         if case .restarted = change, address == selection { openSelection() }
     }
@@ -332,7 +344,6 @@ final class AppModel {
         }
         for address in items.keys where terminals[address] == nil { items[address] = nil }
         refreshSections()
-        followBranch()
         if let started, terminals[started] != nil { select(started: started) }
     }
 
@@ -411,6 +422,7 @@ final class AppModel {
         guard id != current?.id, let section = sections.first(where: { $0.id == id }) else { return }
         shown = id
         selection = last.sessions[id] == nil ? section.sessions.first : lastSession(in: section)
+        followBranches()
         remember()
     }
 
@@ -477,6 +489,7 @@ final class AppModel {
             // A stale id would make the list jump later, when a section of that id comes back.
             shown = new.first?.id
         }
+        followBranches()
         remember()
     }
 
@@ -523,20 +536,56 @@ final class AppModel {
         host.show(record, on: connection, access: access, resumed: resumed)
     }
 
-    /// Reads the branch away from the main thread, again only when the folder is another one.
-    private func followBranch() {
-        let folder = selection.flatMap { sessions.terminals[$0] }.map(SessionItem.folder)
-        guard folder != branchFolder else { return }
-        branchFolder = folder
-        branchReader?.cancel()
-        branch = nil
-        branchReader = folder.map { folder in
-            Task { [weak self] in
-                for await branch in GitBranch.changes(in: folder) {
+    /// Reads away from the main thread the branches that can be on screen: one reader for each folder, for as long as
+    /// a session wants it.
+    private func followBranches() {
+        let sessions = (current?.sessions ?? []) + [selection].compactMap(\.self)
+        let wanted = Set(sessions.compactMap { items[$0]?.path })
+        for (path, reader) in branchReaders where !wanted.contains(path) {
+            reader.cancel()
+            branchReaders[path] = nil
+            branches[path] = nil
+        }
+        for path in wanted where branchReaders[path] == nil {
+            branchReaders[path] = Task { [weak self] in
+                for await branch in GitBranch.changes(in: path) {
                     guard !Task.isCancelled else { return }
-                    self?.branch = branch
+                    self?.branches[path] = branch
                 }
             }
         }
+    }
+
+    // MARK: Tickets
+
+    /// The space of a session. Nil outside any.
+    func space(of address: String) -> Space? { Self.section(holding: address, in: sections)?.space }
+
+    /// The ticket of a session, among those of the project of its space. Nil when there is none to show.
+    func ticket(of address: String) -> TicketList.Row? {
+        guard let item = items[address], let space = space(of: address), let entry = tickets.entries[space.id],
+            let list = entry.list
+        else { return nil }
+        let branch = branches[item.path]
+        return item.ticketChoice
+            .number(branch: branch?.name, origin: branch?.origin, project: entry.settings.project)
+            .flatMap(list.row)
+    }
+
+    /// The agents of the current section that are on a ticket.
+    func agents(on iid: Int) -> [SessionItem] {
+        (current?.agents ?? []).compactMap { items[$0] }.filter { ticket(of: $0.address)?.issue.iid == iid }
+    }
+
+    func choose(_ choice: TicketChoice, for address: String) async throws {
+        try await label(address, [SessionItem.ticketLabel: choice.label])
+    }
+
+    /// Opens the page of the ticket of a session, in place of the one that was open in its space.
+    func showTicket(of address: String) {
+        guard let space = space(of: address), let row = ticket(of: address) else { return }
+        page = .tickets
+        tickets.closePages(space.id)
+        tickets.open(row.issue.iid, in: space.id)
     }
 }

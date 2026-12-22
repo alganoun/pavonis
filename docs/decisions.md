@@ -148,8 +148,8 @@ Decided on 21 December 2026, on core 0.1.23 and Claude Code 2.1.353.
   status line, and only for the agents it starts.
 - **« Mode plan » is left out** for the same reason: Claude Code only draws it on its screen. The option it was started with
   does not tell, since Shift+Tab changes the mode. Codex and the others were not watched for this.
-- **The branch is read from `HEAD`**, away from the main thread, for the shown session only. Pavonis watches the git folder,
-  or the folder itself while it has no git. Without a branch, the footer shows the start of the commit, as git does. A repository
+- **The branch is read from `HEAD`**, away from the main thread, for the sessions of the space on screen: the page of a ticket lists
+  its agents. Pavonis watches each git folder once, or the folder itself while it has no git. Without a branch, the footer shows the start of the commit, as git does. A repository
   that keeps its references in the newer "reftable" format shows nothing: its `HEAD` does not hold the branch.
 - **"Écrire" and "Repasser en lecture" are in the menu of the session**: a right click on its row or on its title, and the menu
   "Session" of the menu bar. On a row that is not shown, "Écrire" shows it to type in it.
@@ -297,6 +297,30 @@ Decided on 22 December 2026.
 - **The person is the one who created the epic**, as the API that Pavonis reads names no other. A milestone has none.
 - **« Voir la liste » replaces the filters of the list by one on the epic.**
 - **Pavonis opens on the agents**, never on the tickets: what waits for the user comes first.
+
+## The ticket of a session
+
+Decided on 22 December 2026. The rule is `TicketChoice`.
+
+| What was compared | Good | Not enough alone |
+|---|---|---|
+| The branch of the folder | Nothing to do, and it follows the work | A number can mean something else |
+| A label set at the start | Certain | Only for an agent started from a ticket (#70) |
+| A choice by hand | Certain | The user has to think of it |
+
+- **A label of the session comes first, then the branch.** The label is `pavonis.ticket`, with the host, the project and the number.
+  A choice by hand writes it. #70 can write the same one. Core keeps it, and « Relancer » does too.
+- **The branch counts only in a repository of the project of the space:** its remote `origin` must have the same host and the same
+  path. A fork, an SSH alias or another host for SSH gives no ticket, so the user chooses it.
+- **The number starts the last part of the branch and a word follows it**, as in `feat/1842-refund`. GitLab names a branch made
+  from a ticket `1842-refund`. A number alone counts only after `ticket/` or `issue/`. A date, a version and what is under `release/` do not.
+- **The ticket must be in the list of the space.** Else nothing is shown, also for one chosen by hand.
+- **One case stays wrong:** `fix/404-page` shows #404 when the list has that ticket. Nothing in the branch tells the two apart.
+  « Retirer le ticket » corrects it.
+- **A removed ticket stays removed**, and a chosen one stays chosen, whatever the branch becomes. « Suivre la branche » ends that.
+  In a space with another project, a chosen ticket shows nothing, not even that of the branch.
+- **The number opens the page of the ticket**, until #19 puts it beside the terminal.
+- **« Agents liés » lists the agents of the space on screen**, not its terminals.
 
 ## GitLab projects
 
