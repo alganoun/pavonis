@@ -20,6 +20,8 @@ page for each ticket (#68), the epics or milestones with their progress (#69), t
 its terminal (#19), an agent started from a ticket in a git worktree of its own (#70), and changes sent to GitLab when the user
 asks (#71). These were tried on a fake server only.
 
+The files of a session's folder, with their colors and what git says of them (#72).
+
 The model of cloud agents and the protocol of their providers (#26), not used by the app yet.
 
 ## 1 · Workspace
@@ -50,7 +52,7 @@ All tickets are done. The user has yet to try it, on a test project for the chan
 
 ## 3 · Code review
 
-#72 files → #73 diff → #74 file by file → #75 guide → #76 notes to the agent → #77 merge requests → #78 merge.
+#73 diff → #74 file by file → #75 guide → #76 notes to the agent → #77 merge requests → #78 merge.
 
 ## 4 · Cloud agents
 

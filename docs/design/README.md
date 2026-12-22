@@ -60,7 +60,7 @@ in [`StatusIcon.swift`](../../Sources/Pavonis/UI/StatusIcon.swift) on a 16 x 16 
 
 The board is on the left, the window on the right. What still differs:
 
-- Other tickets bring what is not there: the « Tickets » tab (milestone 2), the search (#83) and the files (#72) at the top, the
+- Other tickets bring what is not there: the « Tickets » tab (milestone 2), the search (#83) at the top, the
   cloud agents (milestone 4), and the settings, the activity and the quotas at the bottom (milestone 5).
 - The boards name Geist but were drawn with the font of macOS: their « l » has no tail, and their texts are up to 5 %
   wider. The window has the real Geist.
@@ -69,7 +69,7 @@ The board is on the left, the window on the right. What still differs:
   instead of 7.8. The card « Décision requise » and its buttons are not something a terminal can show.
 - Status icons replace the dots.
 - The second terminal has ⌘2. The board says ⌘6 without a rule that would give it.
-- `refund.ts` is a terminal with that title. The board shows an open file, which the app does not have.
+- `refund.ts` is a terminal with that title. The board shows an open file, which has [its own page](#files) and no row.
 - The colors of the window buttons are off because the window was in the background.
 
 ## Fonts
@@ -309,6 +309,27 @@ The board is on the left, the window on the right. Nothing of this shows until t
 ![The board with its `+`, the new ticket, a ticket that changed meanwhile, GitLab that does not answer](ticket-writing-states.png)
 
 - When the title of the window would have less than 200, « Nouveau ticket » keeps only its `+`.
+
+## Files
+
+![Board 12 and the window, with the same files](files.png)
+
+The board is on the left, the window on the right. Sizes live in `Theme.Files`. What differs in
+[agents and sessions](#agents-and-sessions) differs here too, and:
+
+- The open file has no row in « Sessions ». It belongs to the folder of a session, and a click on any row shows its terminal.
+- « Voir le diff » comes with #73, and the search at the top with #83.
+- The button of the files is beside the one that hides the sidebar, not at the right edge.
+- « Modifié à 17 h 25 » replaces « Enregistré », as Pavonis does not edit files.
+- The header is 52 high, as macOS makes it, and not 44. Its button for a large window is on every session.
+- One agent waits for an answer in the window, so the badge says 1. The board says 2.
+- The line of GitLab is there because the ticket comes from a made-up project without a token.
+
+![A file changed by an agent, the search, a file that is not text, the smallest window](files-states.png)
+
+- No board shows these. The marks are those of git: M, A, D, R, « ? » for a new file and « ! » for a conflict.
+- A closed folder that holds changes has a dot. A file that git ignores is dimmed.
+- The scroll bars show because this Mac always shows them.
 
 ## GitLab connection
 

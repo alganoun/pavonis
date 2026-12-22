@@ -7,7 +7,9 @@ Pavonis.app ── HerdrCore (Swift) ── socket ── Herdr Core, session "p
 
 - **Herdr Core** runs the programs, keeps their screens and stores the spaces. It belongs to launchd, not to the app.
 - **`Sources/HerdrCore`** speaks to it: frames, requests, events, the spaces, and installing and starting it. No UI.
-- **`Sources/Git`** reads the branch of a folder and its remote `origin` from git's own files and follows them, without the git program. `Repository` runs that program, to add and remove worktrees. No UI.
+- **`Sources/Git`** reads the branch of a folder and its remote `origin` from git's own files and follows them, without the git program. `Repository` runs that program, to add and remove worktrees. `FileStatuses` asks it what changed. No UI.
+- **`Sources/Files`** lists one folder at a time, reads the text of a file, says when something changes on disk, and finds the
+  parts of the code to color. No UI.
 - **`Sources/Programs`** runs a program and gives what it printed.
 - **`Sources/CloudAgents`** says what a cloud agent is and what a provider of them does. No UI. The app does not use it yet.
 - **`Sources/Pavonis/Model`** holds what the window shows, for the main thread. `AppModel` is the only source of truth.
@@ -22,6 +24,10 @@ that is not sent yet. `TicketList` sorts and links its tickets once for each rea
 filters them. `SpaceTickets` keeps the last snapshot, the state of the current read, the filters, the open tickets and the comments
 read in each space. The page of a ticket and the panel beside a terminal show the same comments.
 `TicketChoice` says which ticket a session is on.
+
+`FileBrowser` holds the files page of one session: the open folders, the chosen file, the search and the place of the reader. It
+reads and watches the disk only while the page is on screen. `CodeView` draws the file with an `NSTextView`.
+
 `Goal` is an epic or a milestone. `TicketList` gives the ones to show, with their tickets.
 `Markdown` turns a description or a comment into blocks, which `MarkdownView` draws. Foundation parses the syntax. Tests use the made-up project in `Tests/FakeGitLab`. For a window check, run
 `scripts/fake-gitlab.py 0` and use the local address it prints, the path `atelier/web` and a made-up value
