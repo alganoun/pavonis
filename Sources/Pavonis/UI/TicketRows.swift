@@ -100,7 +100,7 @@ private struct TicketHeader: View {
     let fold: () -> Void
 
     var body: some View {
-        let chevron = Theme.Tickets.priorityWidth
+        let chevron = Theme.Tickets.symbolWidth
         let chevronX = Theme.Tickets.chevronCentre - Theme.Tickets.margin - chevron / 2
         let icon = Theme.Tickets.statusWidth
         Button(action: fold) {
@@ -174,7 +174,7 @@ private struct TicketRow: View {
 
     /// The priority, the number and the status.
     @ViewBuilder private var start: some View {
-        let width = Theme.Tickets.priorityWidth
+        let width = Theme.Tickets.symbolWidth
         Group {
             if let priority = row.priority {
                 Image(systemName: priority.symbol)

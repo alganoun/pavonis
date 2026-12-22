@@ -202,6 +202,19 @@ extension AppModelTests {
             }
             tickets.sidebar.selector.close()
             try await tickets.expectList(of: 14, "the list again")
+
+            // Another space, without a project, then back: the window stays on the tickets.
+            let other = Space(name: "Docs", folder: "/tmp")
+            try await tickets.model.editSpaces { $0.add(other) }
+            try await eventually("two spaces") { tickets.model.sections.count == 2 }
+            tickets.model.show(section: other.id)
+            try await eventually("no list") {
+                tickets.window.layoutIfNeeded()
+                return tickets.table == nil
+            }
+            #expect(tickets.model.page == .tickets)
+            tickets.model.show(section: tickets.space.id)
+            try await tickets.expectList(of: 14, "the list of this space has the keys")
         }
     }
 
