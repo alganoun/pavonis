@@ -391,6 +391,23 @@ enum Theme {
         static let editorInset: CGFloat = 5
     }
 
+    /// What makes a new ticket: its sheet, which no board shows, and its buttons, measured on boards 07, 08 and 10.
+    enum NewTicket {
+        static let width: CGFloat = 520
+        static let description: CGFloat = 140
+        /// In the title bar: « Nouveau ticket » of the tickets, « Ajouter un ticket » of a goal, and the `+` alone.
+        static let button: CGFloat = 141
+        static let goalButton: CGFloat = 138
+        static let shortButton: CGFloat = 40
+        static let icon: CGFloat = 11
+        static let iconGap: CGFloat = 8
+        /// What the title keeps beside the button, else the button is only its `+`.
+        static let title: CGFloat = 200
+        /// From the centre of the `+` of a group of the list to the end of its header.
+        static let headerCentre: CGFloat = 23
+        static let columnGap: CGFloat = 4
+    }
+
     /// The bar of a change, at the bottom of the tickets page. No board shows it.
     enum Change {
         static let inset: CGFloat = 16

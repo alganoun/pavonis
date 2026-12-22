@@ -496,6 +496,36 @@ import Testing
         }
     }
 
+    @Test func whatIsTypedForANewTicketBecomesTheOneThatIsSent() async throws {
+        try await withProject(writes: false) { _, tickets in
+            var draft = NewTicketDraft(status: .inReview, goal: "epic 61")
+            #expect(try draft.ticket(in: entry(tickets)) == nil, "no title")
+            draft.title = "  Exporter les reçus \n"
+            (draft.description, draft.assignee, draft.labels) = ("Au format CSV.", 12, ["urgent", "API"])
+            let ticket = try #require(try draft.ticket(in: entry(tickets)))
+            #expect(ticket.title == "Exporter les reçus" && ticket.description == "Au format CSV.")
+            #expect(ticket.labels == ["statut::en revue", "API", "urgent"])
+            #expect(ticket.assignee?.name == "Jules Dorval")
+            #expect(ticket.goal?.title == "Paiements")
+        }
+    }
+
+    @Test func aNewTicketCanOnlyHaveAStatusThatALabelMeans() async throws {
+        try await withProject(writes: false) { server, tickets in
+            var editing = try #require(TicketEditing(tickets, space: "one"))
+            #expect(editing.newStatuses == [.backlog, .inProgress, .inReview])
+            #expect(editing.newStatus(in: .done) == nil && editing.newStatus(in: .contradictory) == nil)
+            #expect(editing.newStatus(in: .inReview) == .inReview)
+
+            try await tickets.save(
+                ProjectSettings(project: try server.project, allowsWriting: true), token: nil, for: "one")
+            try await read(tickets)
+            editing = try #require(TicketEditing(tickets, space: "one"))
+            #expect(editing.newStatuses == [.backlog])
+            #expect(editing.newStatus(in: .inProgress) == nil && editing.newStatus(in: .backlog) == .backlog)
+        }
+    }
+
     // MARK: Comments
 
     @Test func aCommentIsSentAndCanBeTakenBack() async throws {

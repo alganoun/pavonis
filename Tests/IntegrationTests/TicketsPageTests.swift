@@ -124,6 +124,23 @@ extension AppModelTests {
             }
         }
 
+        /// What is in the title bar, without the spaces and what macOS puts there.
+        var titleItems: [NSToolbarItem] {
+            (window.toolbar?.items ?? []).filter { ($0.view?.frame.width ?? 0) > 0 }
+        }
+
+        /// Waits until the title bar has `count` things, all in sight: macOS puts what does not fit in a menu.
+        func expectTitleBar(of count: Int, _ what: Testing.Comment) async throws {
+            try await eventually(what) {
+                draw()
+                return titleItems.count == count
+            }
+            // It moves what does not fit one moment later.
+            try await Task.sleep(for: .milliseconds(100))
+            draw()
+            #expect(titleItems.count == count && titleItems.allSatisfy(\.isVisible), what)
+        }
+
         /// The text view that can be written in, which is the comment field.
         var field: NSTextView? {
             func find(_ view: NSView) -> NSTextView? {
@@ -175,7 +192,8 @@ extension AppModelTests {
 
     /// The made-up project in a space, with the window on screen.
     private func withTickets(
-        count: Int? = nil, refused: Bool = false, writing: Bool = false, _ body: (TicketsWindow) async throws -> Void
+        count: Int? = nil, refused: Bool = false, writing: Bool = false, name: String = "Atelier",
+        _ body: (TicketsWindow) async throws -> Void
     ) async throws {
         try await FakeGitLab.with(tickets: count, writes: writing) { server in
             if refused { server.answers { _ in .status(401) } }
@@ -184,7 +202,7 @@ extension AppModelTests {
             try await TestCore.with { core in
                 try await withModel(of: core, tickets: tickets) { model in
                     try await eventually("online") { isOnline(model) }
-                    let space = Space(name: "Atelier", folder: "/tmp")
+                    let space = Space(name: name, folder: "/tmp")
                     try await model.editSpaces { $0.add(space) }
                     try await eventually("the space") { model.current?.space?.id == space.id }
                     let settings = ProjectSettings(
@@ -857,6 +875,85 @@ extension AppModelTests {
             try await eventually("the answer") { screen(of: model).contains("[got:") }
             #expect(screen(of: model).contains("[got:yes]"), "nothing came before: \(screen(of: model))")
             #expect(tickets.window.firstResponder === view(of: model))
+        }
+    }
+
+    /// The button of the sidebar, the title, the button that adds a ticket and the one of the full screen.
+    @Test func theButtonThatAddsATicketLeavesRoomForTheTitle() async throws {
+        let name = String(repeating: "Un espace au nom très long ", count: 4)
+        try await withTickets(writing: true, name: name) { tickets in
+            let model = tickets.model
+            tickets.window.setContentSize(CGSize(width: 760, height: 440))
+            model.page = .tickets
+            try await tickets.expectList(of: 14, "the list")
+            try await tickets.expectTitleBar(of: 4, "above the list")
+            @MainActor func split(_ view: NSView) -> NSSplitView? {
+                view as? NSSplitView ?? view.subviews.lazy.compactMap(split).first
+            }
+            // The widest sidebar, which leaves the button its `+` only.
+            try #require(tickets.window.contentView.flatMap(split)).setPosition(380, ofDividerAt: 0)
+            try await eventually("only its +") {
+                tickets.draw()
+                let items = tickets.titleItems
+                return items.count == 4 && (items[2].view?.frame.width ?? 0) <= Theme.NewTicket.shortButton
+            }
+            try await tickets.expectTitleBar(of: 4, "beside a wide sidebar")
+            model.tickets.open(goal: "epic 61", in: tickets.space.id)
+            try await tickets.expectTitleBar(of: 4, "above an epic, beside a wide sidebar")
+            tickets.sidebar.columns = .detailOnly
+            try await tickets.expectTitleBar(of: 4, "above an epic, without the sidebar")
+            model.tickets.goBack(tickets.space.id)
+            try await tickets.expectTitleBar(of: 4, "above the list, without the sidebar")
+        }
+    }
+
+    @Test func withTheSwitchOffTheTitleBarOffersNothingMore() async throws {
+        try await withTickets { tickets in
+            tickets.model.page = .tickets
+            try await tickets.expectList(of: 14, "the list")
+            try await tickets.expectTitleBar(of: 3, "the button of the sidebar, the title and the full screen")
+            tickets.model.tickets.open(goal: "epic 61", in: tickets.space.id)
+            try await tickets.expectTitleBar(of: 3, "above an epic")
+        }
+    }
+
+    /// A window that is not on screen shows no sheet, so the sheet is drawn in a window of its own.
+    @Test func aTicketIsWrittenInItsSheetThenItsPageOpens() async throws {
+        try await withTickets(writing: true) { tickets in
+            let model = tickets.model
+            model.page = .tickets
+            try await tickets.expectList(of: 14, "the list")
+            let content = NSHostingView(
+                rootView: NewTicketSheet(
+                    space: tickets.space, status: .inProgress, goal: nil, tickets: model.tickets))
+            let sheet = HiddenWindow(showing: content, isDeferred: false)
+            defer { sheet.close() }
+            sheet.setContentSize(content.fittingSize)
+            @MainActor func field(_ view: NSView) -> NSTextField? {
+                if let field = view as? NSTextField, field.isEditable { return field }
+                return view.subviews.lazy.compactMap(field).first
+            }
+            try await eventually("the title has the keys") {
+                sheet.layoutIfNeeded()
+                sheet.displayIfNeeded()
+                return field(content)?.currentEditor() != nil
+            }
+            let editor = try #require(field(content)?.currentEditor() as? NSTextView)
+            editor.insertText("Exporter les reçus", replacementRange: editor.selectedRange())
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(tickets.server.writes.isEmpty, "nothing before the button")
+            sheet.sendEvent(
+                try #require(
+                    NSEvent.keyEvent(
+                        with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                        windowNumber: sheet.windowNumber, context: nil, characters: "\r",
+                        charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: UInt16(kVK_Return))))
+            try await eventually("the page of the new ticket") { !tickets.path.isEmpty }
+            #expect(tickets.server.writes.map(\.method) == ["POST"])
+            let body = String(decoding: tickets.server.writes.first?.body ?? Data(), as: UTF8.self)
+            #expect(body == #"{"labels":"statut::en cours","title":"Exporter les reçus"}"#)
+            let iid = try #require(tickets.path.last)
+            #expect(model.tickets.entries[tickets.space.id]?.list?.row(iid)?.group == .inProgress)
         }
     }
 

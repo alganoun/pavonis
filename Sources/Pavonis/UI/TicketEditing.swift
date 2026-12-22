@@ -39,6 +39,19 @@ struct TicketEditing {
         return true
     }
 
+    /// False for a status that no label of the project means, but the backlog, which needs none.
+    private func canCreate(in status: TicketStatus) -> Bool {
+        status == .backlog || rules.statusLabel(status, among: entry?.tickets?.labels ?? []) != nil
+    }
+
+    /// Those that a new ticket can have.
+    var newStatuses: [TicketStatus] { TicketStatus.allCases.filter { $0 != .done && canCreate(in: $0) } }
+
+    /// The status of a ticket made from the header of this group. Nil where none can be made.
+    func newStatus(in group: TicketGroup) -> TicketStatus? {
+        group.status.flatMap { newStatuses.contains($0) ? $0 : nil }
+    }
+
     /// Those of the project.
     var members: [Person] { entry?.tickets?.members ?? [] }
 

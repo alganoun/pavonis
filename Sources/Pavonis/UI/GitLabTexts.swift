@@ -48,6 +48,13 @@ extension GitLabProblem {
         return "\(refusal) Rien n’a été changé."
     }
 
+    /// The same for a new ticket, which the list shows if it was made.
+    var creationMessage: String {
+        mayHaveBeenReceived
+            ? "Pas de réponse de GitLab : il l’a peut-être reçu. Regarde dans la liste avant de réessayer."
+            : writeMessage
+    }
+
     private var refusal: String {
         switch self {
         case .noToken: "Ajoute un token GitLab avec le droit « api »."

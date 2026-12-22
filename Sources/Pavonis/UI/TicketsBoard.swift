@@ -8,6 +8,8 @@ struct TicketBoard: View {
     let columns: [TicketList.Group]
     /// With it, a card can be dragged to another column, or moved from its menu.
     var editing: TicketEditing?
+    /// Writes a new ticket in the status of a column.
+    var add: (TicketStatus) -> Void = { _ in }
     let folded: Set<TicketGroup>
     /// False while something else in the window has the keyboard, such as the space selector.
     let takesKeys: Bool
@@ -64,7 +66,7 @@ struct TicketBoard: View {
                 FoldedColumn(group: group) { fold(group.id) }
             } else {
                 BoardColumn(
-                    group: group, editing: editing, selection: selection, moves: moves,
+                    group: group, editing: editing, add: add, selection: selection, moves: moves,
                     select: { selection = $0 }, open: open,
                     openPage: openPage, fold: { fold(group.id) }, hide: { hide(group.id) })
             }
@@ -247,6 +249,7 @@ private struct DraggableCard: ViewModifier {
 private struct BoardColumn: View {
     let group: TicketList.Group
     let editing: TicketEditing?
+    let add: (TicketStatus) -> Void
     let selection: Int?
     let moves: Int
     let select: (Int) -> Void
@@ -282,7 +285,7 @@ private struct BoardColumn: View {
         .frame(width: Theme.Board.column)
     }
 
-    /// A click anywhere on it folds the column, but on the button that hides it.
+    /// A click anywhere on it folds the column, but on its buttons.
     private var header: some View {
         let chevron = Theme.Tickets.symbolWidth
         let icon = Theme.Tickets.statusWidth
@@ -324,10 +327,14 @@ private struct BoardColumn: View {
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .padding(.trailing, Theme.Board.hideCentre - button / 2)
             .help("Masquer la colonne")
             .accessibilityLabel("Masquer la colonne \(group.id.title)")
+            if let status = editing?.newStatus(in: group.id) {
+                AddTicketButton(group: group.id) { add(status) }
+                    .padding(.leading, Theme.NewTicket.columnGap)
+            }
         }
+        .padding(.trailing, Theme.Board.hideCentre - button / 2)
     }
 }
 
