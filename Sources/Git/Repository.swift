@@ -48,10 +48,15 @@ public struct Repository: Sendable {
                 ? GitProblem.notARepository(folder) : GitProblem.refused(Git.words(list))
         }
         var path = main.folder
-        // For a submodule, git lists its own folder, not the one with the files.
+        // For a submodule, git lists its own folder, not the one with the files. Asked from there, it says which
+        // one. A repository kept apart from its files does not, so the folder we came from says it.
         if !main.isBare, !Self.exists(path + "/.git") {
-            let top = try await git.ask(folder, ["rev-parse", "--show-toplevel"])
-            if top.status == 0 { path = top.output.trimmingCharacters(in: .newlines) }
+            for place in [main.folder, folder] {
+                let top = try await git.ask(place, ["rev-parse", "--show-toplevel"])
+                guard top.status == 0 else { continue }
+                path = top.output.trimmingCharacters(in: .newlines)
+                break
+            }
         }
         (self.folder, found, self.git) = (path, folder, git)
     }
@@ -142,14 +147,16 @@ public struct Repository: Sendable {
 
     /// Removes a folder that holds no work. Its branch stays, so its commits are safe.
     public func removeWorktree(_ path: String) async throws {
-        guard !Self.isSame(path, folder) else { throw GitProblem.badFolder(path) }
         switch try await Self.state(of: path, environment: git.environment) {
         case .gone: return
         case .hasWork: throw GitProblem.holdsWork(path)
-        case .clean:
-            let removed = try await remove(path)
-            guard removed.status == 0 else { throw GitProblem.refused(Git.words(removed)) }
+        case .clean: break
         }
+        // Only the main worktree has the directory that all of them share as its own.
+        let directories = try await git.run(path, ["rev-parse", "--git-dir", "--git-common-dir"])
+        guard Set(directories.split(whereSeparator: \.isNewline)).count == 2 else { throw GitProblem.badFolder(path) }
+        let removed = try await remove(path)
+        guard removed.status == 0 else { throw GitProblem.refused(Git.words(removed)) }
     }
 
     /// Never forced: git refuses a folder with work. Untracked files count, whatever the config says.
