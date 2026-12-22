@@ -269,6 +269,12 @@ Decided on 22 December 2026.
 - **In a group, the most urgent comes first, then the one updated last.** The date is the one of the last update.
 - **Filters: any choice of a kind will do, and every kind must match.** They are kept for each space with the folded groups, on
   this Mac, beside the project of the space. Another project clears them.
+- **The board shows the tickets of the list, with the same filters.** The choice between the two is kept for each space, and so
+  are the folded groups, which they share.
+- **The columns go from the backlog to done**, in the order of the work. A status without a ticket keeps its column, so that the
+  others stay in place. Contradictory labels have one only when there are some.
+- **A hidden column is only off the board.** Its tickets still count in the total, and the button of the columns is lit until
+  they are all back.
 - **« Mes tickets » needs the account of the token**, which GitLab gives with the right « read_api ». When it does not, the list
   says so rather than show nothing.
 - **Pavonis opens on the agents**, never on the tickets: what waits for the user comes first.

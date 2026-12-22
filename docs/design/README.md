@@ -173,9 +173,10 @@ plainly allows a bare logo in another app**, so ask them before sharing Pavonis,
 
 The board is on the left, the window on the right. Sizes live in `Theme.Tickets`. What still differs:
 
-- Other tickets bring the inbox (#82), the epics (#69), the board (#67), the merge requests (#77), the search (#83), « Nouveau
-  ticket » and every `+` (#71). The star, the bell, the display options and « Brief » have no feature yet.
-- Without them, « Vues » is higher in the sidebar and the filters are at the right edge.
+- Other tickets bring the inbox (#82), the epics (#69), the merge requests (#77), the search (#83), « Nouveau
+  ticket » and every `+` (#71). The star, the bell, the display options of the list and « Brief » have no feature yet.
+- Without them, « Vues » is higher in the sidebar and the buttons of the bar are more to the right.
+- The picture was taken before the board (#67), which added « Tableau » and the button beside the filters.
 - The header is 52 high, as macOS makes it, and not 44. The top of the sidebar is 6 lower, and the bar is closer to the line.
 - Icons are those of macOS, except the statuses and the merge request, which are drawn as on the board.
 - The lit row, #1842, is under the mouse.
@@ -186,6 +187,23 @@ The board is on the left, the window on the right. Sizes live in `Theme.Tickets`
   request is an older one.
 - Labels that contradict each other make a group of their own, « Statuts contradictoires », with a "!" in its hexagon.
 - Under 720 wide, the type, the project and the merge request keep only their icon.
+
+## Board of the tickets
+
+![Board 08 and the window, with the same tickets](tickets-board.png)
+
+The board is on the left, the window on the right. Sizes live in `Theme.Board`. What differs in the [list](#tickets) differs here
+too, and:
+
+- There is no `+` in a column until a ticket can be written (#71), so the button that hides the column takes its place.
+- « ‹ » is dim because nothing is before the first column. The fourth column, « Terminé », is on the right, out of sight.
+- The icon of « Tableau » is the closest one of macOS.
+
+![A folded and a hidden column, every column hidden, 1,000 tickets at the last column, the smallest window](tickets-board-states.png)
+
+- No board shows a folded column. It is a strip 44 wide, with its title written downward.
+- A title takes two lines at most, and its card grows with it.
+- No scroll bar is shown. In the smallest window, « Tous les tickets » is cut in the bar.
 
 ## GitLab connection
 
