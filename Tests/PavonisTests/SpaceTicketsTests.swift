@@ -34,12 +34,13 @@ import Testing
     /// Waits for what the comments of the open ticket become.
     private func opened(
         _ tickets: SpaceTickets, _ space: String = "one",
-        until isThere: (SpaceTickets.OpenTicket) -> Bool = { $0.comments != nil || $0.problem != nil }
-    ) async throws -> SpaceTickets.OpenTicket {
+        until isThere: (SpaceTickets.Discussion) -> Bool = { $0.comments != nil || $0.problem != nil }
+    ) async throws -> SpaceTickets.Discussion {
         let deadline = ContinuousClock.now + .seconds(10)
         while true {
-            if let ticket = tickets.entries[space]?.path.last, isThere(ticket) { return ticket }
-            try #require(ContinuousClock.now < deadline, "\(String(describing: tickets.entries[space]?.path))")
+            let entry = tickets.entries[space]
+            if let ticket = entry?.path.last.flatMap({ entry?.discussions[$0] }), isThere(ticket) { return ticket }
+            try #require(ContinuousClock.now < deadline, "\(String(describing: entry?.discussions))")
             try await Task.sleep(for: .milliseconds(5))
         }
     }
@@ -55,7 +56,7 @@ import Testing
         }
     }
 
-    private func path(_ tickets: SpaceTickets) -> [Int] { tickets.entries["one"]?.path.map(\.iid) ?? [] }
+    private func path(_ tickets: SpaceTickets) -> [Int] { tickets.entries["one"]?.path ?? [] }
 
     @Test func ticketsOpenOverEachOtherAndCloseOneByOneOrAllAtOnce() async throws {
         try await withRead { server, tickets in
@@ -65,7 +66,7 @@ import Testing
 
             tickets.open(1842, in: "one")
             #expect(tickets.entries["one"]?.opened?.issue.iid == 1842)
-            #expect(tickets.entries["one"]?.path.last == .init(iid: 1842), "being read")
+            #expect(tickets.entries["one"]?.discussions[1842] == .init(), "being read")
             let read = try await opened(tickets).comments
             #expect(read?.items.map(\.id) == [901, 902])
             tickets.open(1842, in: "one")
@@ -75,7 +76,7 @@ import Testing
             #expect(broken?.unreadable == 1)
 
             tickets.goBack("one")
-            #expect(path(tickets) == [1842] && tickets.entries["one"]?.path.last?.comments?.items.count == 2)
+            #expect(path(tickets) == [1842] && tickets.entries["one"]?.discussions[1842]?.comments?.items.count == 2)
             tickets.goBack("one")
             tickets.goBack("one")
             #expect(path(tickets) == [])
@@ -123,8 +124,8 @@ import Testing
             #expect(ticket.problem == .serverFailed(status: 500) && ticket.comments?.items.count == 2)
 
             server.answers { $0.path.hasSuffix("/notes") ? .held : .project }
-            tickets.readComments("one")
-            ticket = try #require(tickets.entries["one"]?.path.last)
+            tickets.readComments(of: 1842, in: "one")
+            ticket = try #require(tickets.entries["one"]?.discussions[1842])
             #expect(ticket.problem == nil && ticket.comments?.items.count == 2, "while it is read")
             _ = try await ended(tickets)
             let asked = server.requests.count { $0.path.hasSuffix("/notes") }

@@ -5,15 +5,19 @@ import SwiftUI
 /// Everything needed to start working on a ticket, read-only: nothing here changes GitLab.
 struct TicketPage: View {
     let row: TicketList.Row
-    let ticket: SpaceTickets.OpenTicket
+    let discussion: SpaceTickets.Discussion?
     /// The web address of the project.
     let project: URL
     /// The agents of the space that are on this ticket.
     let agents: [SessionItem]
+    /// The one that « Ticket + terminal » shows.
+    let beside: SessionItem?
     /// False while something else in the window has the keyboard, such as the space selector.
     let takesKeys: Bool
     let openPage: (URL) -> Void
     let show: (String) -> Void
+    /// Shows an agent with the ticket beside its terminal.
+    let showBeside: (String) -> Void
     let retry: () -> Void
     let back: () -> Void
 
@@ -57,11 +61,14 @@ struct TicketPage: View {
             }
             development
             Theme.border.frame(height: Theme.Bar.line).padding(.top, Theme.Page.lineTop)
-            activity
+            heading("Activité").padding(.top, Theme.Page.activityTop)
+            TicketComments(discussion: discussion, project: project, retry: retry)
         }
     }
 
-    private var properties: TicketProperties { TicketProperties(row: row, agents: agents, show: show) }
+    private var properties: TicketProperties {
+        TicketProperties(row: row, agents: agents, beside: beside, show: show, showBeside: showBeside)
+    }
 
     /// The epic and the milestone, when there is one.
     @ViewBuilder private var header: some View {
@@ -98,15 +105,25 @@ struct TicketPage: View {
         }
     }
 
-    /// The comments that people wrote, with what could not be read.
-    @ViewBuilder private var activity: some View {
-        heading("Activité").padding(.top, Theme.Page.activityTop)
-        let written = ticket.comments?.items.filter { !$0.system } ?? []
+    private func heading(_ title: String) -> some View {
+        Text(title).font(Typeface.text(Theme.TextSize.card, .semibold)).accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// The comments that people wrote, with what could not be read.
+struct TicketComments: View {
+    let discussion: SpaceTickets.Discussion?
+    let project: URL
+    var isCompact = false
+    let retry: () -> Void
+
+    var body: some View {
+        let written = discussion?.comments?.items.filter { !$0.system } ?? []
         ForEach(written) { comment in
-            CommentView(comment: comment, project: project)
+            CommentView(comment: comment, project: project, isCompact: isCompact)
                 .padding(.top, comment.id == written.first?.id ? Theme.Page.firstCommentTop : Theme.Page.commentTop)
         }
-        if let comments = ticket.comments {
+        if let comments = discussion?.comments {
             if comments.unreadable > 0 {
                 note(
                     comments.unreadable == 1
@@ -114,11 +131,11 @@ struct TicketPage: View {
                         : "\(comments.unreadable) commentaires n’ont pas pu être lus."
                 )
                 .padding(.top, Theme.Page.commentTop)
-            } else if written.isEmpty, ticket.problem == nil {
+            } else if written.isEmpty, discussion?.problem == nil {
                 note("Aucun commentaire.").padding(.top, Theme.Page.commentTop)
             }
         }
-        if let problem = ticket.problem {
+        if let problem = discussion?.problem {
             VStack(alignment: .leading, spacing: Theme.Card.spacing) {
                 Text(verbatim: "GitLab · \(problem.title)")
                     .font(Typeface.text(Theme.TextSize.body, .semibold))
@@ -128,13 +145,9 @@ struct TicketPage: View {
                     .buttonStyle(CardButtonStyle())
             }
             .padding(.top, Theme.Page.commentTop)
-        } else if ticket.comments == nil {
+        } else if discussion?.comments == nil {
             note("Lecture des commentaires…").padding(.top, Theme.Page.commentTop)
         }
-    }
-
-    private func heading(_ title: String) -> some View {
-        Text(title).font(Typeface.text(Theme.TextSize.card, .semibold)).accessibilityAddTraits(.isHeader)
     }
 
     private func note(_ text: String) -> some View {
@@ -149,12 +162,19 @@ struct TicketPage: View {
 private struct CommentView: View {
     let comment: Comment
     let project: URL
+    /// Without the avatar, and its text under the name.
+    let isCompact: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Page.sectionGap) {
-            HStack(spacing: Theme.Page.commentGap) {
-                Avatar(people: [comment.author])
-                Text(verbatim: comment.author.name).font(Typeface.text(Theme.Page.text, .semibold)).lineLimit(1)
+            HStack(spacing: isCompact ? Theme.Space.x1 : Theme.Page.commentGap) {
+                if isCompact {
+                    Text(verbatim: "\(comment.author.name) ·")
+                        .font(Typeface.text(Theme.TextSize.label)).foregroundStyle(Theme.muted).lineLimit(1)
+                } else {
+                    Avatar(people: [comment.author])
+                    Text(verbatim: comment.author.name).font(Typeface.text(Theme.Page.text, .semibold)).lineLimit(1)
+                }
                 Text(comment.createdAt.dayAndTime)
                     .font(Typeface.text(Theme.TextSize.label))
                     .foregroundStyle(Theme.muted)
@@ -162,7 +182,7 @@ private struct CommentView: View {
                     .lineLimit(1)
                     .layoutPriority(1)
             }
-            MarkdownView(text: comment.body, page: project).padding(.leading, Theme.Page.commentInset)
+            MarkdownView(text: comment.body, page: project).padding(.leading, isCompact ? 0 : Theme.Page.commentInset)
         }
     }
 }
@@ -224,7 +244,10 @@ private struct MergeRequestCard: View {
 private struct TicketProperties: View {
     let row: TicketList.Row
     let agents: [SessionItem]
+    /// The one that « Ticket + terminal » shows.
+    let beside: SessionItem?
     let show: (String) -> Void
+    let showBeside: (String) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -297,6 +320,16 @@ private struct TicketProperties: View {
                 AgentCard(item: agent) { show(agent.address) }
             }
         }
+        if let beside {
+            Button {
+                showBeside(beside.address)
+            } label: {
+                Label("Ticket + terminal", systemImage: Theme.Panel.symbol).frame(maxWidth: .infinity)
+            }
+            .buttonStyle(CardButtonStyle())
+            .help("Afficher « \(beside.title) » avec ce ticket à côté")
+            .padding(.top, Theme.Page.besideTop)
+        }
     }
 
     @ViewBuilder private func branch(_ name: String) -> some View {
@@ -343,7 +376,7 @@ private struct TicketProperties: View {
 }
 
 /// An agent that is on the ticket. A click shows it.
-private struct AgentCard: View {
+struct AgentCard: View {
     let item: SessionItem
     let open: () -> Void
     @State private var isHovered = false

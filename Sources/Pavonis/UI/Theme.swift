@@ -357,6 +357,8 @@ enum Theme {
         static let agentHeight: CGFloat = 36.5
         static let agentInset: CGFloat = 9
         static let agentGap: CGFloat = 6
+        /// Between the last agent and « Ticket + terminal ».
+        static let besideTop: CGFloat = 12
 
         /// Under the avatar of a comment, its text.
         static let commentInset: CGFloat = 30
@@ -375,6 +377,32 @@ enum Theme {
 
         /// What an arrow key scrolls.
         static let arrowStep: CGFloat = 40
+    }
+
+    /// The ticket beside its terminal, in points, measured on board 16. What it does not say is in `Page`.
+    enum Panel {
+        /// Of what shows it, wherever its button is.
+        static let symbol = "rectangle.split.2x1"
+        /// With the line at its left. In a small window, the panel shares the room with the terminal.
+        static let width: CGFloat = 347.5
+        static let minWidth: CGFloat = 200
+        /// What « Masquer le ticket » takes of the header.
+        static let hideButton: CGFloat = 174
+        /// Between the status and that button.
+        static let hideGap: CGFloat = 8
+        static let inset: CGFloat = 20
+        static let top: CGFloat = 19
+        static let titleTop: CGFloat = 11
+        static let factsTop: CGFloat = 11
+        static let labelsTop: CGFloat = 11.5
+        static let textTop: CGFloat = 11
+        /// Above and under a line.
+        static let lineTop: CGFloat = 17
+        static let lineBottom: CGFloat = 22.5
+        static let sectionGap: CGFloat = 16
+        static let bottom: CGFloat = 24
+        /// Lines of its text are 20.7 apart.
+        static let lineSpacing: CGFloat = 3.8
     }
 
     /// The sheet that chooses the ticket of a session.

@@ -335,19 +335,27 @@ struct TicketsScreen: View {
         .id("\(space.id) \(goal.id)")
     }
 
-    @ViewBuilder private func page(of row: TicketList.Row, _ entry: SpaceTickets.Entry, _ space: Space) -> some View {
-        if let ticket = entry.path.last {
-            // Every address of the tickets has a project before its number: its own one, whatever it looks like.
-            let project = row.issue.projectPage ?? row.issue.webUrl
-            TicketPage(
-                row: row, ticket: ticket, project: project, agents: model.agents(on: row.issue.iid),
-                takesKeys: !selector.isOpen, openPage: openPage, show: { model.show(session: $0) },
-                retry: { model.tickets.readComments(space.id) }, back: { model.tickets.goBack(space.id) }
-            )
-            .modifier(PageLinks(tickets: model.tickets, space: space.id, openPage: openPage))
-            // Each ticket has a page of its own, from its top.
-            .id("\(space.id) \(row.issue.iid)")
-        }
+    private func page(of row: TicketList.Row, _ entry: SpaceTickets.Entry, _ space: Space) -> some View {
+        let iid = row.issue.iid
+        let agents = model.agents(on: iid)
+        // Every address of the tickets has a project before its number: its own one, whatever it looks like.
+        let project = row.issue.projectPage ?? row.issue.webUrl
+        return TicketPage(
+            row: row, discussion: entry.discussions[iid], project: project, agents: agents,
+            beside: agents.first { $0.address == model.selection } ?? agents.first,
+            takesKeys: !selector.isOpen, openPage: openPage, show: { model.show(session: $0) },
+            showBeside: { address in
+                dialogs.run {
+                    // First, so that the terminal opens at its width.
+                    try await model.setTicketPanel(true, for: address)
+                    model.show(session: address)
+                }
+            }, retry: { model.tickets.readComments(of: iid, in: space.id) },
+            back: { model.tickets.goBack(space.id) }
+        )
+        .modifier(PageLinks(tickets: model.tickets, space: space.id, openPage: openPage))
+        // Each ticket has a page of its own, from its top.
+        .id("\(space.id) \(iid)")
     }
 
     @ViewBuilder private func tickets(

@@ -23,7 +23,9 @@ struct MainView: View {
 
     /// The buttons of the window and of the sidebar are beside the title when the sidebar is hidden.
     private var titleWidth: CGFloat {
-        let others = Theme.Bar.besideTitle + (columns == .detailOnly ? Theme.Bar.windowButtons : 0)
+        let others =
+            Theme.Bar.besideTitle + (columns == .detailOnly ? Theme.Bar.windowButtons : 0)
+            + (model.page == .agents && model.ticketBeside != nil ? Theme.Panel.hideButton : 0)
         return max(0, room - others)
     }
 
@@ -39,8 +41,8 @@ struct MainView: View {
         } detail: {
             let onTickets = model.page == .tickets
             ZStack {
-                // Stays under the tickets: taking it out would resize the terminal, which opens it again.
-                TerminalScreen(model: model, dialogs: dialogs, selector: selector)
+                // Stays under the tickets: taking it out would resize the terminal.
+                TerminalScreen(model: model, dialogs: dialogs, selector: selector, openPage: openPage)
                     .accessibilityHidden(onTickets)
                     .allowsHitTesting(!onTickets)
                 if onTickets {
@@ -373,14 +375,25 @@ struct TerminalScreen: View {
     let model: AppModel
     let dialogs: Dialogs
     let selector: SpaceSelector
+    let openPage: (URL) -> Void
     private var host: TerminalHost { model.host }
     /// False while something else in the window has the keyboard: the space selector, or the tickets.
     private var takesKeys: Bool { !selector.isOpen && model.page == .agents }
 
     var body: some View {
-        VStack(spacing: 0) {
-            TerminalSurface(container: host.container).overlay { message }
-            SessionFooter(model: model)
+        // Nothing moves here when the ticket opens: each step would be another width for the terminal.
+        HStack(spacing: 0) {
+            VStack(spacing: 0) {
+                TerminalSurface(container: host.container).overlay { message }
+                SessionFooter(model: model)
+            }
+            if let row = model.ticketBeside, let space = model.currentSpace {
+                TicketPanel(row: row, space: space, model: model, openPage: openPage)
+                    // Half of the room, within these.
+                    .frame(minWidth: Theme.Panel.minWidth, maxWidth: Theme.Panel.width)
+                    // Each ticket has a panel of its own, from its top.
+                    .id("\(space.id) \(row.issue.iid)")
+            }
         }
         .overlay(alignment: .top) { Theme.border.frame(height: Theme.Bar.line) }
     }
