@@ -15,7 +15,8 @@ Pavonis.app ── HerdrCore (Swift) ── socket ── Herdr Core, session "p
 - **`Sources/pavonis-probe`** prints what the core says, without a window.
 
 `Sources/GitLab` reads a project without UI. `TicketList` sorts and links its tickets once for each reading, then only
-filters them. `SpaceTickets` keeps the last snapshot, the state of the current read and the filters of each space. Tests use a URLProtocol in `Tests/FakeGitLab`. For a window check, run
+filters them. `SpaceTickets` keeps the last snapshot, the state of the current read, the filters and the open tickets of each space.
+`Markdown` turns a description or a comment into blocks, which `MarkdownView` draws. Foundation parses the syntax. Tests use a URLProtocol in `Tests/FakeGitLab`. For a window check, run
 `scripts/fake-gitlab.py 0` and use the local address it prints, the path `atelier/web` and a made-up value
 in the secure field. Add `--tickets 1000` for a big project. Enter 429 in the server terminal to simulate a rate limit, then a blank line to clear it.
 

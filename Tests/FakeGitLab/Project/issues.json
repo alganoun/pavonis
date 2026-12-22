@@ -140,7 +140,7 @@
   "iid": 1842,
   "project_id": 42,
   "title": "Autoriser le remboursement partiel",
-  "description": "Permettre au support de rembourser une partie du paiement sans annuler la réservation.\n\n## Critères d’acceptation\n\n- [x] Exclure les frais de service\n- [x] Refuser une valeur négative ou supérieure au plafond\n- [ ] Afficher le montant encore disponible\n",
+  "description": "Permettre au support de rembourser une partie du paiement sans annuler la réservation. Le plafond doit tenir compte des remboursements précédents.\n\n## Critères d’acceptation\n\n- [x] Exclure les frais de service\n- [x] Refuser une valeur négative ou supérieure au plafond\n- [ ] Afficher le montant encore disponible\n",
   "state": "opened",
   "labels": [
    "priorité::haute",
@@ -170,7 +170,7 @@
   "milestone": {
    "id": 51,
    "iid": 3,
-   "title": "Janvier",
+   "title": "Remboursements",
    "state": "active",
    "due_date": "2027-01-15"
   },
@@ -194,7 +194,7 @@
   "iid": 1843,
   "project_id": 42,
   "title": "Déduire les frais de service",
-  "description": null,
+  "description": "## Contexte\n\nLes frais de service restent à la charge du client, comme dans #1842 : voir !328 et [la note de calcul](docs/frais.md).\n\n### À faire\n\n- Calculer le montant **hors frais**\n  - pour un paiement complet\n  - pour un remboursement *partiel*\n- [x] Écrire la règle\n- [ ] ~~Prévenir le support~~ Prévenir la comptabilité\n- [ ] Vérifier `montant - frais` avec [la documentation](https://docs.example/frais)\n\n1. Lire le paiement\n2. Retirer les frais\n3. Proposer le montant\n\n> La règle vaut aussi pour les annulations tardives.\n\n```swift\nlet remboursable = paiement.montant - paiement.frais - dejaRembourse  // jamais négatif, même après une annulation\n```\n\n| Cas | Montant | Frais retenus |\n|:----|--------:|:-------------:|\n| Annulation simple | 40 € | oui |\n| Annulation tardive |  | oui |\n\n---\n\n![Écran de remboursement](/uploads/0123456789abcdef0123456789abcdef/remboursement.png){width=480 height=200}\n\n![Capture perdue](/uploads/0123456789abcdef0123456789abcdef/absente.png)\n\n<details><summary>Plus</summary>\n\nLes remboursements déjà faits comptent dans le plafond.<br>Le support voit le détail.\n\n</details>\n",
   "state": "opened",
   "labels": [
    "priorité::moyenne",
@@ -232,7 +232,7 @@
   "updated_at": "2026-12-02T14:22:31.123Z",
   "closed_at": null,
   "web_url": "https://gitlab.example/atelier/web/-/issues/1843",
-  "user_notes_count": 0,
+  "user_notes_count": 3,
   "merge_requests_count": 0,
   "issue_type": "issue"
  },

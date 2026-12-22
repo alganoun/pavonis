@@ -3,6 +3,30 @@ import GitLab
 import HerdrCore
 import Observation
 
+/// Where a link of a description or a comment leads.
+enum PageLink: Equatable {
+    /// A ticket of the list, which opens in Pavonis.
+    case ticket(Int)
+    case web(URL)
+    case nowhere
+
+    init(_ url: URL, project: URL, isListed: (Int) -> Bool) {
+        guard url.isWebPage else {
+            self = .nowhere
+            return
+        }
+        self = .web(url)
+        let (path, ofProject) = (url.path.lowercased(), project.path.lowercased())
+        let ticket = /\/(?:-\/(?:issues|work_items)|issues)\/([0-9]+)\/?/
+        if url.host()?.lowercased() == project.host()?.lowercased(), url.port == project.port,
+            path.hasPrefix(ofProject),
+            let match = path.dropFirst(ofProject.count).wholeMatch(of: ticket), let iid = Int(match.1), isListed(iid)
+        {
+            self = .ticket(iid)
+        }
+    }
+}
+
 /// The GitLab project of each space and its tickets, for the main thread. Files, the Keychain and the network are used
 /// away from it.
 @MainActor
@@ -15,6 +39,14 @@ final class SpaceTickets {
         case failed(GitLabProblem)
     }
 
+    /// A ticket whose page is open. Without comments nor problem, they are being read.
+    struct OpenTicket: Equatable {
+        let iid: Int
+        /// The last ones read, also when a newer reading failed.
+        var comments: Comments?
+        var problem: GitLabProblem?
+    }
+
     struct Entry: Equatable {
         var settings: ProjectSettings { didSet { listTickets() } }
         /// The last ones read, also when a newer reading failed.
@@ -22,6 +54,8 @@ final class SpaceTickets {
         var reading = Reading.notYet
         /// What the user chose to see.
         fileprivate(set) var view: TicketView
+        /// The open ticket, after those that its links were followed from.
+        fileprivate(set) var path: [OpenTicket] = []
         /// Made once for each reading, not each time the window draws.
         private(set) var list: TicketList?
         fileprivate var endedAt: Date?
@@ -29,6 +63,9 @@ final class SpaceTickets {
         init(_ settings: ProjectSettings, view: TicketView = TicketView()) {
             (self.settings, self.view) = (settings, view)
         }
+
+        /// The row of the open ticket. Nil when the list is what shows.
+        var opened: TicketList.Row? { path.last.flatMap { list?.row($0.iid) } }
 
         private mutating func listTickets() { list = tickets.map { TicketList($0, rules: settings.labels) } }
 
@@ -52,6 +89,13 @@ final class SpaceTickets {
     private let session: URLSession
     private let now: @Sendable () -> Date
     @ObservationIgnored private var readings: [String: Task<Void, Never>] = [:]
+    /// One at most for each ticket, so that an older answer never replaces a newer one.
+    @ObservationIgnored private var commentReadings: [CommentReading: Task<Void, Never>] = [:]
+
+    private struct CommentReading: Hashable {
+        let space: String
+        let iid: Int
+    }
 
     init(
         files: GitLabFiles? = nil, tokens: any TokenStore = KeychainTokens(),
@@ -107,10 +151,88 @@ final class SpaceTickets {
             case .success(let tickets):
                 entries[space]?.tickets = tickets
                 entries[space]?.reading = .done
+                // The open ticket may have new comments.
+                dropGoneTickets(space)
+                readComments(space)
             case .failure(let problem): entries[space]?.reading = .failed(problem)
             }
             entries[space]?.endedAt = now()
         }
+    }
+
+    // MARK: The open ticket
+
+    /// Opens the page of a ticket of the list, over the one that is open, and reads its comments.
+    func open(_ iid: Int, in space: String) {
+        guard let entry = entries[space], entry.list?.row(iid) != nil, entry.path.last?.iid != iid else { return }
+        entries[space]?.path.append(OpenTicket(iid: iid))
+        readComments(space)
+    }
+
+    /// Follows a link of the open ticket. One to a ticket of the list opens here; the address of any other page of the
+    /// web is given back, for the browser.
+    func follow(_ url: URL, in space: String) -> URL? {
+        guard let entry = entries[space], let project = entry.opened?.issue.projectPage else {
+            return url.isWebPage ? url : nil
+        }
+        switch PageLink(url, project: project, isListed: { entry.list?.row($0) != nil }) {
+        case .ticket(let iid): open(iid, in: space)
+        case .web(let url): return url
+        case .nowhere: break
+        }
+        return nil
+    }
+
+    /// Back to the ticket under the open one, or to the tickets.
+    func goBack(_ space: String) { _ = entries[space]?.path.popLast() }
+
+    /// Back to the tickets, whatever was followed.
+    func closeTicket(_ space: String) { entries[space]?.path = [] }
+
+    /// A ticket that left the list has no page any more.
+    private func dropGoneTickets(_ space: String) {
+        guard let entry = entries[space] else { return }
+        var path: [OpenTicket] = []
+        // Without the one between them, two pages of the same ticket are one.
+        for ticket in entry.path where entry.list?.row(ticket.iid) != nil && path.last?.iid != ticket.iid {
+            path.append(ticket)
+        }
+        if path != entry.path { entries[space]?.path = path }
+    }
+
+    /// Reads the comments of the open ticket, and keeps those known until the answer.
+    func readComments(_ space: String) {
+        guard let entry = entries[space], let issue = entry.opened?.issue else { return }
+        change(issue.iid, in: space) { $0.problem = nil }
+        let (project, key) = (entry.settings.project, CommentReading(space: space, iid: issue.iid))
+        commentReadings[key]?.cancel()
+        commentReadings[key] = Task {
+            let result: Result<Comments, GitLabProblem>
+            do { result = .success(try await reader(of: project).comments(of: issue)) } catch {
+                result = .failure(error as? GitLabProblem ?? .unreachable)
+            }
+            // An answer about another project says nothing of this one.
+            guard !Task.isCancelled, entries[space]?.settings.project == project else { return }
+            change(issue.iid, in: space) { ticket in
+                switch result {
+                case .success(let comments): (ticket.comments, ticket.problem) = (comments, nil)
+                case .failure(let problem): ticket.problem = problem
+                }
+            }
+        }
+    }
+
+    /// Each place of the path that shows this ticket, as links can lead back to one.
+    private func change(_ iid: Int, in space: String, _ edit: (inout OpenTicket) -> Void) {
+        guard var path = entries[space]?.path else { return }
+        for index in path.indices where path[index].iid == iid { edit(&path[index]) }
+        if path != entries[space]?.path { entries[space]?.path = path }
+    }
+
+    /// A file of the project of a space. It is not kept on the disk.
+    func image(_ upload: Markdown.Upload, in space: String) async throws -> Data {
+        guard let project = entries[space]?.settings.project else { throw GitLabProblem.projectNotFound }
+        return try await reader(of: project).upload(upload)
     }
 
     private func reader(of project: GitLabProject, token typed: GitLabToken? = nil) async throws -> GitLabReader {
@@ -141,7 +263,7 @@ final class SpaceTickets {
         await stop(space)?.value
         var entry = Entry(settings)
         if let known = entries[space], known.settings.project == settings.project {
-            (entry.tickets, entry.view) = (known.tickets, known.view)
+            (entry.tickets, entry.view, entry.path) = (known.tickets, known.view, known.path)
         }
         entries[space] = entry
         read(space)
@@ -155,6 +277,12 @@ final class SpaceTickets {
         entries[space]?.view = view
         // A failure only costs the choice after a restart.
         try? files?.save(view: view, of: space)
+    }
+
+    /// Puts a view of the tickets on screen, in place of the page of a ticket.
+    func choose(_ space: String, _ edit: (inout TicketView) -> Void) {
+        change(space, edit)
+        closeTicket(space)
     }
 
     /// Takes the project away from a space, with its tickets. Its token stays: other spaces may use it.

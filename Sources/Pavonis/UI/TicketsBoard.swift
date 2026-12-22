@@ -10,6 +10,8 @@ struct TicketBoard: View {
     /// False while something else in the window has the keyboard, such as the space selector.
     let takesKeys: Bool
     let scroll: BoardScroll
+    /// Shows the page of a ticket.
+    let open: (Int) -> Void
     let openPage: (URL) -> Void
     let fold: (TicketGroup) -> Void
     let hide: (TicketGroup) -> Void
@@ -48,7 +50,7 @@ struct TicketBoard: View {
         }
     }
 
-    private var open: [TicketList.Group] { columns.filter { !folded.contains($0.id) } }
+    private var unfolded: [TicketList.Group] { columns.filter { !folded.contains($0.id) } }
 
     private var widths: [CGFloat] {
         columns.map { folded.contains($0.id) ? Theme.Board.folded : Theme.Board.column }
@@ -60,8 +62,8 @@ struct TicketBoard: View {
                 FoldedColumn(group: group) { fold(group.id) }
             } else {
                 BoardColumn(
-                    group: group, selection: selection, moves: moves, select: { selection = $0 }, openPage: openPage,
-                    fold: { fold(group.id) }, hide: { hide(group.id) })
+                    group: group, selection: selection, moves: moves, select: { selection = $0 }, open: open,
+                    openPage: openPage, fold: { fold(group.id) }, hide: { hide(group.id) })
             }
         }
         .frame(maxHeight: .infinity, alignment: .top)
@@ -70,14 +72,13 @@ struct TicketBoard: View {
     }
 
     private func move(_ move: BoardMove) {
-        let ids = open.map { $0.rows.map(\.id) }.filter { !$0.isEmpty }
+        let ids = unfolded.map { $0.rows.map(\.id) }.filter { !$0.isEmpty }
         selection = move.target(from: selection, in: ids)
         moves += 1
     }
 
     private func openSelected() {
-        let row = open.lazy.flatMap(\.rows).first { $0.id == selection }
-        if let page = row?.issue.page { openPage(page) }
+        if let row = unfolded.lazy.flatMap(\.rows).first(where: { $0.id == selection }) { open(row.issue.iid) }
     }
 }
 
@@ -210,6 +211,7 @@ private struct BoardColumn: View {
     let selection: Int?
     let moves: Int
     let select: (Int) -> Void
+    let open: (Int) -> Void
     let openPage: (URL) -> Void
     let fold: () -> Void
     let hide: () -> Void
@@ -221,7 +223,9 @@ private struct BoardColumn: View {
                 ScrollView {
                     LazyVStack(spacing: Theme.Board.cardGap) {
                         ForEach(group.rows) { row in
-                            BoardCard(row: row, isSelected: selection == row.id, select: select, openPage: openPage)
+                            BoardCard(
+                                row: row, isSelected: selection == row.id, select: select, open: open,
+                                openPage: openPage)
                         }
                     }
                     .padding(.horizontal, Theme.Board.cardInset)
@@ -330,6 +334,7 @@ private struct BoardCard: View {
     let row: TicketList.Row
     let isSelected: Bool
     let select: (Int) -> Void
+    let open: (Int) -> Void
     let openPage: (URL) -> Void
     @State private var isHovered = false
 
@@ -348,22 +353,18 @@ private struct BoardCard: View {
         .contentShape(.rect(cornerRadius: Theme.Radius.row))
         .onHover { isHovered = $0 }
         // The first click of a double one selects at once: it does not wait for the second.
-        .onTapGesture(count: 2, perform: open)
+        .onTapGesture(count: 2) { open(issue.iid) }
         .simultaneousGesture(TapGesture().onEnded { select(row.id) })
         .contextMenu {
-            if issue.page != nil { Button("Ouvrir dans GitLab", action: open) }
+            if let page = issue.page { Button("Ouvrir dans GitLab") { openPage(page) } }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(row.spoken)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction {
             select(row.id)
-            open()
+            open(issue.iid)
         }
-    }
-
-    private func open() {
-        if let page = issue.page { openPage(page) }
     }
 
     @ViewBuilder private var background: some View {

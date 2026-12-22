@@ -53,6 +53,17 @@ public struct Issue: Codable, Equatable, Sendable, Identifiable {
     public var mergeRequestsCount: Int?
 
     public var isClosed: Bool { state == "closed" }
+
+    /// The web address of its project: what comes before the ticket in its own.
+    public var projectPage: URL? {
+        let address = webUrl.absoluteString
+        for mark in ["/-/issues/", "/-/work_items/", "/issues/"] {
+            if let place = address.range(of: mark, options: .backwards) {
+                return URL(string: String(address[..<place.lowerBound]))
+            }
+        }
+        return nil
+    }
 }
 
 public struct Comment: Codable, Equatable, Sendable, Identifiable {
@@ -62,6 +73,15 @@ public struct Comment: Codable, Equatable, Sendable, Identifiable {
     public var createdAt: Date
     /// Written by GitLab itself, such as a change of labels.
     public var system: Bool
+}
+
+/// The comments of a ticket.
+public struct Comments: Equatable, Sendable {
+    public var items: [Comment]
+    /// How many GitLab gave in a form that cannot be read.
+    public var unreadable: Int
+
+    public init(items: [Comment], unreadable: Int = 0) { (self.items, self.unreadable) = (items, unreadable) }
 }
 
 public struct Epic: Codable, Equatable, Sendable, Identifiable {

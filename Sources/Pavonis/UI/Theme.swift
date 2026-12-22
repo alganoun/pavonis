@@ -294,6 +294,85 @@ enum Theme {
         static let chipGap: CGFloat = 6
     }
 
+    /// The page of a ticket, in points, measured on board 09.
+    enum Page {
+        /// A narrower page puts the properties in the column, under the title.
+        static let narrow: CGFloat = 620
+        /// The panel of the properties, with the line at its left, and the space around what it holds.
+        static let panel: CGFloat = 239
+        static let panelInset: CGFloat = 17
+        static let panelTop: CGFloat = 23
+        static let panelTitleBottom: CGFloat = 17
+        static let panelLabel: CGFloat = 85
+        static let panelRow: CGFloat = 34
+        static let panelGap: CGFloat = 16
+        static let valueGap: CGFloat = 8
+
+        /// Around the column, and above what follows the line of the epic, the title and a section.
+        static let margin: CGFloat = 30
+        static let top: CGFloat = 28
+        static let bottom: CGFloat = 40
+        static let titleTop: CGFloat = 17
+        /// The letters of the title are closer than in Geist.
+        static let titleTracking: CGFloat = -1
+        static let textTop: CGFloat = 16
+        static let sectionTop: CGFloat = 24
+        static let sectionGap: CGFloat = 10
+        static let lineTop: CGFloat = 16
+        static let activityTop: CGFloat = 25
+        static let headerGap: CGFloat = 16
+        static let headerIconGap: CGFloat = 10
+
+        /// Of descriptions and comments. Their lines are 23.5 apart, which is 5.5 more than Geist takes.
+        static let text: CGFloat = 14
+        static let lineSpacing: CGFloat = 5.5
+        static let code: CGFloat = 12.5
+        static let heading: CGFloat = 18
+        static let blockGap: CGFloat = 12
+        static let headingTop: CGFloat = 12
+        static let itemGap: CGFloat = 8
+        static let box: CGFloat = 15
+        static let boxRadius: CGFloat = 4
+        static let boxLine: CGFloat = 1.4
+        static let markerGap: CGFloat = 9
+        static let quoteBar: CGFloat = 3
+        static let quoteGap: CGFloat = 12
+        static let codeInset: CGFloat = 12
+        static let cellInset: CGFloat = 10
+        static let cellHeight: CGFloat = 5
+        /// A longer cell takes several lines.
+        static let cellWidth: CGFloat = 320
+        /// Where an image will be, or could not be.
+        static let placeholder = CGSize(width: 240, height: 120)
+
+        /// The card of a merge request.
+        static let cardInset: CGFloat = 14
+        static let cardPadding: CGFloat = 15
+        static let cardIcon: CGFloat = 14
+        static let cardIconGap: CGFloat = 11
+        static let cardLines: CGFloat = 8
+        static let stateHeight: CGFloat = 24
+        static let stateInset: CGFloat = 8
+
+        /// Under the avatar of a comment, its text.
+        static let commentInset: CGFloat = 30
+        static let commentGap: CGFloat = 9
+        static let commentTop: CGFloat = 20
+        static let firstCommentTop: CGFloat = 11
+
+        /// In the title bar.
+        static let backHeight: CGFloat = 28
+        static let backInset: CGFloat = 12
+        static let backRadius: CGFloat = 8
+        static let backGap: CGFloat = 7
+        static let actionWidth: CGFloat = 38
+        /// What the full screen button and the space around the items take beside the buttons of a ticket.
+        static let besideTitle: CGFloat = 112
+
+        /// What an arrow key scrolls.
+        static let arrowStep: CGFloat = 40
+    }
+
     /// The color of a label, as GitLab writes it: `#RRGGBB`.
     static func label(_ text: String) -> Color { UInt32(text.dropFirst(), radix: 16).map(color) ?? muted }
 
