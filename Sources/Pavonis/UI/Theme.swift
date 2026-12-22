@@ -162,6 +162,90 @@ enum Theme {
         static let meaningWidth: CGFloat = 140
     }
 
+    /// The tickets, in points, measured on board 07. Places across the list are from the edges of its area.
+    enum Tickets {
+        /// The switch of the pages and the one of the stages: a track with its chosen part.
+        static let switchHeight: CGFloat = 37
+        static let switchChosen: CGFloat = 30
+        static let switchRadius: CGFloat = 12
+        static let switchChosenRadius: CGFloat = 9
+        static let switchFill = color(0x151618)
+        static let switchChosenFill = [color(0x383C42), color(0x2C3034)]
+        static let switchIconGap: CGFloat = 7
+        /// In the sidebar: above the switch, under it, above the first view and around the title "Vues".
+        static let switchTop: CGFloat = 4
+        static let lineTop: CGFloat = 12.5
+        static let viewsTop: CGFloat = 9.5
+        static let viewsTitle: CGFloat = 40
+        static let viewsTitleBottom: CGFloat = 8
+        /// Puts "Vues" 20 from the edge of the sidebar, as the titles of the sections.
+        static let viewsTitleX: CGFloat = 10
+        static let viewIcon: CGFloat = 13
+
+        /// The bar above the list.
+        static let barTop: CGFloat = 4.5
+        static let barBottom: CGFloat = 10.5
+        static let stagesWidth: CGFloat = 304
+        static let stagesHeight: CGFloat = 31
+        static let stageChosen: CGFloat = 24
+        static let totalGap: CGFloat = 14
+        static let filter: CGFloat = 29
+        static let filterFill = color(0x1B1C20)
+
+        static let margin: CGFloat = 12
+        /// Between a cell of the list and the edges of its area, which the list decides.
+        static let cellLeading: CGFloat = 8
+        static let cellTrailing: CGFloat = 9
+        static let header: CGFloat = 36
+        static let headerRadius: CGFloat = 8
+        static let headerTint = 0.08
+        /// Above a header that follows a row, and under every header.
+        static let headerTop: CGFloat = 6.5
+        static let headerBottom: CGFloat = 3.5
+        static let chevronCentre: CGFloat = 32
+        static let headerIconCentre: CGFloat = 56
+        static let headerTextX: CGFloat = 74.5
+        static let countGap: CGFloat = 11
+
+        static let row: CGFloat = 44
+        static let priorityCentre: CGFloat = 56
+        static let numberX: CGFloat = 76
+        static let statusCentre: CGFloat = 144
+        static let titleX: CGFloat = 166
+        /// The right side of the date, of the avatar and of the project, from the right.
+        static let dateRight: CGFloat = 25
+        static let dateWidth: CGFloat = 56
+        static let avatarRight: CGFloat = 89.5
+        static let avatar: CGFloat = 21
+        static let avatarText: CGFloat = 9
+        static let projectRight: CGFloat = 122
+        static let projectWidth: CGFloat = 112
+        static let typeWidth: CGFloat = 68
+        static let chipGap: CGFloat = 8
+        static let chipHeight: CGFloat = 22
+        static let chipRadius: CGFloat = 6
+        static let chipInset: CGFloat = 8
+        static let chipIcon: CGFloat = 14
+        static let chipIconGap: CGFloat = 4
+        /// A narrower list keeps only the icons of the chips, so that the titles can still be read.
+        static let compactWidth: CGFloat = 720
+
+        /// The hexagon of a status.
+        static let statusWidth: CGFloat = 14
+        static let statusHeight: CGFloat = 15.5
+        static let statusLine: CGFloat = 1.4
+        static let priorityWidth: CGFloat = 20
+
+        /// By the id of the person, modulo their number: 11 to 14 have the colors of the board.
+        static let people = [
+            color(0x98D5BD), marks[0], marks[5], marks[6], color(0xA3C6EC), color(0xF2B69A),
+            color(0xBDAFE9),
+        ]
+    }
+
+    /// The color of a label, as GitLab writes it: `#RRGGBB`.
+    static func label(_ text: String) -> Color { UInt32(text.dropFirst(), radix: 16).map(color) ?? muted }
+
     /// Between the terminal and the edges of its area, measured on board 04: the text starts 21 from the edge, and
     /// 20 under the line.
     static let terminalInsets = NSEdgeInsets(top: 20, left: 21, bottom: 10, right: 21)

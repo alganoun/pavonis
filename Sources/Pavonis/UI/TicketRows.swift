@@ -1,0 +1,389 @@
+import AppKit
+import GitLab
+import SwiftUI
+
+/// The headers and the tickets, one flat list.
+enum TicketItem: Identifiable {
+    enum ID: Hashable { case group(TicketGroup), ticket(Int) }
+
+    case header(TicketList.Group, isFirst: Bool)
+    case ticket(TicketList.Row)
+
+    var id: ID {
+        switch self {
+        case .header(let group, _): .group(group.id)
+        case .ticket(let row): .ticket(row.id)
+        }
+    }
+
+    var isHeader: Bool { if case .header = self { true } else { false } }
+
+    static func all(of groups: [TicketList.Group], folded: Set<TicketGroup>) -> [TicketItem] {
+        groups.enumerated().flatMap { index, group in
+            [.header(group, isFirst: index == 0)] + (folded.contains(group.id) ? [] : group.rows.map(TicketItem.ticket))
+        }
+    }
+}
+
+struct TicketRows: View {
+    let items: [TicketItem]
+    let folded: Set<TicketGroup>
+    /// False while something else in the window has the keyboard, such as the space selector.
+    let takesKeys: Bool
+    let openPage: (URL) -> Void
+    let fold: (TicketGroup) -> Void
+    @State private var selection: TicketItem.ID?
+    @State private var isCompact = false
+
+    var body: some View {
+        List(selection: $selection) {
+            ForEach(items) { item in
+                // One view for each item, whatever it is: else the list builds every row to count them, at each step.
+                VStack(spacing: 0) { row(item) }
+                    .selectionDisabled(item.isHeader)
+                    // A cell is not as far from the edges as a row must be: the content goes out of it by the
+                    // difference.
+                    .listRowInsets(
+                        EdgeInsets(
+                            top: 0, leading: Theme.Tickets.margin - Theme.Tickets.cellLeading, bottom: 0,
+                            trailing: Theme.Tickets.margin - Theme.Tickets.cellTrailing)
+                    )
+                    .listRowSeparator(.hidden)
+            }
+        }
+        .listStyle(.plain)
+        .environment(\.defaultMinListRowHeight, 0)
+        .scrollContentBackground(.hidden)
+        // A double click, and Return.
+        .contextMenu(forSelectionType: TicketItem.ID.self) { ids in
+            if let page = page(of: ids) { Button("Ouvrir dans GitLab") { openPage(page) } }
+        } primaryAction: { ids in
+            if let page = page(of: ids) { openPage(page) }
+        }
+        .onGeometryChange(for: Bool.self) {
+            $0.size.width < Theme.Tickets.compactWidth
+        } action: {
+            isCompact = $0
+        }
+        .background { if takesKeys { ListFocus() } }
+    }
+
+    @ViewBuilder private func row(_ item: TicketItem) -> some View {
+        switch item {
+        case .header(let group, let isFirst):
+            // The space around a header is padding: the list gives the top inset of a row to its bottom too.
+            TicketHeader(group: group, isFolded: folded.contains(group.id)) { fold(group.id) }
+                .padding(.top, isFirst ? 0 : Theme.Tickets.headerTop)
+                .padding(.bottom, Theme.Tickets.headerBottom)
+        case .ticket(let ticket):
+            TicketRow(row: ticket, isSelected: selection == item.id, isCompact: isCompact)
+        }
+    }
+
+    /// The page on GitLab of the ticket among `ids`, when its address is one of the web. The server writes it.
+    private func page(of ids: Set<TicketItem.ID>) -> URL? {
+        for case .ticket(let row) in items where ids.contains(.ticket(row.id)) {
+            return row.issue.webUrl.isWebPage ? row.issue.webUrl : nil
+        }
+        return nil
+    }
+}
+
+extension URL {
+    var isWebPage: Bool { ["http", "https"].contains(scheme?.lowercased()) }
+}
+
+/// A group of tickets. A click anywhere on it folds it.
+private struct TicketHeader: View {
+    let group: TicketList.Group
+    let isFolded: Bool
+    let fold: () -> Void
+
+    var body: some View {
+        let chevron = Theme.Tickets.priorityWidth
+        let chevronX = Theme.Tickets.chevronCentre - Theme.Tickets.margin - chevron / 2
+        let icon = Theme.Tickets.statusWidth
+        Button(action: fold) {
+            HStack(spacing: 0) {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: Theme.TextSize.secondary, weight: .semibold))
+                    .foregroundStyle(Theme.muted)
+                    .rotationEffect(isFolded ? .degrees(-90) : .zero)
+                    .frame(width: chevron)
+                    .padding(.leading, chevronX)
+                TicketStatusIcon(group: group.id)
+                    .padding(
+                        .leading,
+                        Theme.Tickets.headerIconCentre - Theme.Tickets.chevronCentre - chevron / 2 - icon / 2)
+                Text(group.id.title)
+                    .font(Typeface.text(Theme.TextSize.body, .medium))
+                    .padding(.leading, Theme.Tickets.headerTextX - Theme.Tickets.headerIconCentre - icon / 2)
+                Text(verbatim: "\(group.rows.count)")
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.muted)
+                    .padding(.leading, Theme.Tickets.countGap)
+                Spacer(minLength: 0)
+            }
+            .lineLimit(1)
+            .frame(height: Theme.Tickets.header)
+            .background(
+                LinearGradient(
+                    colors: [group.id.color.opacity(Theme.Tickets.headerTint), Theme.rail], startPoint: .leading,
+                    endPoint: .trailing),
+                in: .rect(cornerRadius: Theme.Tickets.headerRadius)
+            )
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .background(SystemHighlightRemover())
+        .accessibilityLabel("\(group.id.title), \(group.rows.count)")
+        .accessibilityValue(isFolded ? "replié" : "déplié")
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+private struct TicketRow: View {
+    let row: TicketList.Row
+    let isSelected: Bool
+    let isCompact: Bool
+    @State private var isHovered = false
+
+    private var issue: Issue { row.issue }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            start
+            Text(issue.title)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .help(issue.title)
+                .padding(.leading, Theme.Tickets.titleX - Theme.Tickets.statusCentre - Theme.Tickets.statusWidth / 2)
+            Spacer(minLength: Theme.Tickets.chipGap)
+            chips
+            end
+        }
+        .font(Typeface.text(Theme.TextSize.body))
+        .frame(height: Theme.Tickets.row)
+        .background(SystemHighlightRemover())
+        .background { RowBackground(isSelected: isSelected, isHovered: isHovered) }
+        .onHover { isHovered = $0 }
+        .contentShape(.rect)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken)
+    }
+
+    /// The priority, the number and the status.
+    @ViewBuilder private var start: some View {
+        let width = Theme.Tickets.priorityWidth
+        Group {
+            if let priority = row.priority {
+                Image(systemName: priority.symbol)
+                    .foregroundStyle(priority == .urgent ? Theme.waiting : Theme.muted)
+                    .help("Priorité : \(LabelMeaning.priority(priority).title)")
+            } else {
+                Color.clear.frame(height: 0)
+            }
+        }
+        .frame(width: width)
+        .padding(.leading, Theme.Tickets.priorityCentre - Theme.Tickets.margin - width / 2)
+        Text(verbatim: "#\(issue.iid)")
+            .monospacedDigit()
+            .foregroundStyle(Theme.muted)
+            .lineLimit(1)
+            .frame(
+                width: Theme.Tickets.statusCentre - Theme.Tickets.statusWidth / 2 - Theme.Tickets.numberX,
+                alignment: .leading
+            )
+            .padding(.leading, Theme.Tickets.numberX - Theme.Tickets.priorityCentre - width / 2)
+        TicketStatusIcon(group: row.group).help(row.group.title)
+    }
+
+    /// The merge request, the type and the project.
+    @ViewBuilder private var chips: some View {
+        if let request = row.mergeRequest {
+            Chip(icon: "arrow.triangle.pull", color: Theme.working, text: "!\(request.iid)", isCompact: isCompact)
+                .help("!\(request.iid) · \(request.title)")
+                .padding(.trailing, Theme.Tickets.chipGap)
+        }
+        Group {
+            if let type = row.type {
+                Chip(
+                    icon: type == .bug ? "ladybug" : "checklist", color: type == .bug ? Theme.waiting : Theme.muted,
+                    text: LabelMeaning.type(type).title, isCompact: isCompact, width: Theme.Tickets.typeWidth)
+            } else {
+                Chip.room(isCompact: isCompact, width: Theme.Tickets.typeWidth)
+            }
+        }
+        .padding(.trailing, Theme.Tickets.chipGap)
+        Group {
+            if let project = row.projects.first {
+                Chip(
+                    icon: "cube", color: Theme.label(project.color), text: LabelRules.shortName(project.name),
+                    isCompact: isCompact, width: Theme.Tickets.projectWidth
+                )
+                .help(row.projects.map { LabelRules.shortName($0.name) }.joined(separator: ", "))
+            } else {
+                Chip.room(isCompact: isCompact, width: Theme.Tickets.projectWidth)
+            }
+        }
+        .padding(.trailing, Theme.Tickets.projectRight - Theme.Tickets.avatarRight - Theme.Tickets.avatar)
+    }
+
+    /// Who has it, and when it was last updated.
+    @ViewBuilder private var end: some View {
+        Avatar(person: issue.assignees.first)
+            .help(issue.assignees.isEmpty ? "Sans personne" : issue.assignees.map(\.name).joined(separator: ", "))
+            .padding(.trailing, Theme.Tickets.avatarRight - Theme.Tickets.dateRight - Theme.Tickets.dateWidth)
+        Text(issue.updatedAt.ticketDay())
+            .font(Typeface.text(Theme.TextSize.label))
+            .foregroundStyle(Theme.muted)
+            .lineLimit(1)
+            .fixedSize()
+            .frame(width: Theme.Tickets.dateWidth, alignment: .trailing)
+            .help("Mis à jour le \(issue.updatedAt.longDayAndTime)")
+            .padding(.trailing, Theme.Tickets.dateRight - Theme.Tickets.margin)
+    }
+
+    private var spoken: String {
+        let priority = row.priority.map { "priorité \(LabelMeaning.priority($0).title.lowercased())" }
+        let type = row.type.map { LabelMeaning.type($0).title }
+        let projects = row.projects.map { LabelRules.shortName($0.name) }
+        let request = row.mergeRequest.map { "merge request \($0.iid)" }
+        let parts: [String?] =
+            ["#\(issue.iid)", issue.title, row.group.title, priority, type] + projects + [request]
+            + issue.assignees.map(\.name) + [issue.updatedAt.ticketDay()]
+        return parts.compactMap(\.self).joined(separator: ", ")
+    }
+}
+
+extension TicketPriority {
+    fileprivate var symbol: String {
+        switch self {
+        case .urgent: "bolt"
+        case .high: "chevron.up.2"
+        case .medium: "equal"
+        case .low: "chevron.down"
+        }
+    }
+}
+
+/// An icon and a word in a border. In a narrow list, the icon alone.
+private struct Chip: View {
+    let icon: String
+    let color: Color
+    let text: String
+    let isCompact: Bool
+    /// Nil to take the room of its text.
+    var width: CGFloat?
+
+    private static let compactWidth = Theme.Tickets.chipIcon + 2 * Theme.Tickets.chipInset
+
+    /// Keeps the columns when a ticket has nothing to put there.
+    static func room(isCompact: Bool, width: CGFloat) -> some View {
+        Color.clear.frame(width: isCompact ? compactWidth : width, height: Theme.Tickets.chipHeight)
+    }
+
+    var body: some View {
+        HStack(spacing: Theme.Tickets.chipIconGap) {
+            Image(systemName: icon).foregroundStyle(color).frame(width: Theme.Tickets.chipIcon)
+            if !isCompact { Text(verbatim: text).foregroundStyle(Theme.muted).lineLimit(1) }
+        }
+        .font(Typeface.text(Theme.TextSize.label))
+        .padding(.horizontal, Theme.Tickets.chipInset)
+        .frame(width: isCompact ? Self.compactWidth : width, height: Theme.Tickets.chipHeight, alignment: .leading)
+        .overlay { RoundedRectangle(cornerRadius: Theme.Tickets.chipRadius).strokeBorder(Theme.border) }
+        .fixedSize()
+    }
+}
+
+/// The initials of a person, or an empty ring for nobody.
+private struct Avatar: View {
+    let person: Person?
+
+    var body: some View {
+        Group {
+            if let person {
+                Circle()
+                    .fill(Theme.Tickets.people[person.id % Theme.Tickets.people.count])
+                    .overlay {
+                        Text(verbatim: person.initials)
+                            .font(Typeface.text(Theme.Tickets.avatarText, .semibold))
+                            .foregroundStyle(Theme.markInk)
+                    }
+            } else {
+                Circle().strokeBorder(Theme.idle)
+            }
+        }
+        .frame(width: Theme.Tickets.avatar, height: Theme.Tickets.avatar)
+    }
+}
+
+extension Person {
+    /// The first letters of the first and of the last word of the name.
+    var initials: String {
+        let words = name.split(whereSeparator: \.isWhitespace)
+        let ends = words.count > 1 ? [words.first, words.last] : [words.first]
+        return ends.compactMap { $0?.first }.map { $0.uppercased() }.joined()
+    }
+}
+
+extension TicketGroup {
+    var color: Color {
+        switch self {
+        case .inReview: Theme.waiting
+        case .inProgress: Theme.working
+        case .contradictory: Theme.error
+        case .backlog: Theme.muted
+        case .done: Theme.done
+        }
+    }
+}
+
+/// The hexagon of a status, each one with its own drawing, so that none needs its color.
+private struct TicketStatusIcon: View {
+    let group: TicketGroup
+
+    var body: some View {
+        Canvas { context, size in
+            let inset = Theme.Tickets.statusLine / 2
+            let box = CGRect(origin: .zero, size: size).insetBy(dx: inset, dy: inset)
+            func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+                CGPoint(x: box.minX + x * box.width, y: box.minY + y * box.height)
+            }
+            func line(_ points: (CGFloat, CGFloat)...) -> Path {
+                Path { $0.addLines(points.map { point($0.0, $0.1) }) }
+            }
+            var hexagon = line((0.5, 0), (1, 0.25), (1, 0.75), (0.5, 1), (0, 0.75), (0, 0.25))
+            hexagon.closeSubpath()
+            let color = GraphicsContext.Shading.color(group.color)
+            let ink = GraphicsContext.Shading.color(Theme.surface)
+            let stroke = StrokeStyle(lineWidth: Theme.Tickets.statusLine, lineCap: .round, lineJoin: .round)
+
+            if group == .inReview || group == .done { context.fill(hexagon, with: color) }
+            context.stroke(hexagon, with: color, style: stroke)
+            switch group {
+            case .backlog: break
+            case .inProgress:
+                var half = context
+                half.clip(to: Path(CGRect(x: 0, y: 0, width: size.width / 2, height: size.height)))
+                half.fill(hexagon, with: color)
+            case .inReview:  // an eye
+                let eye = Path {
+                    $0.move(to: point(0.18, 0.5))
+                    $0.addQuadCurve(to: point(0.82, 0.5), control: point(0.5, 0.2))
+                    $0.addQuadCurve(to: point(0.18, 0.5), control: point(0.5, 0.8))
+                }
+                context.stroke(eye, with: ink, style: stroke)
+                let pupil = CGRect(origin: point(0.5, 0.5), size: .zero).insetBy(dx: -1.2, dy: -1.2)
+                context.fill(Path(ellipseIn: pupil), with: ink)
+            case .done:  // a check mark
+                context.stroke(line((0.25, 0.52), (0.43, 0.67), (0.75, 0.34)), with: ink, style: stroke)
+            case .contradictory:  // a "!"
+                context.stroke(line((0.5, 0.27), (0.5, 0.54)), with: color, style: stroke)
+                context.stroke(line((0.5, 0.73), (0.5, 0.731)), with: color, style: stroke)
+            }
+        }
+        .frame(width: Theme.Tickets.statusWidth, height: Theme.Tickets.statusHeight)
+        .accessibilityHidden(true)
+    }
+}

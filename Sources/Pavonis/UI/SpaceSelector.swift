@@ -19,11 +19,11 @@ final class SpaceSelector {
     }
 
     /// The keys go back to the terminal, unless something else in the window has just taken them. A sheet has its own,
-    /// and gives them back to the terminal when it closes.
+    /// and gives them back to the terminal when it closes. On the tickets, their list takes them once this is closed.
     func close(keyboard: Bool = true) {
         guard isOpen else { return }
         isOpen = false
-        if keyboard { model.host.takeKeyboard() }
+        if keyboard, model.page == .agents { model.host.takeKeyboard() }
     }
 }
 
