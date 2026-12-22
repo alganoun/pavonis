@@ -80,7 +80,8 @@ struct TicketPage: View {
 
     /// With the boxes that were ticked and are not sent yet.
     private var description: String? {
-        editing?.tickets.entries[editing?.space ?? ""]?.description(of: issue) ?? issue.description
+        guard let editing else { return issue.description }
+        return editing.description(of: issue)
     }
 
     private var properties: TicketProperties {
