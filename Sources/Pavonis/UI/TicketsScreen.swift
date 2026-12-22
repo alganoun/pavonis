@@ -142,7 +142,7 @@ struct TicketsTitle: View {
         let section = model.current
         let isMine = section?.space.flatMap { model.tickets.entries[$0.id]?.view.isMine } == true
         HStack(spacing: Theme.Bar.titleGap) {
-            Image(systemName: "square.3.layers.3d").foregroundStyle(Theme.muted)
+            Image(systemName: "square.3.layers.3d").foregroundStyle(Theme.muted).accessibilityHidden(true)
             if let section {
                 Text(SpaceSearch.name(of: section))
                 Image(systemName: "chevron.right")

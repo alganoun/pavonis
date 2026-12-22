@@ -201,7 +201,7 @@ private struct TicketRow: View {
     /// The merge request, the type and the project.
     @ViewBuilder private var chips: some View {
         if let request = row.mergeRequest {
-            Chip(icon: "arrow.triangle.pull", color: Theme.working, text: "!\(request.iid)", isCompact: isCompact)
+            Chip(icon: nil, color: Theme.working, text: "!\(request.iid)", isCompact: isCompact)
                 .help("!\(request.iid) · \(request.title)")
                 .padding(.trailing, Theme.Tickets.chipGap)
         }
@@ -269,7 +269,8 @@ extension TicketPriority {
 
 /// An icon and a word in a border. In a narrow list, the icon alone.
 private struct Chip: View {
-    let icon: String
+    /// Nil for a merge request: the symbol of macOS cannot be read at this size.
+    let icon: String?
     let color: Color
     let text: String
     let isCompact: Bool
@@ -285,7 +286,17 @@ private struct Chip: View {
 
     var body: some View {
         HStack(spacing: Theme.Tickets.chipIconGap) {
-            Image(systemName: icon).foregroundStyle(color).frame(width: Theme.Tickets.chipIcon)
+            Group {
+                if let icon {
+                    Image(systemName: icon)
+                } else {
+                    MergeRequestShape()
+                        .stroke(style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
+                        .frame(height: Theme.Tickets.chipIcon)
+                }
+            }
+            .foregroundStyle(color)
+            .frame(width: Theme.Tickets.chipIcon)
             if !isCompact { Text(verbatim: text).foregroundStyle(Theme.muted).lineLimit(1) }
         }
         .font(Typeface.text(Theme.TextSize.label))
@@ -293,6 +304,23 @@ private struct Chip: View {
         .frame(width: isCompact ? Self.compactWidth : width, height: Theme.Tickets.chipHeight, alignment: .leading)
         .overlay { RoundedRectangle(cornerRadius: Theme.Tickets.chipRadius).strokeBorder(Theme.border) }
         .fixedSize()
+    }
+}
+
+/// On the same 16 x 16 grid as `StatusShape`.
+private struct MergeRequestShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        for (x, y) in [(3.5, 3.0), (3.5, 13.0), (12.5, 13.0)] {
+            path.addEllipse(in: CGRect(x: x - 1.8, y: y - 1.8, width: 3.6, height: 3.6))
+        }
+        path.addLines([CGPoint(x: 3.5, y: 4.8), CGPoint(x: 3.5, y: 11.2)])
+        path.move(to: CGPoint(x: 12.5, y: 11.2))
+        path.addLine(to: CGPoint(x: 12.5, y: 5))
+        path.addQuadCurve(to: CGPoint(x: 10.5, y: 3), control: CGPoint(x: 12.5, y: 3))
+        path.addLine(to: CGPoint(x: 8, y: 3))
+        path.addLines([CGPoint(x: 10, y: 1), CGPoint(x: 8, y: 3), CGPoint(x: 10, y: 5)])
+        return path.applying(CGAffineTransform(scaleX: rect.width / 16, y: rect.height / 16))
     }
 }
 
