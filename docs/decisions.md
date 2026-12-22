@@ -305,11 +305,11 @@ Decided on 22 December 2026. The rule is `TicketChoice`.
 | What was compared | Good | Not enough alone |
 |---|---|---|
 | The branch of the folder | Nothing to do, and it follows the work | A number can mean something else |
-| A label set at the start | Certain | Only for an agent started from a ticket (#70) |
+| A label set at the start | Certain | Only for an agent started from a ticket |
 | A choice by hand | Certain | The user has to think of it |
 
 - **A label of the session comes first, then the branch.** The label is `pavonis.ticket`, with the host, the project and the number.
-  A choice by hand writes it. #70 can write the same one. Core keeps it, and « Relancer » does too.
+  A choice by hand writes it, and so does an agent started from a ticket. Core keeps it, and « Relancer » does too.
 - **The branch counts only in a repository of the project of the space:** its remote `origin` must have the same host and the same
   path. A fork, an SSH alias or another host for SSH gives no ticket, so the user chooses it.
 - **The number starts the last part of the branch and a word follows it**, as in `feat/1842-refund`. GitLab names a branch made
@@ -335,6 +335,32 @@ Decided on 22 December 2026. The rule is `TicketChoice`.
 - **The comments are read again when the ticket opens there and after each reading of the project.** The last ones stay until the
   answer, and after a failure.
 - **« Ticket + terminal » shows the agent that is on screen when it is on the ticket**, else the first one of the list.
+
+### An agent started from it
+
+Decided on 22 December 2026, on git 2.54.
+
+- **Each agent gets a git worktree and a branch of its own**, so that two agents never share a folder. The worktree is beside the
+  repository, `web-1842` for `web`, and the agent starts at its top. The sheet shows the folder, the branch, the start, the command
+  and the message, and all can be changed.
+- **The branch is named as GitLab does**, `1842-autoriser-le-remboursement-partiel`: GitLab then links its merge request to the
+  ticket.
+- **It starts from the default branch of `origin` as last fetched**, else from the branch of the repository. Pavonis never fetches:
+  that would need the network and the user's keys.
+- **A second agent on a ticket gets another name**, with `-2` on the folder and the branch, and the sheet says so. A branch or a
+  folder typed by the user that exists is refused.
+- **Uncommitted changes in the folder of the space stop nothing**, since the agent works elsewhere. The sheet says that they will not
+  be in the new folder.
+- **All or nothing.** Everything is checked before git changes anything. When git refuses, or the core does not find the program, the
+  folder and the branch are taken away again. When the connection is lost at that moment, they stay, as the agent may be running.
+- **The first message holds the title, the address and the description of the ticket**, not its comments. It is an argument of the
+  program, so « Relancer » sends it again. Each known agent takes it in its own way, from the table of `AgentProgram`.
+- **The session knows its worktree** by its label `pavonis.worktree`. Pavonis removes only a folder that has this label.
+- **Closing the session offers to remove the folder**, never the branch, so commits are safe.
+- **A folder with work not committed is never removed.** That is a changed file, a new one, or commits that no branch holds. Neither
+  is one where another session runs, or one that git cannot read. Pavonis never uses `--force`, and looks again once the program has
+  ended.
+- **Files that git ignores go with the folder**, as with git itself: else `node_modules` would keep every folder.
 
 ## GitLab projects
 
