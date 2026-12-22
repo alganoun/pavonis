@@ -1,5 +1,6 @@
 import AppKit
 import GitLab
+import HerdrCore
 import SwiftUI
 
 /// Above the terminal: which session it is and what it is doing, or which tickets are listed. In the title bar of the
@@ -43,6 +44,33 @@ struct SessionHeader: ToolbarContent {
         max(0, ticketRoom - (isLaunchShort ? Theme.LaunchAgent.shortButton : Theme.LaunchAgent.button))
     }
 
+    /// What a new ticket can be added to from here: the project, or the goal that is open.
+    private var adding: (space: Space, goal: Goal?)? {
+        guard let (entry, space) = tickets, entry.opened == nil, entry.list != nil,
+            TicketEditing(model.tickets, space: space) != nil, let current = model.currentSpace
+        else { return nil }
+        return (current, entry.openedGoal?.goal)
+    }
+
+    /// The room of a title and of the button that adds a ticket.
+    private var addRoom: CGFloat {
+        room - Theme.Page.besideTitle - (hasSidebar ? 0 : Theme.Bar.windowButtons)
+    }
+
+    private func addWidth(to goal: Goal?) -> CGFloat {
+        goal == nil ? Theme.NewTicket.button : Theme.NewTicket.goalButton
+    }
+
+    /// Only its `+`, when its words would leave no room for the title.
+    private func isAddShort(to goal: Goal?) -> Bool { addRoom - addWidth(to: goal) < Theme.NewTicket.title }
+
+    /// The room of the title of the tickets or of a goal, beside the button when there is one.
+    private var listWidth: CGFloat {
+        guard let goal = adding.map(\.goal) else { return titleWidth }
+        let button = isAddShort(to: goal) ? Theme.NewTicket.shortButton : addWidth(to: goal)
+        return min(titleWidth, max(0, addRoom - button))
+    }
+
     var body: some ToolbarContent {
         let ticket = ticket
         if let ticket {
@@ -53,9 +81,9 @@ struct SessionHeader: ToolbarContent {
             }
             .withoutGlass()
         } else if let goal = tickets?.entry.openedGoal?.goal {
-            ToolbarItem(placement: .navigation) { GoalTitle(goal: goal, width: titleWidth) }.withoutGlass()
+            ToolbarItem(placement: .navigation) { GoalTitle(goal: goal, width: listWidth) }.withoutGlass()
         } else if model.page == .tickets {
-            ToolbarItem(placement: .navigation) { TicketsTitle(model: model, width: titleWidth) }.withoutGlass()
+            ToolbarItem(placement: .navigation) { TicketsTitle(model: model, width: listWidth) }.withoutGlass()
         } else if let item {
             ToolbarItem(placement: .navigation) {
                 SessionTitle(item: item, model: model, dialogs: dialogs, width: titleWidth)
@@ -104,8 +132,51 @@ struct SessionHeader: ToolbarContent {
                 .withoutGlass()
             }
         }
+        if let adding {
+            ToolbarItem(placement: .primaryAction) {
+                AddToTitleBar(isOfGoal: adding.goal != nil, isShort: isAddShort(to: adding.goal)) {
+                    dialogs.sheet = .newTicket(in: adding.space, goal: adding.goal?.id)
+                }
+            }
+            .withoutGlass()
+        }
         ToolbarItem(placement: .primaryAction) { FullScreenButton(window: { model.host.container.window }) }
             .withoutGlass()
+    }
+}
+
+/// « Nouveau ticket » above the tickets, and « Ajouter un ticket » above a goal, with its border.
+private struct AddToTitleBar: View {
+    let isOfGoal: Bool
+    let isShort: Bool
+    let action: () -> Void
+
+    private var title: String { isOfGoal ? "Ajouter un ticket" : "Nouveau ticket" }
+
+    var body: some View {
+        Group {
+            if isOfGoal {
+                HeaderButton(action: action) { label }
+            } else {
+                Button(action: action) {
+                    HStack(spacing: Theme.NewTicket.iconGap) { label }
+                        .font(Typeface.text(Theme.TextSize.body, .medium))
+                        .foregroundStyle(Theme.text)
+                        .padding(.horizontal, Theme.Page.backInset)
+                        .frame(height: Theme.Page.backHeight)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .fixedSize()
+            }
+        }
+        .help(title)
+        .accessibilityLabel(title)
+    }
+
+    @ViewBuilder private var label: some View {
+        Image(systemName: "plus").font(.system(size: Theme.NewTicket.icon, weight: .medium))
+        if !isShort { Text(title) }
     }
 }
 

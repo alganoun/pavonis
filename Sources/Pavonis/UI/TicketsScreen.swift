@@ -383,14 +383,17 @@ struct TicketsScreen: View {
             model.tickets.change(space.id) { $0.folded.formSymmetricDifference([group]) }
         }
         let open = { (iid: Int) in model.tickets.open(iid, in: space.id) }
+        let add = { (status: TicketStatus) in dialogs.sheet = .newTicket(in: space, status: status) }
         switch view.layout {
         case .list:
             TicketRows(
-                items: TicketItem.all(of: groups, folded: view.folded), editing: editing, folded: view.folded,
+                items: TicketItem.all(of: groups, folded: view.folded), editing: editing, add: add,
+                folded: view.folded,
                 takesKeys: takesKeys, open: open, openPage: openPage, fold: fold)
         case .board:
             TicketBoard(
-                columns: columns.filter { !view.hidden.contains($0.id) }, editing: editing, folded: view.folded,
+                columns: columns.filter { !view.hidden.contains($0.id) }, editing: editing, add: add,
+                folded: view.folded,
                 takesKeys: takesKeys, scroll: scroll, open: open, openPage: openPage, fold: fold
             ) { group in
                 model.tickets.change(space.id) { _ = $0.hidden.insert(group) }
