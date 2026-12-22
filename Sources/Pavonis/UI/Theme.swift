@@ -1,3 +1,4 @@
+import Files
 import SwiftUI
 
 /// The values of the design, defined here only. Boards and measures: docs/design.
@@ -139,7 +140,7 @@ enum Theme {
         static let titleGap: CGFloat = 11
         /// What the longest status, the logo, the button and the space around them take of the header.
         static let besideTitle: CGFloat = 264
-        static let windowButtons: CGFloat = 130
+        static let windowButtons: CGFloat = 170
         static let buttonIcon: CGFloat = 12
         /// Between the edges of the footer and its line, its branch and its program.
         static let inset: CGFloat = 21
@@ -505,6 +506,69 @@ enum Theme {
         static let titleX: CGFloat = 130
         static let endGap: CGFloat = 12
         static let dateRight: CGFloat = 16.5
+    }
+
+    /// The files page, in points, measured on board 12. Places across the page are from the sides of its parts.
+    enum Files {
+        static let icon: CGFloat = 13
+        static let branchBar: CGFloat = 52
+        static let branchCentre: CGFloat = 26.5
+        static let branchX: CGFloat = 43
+        static let chipHeight: CGFloat = 24
+        static let chipRadius: CGFloat = 5
+        static let chipInset: CGFloat = 8
+        static let chipTrailing: CGFloat = 20.5
+        static let pathBar: CGFloat = 38
+        static let pathCentre: CGFloat = 25
+        static let pathX: CGFloat = 41.5
+        static let copyCentre: CGFloat = 26
+
+        /// The text: the middle of its first line is 28.5 under the bar of the path.
+        static let line: CGFloat = 24.7
+        static let codeTop: CGFloat = 28.5 - line / 2
+        static let codeX: CGFloat = 62
+        static let numberSize: CGFloat = 11
+        /// Between the right side of a number and the text.
+        static let numberGap: CGFloat = 18
+        static let number = color(0x7E838C)
+        static func ink(_ kind: TokenKind) -> Color {
+            switch kind {
+            case .keyword: color(0xC3A5F8)
+            case .type: color(0x81D1C4)
+            case .function: color(0x93BDF5)
+            case .string: color(0xE1C192)
+            case .number: color(0xF2B589)
+            case .comment: number
+            }
+        }
+
+        static let footer: CGFloat = 49
+        static let checkCentre: CGFloat = 22
+        static let footerX: CGFloat = 38
+        static let footerGap: CGFloat = 20
+        static let footerTrailing: CGFloat = 16
+
+        /// The explorer, without the line at its left. Its title is in the middle of `headerContent`, and the middle
+        /// of its first row is 62 from its top.
+        static let explorer: CGFloat = 220
+        static let headerContent: CGFloat = 55
+        static let header: CGFloat = 62 - row / 2
+        static let titleSize: CGFloat = 14
+        static let titleX: CGFloat = 19
+        static let magnifierCentre: CGFloat = 26
+        static let row: CGFloat = 30
+        static let rowGap: CGFloat = 4
+        static let rowMargin: CGFloat = 9
+        static let iconX: CGFloat = 10
+        static let nameX: CGFloat = 32
+        static let indent: CGFloat = 13
+        static let markTrailing: CGFloat = 10
+        static let dot: CGFloat = 6
+        static let ignoredOpacity = 0.5
+        static let selected = color(0x25292F)
+
+        /// What the title keeps free in the title bar, for the full screen button.
+        static let besideTitle: CGFloat = 110
     }
 
     /// The color of a label, as GitLab writes it: `#RRGGBB`.

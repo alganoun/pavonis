@@ -6,6 +6,8 @@ public struct FolderEntry: Equatable, Sendable {
     /// Also for a link to a folder.
     public let isFolder: Bool
 
+    public init(name: String, isFolder: Bool) { (self.name, self.isFolder) = (name, isFolder) }
+
     /// Folders first, then files, each in the order of the Finder. Nil when the folder cannot be read. `.git` and
     /// `.DS_Store` are left out; other hidden files are shown.
     public static func all(in folder: String) -> [FolderEntry]? {

@@ -424,11 +424,15 @@ private struct SpaceRow: View {
 struct SearchField: NSViewRepresentable {
     /// What it searches: its placeholder and what VoiceOver reads.
     var name: String
+    /// What it holds when it comes.
+    var text = ""
     var onChange: (String) -> Void
     var onMove: (Int) -> Void
     var onChoose: () -> Void
     var onCancel: () -> Void
     var onLostKeyboard: () -> Void = {}
+    /// Takes the keys back after a click. False lets a click in another text keep them.
+    var holdsKeyboard = true
 
     final class Field: NSTextField {
         override func viewDidMoveToWindow() {
@@ -454,7 +458,7 @@ struct SearchField: NSViewRepresentable {
 
         func controlTextDidEndEditing(_ note: Notification) {
             // A click in the panel takes the focus for a moment. That is not leaving it.
-            if NSEvent.pressedMouseButtons != 0 {
+            if field.holdsKeyboard, NSEvent.pressedMouseButtons != 0 {
                 if let text = note.object as? NSTextField {
                     DispatchQueue.main.async { text.window?.makeFirstResponder(text) }
                 }
@@ -485,6 +489,7 @@ struct SearchField: NSViewRepresentable {
         field.drawsBackground = false
         field.focusRingType = .none
         field.font = font
+        field.stringValue = text
         field.textColor = NSColor(Theme.text)
         field.placeholderAttributedString = NSAttributedString(
             string: name + "…", attributes: [.font: font, .foregroundColor: NSColor(Theme.muted)])

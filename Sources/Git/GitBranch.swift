@@ -17,25 +17,30 @@ public struct GitBranch: Equatable, Sendable {
         }
     }
 
-    /// Where git keeps the HEAD of the folder: `.git` in it or above it, or where that file points, in a worktree or a
-    /// submodule.
-    static func directory(of folder: String) -> String? {
+    /// The top of the worktree that holds the folder, and where git keeps its HEAD and its index: `.git` in it or above
+    /// it, or where that file points, in a worktree or a submodule. No program runs. Nil outside git.
+    public static func worktree(holding folder: String) -> (top: String, gitDirectory: String)? {
         var folder = URL(filePath: folder, directoryHint: .isDirectory).standardizedFileURL
         while true {
             let git = folder.appending(path: ".git", directoryHint: .notDirectory)
             var isDirectory: ObjCBool = false
             if FileManager.default.fileExists(atPath: git.path, isDirectory: &isDirectory) {
-                if isDirectory.boolValue { return git.path }
+                // Without the "/" that a folder path ends with.
+                let top = (folder.path as NSString).standardizingPath
+                if isDirectory.boolValue { return (top, git.path) }
                 guard let link = try? String(contentsOf: git, encoding: .utf8), link.hasPrefix("gitdir: ") else {
                     return nil
                 }
                 let path = link.dropFirst("gitdir: ".count).trimmingCharacters(in: .newlines)
-                return URL(filePath: path, relativeTo: folder).standardizedFileURL.path
+                return (top, URL(filePath: path, relativeTo: folder).standardizedFileURL.path)
             }
             guard folder.path != "/" else { return nil }
             folder.deleteLastPathComponent()
         }
     }
+
+    /// Where git keeps the HEAD of the folder.
+    static func directory(of folder: String) -> String? { worktree(holding: folder)?.gitDirectory }
 
     /// Where git keeps what the worktrees of a repository share, such as its config. A worktree says where.
     static func commonDirectory(of git: String) -> String {
