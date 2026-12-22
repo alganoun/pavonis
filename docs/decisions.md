@@ -9,7 +9,8 @@ is removed.
 - **Spaces belong to Pavonis.** It neither reads nor writes those of Herdr. See [the spaces](#the-spaces).
 - **SwiftTerm with Metal is the terminal engine.** See [the reasons](#why-swiftterm).
 - **Read-only is enforced by the type** `ObservedStream`, which has no way to send keys or a size. The same idea holds for
-  GitLab: the client that reads has no method to write.
+  GitLab: the client that reads can only send a GET, and the one that writes does not exist while
+  [changes are off](#changes-of-tickets).
 - **No test touches the GitLab of a real company**, not even to read.
 
 ## The core
@@ -366,11 +367,35 @@ Decided on 22 December 2026, on git 2.54.
   ended.
 - **Files that git ignores go with the folder**, as with git itself: else `node_modules` would keep every folder.
 
+## Changes of tickets
+
+Decided on 22 December 2026, on a fake server.
+
+- **Off for each project until the user turns it on.** A project that is replaced by another starts off again. While it is off, no
+  control shows and no `GitLabWriter` can be made. Turning it off stops what was not sent yet.
+- **Choosing prepares, a button sends.** A bar shows what will be sent, until « Envoyer » or « Annuler ». A comment and a new
+  ticket have their own button. No agent and no timer calls them.
+- **One prepared change for each space.** A change of another ticket takes its place, and nothing was sent.
+- **The ticket is read again just before it is sent.** If it changed, nothing leaves: Pavonis shows what changed and asks. Someone
+  can still change it between that reading and the write, as GitLab has no way to refuse then.
+- **Only what the user changed is sent**, as labels to add and to remove, so that the labels of others stay.
+- **A description that changed meanwhile is never replaced.** The ticked boxes are dropped, and the bar says so.
+- **« Terminé » closes the ticket and leaves its labels.** The other statuses open it and swap the status label. A status that no
+  label means cannot be chosen.
+- **One person at a time.** GitLab allows several only on a paid plan.
+- **The comments are read again before one is sent.** New ones are shown first, so that a comment whose answer was lost is not
+  sent twice without the user seeing it.
+- **Nothing is tried again by itself.** After a lost answer, Pavonis says that GitLab may have received it.
+- **A typed text stays after a failure**, until Pavonis quits. It is not kept on disk.
+- **« Rétablir » sends the values from before**, and deletes the comment that was just sent. A new ticket cannot be undone: only
+  owners can delete one.
+- **The ticket beside a terminal stays read-only.** It is there to be read while the agent works.
+
 ## GitLab projects
 
 - Each space has its own project and label rules. Spaces on the same host share one Keychain item.
   Removing the project clears its cache. Removing the token affects every space on that host.
-- The client sends GET requests over HTTPS and refuses redirects to keep the token on the chosen host.
+- Requests go over HTTPS and redirects are refused, to keep the token on the chosen host.
   Loopback also works over HTTP for the fake server.
 - An image is the exception: a GitLab that keeps its files on another server sends there. Pavonis follows that one redirect over
   HTTPS, without the token. Images need GitLab 17.4 or later.
