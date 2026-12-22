@@ -10,7 +10,8 @@ struct TextDocument: Equatable, Sendable {
     let tokens: [Token]
     let language: String?
 
-    static let coloredLimit = 1_000_000
+    /// The window waits while the colors are put on: about 0.3 s for this many characters.
+    static let coloredLimit = 500_000
 
     /// What the button of the path copies: all of the file, or nothing when only its start is on screen.
     var copyable: String? { file.isWhole ? file.text : nil }

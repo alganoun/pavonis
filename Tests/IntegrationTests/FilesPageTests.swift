@@ -374,10 +374,36 @@ extension AppModelTests {
         }
     }
 
+    /// With scroll bars that are always there, as a Mac with a mouse has them.
+    @Test(arguments: [CGSize(width: 600, height: 500), CGSize(width: 340, height: 300)])
+    func aFileStartsAtItsTopAndHasOnlyTheBarsItNeeds(size: CGSize) throws {
+        let line = "export const amount = Math.max(0, 42); // net\n"
+        let path = try temporaryFile(String(repeating: line, count: 2_000))
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        let view = CodeContainer()
+        let scroll = try #require(view.text.enclosingScrollView)
+        scroll.scrollerStyle = .legacy
+        view.show(TextDocument(path: "a.ts", file: try TextFile.read(path)))
+        let window = HiddenWindow(showing: view, isDeferred: false)
+        window.setContentSize(size)
+        for _ in 0..<3 {
+            view.needsLayout = true
+            window.layoutIfNeeded()
+        }
+        let lines = view.text.frame.width
+        #expect(scroll.contentView.bounds.origin == .zero)
+        #expect(view.numbers().first?.middle == Theme.Files.codeTop + Theme.Files.line / 2)
+        #expect((scroll.horizontalScroller?.isHidden == false) == (lines > scroll.contentSize.width + 0.5))
+        #expect((scroll.horizontalScroller?.isHidden == false) == (size.width < 400))
+        // No number beside the bar at the bottom.
+        let last = try #require(view.numbers().last)
+        #expect(last.middle - Theme.Files.line / 2 < scroll.contentSize.height)
+    }
+
     /// The longest file that has colors, and one of which only the start is shown.
     @Test func bigFilesOpenAndScrollWithoutAStop() async throws {
         let line = "export const amount = Math.max(0, 42); // net\n"
-        let colored = String(repeating: line, count: 999_000 / line.utf8.count)
+        let colored = String(repeating: line, count: 499_000 / line.utf8.count)
         let long = String(repeating: line, count: 3_000_000 / line.utf8.count)
         try await withFiles(["colored.ts": colored, "long.ts": long]) { files in
             try await files.open(2)
