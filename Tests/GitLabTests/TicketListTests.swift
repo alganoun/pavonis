@@ -125,6 +125,47 @@ import Testing
         }
     }
 
+    @Test func theBoardHasAColumnForEachStatusOfTheStageInItsOrder() async throws {
+        try await madeUp { tickets in
+            let list = TicketList(tickets, rules: FakeGitLab.rules)
+            func columns(_ view: TicketView) -> [TicketList.Group] {
+                TicketList.columns(of: list.groups(for: view), for: view.stage)
+            }
+            let all = columns(TicketView())
+            #expect(all.map(\.id) == [.backlog, .inProgress, .inReview, .done])
+            #expect(
+                numbers(all) == [
+                    .backlog: [1801, 1830, 1810], .inProgress: [1844, 1842, 1843], .inReview: [1812, 1789],
+                    .done: [1831, 1829],
+                ])
+            #expect(columns(view { $0.stage = .active }).map(\.id) == [.inProgress, .inReview])
+            #expect(columns(view { $0.stage = .backlog }).map(\.id) == [.backlog])
+
+            let bugs = columns(view { $0.labels = ["type::bug"] })
+            #expect(bugs.map(\.id) == [.backlog, .inProgress, .inReview, .done])
+            #expect(numbers(bugs) == [.backlog: [1810], .inProgress: [1844], .inReview: [1812], .done: []])
+
+            #expect(
+                columns(view { $0.hidden = [.done] }).map(\.id) == all.map(\.id), "a hidden column is still offered")
+        }
+    }
+
+    @Test func theColumnOfContradictoryLabelsIsThereOnlyWithTickets() async throws {
+        try await madeUp { tickets in
+            var tickets = tickets
+            let index = try #require(tickets.issues.firstIndex { $0.iid == 1842 })
+            tickets.issues[index].labels.append("statut::en revue")
+            let list = TicketList(tickets, rules: FakeGitLab.rules)
+            func columns(_ view: TicketView) -> [TicketGroup] {
+                TicketList.columns(of: list.groups(for: view), for: view.stage).map(\.id)
+            }
+            #expect(columns(TicketView()) == [.backlog, .inProgress, .inReview, .contradictory, .done])
+            #expect(columns(view { $0.stage = .active }) == [.inProgress, .inReview, .contradictory])
+            #expect(columns(view { $0.stage = .backlog }) == [.backlog])
+            #expect(columns(view { $0.labels = ["type::bug"] }) == [.backlog, .inProgress, .inReview, .done])
+        }
+    }
+
     @Test(arguments: [
         ("Closes #1842", true), ("closes: #1842", true), ("Fix #1842.", true), ("This resolved #1842", true),
         ("Implementing #1842", true), ("Closes #12, #1842", true), ("Closes #12 and #1842", true),

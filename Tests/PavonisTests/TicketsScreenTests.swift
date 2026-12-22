@@ -71,6 +71,74 @@ import Testing
         }
     }
 
+    @Test func aBoardWithEveryColumnHiddenSaysSo() async throws {
+        try await read { tickets in
+            @MainActor func reason(_ edit: (inout TicketView) -> Void) throws -> NoTickets? {
+                let entry = try entry(tickets, view(edit))
+                let shown = entry.list?.groups(for: entry.view).map(\.rows.count).reduce(0, +) ?? 0
+                return NoTickets(hasSpace: true, entry: entry, shown: shown)
+            }
+            let every: Set<TicketGroup> = [.backlog, .inProgress, .inReview, .done]
+            let all = try reason { ($0.layout, $0.hidden) = (.board, every) }
+            let list = try reason { $0.hidden = every }
+            let one = try reason { ($0.layout, $0.hidden) = (.board, every.subtracting([.done])) }
+            // Only the columns of the stage count.
+            let active = try reason { ($0.layout, $0.stage, $0.hidden) = (.board, .active, [.inProgress, .inReview]) }
+            // Without a ticket, the reason is the one of the list.
+            let none = try reason { ($0.layout, $0.hidden, $0.labels) = (.board, every, ["gone"]) }
+            #expect(all == .allHidden && active == .allHidden)
+            #expect(list == nil, "the list hides none")
+            #expect(one == nil && none == .filtered)
+        }
+    }
+
+    @Test func theArrowsMoveFromCardToCard() {
+        let columns = [[1, 2, 3], [4], [5, 6, 7]]
+        func target(_ move: BoardMove, from selected: Int?) -> Int? { move.target(from: selected, in: columns) }
+        for move in [BoardMove.up, .down, .left, .right] {
+            #expect(target(move, from: nil) == 1, "without a selection")
+            #expect(target(move, from: 99) == 1, "from a ticket that is not shown")
+            #expect(move.target(from: nil, in: []) == nil)
+        }
+        #expect(target(.down, from: 1) == 2 && target(.up, from: 2) == 1)
+        #expect(target(.up, from: 1) == 1 && target(.down, from: 3) == 3, "the ends of a column")
+        #expect(target(.right, from: 1) == 4 && target(.right, from: 3) == 4, "the last one of a shorter column")
+        #expect(target(.right, from: 4) == 5 && target(.left, from: 6) == 4 && target(.left, from: 4) == 1)
+        #expect(target(.left, from: 2) == 2 && target(.right, from: 7) == 7, "the ends of the board")
+    }
+
+    @Test func theBoardScrollsByColumnAndNoMoreThanItMust() {
+        let scroll = BoardScroll()
+        let (column, folded, gap) = (Theme.Board.column, Theme.Board.folded, Theme.Board.gap)
+        scroll.widths = [column, folded, column, column]
+        let content = scroll.widths.reduce(0, +) + 3 * gap + 2 * Theme.Board.margin
+        let width: CGFloat = 600
+        func moved(to offset: CGFloat) { scroll.moved(to: .init(offset: offset, width: width, content: content)) }
+
+        moved(to: 0)
+        #expect(!scroll.canGoBack && scroll.canGoForward)
+        #expect(scroll.offset(stepping: true) == column + gap)
+        moved(to: column + gap)
+        #expect(scroll.canGoBack && scroll.canGoForward)
+        #expect(scroll.offset(stepping: true) == column + folded + 2 * gap)
+        #expect(scroll.offset(stepping: false) == 0)
+        moved(to: column + folded + 2 * gap)
+        #expect(scroll.offset(stepping: true) == content - width, "not past the end")
+        moved(to: content - width)
+        #expect(scroll.canGoBack && !scroll.canGoForward)
+        #expect(scroll.offset(stepping: false) == column + folded + 2 * gap)
+
+        // The first column comes back whole, and the last one only as far as needed.
+        #expect(scroll.offset(revealing: 0) == 0)
+        #expect(scroll.offset(revealing: 3) == nil, "already in sight")
+        moved(to: 0)
+        #expect(scroll.offset(revealing: 0) == nil && scroll.offset(revealing: 1) == nil)
+        #expect(scroll.offset(revealing: 3) == content - width)
+
+        scroll.moved(to: .init(offset: 0, width: content, content: content))
+        #expect(!scroll.canGoBack && !scroll.canGoForward, "everything is in sight")
+    }
+
     @Test func theDateOfATicketSaysTheYearOnlyWhenItIsAnotherOne() throws {
         func date(_ year: Int, _ month: Int, _ day: Int) throws -> Date {
             try #require(Calendar.current.date(from: DateComponents(year: year, month: month, day: day, hour: 12)))

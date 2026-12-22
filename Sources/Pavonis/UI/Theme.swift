@@ -191,8 +191,13 @@ enum Theme {
         static let stagesHeight: CGFloat = 31
         static let stageChosen: CGFloat = 24
         static let totalGap: CGFloat = 14
+        /// The round buttons of the bar: those of the filters, the columns and the layout, and the ones that scroll the
+        /// board.
         static let filter: CGFloat = 29
         static let filterFill = color(0x1B1C20)
+        static let scroll: CGFloat = 24
+        static let scrollGap: CGFloat = 4
+        static let buttonGap: CGFloat = 8
 
         static let margin: CGFloat = 12
         /// Between a cell of the list and the edges of its area, which the list decides.
@@ -244,6 +249,49 @@ enum Theme {
             color(0x98D5BD), marks[0], marks[5], marks[6], color(0xA3C6EC), color(0xF2B69A),
             color(0xBDAFE9),
         ]
+    }
+
+    /// The board of the tickets, in points, measured on board 08.
+    enum Board {
+        /// A column, and the space around it: at the sides, between two and under them.
+        static let column: CGFloat = 282.5
+        static let gap: CGFloat = 12
+        static let margin: CGFloat = 12
+        static let columnFill = color(0x0E0F11)
+        static let columnRadius: CGFloat = 13
+
+        /// The header of a column. Its content is a bit above its middle. Places are from the sides of the column.
+        static let header: CGFloat = 45.5
+        static let headerContent: CGFloat = 45
+        static let chevronCentre: CGFloat = 20.5
+        static let headerIconCentre: CGFloat = 44
+        static let headerTextX: CGFloat = 62
+        static let hideCentre: CGFloat = 20
+
+        /// A folded column, and the room of its title, which reads downward.
+        static let folded: CGFloat = 44
+        static let foldedTitle: CGFloat = 180
+
+        static let cardInset: CGFloat = 8
+        static let cardGap: CGFloat = 8.5
+        static let cardEdge = color(0x222529)
+        /// From the top left corner to the middle of the card.
+        static let cardFill = [color(0x252729), color(0x161719)]
+        /// The three lines of a card. With a title of one line, their centres are 23.5, 56 and 89 from its top.
+        static let cardTop: CGFloat = 12.5
+        static let numberLine: CGFloat = 22
+        static let titleTop: CGFloat = 11.5
+        static let titleLine: CGFloat = 20
+        /// Puts the first line of the title in the middle of `titleLine`, when there are two.
+        static let titleInset: CGFloat = 1.5
+        static let chipsTop: CGFloat = 12
+        static let cardBottom: CGFloat = 12.5
+        /// From the sides of a card: its number and its avatar, the hexagon and the priority, the title and the chips.
+        static let cardPadding: CGFloat = 13
+        static let symbolCentre: CGFloat = 21
+        static let textX: CGFloat = 37
+        static let lineGap: CGFloat = 8
+        static let chipGap: CGFloat = 6
     }
 
     /// The color of a label, as GitLab writes it: `#RRGGBB`.
