@@ -26,7 +26,7 @@ final class SpaceTickets {
         private(set) var list: TicketList?
         fileprivate var endedAt: Date?
 
-        fileprivate init(_ settings: ProjectSettings, view: TicketView = TicketView()) {
+        init(_ settings: ProjectSettings, view: TicketView = TicketView()) {
             (self.settings, self.view) = (settings, view)
         }
 

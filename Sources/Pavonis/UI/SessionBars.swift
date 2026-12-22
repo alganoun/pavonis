@@ -1,7 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// Above the terminal: which session it is and what it is doing. In the title bar of the window.
+/// Above the terminal: which session it is and what it is doing, or which tickets are listed. In the title bar of the
+/// window.
 struct SessionHeader: ToolbarContent {
     let item: SessionItem?
     /// The room for the title. macOS never makes an item smaller: it puts those that do not fit in a menu.
@@ -10,7 +11,9 @@ struct SessionHeader: ToolbarContent {
     let dialogs: Dialogs
 
     var body: some ToolbarContent {
-        if let item {
+        if model.page == .tickets {
+            ToolbarItem(placement: .navigation) { TicketsTitle(model: model, width: titleWidth) }.withoutGlass()
+        } else if let item {
             ToolbarItem(placement: .navigation) {
                 HStack(spacing: Theme.Bar.titleGap) {
                     if item.isAgent {
@@ -34,7 +37,7 @@ struct SessionHeader: ToolbarContent {
         }
         // The title of the window did this, and is not shown.
         ToolbarItem(placement: .primaryAction) { Spacer() }.withoutGlass()
-        if let item {
+        if model.page == .agents, let item {
             if let status = item.status {
                 ToolbarItem(placement: .primaryAction) { StatusPill(status: status) }.withoutGlass()
             }

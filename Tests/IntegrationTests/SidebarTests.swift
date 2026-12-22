@@ -13,7 +13,7 @@ extension AppModelTests {
     }
 
     /// The view that each row draws its highlight in: it has the size of the row, without the cell around it.
-    private func contentFrame(of cell: NSView, in table: NSTableView) -> CGRect? {
+    func contentFrame(of cell: NSView, in table: NSTableView) -> CGRect? {
         if String(describing: Swift.type(of: cell)).contains("SystemHighlightRemover") {
             return table.convert(cell.bounds, from: cell)
         }
@@ -115,9 +115,9 @@ extension AppModelTests {
                     #expect(list.rect(ofRow: row).height == content.height + Theme.Row.spacing, "row \(row)")
                 }
                 // A title is 16 above the first row, and 24 under the last row of the section before.
-                func centre(_ row: Int) -> CGFloat { list.rect(ofRow: row).minY + 9 }
-                func top(_ row: Int) -> CGFloat { list.rect(ofRow: row).minY + Theme.Row.spacing / 2 }
-                func bottom(_ row: Int) -> CGFloat { list.rect(ofRow: row).maxY - Theme.Row.spacing / 2 }
+                @MainActor func centre(_ row: Int) -> CGFloat { list.rect(ofRow: row).minY + 9 }
+                @MainActor func top(_ row: Int) -> CGFloat { list.rect(ofRow: row).minY + Theme.Row.spacing / 2 }
+                @MainActor func bottom(_ row: Int) -> CGFloat { list.rect(ofRow: row).maxY - Theme.Row.spacing / 2 }
                 #expect(top(1) - centre(0) == 16 && top(4) - centre(3) == 16)
                 #expect(centre(3) - bottom(2) == 24)
             }
