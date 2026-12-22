@@ -262,7 +262,8 @@ Decided on 22 December 2026.
 
 - **No key reaches a session while the tickets are on screen.** Going to them stops the typing, and the terminal stays under
   them, since taking it out would open it again. Whatever shows a session comes back to the agents.
-- **Return or a double click opens the ticket in the browser**, until Pavonis has a page for it (#68).
+- **Return or a double click opens the page of the ticket.** « Ouvrir dans GitLab » is in its title bar and in the menu of a right
+  click.
 - **A merge request is beside a ticket only when its description says that it closes it**, as GitLab reads it. The name of its
   branch is not enough. Only open ones are shown, and the newest when there are several.
 - **« Actifs » is in progress, in review, and contradictory labels**, since these say that work has started.
@@ -277,6 +278,13 @@ Decided on 22 December 2026.
   they are all back.
 - **« Mes tickets » needs the account of the token**, which GitLab gives with the right « read_api ». When it does not, the list
   says so rather than show nothing.
+- **The list stays under the page of a ticket**, so that going back finds the same place. A link to another ticket opens over the
+  first one, and each step back closes one.
+- **A link opens in Pavonis when it leads to a ticket of the list.** Any other page of the web opens in the browser: merge requests
+  until #77, and tickets closed too long ago to be read.
+- **The page shows the comments that people wrote**, not the changes that GitLab notes by itself.
+- **Every merge request that closes the ticket is on its page**, also the merged ones. The branch is the one of the newest open one.
+- **Only images of the project are downloaded.** Another server would learn who reads the ticket, so its image is a link.
 - **Pavonis opens on the agents**, never on the tickets: what waits for the user comes first.
 
 ## GitLab projects
@@ -285,6 +293,8 @@ Decided on 22 December 2026.
   Removing the project clears its cache. Removing the token affects every space on that host.
 - The client sends GET requests over HTTPS and refuses redirects to keep the token on the chosen host.
   Loopback also works over HTTP for the fake server.
+- An image is the exception: a GitLab that keeps its files on another server sends there. Pavonis follows that one redirect over
+  HTTPS, without the token. Images need GitLab 17.4 or later.
 - Read all open issues and merge requests. Limit closed issues and merged requests to those updated in the
   last 90 days to bound the first download. Read comments on demand.
 - Keep the last successful snapshot under Application Support, separate for each core and space. Load it

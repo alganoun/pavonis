@@ -88,10 +88,19 @@ The list or the board has the keys as soon as it is on screen, and no key goes t
 | Key | Action |
 |---|---|
 | ↑, ↓ | Move from ticket to ticket, over the titles and the folded groups |
-| ↵ | Open the ticket on GitLab, in the browser |
+| ↵ | Open the page of the ticket |
 
 On the board, ↑ and ↓ move in a column and stop at its ends. ← and → go to the next column that is open and has tickets. The
 board scrolls to keep the chosen ticket in sight.
+
+On the page of a ticket:
+
+| Key | Action |
+|---|---|
+| Esc | Go back, to the ticket that led here or to the same place in the list |
+| ↑, ↓ | Scroll |
+| Space, ⇧Space, Page Down, Page Up | Scroll by a screen |
+| Home, End | Go to the top or the bottom |
 
 ## Without a session
 
