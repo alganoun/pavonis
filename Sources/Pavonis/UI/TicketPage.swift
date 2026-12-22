@@ -333,8 +333,13 @@ private struct TicketProperties: View {
     }
 
     @ViewBuilder private func branch(_ name: String) -> some View {
-        Theme.border.frame(height: Theme.Bar.line).padding(.vertical, Theme.Page.panelGap)
-        title("Branche").padding(.bottom, Theme.Page.panelTitleBottom)
+        // Under the agents, it is theirs.
+        if agents.isEmpty {
+            Theme.border.frame(height: Theme.Bar.line).padding(.vertical, Theme.Page.panelGap)
+            title("Branche").padding(.bottom, Theme.Page.panelTitleBottom)
+        } else {
+            Spacer().frame(height: Theme.Page.panelGap)
+        }
         HStack(alignment: .firstTextBaseline, spacing: Theme.Bar.branchGap) {
             BranchShape()
                 .stroke(style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
@@ -390,13 +395,13 @@ private struct AgentCard: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.card)
         Button(action: open) {
-            HStack(spacing: Theme.Page.cardIconGap) {
+            HStack(spacing: Theme.Page.agentGap) {
                 AgentLogo(program: item.agent, isSelected: false)
                 Text(verbatim: item.program ?? item.title).lineLimit(1)
                 Spacer(minLength: 0)
                 if let status = item.status { StatusIcon(status: status) }
             }
-            .padding(.horizontal, Theme.Page.cardInset)
+            .padding(.horizontal, Theme.Page.agentInset)
             .frame(height: Theme.Page.agentHeight)
             .background(isHovered ? Theme.hover : Theme.raised, in: shape)
             .overlay { shape.strokeBorder(Theme.border) }
