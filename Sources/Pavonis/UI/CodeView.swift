@@ -54,6 +54,7 @@ final class CodeTextView: NSTextView {
 final class CodeContainer: NSView {
     let text: CodeTextView
     private let scroll = NSScrollView()
+    private let container: NSTextContainer
     private let gutter = LineNumbers()
     private(set) var document: TextDocument?
     private var lines = TextLines([])
@@ -70,7 +71,7 @@ final class CodeContainer: NSView {
         let layout = NSLayoutManager()
         storage.addLayoutManager(layout)
         let endless = CGFloat.greatestFiniteMagnitude
-        let container = NSTextContainer(size: CGSize(width: endless, height: endless))
+        container = NSTextContainer(size: CGSize(width: endless, height: endless))
         container.widthTracksTextView = false
         container.lineFragmentPadding = 0
         layout.addTextContainer(container)
@@ -118,10 +119,18 @@ final class CodeContainer: NSView {
     override func layout() {
         super.layout()
         let width = gutterWidth
-        gutter.frame = CGRect(x: 0, y: 0, width: width, height: bounds.height)
         scroll.frame = CGRect(x: width, y: 0, width: max(bounds.width - width, 0), height: bounds.height)
+        // Asked for before the text gets the width of the room: a view as wide as the room without the vertical bar
+        // would need the other bar too.
+        let needed = text.layoutManager?.usedRect(for: container).width ?? 0
+        let bar = NSScroller.scrollerWidth(for: .regular, scrollerStyle: scroll.scrollerStyle)
+        let isOverlay = scroll.scrollerStyle == .overlay
+        scroll.hasHorizontalScroller = needed > scroll.bounds.width - (isOverlay ? 0 : bar)
+        scroll.tile()
         text.minSize = scroll.contentSize
         text.sizeToFit()
+        // Not beside the bar at the bottom, where there is no line.
+        gutter.frame = CGRect(x: 0, y: 0, width: width, height: scroll.contentSize.height)
         if let pending, bounds.height > 0 {
             self.pending = nil
             restore(pending)
@@ -253,14 +262,14 @@ final class CodeContainer: NSView {
     }()
 
     /// The numbers of the lines in sight.
-    fileprivate func numbers() -> [(number: Int, middle: CGFloat)] {
+    func numbers() -> [(number: Int, middle: CGFloat)] {
         let origin = scroll.contentView.bounds.minY
         let first = topLine.line
         var found: [(number: Int, middle: CGFloat)] = []
         var line = first
         while line < lines.count {
             let y = (lines.length == 0 ? Theme.Files.codeTop : top(of: line)) - origin
-            guard y < bounds.height else { break }
+            guard y < gutter.bounds.height else { break }
             found.append((line + 1, y + Theme.Files.line / 2))
             line += 1
         }
