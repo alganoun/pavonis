@@ -5,6 +5,8 @@ struct MainView: View {
     let model: AppModel
     let dialogs: Dialogs
     @Bindable var sidebar: SidebarState
+    /// Opens the page of a ticket. Given from outside, so that a test opens no browser.
+    var openPage: (URL) -> Void = { NSWorkspace.shared.open($0) }
     /// In the coordinates of the window.
     @State private var detail = CGRect.zero
     @State private var windowWidth: CGFloat = 0
@@ -25,19 +27,28 @@ struct MainView: View {
 
     var body: some View {
         NavigationSplitView(columnVisibility: $sidebar.columns) {
-            Sidebar(model: model, dialogs: dialogs, selector: selector)
+            Sidebar(model: model, dialogs: dialogs, sidebar: sidebar)
                 .onGeometryChange(for: CGFloat.self, of: \.size.width) { if $0 > 0 { sidebarWidth = $0 } }
                 .navigationSplitViewColumnWidth(min: 200, ideal: Theme.sidebarWidth, max: 380)
         } detail: {
-            TerminalScreen(model: model, dialogs: dialogs, selector: selector)
-                .navigationTitle(shown?.title ?? "Pavonis")
-                .toolbar(removing: .title)
-                .toolbar { SessionHeader(item: shown, titleWidth: titleWidth, model: model, dialogs: dialogs) }
-                .onGeometryChange(for: CGRect.self) {
-                    $0.frame(in: .global)
-                } action: {
-                    detail = $0
+            let onTickets = model.page == .tickets
+            ZStack {
+                // Stays under the tickets: taking it out would resize the terminal, which opens it again.
+                TerminalScreen(model: model, dialogs: dialogs, selector: selector)
+                    .accessibilityHidden(onTickets)
+                    .allowsHitTesting(!onTickets)
+                if onTickets {
+                    TicketsScreen(model: model, dialogs: dialogs, selector: selector, openPage: openPage)
                 }
+            }
+            .navigationTitle(shown?.title ?? "Pavonis")
+            .toolbar(removing: .title)
+            .toolbar { SessionHeader(item: shown, titleWidth: titleWidth, model: model, dialogs: dialogs) }
+            .onGeometryChange(for: CGRect.self) {
+                $0.frame(in: .global)
+            } action: {
+                detail = $0
+            }
         }
         .frame(minWidth: 760, minHeight: 440)
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { windowWidth = $0 }
@@ -63,7 +74,7 @@ struct MainView: View {
 private struct Sidebar: View {
     @Bindable var model: AppModel
     let dialogs: Dialogs
-    let selector: SpaceSelector
+    let sidebar: SidebarState
     @State private var visible = VisibleRows()
 
     var body: some View {
@@ -89,14 +100,30 @@ private struct Sidebar: View {
     private func container(_ scroller: ScrollViewProxy) -> some View {
         VStack(spacing: 0) {
             if let section = model.current {
-                SpaceButton(section: section, model: model, dialogs: dialogs, selector: selector)
+                SpaceButton(section: section, model: model, dialogs: dialogs, selector: sidebar.selector)
                     .padding(.horizontal, Theme.Row.margin)
                     .padding(.bottom, Theme.Space.x2)
                     .frame(maxWidth: .infinity)
             }
-            list
-                .overlay(alignment: .top) { hint(.top, scroller) }
-                .overlay(alignment: .bottom) { hint(.bottom, scroller) }
+            PageSwitch(model: model)
+                .padding(.horizontal, Theme.Row.margin)
+                .padding(.top, Theme.Tickets.switchTop)
+            Theme.border.frame(height: Theme.Bar.line)
+                .padding(.horizontal, Theme.Row.margin)
+                .padding(.top, Theme.Tickets.lineTop)
+            switch model.page {
+            case .agents:
+                list
+                    .safeAreaPadding(.top, Theme.Tickets.listTop)
+                    .overlay(alignment: .top) { hint(.top, scroller) }
+                    .overlay(alignment: .bottom) { hint(.bottom, scroller) }
+                    .background { if sidebar.wantsSessionList { ListFocus { sidebar.wantsSessionList = false } } }
+                    // Coming back from the tickets, the list is a new one, at its top.
+                    .onAppear { if let address = model.selection { scroller.scrollTo(address, anchor: .center) } }
+            case .tickets:
+                TicketViews(model: model).padding(.top, Theme.Tickets.viewsTop)
+                Spacer(minLength: 0)
+            }
             if let space = model.currentSpace { GitLabLine(space: space, tickets: model.tickets, dialogs: dialogs) }
         }
         .task(id: model.currentSpace?.id) { readTickets() }
@@ -199,13 +226,19 @@ private struct RowStyle: ViewModifier {
         content
             .frame(height: height, alignment: alignment)
             .background(SystemHighlightRemover())
-            .background { background }
+            .background { RowBackground(isSelected: isSelected, isHovered: isHovered) }
             .tracksVisibility(of: address, in: visible)
             .onHover { isHovered = $0 }
             .contentShape(.rect)
     }
+}
 
-    @ViewBuilder private var background: some View {
+/// The background of a row, in the sidebar and in the list of the tickets.
+struct RowBackground: View {
+    let isSelected: Bool
+    let isHovered: Bool
+
+    var body: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.row)
         if isSelected {
             shape
@@ -227,7 +260,7 @@ private struct RowStyle: ViewModifier {
 }
 
 /// The list draws its selection in the accent color of the system, above our background, and SwiftUI cannot turn that off.
-private struct SystemHighlightRemover: NSViewRepresentable {
+struct SystemHighlightRemover: NSViewRepresentable {
     final class Finder: NSView {
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
@@ -332,6 +365,8 @@ struct TerminalScreen: View {
     let dialogs: Dialogs
     let selector: SpaceSelector
     private var host: TerminalHost { model.host }
+    /// False while something else in the window has the keyboard: the space selector, or the tickets.
+    private var takesKeys: Bool { !selector.isOpen && model.page == .agents }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -361,7 +396,7 @@ struct TerminalScreen: View {
     /// Also for a session that had ended before it was shown, which Core refuses to open.
     @ViewBuilder private var message: some View {
         if let outage {
-            OutageCard(title: outage.title, text: outage.text, model: model, takesKeys: !selector.isOpen)
+            OutageCard(title: outage.title, text: outage.text, model: model, takesKeys: takesKeys)
         } else if model.isOnline, let address = model.selection, model.items[address]?.isLive == false {
             note(
                 "Session terminée", "stop.circle",
@@ -380,10 +415,10 @@ struct TerminalScreen: View {
             switch model.link {
             case .starting: note("Démarrage de Herdr Core…", "hourglass")
             case .online where model.spaces.isEmpty:
-                FirstSpace(model: model, takesKeys: !selector.isOpen)
+                FirstSpace(model: model, takesKeys: takesKeys)
             case .online where model.current?.sessions.isEmpty ?? true:
                 // Another space is another choice.
-                EmptySpace(model: model, dialogs: dialogs, takesKeys: !selector.isOpen).id(model.current?.id)
+                EmptySpace(model: model, dialogs: dialogs, takesKeys: takesKeys).id(model.current?.id)
             case .online:
                 WelcomeCard(title: "Aucune session affichée", text: "Choisis une session dans la barre latérale.") {}
             case .connecting: AfterAWhile { note("Connexion à Herdr Core…", "hourglass") }

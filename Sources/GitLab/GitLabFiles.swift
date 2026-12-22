@@ -1,15 +1,18 @@
 import Foundation
 import Synchronization
 
-/// What Pavonis keeps of GitLab on this Mac: the project of each space, and the last tickets read. Never a token.
+/// What Pavonis keeps of GitLab on this Mac: the project of each space, what the user chose to see in it, and the last
+/// tickets read. Never a token.
 /// Only the user can open the folder, as the tickets of a private project are in it.
 public struct GitLabFiles: Sendable {
-    private static let settingsLock = Mutex(())
+    private static let lock = Mutex(())
     private let folder: URL
 
     public init(folder: URL) { self.folder = folder }
 
     private var settingsFile: URL { folder.appending(path: "projects.json") }
+
+    private var viewsFile: URL { folder.appending(path: "views.json") }
 
     /// The id of a space comes from a document that other programs can write: it must not lead out of the folder.
     private func ticketsFile(of space: String) -> URL {
@@ -18,23 +21,17 @@ public struct GitLabFiles: Sendable {
     }
 
     /// By the id of the space. Empty when nothing was set, or when the file cannot be read.
-    public func settings() -> [String: ProjectSettings] {
-        (try? Data(contentsOf: settingsFile)).flatMap {
-            try? JSONDecoder().decode([String: ProjectSettings].self, from: $0)
-        } ?? [:]
-    }
+    public func settings() -> [String: ProjectSettings] { bySpace(settingsFile) }
 
     /// Changes only one space. Nil removes it.
     public func save(_ settings: ProjectSettings?, of space: String) throws {
-        try Self.settingsLock.withLock { _ in
-            var all = self.settings()
-            guard all[space] != settings else { return }
-            all[space] = settings
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-            try write(encoder.encode(all), to: settingsFile)
-        }
+        try change(space, to: settings, in: settingsFile)
     }
+
+    /// By the id of the space, as `settings`.
+    public func views() -> [String: TicketView] { bySpace(viewsFile) }
+
+    public func save(view: TicketView?, of space: String) throws { try change(space, to: view, in: viewsFile) }
 
     /// Nil when they were never read, or are those of another project.
     public func tickets(of space: String, in project: GitLabProject) -> Tickets? {
@@ -49,6 +46,21 @@ public struct GitLabFiles: Sendable {
     }
 
     public func removeTickets(of space: String) { try? FileManager.default.removeItem(at: ticketsFile(of: space)) }
+
+    private func bySpace<V: Decodable>(_ file: URL) -> [String: V] {
+        (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([String: V].self, from: $0) } ?? [:]
+    }
+
+    private func change<V: Codable & Equatable>(_ space: String, to value: V?, in file: URL) throws {
+        try Self.lock.withLock { _ in
+            var all: [String: V] = bySpace(file)
+            guard all[space] != value else { return }
+            all[space] = value
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+            try write(encoder.encode(all), to: file)
+        }
+    }
 
     private func write(_ data: Data, to file: URL) throws {
         let privately: [FileAttributeKey: Any] = [.posixPermissions: 0o700]

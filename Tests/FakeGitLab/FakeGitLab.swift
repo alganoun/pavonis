@@ -33,16 +33,20 @@ public final class FakeGitLab: Sendable {
     private let state = Mutex(State())
 
     private struct State {
+        var ticketCount: Int?
         var requests: [Request] = []
         var rule: @Sendable (Request) -> Answer = { _ in .project }
         var held: [@Sendable () -> Void] = []
     }
 
     /// Fails the test if anything but a read was asked, whatever the test is about.
+    /// With `tickets`, the project is a big one: the made-up issues come again until there are that many.
     public static func with(
-        isolation: isolated (any Actor)? = #isolation, _ body: (FakeGitLab) async throws -> Void
+        tickets: Int? = nil, isolation: isolated (any Actor)? = #isolation,
+        _ body: (FakeGitLab) async throws -> Void
     ) async throws {
         let server = FakeGitLab()
+        server.state.withLock { $0.ticketCount = tickets }
         servers.withLock { $0[server.host] = server }
         defer { servers.withLock { $0[server.host] = nil } }
         try await body(server)
@@ -56,6 +60,15 @@ public final class FakeGitLab: Sendable {
         configuration.protocolClasses = [FakeGitLabProtocol.self]
         session = URLSession(configuration: configuration)
     }
+
+    /// What the labels of the made-up project mean.
+    public static let rules = LabelRules([
+        "statut::en cours": .status(.inProgress), "statut::en revue": .status(.inReview),
+        "priorité::urgente": .priority(.urgent), "priorité::haute": .priority(.high),
+        "priorité::moyenne": .priority(.medium), "priorité::basse": .priority(.low), "type::bug": .type(.bug),
+        "type::tâche": .type(.task), "projet::Paiements": .project, "projet::Réservations": .project,
+        "projet::Plateforme": .project, "projet::Sécurité": .project, "projet::Facturation": .project,
+    ])
 
     public var project: GitLabProject { get throws { try GitLabProject(host: host, path: "atelier/web") } }
     public var token: GitLabToken { get throws { try #require(GitLabToken(Self.secret)) } }
@@ -107,12 +120,14 @@ public final class FakeGitLab: Sendable {
             "/api/v4/projects/42/members/all": "members", "/api/v4/projects/42/merge_requests": "merge_requests",
             "/api/v4/groups/atelier/epics": "epics", "/api/v4/projects/atelier%2Fweb/issues/1842/notes": "comments",
         ]
-        if request.path == "/api/v4/projects/atelier%2Fweb", let data = Self.data(of: "project") {
+        let alone = ["/api/v4/projects/atelier%2Fweb": "project", "/api/v4/user": "user"]
+        if let file = alone[request.path], let data = Self.data(of: file) {
             return Reply(body: String(decoding: data, as: UTF8.self))
         }
         guard let file = files[request.path], let data = Self.data(of: file),
-            let all = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]
+            var all = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]
         else { return Reply(status: 404, body: #"{"message":"404 Not Found"}"#) }
+        if file == "issues", let count = state.withLock({ $0.ticketCount }) { all = Self.repeated(all, count) }
         let kept = all.filter { item in
             if let state = request.query["state"], item["state"] as? String != state { return false }
             if let after = request.query["updated_after"], let updated = item["updated_at"] as? String {
@@ -125,6 +140,23 @@ public final class FakeGitLab: Sendable {
         let items = Array(kept.dropFirst((page - 1) * size).prefix(size))
         let body = (try? JSONSerialization.data(withJSONObject: items)).map { String(decoding: $0, as: UTF8.self) }
         return Reply(headers: ["X-Next-Page": page * size < kept.count ? "\(page + 1)" : ""], body: body ?? "")
+    }
+
+    /// The copies have numbers of their own, and were updated up to two months before. `fake-gitlab.py` does the same.
+    private static func repeated(_ issues: [[String: Any]], _ count: Int) -> [[String: Any]] {
+        let format = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+        return (0..<count).map { index in
+            var issue = issues[index % issues.count]
+            guard index >= issues.count, let iid = issue["iid"] as? Int, let page = issue["web_url"] as? String,
+                let updated = (issue["updated_at"] as? String).flatMap({ try? format.parse($0) })
+            else { return issue }
+            let new = 2000 + index
+            issue["id"] = 60000 + index
+            issue["iid"] = new
+            issue["web_url"] = page.replacingOccurrences(of: "/\(iid)", with: "/\(new)")
+            issue["updated_at"] = updated.addingTimeInterval(-Double(index * 7 % 60) * 86400).formatted(format)
+            return issue
+        }
     }
 
     private static func data(of file: String) -> Data? {

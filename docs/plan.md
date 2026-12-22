@@ -15,7 +15,7 @@ footer of a session (#62), the first launch (#64), a lost connection shown as su
 space (#16), the fonts and spacing of the boards (#63), large grids that stay readable (#40), the whole demo with the
 keyboard (#17), and a standalone check that leaves the user's settings alone (#103). See the workspace checks below (#53).
 
-GitLab projects in read-only mode, with an offline cache (#65).
+GitLab projects in read-only mode, with an offline cache (#65), and the list of their tickets (#66).
 
 ## 1 · Workspace
 
@@ -41,7 +41,7 @@ Manual checks still open:
 
 ## 2 · GitLab tickets
 
-#66 list → #67 board → #68 ticket → #69 epic → #18 ticket of a session → #19 beside its terminal →
+#67 board → #68 ticket → #69 epic → #18 ticket of a session → #19 beside its terminal →
 #70 start an agent from it → #71 writing, last.
 
 ## 3 · Code review

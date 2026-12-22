@@ -1,0 +1,199 @@
+import Foundation
+
+/// Which tickets of a space the user wants, by how far the work is.
+public enum TicketStage: String, Codable, CaseIterable, Sendable {
+    case active, backlog, all
+
+    /// Contradictory labels still say that work has started.
+    func includes(_ group: TicketGroup) -> Bool {
+        switch self {
+        case .active: [.inReview, .inProgress, .contradictory].contains(group)
+        case .backlog: group == .backlog
+        case .all: true
+        }
+    }
+}
+
+/// The groups of the list, in their order.
+public enum TicketGroup: String, Codable, CaseIterable, Sendable {
+    case inReview, inProgress, contradictory, backlog, done
+
+    /// Nil stands for labels that contradict each other.
+    init(_ status: TicketStatus?) {
+        self =
+            switch status {
+            case .backlog: .backlog
+            case .inProgress: .inProgress
+            case .inReview: .inReview
+            case .done: .done
+            case nil: .contradictory
+            }
+    }
+}
+
+/// What the user chose to see in one space.
+public struct TicketView: Codable, Equatable, Sendable {
+    public var isMine = false
+    public var stage = TicketStage.all
+    /// Usernames.
+    public var people: Set<String> = []
+    /// Names of labels, here and in `projects`.
+    public var labels: Set<String> = []
+    public var projects: Set<String> = []
+    public var folded: Set<TicketGroup> = []
+
+    public init() {}
+
+    public var hasFilters: Bool { !(people.isEmpty && labels.isEmpty && projects.isEmpty) }
+
+    public mutating func clearFilters() { (people, labels, projects) = ([], [], []) }
+}
+
+/// The tickets of one reading, ready to be shown: each one is resolved and sorted once, then only filtered.
+public struct TicketList: Equatable, Sendable {
+    public struct Row: Identifiable, Equatable, Sendable {
+        public let issue: Issue
+        public let group: TicketGroup
+        public let priority: TicketPriority?
+        public let type: TicketType?
+        /// The labels that name a part of the product.
+        public let projects: [Label]
+        /// The open one that says it closes the ticket.
+        public let mergeRequest: MergeRequest?
+
+        public var id: Int { issue.id }
+    }
+
+    public struct Group: Identifiable, Equatable, Sendable {
+        public let id: TicketGroup
+        public let rows: [Row]
+    }
+
+    public enum Filter: CaseIterable, Sendable {
+        case person, label, project
+
+        /// Where a view keeps what was chosen.
+        public var chosen: WritableKeyPath<TicketView, Set<String>> {
+            switch self {
+            case .person: \.people
+            case .label: \.labels
+            case .project: \.projects
+            }
+        }
+    }
+
+    public struct Choice: Identifiable, Equatable, Sendable {
+        /// The username, or the whole name of the label.
+        public let id: String
+        public let name: String
+    }
+
+    public let rows: [Row]
+    private let me: Person?
+    private let offered: [Filter: [Choice]]
+
+    public init(_ tickets: Tickets, rules: LabelRules) {
+        let labels = Dictionary(tickets.labels.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
+        let requests = Self.closingRequests(of: tickets)
+        rows = tickets.issues.map { issue in
+            Row(
+                issue: issue, group: TicketGroup(rules.status(of: issue)), priority: rules.priority(of: issue),
+                type: rules.type(of: issue),
+                projects: issue.labels.filter { rules.meanings[$0] == .project }.compactMap { labels[$0] },
+                mergeRequest: requests[issue.iid])
+        }.sorted(by: Self.isBefore)
+        me = tickets.me
+
+        let assignees = Dictionary(
+            tickets.issues.flatMap(\.assignees).map { ($0.username, $0.name) }, uniquingKeysWith: { first, _ in first })
+        let isProject = { (name: String) in rules.meanings[name] == .project }
+        offered = [
+            .person: Self.sorted(assignees.map { Choice(id: $0.key, name: $0.value) }),
+            .label: Self.sorted(labels.keys.filter { !isProject($0) }.map { Choice(id: $0, name: $0) }),
+            .project: Self.sorted(
+                labels.keys.filter(isProject).map { Choice(id: $0, name: LabelRules.shortName($0)) }),
+        ]
+    }
+
+    /// What a filter can offer, with what is chosen but no longer in the project, so that it can be unchosen.
+    public func choices(_ filter: Filter, for view: TicketView) -> [Choice] {
+        let known = offered[filter] ?? []
+        let gone = view[keyPath: filter.chosen].subtracting(known.map(\.id))
+        guard !gone.isEmpty else { return known }
+        return Self.sorted(
+            known + gone.map { Choice(id: $0, name: filter == .project ? LabelRules.shortName($0) : $0) })
+    }
+
+    /// Without the empty ones. A folded group keeps its rows.
+    public func groups(for view: TicketView) -> [Group] {
+        let shown = Dictionary(grouping: rows.filter { matches($0, view) }, by: \.group)
+        return TicketGroup.allCases.compactMap { group in shown[group].map { Group(id: group, rows: $0) } }
+    }
+
+    /// Within one kind of filter any choice will do; between kinds, all must.
+    private func matches(_ row: Row, _ view: TicketView) -> Bool {
+        let issue = row.issue
+        return view.stage.includes(row.group)
+            && (!view.isMine || issue.assignees.contains { $0.id == me?.id })
+            && (view.people.isEmpty || issue.assignees.contains { view.people.contains($0.username) })
+            && (view.labels.isEmpty || !view.labels.isDisjoint(with: issue.labels))
+            && (view.projects.isEmpty || !view.projects.isDisjoint(with: issue.labels))
+    }
+
+    /// The most urgent first, then the one updated last.
+    private static func isBefore(_ one: Row, _ other: Row) -> Bool {
+        func rank(_ row: Row) -> Int {
+            row.priority.flatMap(TicketPriority.allCases.firstIndex) ?? TicketPriority.allCases.count
+        }
+        return (rank(one), other.issue.updatedAt, other.issue.iid) < (rank(other), one.issue.updatedAt, one.issue.iid)
+    }
+
+    private static func sorted(_ choices: [Choice]) -> [Choice] {
+        choices.sorted { one, other in
+            let order = one.name.localizedStandardCompare(other.name)
+            return order == .orderedSame ? one.id < other.id : order == .orderedAscending
+        }
+    }
+
+    // MARK: Merge requests
+
+    /// By the number of the ticket, the open merge request that says it closes it; the newest one when several do.
+    private static func closingRequests(of tickets: Tickets) -> [Int: MergeRequest] {
+        let pages = Dictionary(
+            tickets.issues.map { ($0.webUrl.absoluteString, $0.iid) }, uniquingKeysWith: { first, _ in first })
+        var found: [Int: MergeRequest] = [:]
+        let open = (tickets.mergeRequests ?? []).filter { $0.state == "opened" }.sorted { $0.iid < $1.iid }
+        for request in open {
+            for iid in closedTickets(request.description ?? "", project: tickets.project.path, pages: pages) {
+                found[iid] = request
+            }
+        }
+        return found
+    }
+
+    /// The tickets that a description closes, as GitLab reads it: a closing word, then references.
+    private static func closedTickets(_ text: String, project: String, pages: [String: Int]) -> [Int] {
+        let closing =
+            /\b(?:clos(?:e[sd]?|ing)|fix(?:e[sd]|ing)?|resolv(?:e[sd]?|ing)|implement(?:s|ed|ing)?):? +/.ignoresCase()
+        let reference = /(?:issues? +)?(?:(https?:\/\/[^\s,]+\/issues\/[0-9]+)|([\w.\-\/]*)#([0-9]+))/
+        let separator = /(?: *,)? +and +| *, */
+        var found: [Int] = []
+        for word in text.matches(of: closing) {
+            var rest = text[word.range.upperBound...]
+            while let match = rest.prefixMatch(of: reference) {
+                let (_, address, path, number) = match.output
+                if let address {
+                    if let iid = pages[String(address)] { found.append(iid) }
+                } else if let number, let iid = Int(number), let path,
+                    path.isEmpty || path.caseInsensitiveCompare(project) == .orderedSame
+                {
+                    found.append(iid)
+                }
+                rest = rest[match.range.upperBound...]
+                guard let between = rest.prefixMatch(of: separator) else { break }
+                rest = rest[between.range.upperBound...]
+            }
+        }
+        return found
+    }
+}
