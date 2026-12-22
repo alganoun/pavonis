@@ -149,7 +149,10 @@ public struct TicketList: Equatable, Sendable {
     }
 
     private static func sorted(_ choices: [Choice]) -> [Choice] {
-        choices.sorted { ($0.name.localizedLowercase, $0.id) < ($1.name.localizedLowercase, $1.id) }
+        choices.sorted { one, other in
+            let order = one.name.localizedStandardCompare(other.name)
+            return order == .orderedSame ? one.id < other.id : order == .orderedAscending
+        }
     }
 
     // MARK: Merge requests

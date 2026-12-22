@@ -39,7 +39,8 @@ struct SessionCommands: Commands {
             Button("À propos de Pavonis") { About.show(link: model.link, session: model.endpoint.session) }
         }
         CommandMenu("Session") {
-            if let item = model.selection.flatMap({ model.items[$0] }) {
+            // Not the one under the tickets: nobody must end a session that they do not see.
+            if model.page == .agents, let item = model.selection.flatMap({ model.items[$0] }) {
                 Group { SessionActions(item: item, model: model, dialogs: dialogs) }.disabled(dialogs.sheet != nil)
             } else {
                 Button("Aucune session") {}.disabled(true)
