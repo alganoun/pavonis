@@ -355,6 +355,8 @@ enum Theme {
         static let stateInset: CGFloat = 8
         /// The card of an agent that is on the ticket.
         static let agentHeight: CGFloat = 36.5
+        static let agentInset: CGFloat = 9
+        static let agentGap: CGFloat = 6
 
         /// Under the avatar of a comment, its text.
         static let commentInset: CGFloat = 30
