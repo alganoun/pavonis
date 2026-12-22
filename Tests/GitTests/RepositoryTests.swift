@@ -285,6 +285,27 @@ import Testing
         }
     }
 
+    /// Git lists its own folder as the main worktree of a submodule.
+    @Test(.timeLimit(.minutes(1))) func worksInASubmodule() async throws {
+        try await withRepository { it in
+            let around = it.folder + "/around"
+            try await it.git("init", "-b", "main", around, in: it.folder)
+            try await it.git(
+                "-c", "protocol.file.allow=always", "submodule", "add", "-q", it.main, "inside", in: around)
+            let inside = around + "/inside"
+            #expect(try await it.repository(from: inside).folder == inside)
+            let path = it.folder + "/beside"
+            _ = try await it.repository(from: inside).addWorktree(at: path, branch: "new", from: "main")
+
+            // As on closing a session: the repository is found from the folder to remove.
+            let repository = try await it.repository(from: path)
+            #expect(repository.folder == inside)
+            await #expect(throws: GitProblem.badFolder(inside)) { try await repository.removeWorktree(inside) }
+            try await repository.removeWorktree(path)
+            #expect(!it.exists(path))
+        }
+    }
+
     @Test(.timeLimit(.minutes(1))) func theNewBranchFollowsNoOther() async throws {
         try await withRepository { it in
             let clone = it.folder + "/clone"
