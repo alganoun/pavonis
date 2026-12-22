@@ -56,8 +56,18 @@ public struct LabelRules: Equatable, Codable, Sendable {
 public struct ProjectSettings: Equatable, Codable, Sendable {
     public var project: GitLabProject
     public var labels: LabelRules
+    /// The switch of the project. While it is off, there is no `GitLabWriter`.
+    public var allowsWriting: Bool
 
-    public init(project: GitLabProject, labels: LabelRules = LabelRules()) {
-        (self.project, self.labels) = (project, labels)
+    public init(project: GitLabProject, labels: LabelRules = LabelRules(), allowsWriting: Bool = false) {
+        (self.project, self.labels, self.allowsWriting) = (project, labels, allowsWriting)
+    }
+
+    /// Projects kept before there was a switch must still be read, with the switch off.
+    public init(from decoder: any Decoder) throws {
+        let kept = try decoder.container(keyedBy: CodingKeys.self)
+        project = try kept.decode(GitLabProject.self, forKey: .project)
+        labels = try kept.decode(LabelRules.self, forKey: .labels)
+        allowsWriting = try kept.decodeIfPresent(Bool.self, forKey: .allowsWriting) ?? false
     }
 }
