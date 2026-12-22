@@ -89,6 +89,8 @@ struct NewTicketSheet: View {
         return TextEditor(text: $draft.description)
             .font(Typeface.text(Theme.TextSize.body))
             .scrollContentBackground(.hidden)
+            // With a mouse, macOS draws the track of the scroller even in an empty field.
+            .scrollIndicators(.never)
             .padding(.vertical, Theme.Space.x1)
             .frame(height: Theme.NewTicket.description)
             .background(Theme.hover, in: shape)

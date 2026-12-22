@@ -29,6 +29,8 @@ struct CommentField: View {
         )
         .font(Typeface.text(Theme.Page.text))
         .scrollContentBackground(.hidden)
+        // With a mouse, macOS draws the track of the scroller even in an empty field.
+        .scrollIndicators(.never)
         .focused(focus)
         .disabled(draft.isBusy)
         .padding(.horizontal, Theme.Page.fieldInset)
