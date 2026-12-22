@@ -412,6 +412,10 @@ enum Theme {
         static let fieldRadius: CGFloat = 5
         static let icon: CGFloat = 14
         static let iconGap: CGFloat = 7
+        /// From the top of the message to the bottom of its first line, where its label is.
+        static let firstLine: CGFloat = 17
+        /// Between the buttons of the ticket and this one.
+        static let gap: CGFloat = 8
         /// What the button takes of the title bar, with its words and with its robot alone.
         static let button: CGFloat = 164
         static let shortButton: CGFloat = 48
