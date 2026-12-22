@@ -53,8 +53,11 @@ extension AppModelTests {
     }
 
     /// The made-up project in a space, with the window on screen.
-    private func withTickets(count: Int? = nil, _ body: (TicketsWindow) async throws -> Void) async throws {
+    private func withTickets(
+        count: Int? = nil, refused: Bool = false, _ body: (TicketsWindow) async throws -> Void
+    ) async throws {
         try await FakeGitLab.with(tickets: count) { server in
+            if refused { server.answers { _ in .status(401) } }
             let tickets = SpaceTickets(
                 tokens: FakeTokens([server.host: try server.token]), session: server.session, now: { FakeGitLab.now })
             try await TestCore.with { core in
@@ -65,7 +68,8 @@ extension AppModelTests {
                     try await eventually("the space") { model.current?.space?.id == space.id }
                     let settings = ProjectSettings(project: try server.project, labels: FakeGitLab.rules)
                     try await tickets.save(settings, token: nil, for: space.id)
-                    try await eventually("read") { tickets.entries[space.id]?.reading == .done }
+                    let ending = refused ? SpaceTickets.Reading.failed(.tokenRefused) : .done
+                    try await eventually("read") { tickets.entries[space.id]?.reading == ending }
 
                     let (sidebar, opened) = (SidebarState(model: model), Opened())
                     let view = MainView(model: model, dialogs: Dialogs(), sidebar: sidebar) { opened.pages.append($0) }
@@ -215,6 +219,26 @@ extension AppModelTests {
             #expect(tickets.model.page == .tickets)
             tickets.model.show(section: tickets.space.id)
             try await tickets.expectList(of: 14, "the list of this space has the keys")
+        }
+    }
+
+    /// The card that says why once made the page taller than the window, sidebar included.
+    @Test func theSidebarStaysInPlaceWhenGitLabRefuses() async throws {
+        try await withTickets(refused: true) { tickets in
+            let selector = tickets.sidebar.selector
+            try await eventually("the space button") {
+                tickets.window.layoutIfNeeded()
+                return selector.anchor != .zero
+            }
+            let place = selector.anchor
+            tickets.model.page = .tickets
+            // Long enough for a few turns of the layout: nothing says when it is over.
+            for _ in 1...20 {
+                try await Task.sleep(for: .milliseconds(10))
+                tickets.window.layoutIfNeeded()
+                tickets.window.displayIfNeeded()
+            }
+            #expect(selector.anchor == place, "\(selector.anchor), not \(place)")
         }
     }
 
