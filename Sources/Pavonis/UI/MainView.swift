@@ -388,11 +388,13 @@ struct TerminalScreen: View {
                 SessionFooter(model: model)
             }
             if let row = model.ticketBeside, let space = model.currentSpace {
-                TicketPanel(row: row, space: space, model: model, openPage: openPage)
-                    // Half of the room, within these.
-                    .frame(minWidth: Theme.Panel.minWidth, maxWidth: Theme.Panel.width)
-                    // Each ticket has a panel of its own, from its top.
-                    .id("\(space.id) \(row.issue.iid)")
+                TicketPanel(row: row, space: space, model: model, openPage: openPage) {
+                    dialogs.sheet = .launch(row, in: space)
+                }
+                // Half of the room, within these.
+                .frame(minWidth: Theme.Panel.minWidth, maxWidth: Theme.Panel.width)
+                // Each ticket has a panel of its own, from its top.
+                .id("\(space.id) \(row.issue.iid)")
             }
         }
         .overlay(alignment: .top) { Theme.border.frame(height: Theme.Bar.line) }
@@ -424,7 +426,7 @@ struct TerminalScreen: View {
                 "Session terminée", "stop.circle",
                 actions: [
                     ("Relancer", { dialogs.run { try await model.startAgain(address) } }),
-                    ("Supprimer", { dialogs.run { try await model.close(address) } }),
+                    ("Supprimer", { if let item = model.items[address] { dialogs.close(item, model: model) } }),
                 ])
         } else {
             phaseMessage

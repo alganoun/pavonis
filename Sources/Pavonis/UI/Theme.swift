@@ -405,6 +405,26 @@ enum Theme {
         static let lineSpacing: CGFloat = 3.8
     }
 
+    /// What starts an agent on a ticket: the sheet, and the buttons of boards 09 and 16.
+    enum LaunchAgent {
+        static let width: CGFloat = 520
+        static let message: CGFloat = 150
+        static let fieldRadius: CGFloat = 5
+        static let icon: CGFloat = 14
+        static let iconGap: CGFloat = 7
+        /// From the top of the message to the bottom of its first line, where its label is.
+        static let firstLine: CGFloat = 17
+        /// Between the buttons of the ticket and this one.
+        static let gap: CGFloat = 8
+        /// What the button takes of the title bar, with its words and with its robot alone.
+        static let button: CGFloat = 164
+        static let shortButton: CGFloat = 48
+        /// A narrower title of a ticket keeps the room of the words.
+        static let title: CGFloat = 240
+        /// The button beside the terminal.
+        static let panelButton: CGFloat = 30
+    }
+
     /// The sheet that chooses the ticket of a session.
     enum Picker {
         static let width: CGFloat = 460

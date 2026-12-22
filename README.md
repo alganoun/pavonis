@@ -37,6 +37,15 @@ The sidebar shows **GitLab · à jour** after a successful read. Use the arrow t
 The Mac keeps the last tickets if the next read fails. The list comes in #66.
 The Keychain holds one token per host. **Retirer** removes it for all spaces on that host.
 
+## Start an agent from a ticket
+
+Open a ticket and choose **Lancer un agent**. Pavonis makes a git worktree beside the repository of the space, on a new
+branch, and starts the agent there with the ticket as its first message. The folder of the space must be in a git
+repository. Pavonis does not fetch, so run `git fetch` first to start from the latest commits.
+
+When you close the session, Pavonis offers to remove the folder. It keeps the branch, and never removes a folder that holds
+work that is not committed.
+
 ## Run from the code
 
 ```sh
@@ -81,6 +90,7 @@ command and never touch the core you use. GitHub Actions runs all of this on eve
 | Folder | Role |
 |---|---|
 | `Sources/HerdrCore` | Connection, frames, events, spaces, and the core that the app starts. No UI. |
+| `Sources/Git` | The branch of a folder, and the worktrees of the agents. No UI. |
 | `Sources/Pavonis/Terminal` | SwiftTerm, its input and its style, and the view that hosts it |
 | `Sources/Pavonis/Model`, `UI` | Sessions, sidebar, window |
 | `Sources/pavonis-probe` | Read-only diagnostic |

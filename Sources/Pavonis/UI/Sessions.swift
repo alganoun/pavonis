@@ -9,6 +9,15 @@ struct AgentCommand: Equatable {
 
     var argv: [String] { text.split(whereSeparator: \.isWhitespace).map(String.init) }
 
+    /// With the first message of the agent, as its program takes it.
+    func argv(with message: String) -> [String] {
+        let argv = argv
+        guard let program = argv.first, !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return argv
+        }
+        return argv + AgentProgram.arguments(giving: message, to: (program as NSString).lastPathComponent)
+    }
+
     /// What Core answers for a program it cannot start, in words for the user.
     func explain(_ error: any Error) -> String {
         guard case CoreError.remote("spawn_failed", _) = error, let program = argv.first else {
@@ -100,10 +109,10 @@ struct SessionActions: View {
         }
         Divider()
         if item.isLive {
-            Button(item.isBusy ? "Fermer…" : "Fermer") { dialogs.close(item, model: model) }
+            Button(item.isBusy || item.worktree != nil ? "Fermer…" : "Fermer") { dialogs.close(item, model: model) }
         } else {
             Button("Relancer") { dialogs.run { try await model.startAgain(item.address) } }
-            Button("Supprimer") { dialogs.run { try await model.close(item.address) } }
+            Button(item.worktree != nil ? "Supprimer…" : "Supprimer") { dialogs.close(item, model: model) }
         }
     }
 }
