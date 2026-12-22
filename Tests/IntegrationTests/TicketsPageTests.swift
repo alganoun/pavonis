@@ -878,7 +878,7 @@ extension AppModelTests {
         }
     }
 
-    /// The button of the sidebar, the title, the button that adds a ticket and the one of the full screen.
+    /// The two buttons of the sidebar, the title, the button that adds a ticket and the one of the full screen.
     @Test func theButtonThatAddsATicketLeavesRoomForTheTitle() async throws {
         let name = String(repeating: "Un espace au nom très long ", count: 4)
         try await withTickets(writing: true, name: name) { tickets in
@@ -886,7 +886,7 @@ extension AppModelTests {
             tickets.window.setContentSize(CGSize(width: 760, height: 440))
             model.page = .tickets
             try await tickets.expectList(of: 14, "the list")
-            try await tickets.expectTitleBar(of: 4, "above the list")
+            try await tickets.expectTitleBar(of: 5, "above the list")
             @MainActor func split(_ view: NSView) -> NSSplitView? {
                 view as? NSSplitView ?? view.subviews.lazy.compactMap(split).first
             }
@@ -895,15 +895,15 @@ extension AppModelTests {
             try await eventually("only its +") {
                 tickets.draw()
                 let items = tickets.titleItems
-                return items.count == 4 && (items[2].view?.frame.width ?? 0) <= Theme.NewTicket.shortButton
+                return items.count == 5 && (items[3].view?.frame.width ?? 0) <= Theme.NewTicket.shortButton
             }
-            try await tickets.expectTitleBar(of: 4, "beside a wide sidebar")
+            try await tickets.expectTitleBar(of: 5, "beside a wide sidebar")
             model.tickets.open(goal: "epic 61", in: tickets.space.id)
-            try await tickets.expectTitleBar(of: 4, "above an epic, beside a wide sidebar")
+            try await tickets.expectTitleBar(of: 5, "above an epic, beside a wide sidebar")
             tickets.sidebar.columns = .detailOnly
-            try await tickets.expectTitleBar(of: 4, "above an epic, without the sidebar")
+            try await tickets.expectTitleBar(of: 5, "above an epic, without the sidebar")
             model.tickets.goBack(tickets.space.id)
-            try await tickets.expectTitleBar(of: 4, "above the list, without the sidebar")
+            try await tickets.expectTitleBar(of: 5, "above the list, without the sidebar")
         }
     }
 
@@ -911,9 +911,9 @@ extension AppModelTests {
         try await withTickets { tickets in
             tickets.model.page = .tickets
             try await tickets.expectList(of: 14, "the list")
-            try await tickets.expectTitleBar(of: 3, "the button of the sidebar, the title and the full screen")
+            try await tickets.expectTitleBar(of: 4, "the buttons of the sidebar, the title and the full screen")
             tickets.model.tickets.open(goal: "epic 61", in: tickets.space.id)
-            try await tickets.expectTitleBar(of: 3, "above an epic")
+            try await tickets.expectTitleBar(of: 4, "above an epic")
         }
     }
 

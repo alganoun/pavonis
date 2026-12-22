@@ -84,6 +84,9 @@ struct SessionHeader: ToolbarContent {
             ToolbarItem(placement: .navigation) { GoalTitle(goal: goal, width: listWidth) }.withoutGlass()
         } else if model.page == .tickets {
             ToolbarItem(placement: .navigation) { TicketsTitle(model: model, width: listWidth) }.withoutGlass()
+        } else if model.page == .files, let item {
+            ToolbarItem(placement: .navigation) { FilesTitle(item: item, model: model, width: titleWidth) }
+                .withoutGlass()
         } else if let item {
             ToolbarItem(placement: .navigation) {
                 SessionTitle(item: item, model: model, dialogs: dialogs, width: titleWidth)
@@ -251,7 +254,7 @@ private struct HeaderButton<Label: View>: View {
 
 extension ToolbarContent {
     /// macOS 26 puts glass behind each item, which the boards do not have.
-    @ToolbarContentBuilder fileprivate func withoutGlass() -> some ToolbarContent {
+    @ToolbarContentBuilder func withoutGlass() -> some ToolbarContent {
         if #available(macOS 26, *) { sharedBackgroundVisibility(.hidden) } else { self }
     }
 }

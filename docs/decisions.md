@@ -367,6 +367,27 @@ Decided on 22 December 2026, on git 2.54.
   ended.
 - **Files that git ignores go with the folder**, as with git itself: else `node_modules` would keep every folder.
 
+## The files of a session
+
+Decided on 22 December 2026.
+
+- **The page is about the shown session**, in place of its terminal. It starts at the top of the git worktree, else at the folder.
+- **Read only.** Agents and editors change files, and Pavonis shows the result.
+- **A folder is read when it opens.** Reading the whole tree first would make a big folder wait, and in the home folder macOS would
+  ask for permissions. So the search uses git's own list, or outside git a walk that stops after 20,000 files.
+- **Folders that hold changes open by themselves**, the first time and up to 50 changed files, until the user opens or closes one.
+- **What is open is kept for each session until Pavonis quits**, never on disk.
+- **The disk is watched only while the page is on screen.** Changes of files that git ignores cause no reading, so a build costs
+  nothing. `git status` runs without its optional lock, so it never stops a command of an agent.
+- **A deleted file stays in the tree** with its mark until it is committed.
+- **When a file changes, the reader keeps their line** and their selection.
+- **The first 2 MB of a longer file are shown**, and its text cannot be copied with the button, as it would not be whole.
+- **No colors above 500,000 characters.** The window waits while a file is laid out. On a MacBook Pro M5 Pro this took
+  about 0.3 s at that limit, and 0.6 s at twice as many.
+- **The colors come from a small reader of our own**, with one table for each language, and no dependency. It does not understand
+  the code: a quote in a regular expression of JavaScript, or an apostrophe in a heredoc, can give wrong colors after it.
+- **A Git submodule is one row**, and a commit made in it shows at the next change of the folder.
+
 ## Changes of tickets
 
 Decided on 22 December 2026, on a fake server.

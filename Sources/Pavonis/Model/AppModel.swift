@@ -96,7 +96,7 @@ final class SessionItem: Identifiable {
 }
 
 /// What the window is about. It is not kept: Pavonis opens on the agents.
-enum Page { case agents, tickets }
+enum Page { case agents, tickets, files }
 
 @MainActor
 @Observable
@@ -115,13 +115,13 @@ final class AppModel {
     private(set) var sections: [SpaceList.Section] = []
     private(set) var spaceList = SpaceList()
     var spaces: [Space] { spaceList.spaces }
-    /// No key reaches a session while the tickets are on screen: going there stops the typing, and `openSelection`
+    /// No key reaches a session while another page is on screen: going there stops the typing, and `openSelection`
     /// comes back to the agents to type again.
     var page = Page.agents {
         didSet {
-            guard page == .tickets, page != oldValue else { return }
+            guard page != .agents, page != oldValue else { return }
             setAccess(.watching)
-            // Not even a field under the tickets keeps the keys. Their list takes them.
+            // Not even a field under the page keeps the keys. What it lists takes them.
             host.container.window?.makeFirstResponder(nil)
         }
     }
@@ -131,6 +131,8 @@ final class AppModel {
             if selection != oldValue {
                 // A shown session is always in the current section.
                 if let selection, let section = Self.section(holding: selection, in: sections) { shown = section.id }
+                // The files are those of one session.
+                if page == .files { page = .agents }
                 openSelection(selection == typeOnSelect ? .typing : .watching)
                 followBranches()
                 remember()
@@ -150,6 +152,9 @@ final class AppModel {
     @ObservationIgnored private var last: LastShown
     /// Nil to save nothing.
     private let lastFile: URL?
+
+    /// What the files page of each session had open.
+    @ObservationIgnored private var browsers: [String: FileBrowser] = [:]
 
     let host: TerminalHost
     let tickets: SpaceTickets
@@ -354,6 +359,7 @@ final class AppModel {
             if let item = items[address] { item.update(record) } else { items[address] = SessionItem(record) }
         }
         for address in items.keys where terminals[address] == nil { items[address] = nil }
+        for address in browsers.keys where terminals[address] == nil { browsers[address] = nil }
         refreshSections()
         if let started, terminals[started] != nil { select(started: started) }
     }
@@ -379,6 +385,40 @@ final class AppModel {
     func show(session address: String) {
         page = .agents
         selection = address
+    }
+
+    /// The row that the sidebar lights. None on the files page, so that a click on any row, also the one of the shown
+    /// session, shows its terminal.
+    var listed: String? {
+        get { page == .files ? nil : selection }
+        set {
+            if page != .files {
+                selection = newValue
+            } else if let newValue {
+                show(session: newValue)
+            }
+        }
+    }
+
+    // MARK: Files
+
+    /// The files of the folder of the shown session, or back to it. False without a session.
+    func toggleFiles() -> Bool {
+        if page == .files {
+            page = .agents
+            host.takeKeyboard()
+        } else {
+            guard selection.flatMap({ items[$0] }) != nil else { return false }
+            page = .files
+        }
+        return true
+    }
+
+    func files(of address: String) -> FileBrowser {
+        if let browser = browsers[address] { return browser }
+        let browser = FileBrowser()
+        browsers[address] = browser
+        return browser
     }
 
     /// Shows the session `step` rows further in the current section, and goes round at both ends. False without any.
@@ -701,7 +741,7 @@ final class AppModel {
     }
 
     /// Git runs as in the user's terminal, with their PATH, for their hooks.
-    private func gitEnvironment() async -> [String: String] { await shellVariables?.value ?? [:] }
+    func gitEnvironment() async -> [String: String] { await shellVariables?.value ?? [:] }
 
     private func repository(containing folder: String) async throws -> Repository {
         try await Repository(containing: folder, environment: await gitEnvironment())

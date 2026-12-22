@@ -24,7 +24,8 @@ struct MainView: View {
     /// The buttons of the window and of the sidebar are beside the title when the sidebar is hidden.
     private var titleWidth: CGFloat {
         let others =
-            Theme.Bar.besideTitle + (columns == .detailOnly ? Theme.Bar.windowButtons : 0)
+            (model.page == .files ? Theme.Files.besideTitle : Theme.Bar.besideTitle)
+            + (columns == .detailOnly ? Theme.Bar.windowButtons : 0)
             + (model.page == .agents && model.ticketBeside != nil ? Theme.Panel.hideButton : 0)
         return max(0, room - others)
     }
@@ -39,14 +40,19 @@ struct MainView: View {
                 .onGeometryChange(for: CGFloat.self, of: \.size.width) { if $0 > 0 { sidebarWidth = $0 } }
                 .navigationSplitViewColumnWidth(min: 200, ideal: Theme.sidebarWidth, max: 380)
         } detail: {
-            let onTickets = model.page == .tickets
+            let isCovered = model.page != .agents
             ZStack {
-                // Stays under the tickets: taking it out would resize the terminal.
+                // Stays under the other pages: taking it out would resize the terminal.
                 TerminalScreen(model: model, dialogs: dialogs, selector: selector, openPage: openPage)
-                    .accessibilityHidden(onTickets)
-                    .allowsHitTesting(!onTickets)
-                if onTickets {
+                    .accessibilityHidden(isCovered)
+                    .allowsHitTesting(!isCovered)
+                if model.page == .tickets {
                     TicketsScreen(model: model, dialogs: dialogs, selector: selector, openPage: openPage)
+                } else if model.page == .files, let item = shown {
+                    FilesScreen(
+                        model: model, browser: model.files(of: item.address), item: item, selector: selector, copy: copy
+                    )
+                    .id(item.address)
                 }
             }
             .navigationTitle(shown?.title ?? "Pavonis")
@@ -124,7 +130,7 @@ private struct Sidebar: View {
                 .padding(.horizontal, Theme.Row.margin)
                 .padding(.top, Theme.Tickets.lineTop)
             switch model.page {
-            case .agents:
+            case .agents, .files:
                 list
                     .safeAreaPadding(.top, Theme.Tickets.listTop)
                     .overlay(alignment: .top) { hint(.top, scroller) }
@@ -143,6 +149,9 @@ private struct Sidebar: View {
         }
         // Behind the title bar too.
         .background(Theme.sidebar, ignoresSafeAreaEdges: .all)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) { FilesButton(model: model) }.withoutGlass()
+        }
     }
 
     private func readTickets() {
@@ -150,7 +159,7 @@ private struct Sidebar: View {
     }
 
     private var list: some View {
-        List(selection: $model.selection) {
+        List(selection: $model.listed) {
             if let section = model.current {
                 // Both sections are always there, so that their button is.
                 rows(section.agents, "Agents", add: "Nouvel agent") {
@@ -186,7 +195,7 @@ private struct Sidebar: View {
         Section {
             ForEach(addresses, id: \.self) { address in
                 if let item = model.items[address] {
-                    row(item, address == model.selection)
+                    row(item, address == model.listed)
                         .contextMenu { SessionActions(item: item, model: model, dialogs: dialogs) }
                         // The space between two rows is the insets of both. The list puts a cell 16 from the edge,
                         // and a row is 10 from it: the content goes out of the cell by the difference.
@@ -221,6 +230,26 @@ private struct Sidebar: View {
             .frame(height: Theme.Row.header, alignment: .top)
         }
         .collapsible(false)
+    }
+}
+
+/// In the title bar of the sidebar: the files of the shown session.
+private struct FilesButton: View {
+    let model: AppModel
+
+    var body: some View {
+        Button {
+            _ = model.toggleFiles()
+        } label: {
+            // A `Label` would get the size of the toolbar.
+            Image(systemName: "folder")
+                .font(.system(size: Theme.Bar.buttonIcon, weight: .medium))
+                .imageScale(.medium)
+                .foregroundStyle(Theme.muted)
+        }
+        .disabled(model.selection == nil)
+        .help("Fichiers (⇧⌘E)")
+        .accessibilityLabel("Fichiers")
     }
 }
 
