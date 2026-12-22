@@ -150,6 +150,18 @@ enum Theme {
         static let branchGap: CGFloat = 9
     }
 
+    /// The line of GitLab at the bottom of the sidebar, in points, measured on board 07.
+    enum GitLab {
+        static let height: CGFloat = 33
+        static let dot: CGFloat = 7
+        static let inset: CGFloat = 18
+        static let textX: CGFloat = 33
+        /// Puts the icon of the button 26 from the edge of the sidebar.
+        static let refreshTrailing: CGFloat = 14
+        static let labelsHeight: CGFloat = 220
+        static let meaningWidth: CGFloat = 140
+    }
+
     /// Between the terminal and the edges of its area, measured on board 04: the text starts 21 from the edge, and
     /// 20 under the line.
     static let terminalInsets = NSEdgeInsets(top: 20, left: 21, bottom: 10, right: 21)

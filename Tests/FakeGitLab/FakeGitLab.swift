@@ -1,0 +1,193 @@
+import Foundation
+import GitLab
+import Synchronization
+import Testing
+
+/// A GitLab in the process, with the made-up project of the boards. Nothing reaches the network: `URLProtocol` answers
+/// before. Each one has a host of its own, as tests run in parallel. It only takes requests that read.
+public final class FakeGitLab: Sendable {
+    public struct Request: Sendable {
+        public var method: String
+        /// Still escaped, so that a project path is one part.
+        public var path: String
+        public var query: [String: String]
+        public var headers: [String: String]
+        public var hasBody: Bool
+    }
+
+    public enum Answer: Sendable {
+        /// What the made-up project says.
+        case project
+        case status(Int, headers: [String: String] = [:], body: String = "{}")
+        case failure(URLError.Code)
+        /// Waits for `release`, then answers as the project.
+        case held
+    }
+
+    public static let secret = "made-up-token"
+    /// During the days that the made-up project shows.
+    public static let now = Date(timeIntervalSince1970: 1_797_000_000)
+
+    public let host = "\(UUID().uuidString.lowercased()).test"
+    public let session: URLSession
+    private let state = Mutex(State())
+
+    private struct State {
+        var requests: [Request] = []
+        var rule: @Sendable (Request) -> Answer = { _ in .project }
+        var held: [@Sendable () -> Void] = []
+    }
+
+    /// Fails the test if anything but a read was asked, whatever the test is about.
+    public static func with(
+        isolation: isolated (any Actor)? = #isolation, _ body: (FakeGitLab) async throws -> Void
+    ) async throws {
+        let server = FakeGitLab()
+        servers.withLock { $0[server.host] = server }
+        defer { servers.withLock { $0[server.host] = nil } }
+        try await body(server)
+        for request in server.requests {
+            #expect(request.method == "GET" && !request.hasBody, "\(request.method) \(request.path)")
+        }
+    }
+
+    private init() {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [FakeGitLabProtocol.self]
+        session = URLSession(configuration: configuration)
+    }
+
+    public var project: GitLabProject { get throws { try GitLabProject(host: host, path: "atelier/web") } }
+    public var token: GitLabToken { get throws { try #require(GitLabToken(Self.secret)) } }
+    public var requests: [Request] { state.withLock { $0.requests } }
+
+    /// Changes what the next requests get.
+    public func answers(_ rule: @escaping @Sendable (Request) -> Answer) { state.withLock { $0.rule = rule } }
+
+    /// Lets the requests that wait have their answer, and every later one too.
+    public func release() {
+        let held = state.withLock { state in
+            defer { state.held = [] }
+            state.rule = { _ in .project }
+            return state.held
+        }
+        for answer in held { answer() }
+    }
+
+    fileprivate func answer(_ request: Request, _ reply: @escaping @Sendable (Reply) -> Void) {
+        let answer = state.withLock { state in
+            state.requests.append(request)
+            let answer = state.rule(request)
+            if case .held = answer { state.held.append { reply(self.byProject(request)) } }
+            return answer
+        }
+        switch answer {
+        case .project: reply(byProject(request))
+        case .status(let status, let headers, let body): reply(.init(status: status, headers: headers, body: body))
+        case .failure(let code): reply(.init(failure: code))
+        case .held: break
+        }
+    }
+
+    fileprivate struct Reply: Sendable {
+        var status = 200
+        var headers: [String: String] = [:]
+        var body = ""
+        var failure: URLError.Code?
+    }
+
+    /// As GitLab answers, with the filters and the pages that the reader uses.
+    private func byProject(_ request: Request) -> Reply {
+        guard request.headers["PRIVATE-TOKEN"] == Self.secret else {
+            return Reply(status: 401, body: #"{"message":"401 Unauthorized"}"#)
+        }
+        guard request.method == "GET" else { return Reply(status: 405) }
+        let files = [
+            "/api/v4/projects/42/issues": "issues", "/api/v4/projects/42/labels": "labels",
+            "/api/v4/projects/42/members/all": "members", "/api/v4/projects/42/merge_requests": "merge_requests",
+            "/api/v4/groups/atelier/epics": "epics", "/api/v4/projects/atelier%2Fweb/issues/1842/notes": "comments",
+        ]
+        if request.path == "/api/v4/projects/atelier%2Fweb", let data = Self.data(of: "project") {
+            return Reply(body: String(decoding: data, as: UTF8.self))
+        }
+        guard let file = files[request.path], let data = Self.data(of: file),
+            let all = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]
+        else { return Reply(status: 404, body: #"{"message":"404 Not Found"}"#) }
+        let kept = all.filter { item in
+            if let state = request.query["state"], item["state"] as? String != state { return false }
+            if let after = request.query["updated_after"], let updated = item["updated_at"] as? String {
+                return updated > after
+            }
+            return true
+        }
+        let page = request.query["page"].flatMap(Int.init) ?? 1
+        let size = request.query["per_page"].flatMap(Int.init) ?? 20
+        let items = Array(kept.dropFirst((page - 1) * size).prefix(size))
+        let body = (try? JSONSerialization.data(withJSONObject: items)).map { String(decoding: $0, as: UTF8.self) }
+        return Reply(headers: ["X-Next-Page": page * size < kept.count ? "\(page + 1)" : ""], body: body ?? "")
+    }
+
+    private static func data(of file: String) -> Data? {
+        Bundle.module.url(forResource: file, withExtension: "json", subdirectory: "Project").flatMap {
+            try? Data(contentsOf: $0)
+        }
+    }
+}
+
+/// Tokens in memory, for the tests that are not about the Keychain.
+public final class FakeTokens: TokenStore {
+    private let tokens: Mutex<[String: GitLabToken]>
+    private let failure: GitLabProblem?
+
+    public init(_ tokens: [String: GitLabToken] = [:], failing failure: GitLabProblem? = nil) {
+        self.tokens = Mutex(tokens)
+        self.failure = failure
+    }
+
+    public func token(for host: String) throws(GitLabProblem) -> GitLabToken? {
+        if let failure { throw failure }
+        return tokens.withLock { $0[host] }
+    }
+    public func hasToken(for host: String) -> Bool { tokens.withLock { $0[host] != nil } }
+    public func save(_ token: GitLabToken, for host: String) throws(GitLabProblem) {
+        if let failure { throw failure }
+        tokens.withLock { $0[host] = token }
+    }
+    public func remove(for host: String) throws(GitLabProblem) { tokens.withLock { $0[host] = nil } }
+}
+
+private let servers = Mutex<[String: FakeGitLab]>([:])
+
+private final class FakeGitLabProtocol: URLProtocol, @unchecked Sendable {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    override func startLoading() {
+        guard let url = request.url, let server = servers.withLock({ $0[url.host() ?? ""] }) else {
+            client?.urlProtocol(self, didFailWithError: URLError(.cannotFindHost))
+            return
+        }
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let asked = FakeGitLab.Request(
+            method: request.httpMethod ?? "", path: url.path(percentEncoded: true),
+            query: Dictionary(items.map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { $1 }),
+            headers: request.allHTTPHeaderFields ?? [:],
+            hasBody: request.httpBody != nil || request.httpBodyStream != nil)
+        server.answer(asked) { [self] reply in
+            if let code = reply.failure { return client?.urlProtocol(self, didFailWithError: URLError(code)) ?? () }
+            guard
+                let response = HTTPURLResponse(
+                    url: url, statusCode: reply.status, httpVersion: "HTTP/1.1", headerFields: reply.headers)
+            else { return }
+            if let place = reply.headers["Location"].flatMap(URL.init) {
+                var next = request
+                next.url = place
+                client?.urlProtocol(self, wasRedirectedTo: next, redirectResponse: response)
+            }
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data(reply.body.utf8))
+            client?.urlProtocolDidFinishLoading(self)
+        }
+    }
+}
