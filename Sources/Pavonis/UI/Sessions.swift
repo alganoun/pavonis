@@ -81,6 +81,17 @@ struct SessionActions: View {
             Divider()
             Button("Hors espace") { dialogs.run { try await model.move(item.address, to: nil) } }
         }
+        // A ticket is one of the project of the space.
+        if let space = model.space(of: item.address), let entry = model.tickets.entries[space.id] {
+            Menu("Ticket") {
+                Button("Choisir un ticket…") { dialogs.sheet = .ticket(item) }.disabled(entry.list == nil)
+                Button("Retirer le ticket") { dialogs.run { try await model.choose(.none, for: item.address) } }
+                    .disabled(model.ticket(of: item.address) == nil)
+                Divider()
+                Button("Suivre la branche") { dialogs.run { try await model.choose(.byBranch, for: item.address) } }
+                    .disabled(item.ticketChoice == .byBranch)
+            }
+        }
         Divider()
         if item.isLive {
             Button(item.isBusy ? "Fermer…" : "Fermer") { dialogs.close(item, model: model) }

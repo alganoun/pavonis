@@ -65,6 +65,7 @@ final class Dialogs {
         /// Nil for "Hors espace".
         case agent(in: Space?)
         case rename(SessionItem)
+        case ticket(SessionItem)
 
         var id: String {
             switch self {
@@ -73,6 +74,7 @@ final class Dialogs {
             case .project(let space): "project " + space.id
             case .agent(let space): "agent " + (space?.id ?? "")
             case .rename(let item): "rename " + item.address
+            case .ticket(let item): "ticket " + item.address
             }
         }
     }
@@ -134,6 +136,7 @@ private struct DialogsModifier: ViewModifier {
                 case .project(let space): ProjectSheet(space: space, tickets: model.tickets)
                 case .agent(let space): AgentSheet(space: space, model: model)
                 case .rename(let item): RenameSheet(item: item, model: model)
+                case .ticket(let item): TicketSheet(item: item, model: model)
                 }
             }
             .alert(
