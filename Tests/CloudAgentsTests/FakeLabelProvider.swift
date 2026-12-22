@@ -1,4 +1,5 @@
 import CloudAgents
+import FakeServer
 import Foundation
 
 /// A forge where labels start the agents: a small proof of the protocol, not the real provider.

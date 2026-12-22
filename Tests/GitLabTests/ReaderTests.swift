@@ -39,7 +39,7 @@ import Testing
             _ = try await reader.comments(of: issue)
             _ = try await reader.upload(Self.image)
             #expect(Set(server.requests.map(\.method)) == ["GET"])
-            #expect(server.requests.allSatisfy { !$0.hasBody })
+            #expect(server.requests.allSatisfy { $0.body.isEmpty })
             let read = Set(server.requests.map(\.path))
             for part in ["issues", "labels", "members/all", "merge_requests", "epics", "notes", "remboursement.png"] {
                 #expect(read.contains { $0.hasSuffix("/" + part) }, "\(part)")

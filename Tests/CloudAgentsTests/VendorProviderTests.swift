@@ -1,4 +1,5 @@
 import CloudAgents
+import FakeServer
 import Foundation
 import Synchronization
 import Testing
