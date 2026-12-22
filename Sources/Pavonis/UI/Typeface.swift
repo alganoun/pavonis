@@ -9,6 +9,13 @@ enum Typeface {
         isInstalled ? .custom(textName(weight), fixedSize: size) : .system(size: size, weight: weight)
     }
 
+    /// Geist has no italic of its own, so it is slanted.
+    static func italic(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        guard isInstalled else { return .system(size: size, weight: weight).italic() }
+        var slant = CGAffineTransform(a: 1, b: 0, c: 0.2, d: 1, tx: 0, ty: 0)
+        return Font(CTFontCreateWithName(textName(weight) as CFString, size, &slant))
+    }
+
     static func code(_ size: CGFloat) -> Font {
         isInstalled ? .custom(codeName, fixedSize: size) : .system(size: size, design: .monospaced)
     }

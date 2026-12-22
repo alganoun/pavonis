@@ -83,6 +83,32 @@ import Testing
             tickets.open(1843, in: "one")
             tickets.closeTicket("one")
             #expect(path(tickets) == [])
+
+            // Choosing a view in the sidebar shows it, also when it is the one that was already chosen.
+            tickets.open(1842, in: "one")
+            tickets.choose("one") { $0.layout = .board }
+            #expect(path(tickets) == [] && tickets.entries["one"]?.view.layout == .board)
+            tickets.open(1842, in: "one")
+            tickets.choose("one") { $0.layout = .board }
+            #expect(path(tickets) == [])
+        }
+    }
+
+    @Test func aLinkToATicketOfTheListOpensItAndTheOthersAreGivenBack() async throws {
+        try await withRead { _, tickets in
+            let project = "https://gitlab.example/atelier/web"
+            @MainActor func follow(_ address: String) throws -> String? {
+                tickets.follow(try #require(URL(string: address)), in: "one")?.absoluteString
+            }
+            tickets.open(1843, in: "one")
+            let ticket = try follow("\(project)/-/issues/1842")
+            #expect(ticket == nil && path(tickets) == [1843, 1842])
+            for other in ["\(project)/-/issues/9", "\(project)/-/merge_requests/328"] {
+                let page = try follow(other)
+                #expect(page == other, "not a ticket of the list")
+            }
+            let file = try follow("file:///etc/passwd")
+            #expect(file == nil && path(tickets) == [1843, 1842])
         }
     }
 

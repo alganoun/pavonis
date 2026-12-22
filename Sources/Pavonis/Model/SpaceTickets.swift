@@ -3,6 +3,30 @@ import GitLab
 import HerdrCore
 import Observation
 
+/// Where a link of a description or a comment leads.
+enum PageLink: Equatable {
+    /// A ticket of the list, which opens in Pavonis.
+    case ticket(Int)
+    case web(URL)
+    case nowhere
+
+    init(_ url: URL, project: URL, isListed: (Int) -> Bool) {
+        guard url.isWebPage else {
+            self = .nowhere
+            return
+        }
+        self = .web(url)
+        let (path, ofProject) = (url.path.lowercased(), project.path.lowercased())
+        let ticket = /\/(?:-\/(?:issues|work_items)|issues)\/([0-9]+)\/?/
+        if url.host()?.lowercased() == project.host()?.lowercased(), url.port == project.port,
+            path.hasPrefix(ofProject),
+            let match = path.dropFirst(ofProject.count).wholeMatch(of: ticket), let iid = Int(match.1), isListed(iid)
+        {
+            self = .ticket(iid)
+        }
+    }
+}
+
 /// The GitLab project of each space and its tickets, for the main thread. Files, the Keychain and the network are used
 /// away from it.
 @MainActor
@@ -145,6 +169,20 @@ final class SpaceTickets {
         readComments(space)
     }
 
+    /// Follows a link of the open ticket. One to a ticket of the list opens here; the address of any other page of the
+    /// web is given back, for the browser.
+    func follow(_ url: URL, in space: String) -> URL? {
+        guard let entry = entries[space], let project = entry.opened?.issue.projectPage else {
+            return url.isWebPage ? url : nil
+        }
+        switch PageLink(url, project: project, isListed: { entry.list?.row($0) != nil }) {
+        case .ticket(let iid): open(iid, in: space)
+        case .web(let url): return url
+        case .nowhere: break
+        }
+        return nil
+    }
+
     /// Back to the ticket under the open one, or to the tickets.
     func goBack(_ space: String) { _ = entries[space]?.path.popLast() }
 
@@ -239,6 +277,12 @@ final class SpaceTickets {
         entries[space]?.view = view
         // A failure only costs the choice after a restart.
         try? files?.save(view: view, of: space)
+    }
+
+    /// Puts a view of the tickets on screen, in place of the page of a ticket.
+    func choose(_ space: String, _ edit: (inout TicketView) -> Void) {
+        change(space, edit)
+        closeTicket(space)
     }
 
     /// Takes the project away from a space, with its tickets. Its token stays: other spaces may use it.
