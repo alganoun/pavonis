@@ -6,28 +6,36 @@ import SwiftUI
 enum AgentProgram: CaseIterable {
     case claudeCode, codex, openCode, copilot
 
+    /// How a program takes its first message, so that it starts working on it.
+    private enum Takes {
+        case afterDashes
+        case option(String)
+    }
+
     private struct Facts {
         let name: String
         /// What starts it, in a folder of the PATH.
         let command: String
         /// What the program calls itself in its status, and the name it runs under.
         let names: Set<String>
+        let takes: Takes
         let ink: Color
         let logo: [UInt8]
     }
 
     private static let table: [AgentProgram: Facts] = [
         .claudeCode: Facts(
-            name: "Claude Code", command: "claude", names: ["claude-code", "claude"], ink: Theme.claudeInk,
-            logo: PackageResources.claude_svg),
+            name: "Claude Code", command: "claude", names: ["claude-code", "claude"], takes: .afterDashes,
+            ink: Theme.claudeInk, logo: PackageResources.claude_svg),
         .codex: Facts(
-            name: "Codex", command: "codex", names: ["codex"], ink: Theme.codexInk, logo: PackageResources.codex_svg),
+            name: "Codex", command: "codex", names: ["codex"], takes: .afterDashes, ink: Theme.codexInk,
+            logo: PackageResources.codex_svg),
         .openCode: Facts(
-            name: "OpenCode", command: "opencode", names: ["opencode"], ink: Theme.openCodeInk,
-            logo: PackageResources.opencode_svg),
+            name: "OpenCode", command: "opencode", names: ["opencode"], takes: .option("--prompt"),
+            ink: Theme.openCodeInk, logo: PackageResources.opencode_svg),
         .copilot: Facts(
-            name: "Copilot", command: "copilot", names: ["copilot"], ink: Theme.copilotInk,
-            logo: PackageResources.copilot_svg),
+            name: "Copilot", command: "copilot", names: ["copilot"], takes: .option("--interactive"),
+            ink: Theme.copilotInk, logo: PackageResources.copilot_svg),
     ]
 
     /// What the program says it is, then the program that runs, then the one that was started.
@@ -42,6 +50,15 @@ enum AgentProgram: CaseIterable {
             }
         }
         return nil
+    }
+
+    /// The arguments that give a program its first message. One that we do not know gets it as its last argument.
+    static func arguments(giving message: String, to program: String) -> [String] {
+        switch table.values.first(where: { $0.names.contains(program) })?.takes {
+        case .afterDashes: ["--", message]
+        case .option(let option): ["\(option)=\(message)"]
+        case nil: [message]
+        }
     }
 
     var name: String { Self.table[self]?.name ?? "" }
@@ -90,10 +107,19 @@ struct AgentLogo: View {
                 .scaledToFit()
                 .frame(width: Theme.Row.glyph, height: Theme.Row.glyph)
         } else {
-            BotShape()
-                .stroke(style: StrokeStyle(lineWidth: 1.55 * Theme.Row.glyph / 16, lineCap: .round, lineJoin: .round))
-                .frame(width: Theme.Row.glyph, height: Theme.Row.glyph)
+            BotIcon(size: Theme.Row.glyph)
         }
+    }
+}
+
+/// A small robot, in the ink around it.
+struct BotIcon: View {
+    let size: CGFloat
+
+    var body: some View {
+        BotShape()
+            .stroke(style: StrokeStyle(lineWidth: 1.55 * size / 16, lineCap: .round, lineJoin: .round))
+            .frame(width: size, height: size)
     }
 }
 
