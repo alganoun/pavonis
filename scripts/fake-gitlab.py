@@ -77,6 +77,10 @@ class GitLab(BaseHTTPRequestHandler):
             return self.reply(200, json.loads((project / f"{alone[path]}.json").read_text()))
         if path == image:
             return self.send(200, (project / "remboursement.png").read_bytes(), Content_Type="image/png")
+        one = re.fullmatch(r"projects/atelier%2Fweb/issues/(\d+)", path)
+        if one:
+            found = next((issue for issue in self.items("issues") if issue["iid"] == int(one[1])), None)
+            return self.reply(200, found) if found else self.reply(404, {"message": "404 Not Found"})
         noted = re.fullmatch(r"projects/atelier%2Fweb/issues/(\d+)/notes", path)
         name = "comments" if noted else lists.get(path)
         if name is None or (name == "epics" and arguments.no_epics):

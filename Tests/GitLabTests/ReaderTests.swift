@@ -30,12 +30,23 @@ import Testing
         }
     }
 
+    @Test func readsOneTicket() async throws {
+        try await FakeGitLab.with { server in
+            let reader = try reader(of: server)
+            let listed = try await reader.tickets(now: FakeGitLab.now).issues.first { $0.iid == 1842 }
+            #expect(try await reader.issue(1842) == listed)
+            #expect(server.requests.last?.path == "/api/v4/projects/atelier%2Fweb/issues/1842")
+            await #expect(throws: GitLabProblem.projectNotFound) { try await reader.issue(9999) }
+        }
+    }
+
     /// Each method of the reader, with every request it makes: `FakeGitLab.with` refuses anything but a GET too.
     @Test func onlyReads() async throws {
         try await FakeGitLab.with { server in
             let reader = try reader(of: server, pageSize: 3)
             _ = try await reader.check()
             let issue = try #require(try await reader.tickets(now: FakeGitLab.now).issues.first { $0.iid == 1842 })
+            _ = try await reader.issue(1842)
             _ = try await reader.comments(of: issue)
             _ = try await reader.upload(Self.image)
             #expect(Set(server.requests.map(\.method)) == ["GET"])
