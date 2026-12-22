@@ -11,10 +11,12 @@ let package = Package(
         .package(url: "https://github.com/migueldeicaza/SwiftTerm.git", exact: "1.99.6")
     ],
     targets: [
+        // Runs another program and keeps what it says.
+        .target(name: "Programs", swiftSettings: checked),
         // Speaks to Herdr Core. No UI, no terminal engine.
-        .target(name: "HerdrCore", swiftSettings: checked),
-        // Reads what git keeps on the disk. No UI.
-        .target(name: "Git", swiftSettings: checked),
+        .target(name: "HerdrCore", dependencies: ["Programs"], swiftSettings: checked),
+        // Follows the branch of a folder, and makes and removes worktrees. No UI.
+        .target(name: "Git", dependencies: ["Programs"], swiftSettings: checked),
         // Reads the tickets of a GitLab project, and keeps them on this Mac. No UI.
         .target(name: "GitLab", swiftSettings: checked),
         .executableTarget(
@@ -36,7 +38,7 @@ let package = Package(
 
         // Unit tests: no Herdr Core needed.
         .testTarget(name: "HerdrCoreTests", dependencies: ["HerdrCore"], swiftSettings: checked),
-        .testTarget(name: "GitTests", dependencies: ["Git"], swiftSettings: checked),
+        .testTarget(name: "GitTests", dependencies: ["Git", "Programs"], swiftSettings: checked),
         // A made-up project and the server that gives it, for every test that needs a GitLab.
         .target(
             name: "FakeGitLab", dependencies: ["GitLab"], path: "Tests/FakeGitLab", resources: [.copy("Project")],
@@ -53,7 +55,8 @@ let package = Package(
         .testTarget(
             name: "IntegrationTests",
             dependencies: [
-                "FakeGitLab", "GitLab", "HerdrCore", "Pavonis", .product(name: "SwiftTerm", package: "SwiftTerm"),
+                "FakeGitLab", "Git", "GitLab", "HerdrCore", "Pavonis", "Programs",
+                .product(name: "SwiftTerm", package: "SwiftTerm"),
             ],
             swiftSettings: checked
         ),
