@@ -557,6 +557,28 @@ extension AppModelTests {
         }
     }
 
+    @Test func escapeGoesFromATicketToItsEpicThenToTheList() async throws {
+        try await withTickets { tickets in
+            let model = tickets.model
+            model.page = .tickets
+            try await tickets.expectList(of: 14, "the list")
+            model.tickets.open(goal: "epic 61", in: tickets.space.id)
+            try await tickets.expectPage([])
+            let epic = tickets.keys
+            model.tickets.open(1842, in: tickets.space.id)
+            try await eventually("the ticket has the keys") {
+                tickets.draw()
+                return tickets.keys != nil && tickets.keys !== epic
+            }
+            try tickets.escape()
+            try await tickets.expectPage([])
+            #expect(model.tickets.entries[tickets.space.id]?.goal == "epic 61", "one step at a time")
+            try tickets.escape()
+            try await tickets.expectList(of: 14, "the list again")
+            #expect(model.tickets.entries[tickets.space.id]?.goal == nil)
+        }
+    }
+
     /// Stands for a selected text: it has the focus and keeps its keys.
     private final class Keeper: NSView {
         override var acceptsFirstResponder: Bool { true }

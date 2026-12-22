@@ -11,6 +11,8 @@ public final class FakeGitLab: Sendable {
         /// Still escaped, so that a project path is one part.
         public var path: String
         public var query: [String: String]
+        /// As it was sent.
+        public var rawQuery: String
         public var headers: [String: String]
         public var hasBody: Bool
     }
@@ -149,9 +151,17 @@ public final class FakeGitLab: Sendable {
         }
         let kept = all.filter { item in
             if let state = request.query["state"], item["state"] as? String != state { return false }
-            if let after = request.query["updated_after"], let updated = item["updated_at"] as? String {
-                return updated > after
+            if let epic = request.query["epic_id"], (item["epic"] as? [String: Any])?["id"] as? Int != Int(epic) {
+                return false
             }
+            if let title = request.query["milestone"],
+                (item["milestone"] as? [String: Any])?["title"] as? String != title
+            {
+                return false
+            }
+            guard let updated = item["updated_at"] as? String else { return true }
+            if let after = request.query["updated_after"], updated <= after { return false }
+            if let before = request.query["updated_before"], updated > before { return false }
             return true
         }
         let page = request.query["page"].flatMap(Int.init) ?? 1
@@ -227,6 +237,7 @@ private final class FakeGitLabProtocol: URLProtocol, @unchecked Sendable {
         let asked = FakeGitLab.Request(
             method: request.httpMethod ?? "", path: url.path(percentEncoded: true),
             query: Dictionary(items.map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { $1 }),
+            rawQuery: url.query(percentEncoded: true) ?? "",
             headers: request.allHTTPHeaderFields ?? [:],
             hasBody: request.httpBody != nil || request.httpBodyStream != nil)
         server.answer(asked) { [self] reply in
