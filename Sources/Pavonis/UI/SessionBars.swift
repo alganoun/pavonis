@@ -16,12 +16,17 @@ struct SessionHeader: ToolbarContent {
     let openPage: (URL) -> Void
     let copy: (String) -> Void
 
-    /// The open ticket of the tickets page, with the one that the back button goes to.
-    private var ticket: (row: TicketList.Row, behind: Int?, space: String)? {
-        guard model.page == .tickets, let space = model.currentSpace?.id, let entry = model.tickets.entries[space],
-            let row = entry.opened
+    private var tickets: (entry: SpaceTickets.Entry, space: String)? {
+        guard model.page == .tickets, let space = model.currentSpace?.id, let entry = model.tickets.entries[space]
         else { return nil }
-        return (row, entry.path.dropLast().last?.iid, space)
+        return (entry, space)
+    }
+
+    /// The open ticket of the tickets page, with what the back button goes to.
+    private var ticket: (row: TicketList.Row, behind: String, space: String)? {
+        guard let (entry, space) = tickets, let row = entry.opened else { return nil }
+        let behind = entry.path.dropLast().last.map { "#\($0.iid)" } ?? entry.openedGoal?.goal.kind.title
+        return (row, behind ?? "Tickets", space)
     }
 
     /// The room of the title of a ticket, beside its buttons.
@@ -39,6 +44,8 @@ struct SessionHeader: ToolbarContent {
                 }
             }
             .withoutGlass()
+        } else if let goal = tickets?.entry.openedGoal?.goal {
+            ToolbarItem(placement: .navigation) { GoalTitle(goal: goal, width: titleWidth) }.withoutGlass()
         } else if model.page == .tickets {
             ToolbarItem(placement: .navigation) { TicketsTitle(model: model, width: titleWidth) }.withoutGlass()
         } else if let item {

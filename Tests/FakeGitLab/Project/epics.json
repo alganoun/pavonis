@@ -4,10 +4,18 @@
   "iid": 7,
   "group_id": 4,
   "title": "Paiements",
-  "description": "Tout ce qui touche aux paiements.",
+  "description": "Donner au support la main sur les remboursements partiels tout en garantissant que la somme des remboursements respecte le solde de la réservation.",
   "state": "opened",
   "labels": [],
-  "due_date": "2027-01-29",
+  "due_date": "2026-12-18",
+  "author": {
+   "id": 11,
+   "username": "alex",
+   "name": "Alex Laurent",
+   "state": "active",
+   "avatar_url": null,
+   "web_url": "https://gitlab.example/alex"
+  },
   "web_url": "https://gitlab.example/groups/atelier/-/epics/7"
  },
  {
@@ -19,6 +27,14 @@
   "state": "opened",
   "labels": [],
   "due_date": null,
+  "author": {
+   "id": 14,
+   "username": "nour",
+   "name": "Nour Selmi",
+   "state": "active",
+   "avatar_url": null,
+   "web_url": "https://gitlab.example/nour"
+  },
   "web_url": "https://gitlab.example/groups/atelier/-/epics/8"
  }
 ]

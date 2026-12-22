@@ -131,8 +131,7 @@ private struct Sidebar: View {
                     // Coming back from the tickets, the list is a new one, at its top.
                     .onAppear { if let address = model.selection { scroller.scrollTo(address, anchor: .center) } }
             case .tickets:
-                TicketViews(model: model).padding(.top, Theme.Tickets.viewsTop)
-                Spacer(minLength: 0)
+                TicketViews(model: model)
             }
             if let space = model.currentSpace { GitLabLine(space: space, tickets: model.tickets, dialogs: dialogs) }
         }

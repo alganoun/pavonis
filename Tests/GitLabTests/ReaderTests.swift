@@ -22,7 +22,7 @@ import Testing
             let refund = try #require(tickets.issues.first { $0.iid == 1842 })
             #expect(refund.title == "Autoriser le remboursement partiel")
             #expect(refund.assignees.map(\.name) == ["Alex Laurent"])
-            #expect(refund.epic?.title == "Paiements" && refund.milestone?.dueDate == "2027-01-15")
+            #expect(refund.epic?.title == "Paiements" && refund.milestone?.dueDate == "2026-12-18")
             #expect(refund.webUrl.absoluteString == "https://gitlab.example/atelier/web/-/issues/1842")
             #expect(abs(refund.updatedAt.timeIntervalSince1970 - 1_796_134_951.123) < 0.001)
             let comments = try await reader(of: server).comments(of: refund)
@@ -117,6 +117,8 @@ import Testing
 
     @Test func leavesOutWhatWasClosedLongAgo() async throws {
         try await FakeGitLab.with { server in
+            // Both closed tickets are in an open epic, which asks for them apart: see `GoalTests`.
+            server.answers { $0.query["updated_before"] == nil ? .project : .status(200, body: "[]") }
             let later = FakeGitLab.now.addingTimeInterval(200 * 86400)
             let tickets = try await reader(of: server).tickets(now: later)
             #expect(tickets.issues.count == 8 && !tickets.issues.contains(where: \.isClosed))
