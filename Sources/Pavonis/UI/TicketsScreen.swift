@@ -81,6 +81,7 @@ struct TicketViews: View {
         let space = model.currentSpace
         let view = space.flatMap { model.tickets.entries[$0.id]?.view }
         let isMine = view?.isMine == true
+        let isBoard = view?.layout == .board
         VStack(alignment: .leading, spacing: 0) {
             ViewRow(title: "Mes tickets", icon: "person", isSelected: isMine) {
                 if let space { model.tickets.change(space.id) { $0.isMine = true } }
@@ -92,8 +93,13 @@ struct TicketViews: View {
                 .padding(.bottom, Theme.Tickets.viewsTitleBottom)
                 .frame(height: Theme.Tickets.viewsTitle, alignment: .bottom)
                 .accessibilityAddTraits(.isHeader)
-            ViewRow(title: "Tous les tickets", icon: "square.on.square", isSelected: !isMine) {
-                if let space { model.tickets.change(space.id) { ($0.isMine, $0.stage) = (false, .all) } }
+            ViewRow(title: "Tous les tickets", icon: "square.on.square", isSelected: !isMine && !isBoard) {
+                if let space {
+                    model.tickets.change(space.id) { ($0.isMine, $0.stage, $0.layout) = (false, .all, .list) }
+                }
+            }
+            ViewRow(title: "Tableau", icon: TicketLayout.board.symbol, isSelected: !isMine && isBoard) {
+                if let space { model.tickets.change(space.id) { ($0.isMine, $0.layout) = (false, .board) } }
             }
         }
         .padding(.horizontal, Theme.Row.margin)
@@ -165,7 +171,7 @@ struct TicketsTitle: View {
 enum NoTickets: Equatable {
     case noSpace, noProject, reading
     case failed(GitLabProblem)
-    case noTicket, unknownAccount, filtered, noActive, emptyBacklog, noneMine
+    case noTicket, unknownAccount, filtered, noActive, emptyBacklog, noneMine, allHidden
 
     /// Nil when there are tickets to show. The first reason that holds wins.
     init?(hasSpace: Bool, entry: SpaceTickets.Entry?, shown: Int) {
@@ -186,7 +192,11 @@ enum NoTickets: Equatable {
         } else if entry.view.isMine, entry.tickets?.me == nil {
             self = .unknownAccount
         } else if shown > 0 {
-            return nil
+            guard entry.view.layout == .board, !entry.view.hidden.isEmpty,
+                TicketList.columns(of: list.groups(for: entry.view), for: entry.view.stage)
+                    .allSatisfy({ entry.view.hidden.contains($0.id) })
+            else { return nil }
+            self = .allHidden
         } else if entry.view.hasFilters {
             self = .filtered
         } else {
@@ -216,6 +226,7 @@ enum NoTickets: Equatable {
         case .noActive: "Aucun ticket actif."
         case .emptyBacklog: "Le backlog est vide."
         case .noneMine: "Aucun ticket ne t’est attribué."
+        case .allHidden: "Toutes les colonnes sont masquées."
         }
     }
 }
@@ -226,35 +237,55 @@ struct TicketsScreen: View {
     let dialogs: Dialogs
     let selector: SpaceSelector
     let openPage: (URL) -> Void
+    @State private var scroll = BoardScroll()
 
     var body: some View {
         let space = model.currentSpace
         let entry = space.flatMap { model.tickets.entries[$0.id] }
         let groups = entry.flatMap { entry in entry.list?.groups(for: entry.view) } ?? []
         let total = groups.reduce(0) { $0 + $1.rows.count }
+        let columns = entry.map { TicketList.columns(of: groups, for: $0.view.stage) } ?? []
+        let reason = NoTickets(hasSpace: space != nil, entry: entry, shown: total)
         VStack(spacing: 0) {
             if let space, let entry, let list = entry.list {
-                TicketsBar(view: view(of: space, entry.view), list: list, total: total)
+                TicketsBar(
+                    view: view(of: space, entry.view), list: list, total: total, columns: columns,
+                    scroll: scroll, canScroll: reason == nil)
             }
-            if let reason = NoTickets(hasSpace: space != nil, entry: entry, shown: total) {
+            if let reason {
                 // Over the page, as over the terminal: macOS measures the least height of the page at almost no width, where
                 // the text of the card is taller than the window.
                 Color.clear.overlay { card(reason, space) }
             } else if let space, let entry {
-                TicketRows(
-                    items: TicketItem.all(of: groups, folded: entry.view.folded), folded: entry.view.folded,
-                    takesKeys: !selector.isOpen, openPage: openPage,
-                    fold: { group in
-                        model.tickets.change(space.id) { $0.folded.formSymmetricDifference([group]) }
-                    }
-                )
-                // Each space has a list of its own, from its top.
-                .id(space.id)
+                tickets(of: space, entry.view, groups: groups, columns: columns)
+                    // Each space has a list or a board of its own, from its top.
+                    .id(space.id)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .overlay(alignment: .top) { Theme.border.frame(height: Theme.Bar.line) }
         .background(Theme.surface)
+    }
+
+    @ViewBuilder private func tickets(
+        of space: Space, _ view: TicketView, groups: [TicketList.Group], columns: [TicketList.Group]
+    ) -> some View {
+        let fold = { (group: TicketGroup) in
+            model.tickets.change(space.id) { $0.folded.formSymmetricDifference([group]) }
+        }
+        switch view.layout {
+        case .list:
+            TicketRows(
+                items: TicketItem.all(of: groups, folded: view.folded), folded: view.folded,
+                takesKeys: !selector.isOpen, openPage: openPage, fold: fold)
+        case .board:
+            TicketBoard(
+                columns: columns.filter { !view.hidden.contains($0.id) }, folded: view.folded,
+                takesKeys: !selector.isOpen, scroll: scroll, openPage: openPage, fold: fold
+            ) { group in
+                model.tickets.change(space.id) { _ = $0.hidden.insert(group) }
+            }
+        }
     }
 
     private func view(of space: Space, _ view: TicketView) -> Binding<TicketView> {
@@ -278,6 +309,9 @@ struct TicketsScreen: View {
                         Label("Réessayer", systemImage: "arrow.clockwise")
                     }
                     .buttonStyle(CardButtonStyle())
+                case .allHidden:
+                    Button("Afficher les colonnes") { model.tickets.change(space.id) { $0.hidden = [] } }
+                        .buttonStyle(CardButtonStyle())
                 case .filtered:
                     Button("Effacer les filtres") { model.tickets.change(space.id) { $0.clearFilters() } }
                         .buttonStyle(CardButtonStyle())
@@ -288,11 +322,16 @@ struct TicketsScreen: View {
     }
 }
 
-/// Above the list: which tickets, how many, and the filters.
+/// Above the tickets: which ones, how many, the filters, and how they are laid out.
 private struct TicketsBar: View {
     @Binding var view: TicketView
     let list: TicketList
     let total: Int
+    /// Those that the board can show, hidden or not.
+    let columns: [TicketList.Group]
+    let scroll: BoardScroll
+    /// False while a card says why there is no board.
+    let canScroll: Bool
 
     var body: some View {
         HStack(spacing: 0) {
@@ -301,7 +340,9 @@ private struct TicketsBar: View {
                 height: Theme.Tickets.stagesHeight, chosenHeight: Theme.Tickets.stageChosen,
                 textSize: Theme.TextSize.label
             ) { view.stage = $0 }
-            .frame(width: Theme.Tickets.stagesWidth)
+            // Narrower in a small window, where the buttons of the board would not fit.
+            .frame(maxWidth: Theme.Tickets.stagesWidth)
+            .layoutPriority(1)
             Text(verbatim: "\(total)")
                 .monospacedDigit()
                 .foregroundStyle(Theme.muted)
@@ -310,7 +351,12 @@ private struct TicketsBar: View {
                 .accessibilityLabel(total == 1 ? "1 ticket" : "\(total) tickets")
             Spacer(minLength: Theme.Space.x3)
             if view.hasFilters { chosen }
-            filterMenu
+            HStack(spacing: Theme.Tickets.buttonGap) {
+                if view.layout == .board { scrollButtons }
+                filterMenu
+                if view.layout == .board { columnMenu }
+                layoutButton
+            }
         }
         .padding(.horizontal, Theme.Tickets.margin)
         .padding(.top, Theme.Tickets.barTop)
@@ -357,20 +403,68 @@ private struct TicketsBar: View {
             Divider()
             Button("Effacer les filtres") { view.clearFilters() }.disabled(!view.hasFilters)
         } label: {
-            Image(systemName: "line.3.horizontal.decrease")
-                .font(.system(size: Theme.iconSize, weight: .medium))
-                .foregroundStyle(view.hasFilters ? Theme.text : Theme.muted)
-                .frame(width: Theme.Tickets.filter, height: Theme.Tickets.filter)
-                .background(view.hasFilters ? Theme.hover : Theme.Tickets.filterFill, in: .circle)
-                .overlay { Circle().strokeBorder(view.hasFilters ? Theme.edge : Theme.border) }
-                .contentShape(.circle)
+            CircleSymbol(name: "line.3.horizontal.decrease", isLit: view.hasFilters)
         }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
-        .fixedSize()
+        .modifier(CircleMenu())
         .help("Filtrer les tickets")
         .accessibilityLabel("Filtres")
+    }
+
+    private var columnMenu: some View {
+        Menu {
+            ForEach(columns) { column in
+                Toggle(column.id.title, isOn: isShown(column.id))
+            }
+            Divider()
+            Button("Afficher toutes les colonnes") { view.hidden = [] }.disabled(view.hidden.isEmpty)
+        } label: {
+            CircleSymbol(name: "slider.horizontal.3", isLit: columns.contains { view.hidden.contains($0.id) })
+        }
+        .modifier(CircleMenu())
+        .help("Colonnes")
+        .accessibilityLabel("Colonnes")
+    }
+
+    private var scrollButtons: some View {
+        HStack(spacing: Theme.Tickets.scrollGap) {
+            scrollButton("chevron.left", "Colonnes précédentes", forward: false)
+                .disabled(!canScroll || !scroll.canGoBack)
+            scrollButton("chevron.right", "Colonnes suivantes", forward: true)
+                .disabled(!canScroll || !scroll.canGoForward)
+        }
+    }
+
+    private func scrollButton(_ symbol: String, _ label: String, forward: Bool) -> some View {
+        Button {
+            scroll.step(forward: forward)
+        } label: {
+            CircleSymbol(name: symbol, size: Theme.Tickets.scroll)
+        }
+        .buttonStyle(.plain)
+        .help(label)
+        .accessibilityLabel(label)
+    }
+
+    /// It shows the layout that it goes to.
+    private var layoutButton: some View {
+        let other: TicketLayout = view.layout == .list ? .board : .list
+        let label = other == .board ? "Afficher en tableau" : "Afficher en liste"
+        return Button {
+            view.layout = other
+        } label: {
+            CircleSymbol(name: other.symbol)
+        }
+        .buttonStyle(.plain)
+        .help(label)
+        .accessibilityLabel(label)
+    }
+
+    private func isShown(_ column: TicketGroup) -> Binding<Bool> {
+        Binding(
+            get: { !view.hidden.contains(column) },
+            set: { isOn in
+                if isOn { view.hidden.remove(column) } else { view.hidden.insert(column) }
+            })
     }
 
     private func isChosen(_ id: String, in filter: TicketList.Filter) -> Binding<Bool> {
@@ -379,5 +473,42 @@ private struct TicketsBar: View {
             set: { isOn in
                 if isOn { view[keyPath: filter.chosen].insert(id) } else { view[keyPath: filter.chosen].remove(id) }
             })
+    }
+}
+
+extension TicketLayout {
+    fileprivate var symbol: String {
+        switch self {
+        case .list: "list.bullet"
+        case .board: "rectangle.split.3x1"
+        }
+    }
+}
+
+/// A round button of the bar. It is lit while what it sets changes what is shown.
+private struct CircleSymbol: View {
+    let name: String
+    var isLit = false
+    var size = Theme.Tickets.filter
+
+    var body: some View {
+        Image(systemName: name)
+            .font(.system(size: Theme.iconSize, weight: .medium))
+            .foregroundStyle(isLit ? Theme.text : Theme.muted)
+            .frame(width: size, height: size)
+            .background(isLit ? Theme.hover : Theme.Tickets.filterFill, in: .circle)
+            .overlay { Circle().strokeBorder(isLit ? Theme.edge : Theme.border) }
+            .contentShape(.circle)
+    }
+}
+
+/// A menu that looks like its label only.
+private struct CircleMenu: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .fixedSize()
     }
 }
