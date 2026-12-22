@@ -107,6 +107,8 @@ public final class FakeGitLab: Sendable {
         var headers: [String: String] = [:]
         var body = ""
         var failure: URLError.Code?
+        /// Sent in place of the body, for a file.
+        var file: Data?
     }
 
     /// As GitLab answers, with the filters and the pages that the reader uses.
@@ -118,16 +120,33 @@ public final class FakeGitLab: Sendable {
         let files = [
             "/api/v4/projects/42/issues": "issues", "/api/v4/projects/42/labels": "labels",
             "/api/v4/projects/42/members/all": "members", "/api/v4/projects/42/merge_requests": "merge_requests",
-            "/api/v4/groups/atelier/epics": "epics", "/api/v4/projects/atelier%2Fweb/issues/1842/notes": "comments",
+            "/api/v4/groups/atelier/epics": "epics",
         ]
         let alone = ["/api/v4/projects/atelier%2Fweb": "project", "/api/v4/user": "user"]
         if let file = alone[request.path], let data = Self.data(of: file) {
             return Reply(body: String(decoding: data, as: UTF8.self))
         }
-        guard let file = files[request.path], let data = Self.data(of: file),
-            var all = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]
-        else { return Reply(status: 404, body: #"{"message":"404 Not Found"}"#) }
-        if file == "issues", let count = state.withLock({ $0.ticketCount }) { all = Self.repeated(all, count) }
+        let notFound = Reply(status: 404, body: #"{"message":"404 Not Found"}"#)
+        let ofProject = "/api/v4/projects/atelier%2Fweb/"
+        let uploads = ofProject + "uploads/0123456789abcdef0123456789abcdef/"
+        if request.path == uploads + "remboursement.png",
+            let image = Self.data(of: "remboursement", "png")
+        {
+            return Reply(headers: ["Content-Type": "image/png"], file: image)
+        }
+        /// The ticket whose comments are asked.
+        let noted = request.path.wholeMatch(of: /.*\/atelier%2Fweb\/issues\/([0-9]+)\/notes/).flatMap { Int($0.1) }
+        guard let file = noted == nil ? files[request.path] : "comments", var all = Self.list(file) else {
+            return notFound
+        }
+        let count = state.withLock { $0.ticketCount }
+        if file == "issues", let count { all = Self.repeated(all, count) }
+        if let noted {
+            let issues = Self.list("issues") ?? []
+            let known = count.map { Self.repeated(issues, $0) } ?? issues
+            guard known.contains(where: { $0["iid"] as? Int == noted }) else { return notFound }
+            all = all.filter { $0["noteable_iid"] as? Int == noted }
+        }
         let kept = all.filter { item in
             if let state = request.query["state"], item["state"] as? String != state { return false }
             if let after = request.query["updated_after"], let updated = item["updated_at"] as? String {
@@ -159,8 +178,12 @@ public final class FakeGitLab: Sendable {
         }
     }
 
-    private static func data(of file: String) -> Data? {
-        Bundle.module.url(forResource: file, withExtension: "json", subdirectory: "Project").flatMap {
+    private static func list(_ file: String) -> [[String: Any]]? {
+        data(of: file).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [[String: Any]] }
+    }
+
+    private static func data(of file: String, _ kind: String = "json") -> Data? {
+        Bundle.module.url(forResource: file, withExtension: kind, subdirectory: "Project").flatMap {
             try? Data(contentsOf: $0)
         }
     }
@@ -218,7 +241,7 @@ private final class FakeGitLabProtocol: URLProtocol, @unchecked Sendable {
                 client?.urlProtocol(self, wasRedirectedTo: next, redirectResponse: response)
             }
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-            client?.urlProtocol(self, didLoad: Data(reply.body.utf8))
+            client?.urlProtocol(self, didLoad: reply.file ?? Data(reply.body.utf8))
             client?.urlProtocolDidFinishLoading(self)
         }
     }

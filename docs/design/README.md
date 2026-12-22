@@ -205,6 +205,26 @@ too, and:
 - A title takes two lines at most, and its card grows with it.
 - No scroll bar is shown. In the smallest window, « Tous les tickets » is cut in the bar.
 
+## Page of a ticket
+
+![Board 09 and the window, with the same ticket](ticket.png)
+
+The board is on the left, the window on the right. Sizes live in `Theme.Page`. What differs in the [list](#tickets) differs here
+too, and:
+
+- Other tickets bring « Agents liés » (#18), « Ticket + terminal » (#19), « Lancer un agent » (#70) and the menu that changes the
+  status (#71). The branch has a title of its own until the agents are above it.
+- The button beside the one that copies opens the ticket on GitLab.
+- « Type » is not on the board. « Échéance » shows when the ticket has one.
+- The second name over the title is the milestone. The board does not say what it is.
+- People have their whole name, and a comment that is not from today has its day.
+
+![Every element of Markdown in two pictures, the smallest window, GitLab that fails](ticket-states.png)
+
+- Under 620 wide, the properties are under the title.
+- An image that cannot be read keeps its place and its description. A comment that cannot be read is counted at the end.
+- The scroll bars show because this Mac always shows them.
+
 ## GitLab connection
 
 | Board | Pavonis with the fake project |

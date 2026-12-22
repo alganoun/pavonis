@@ -31,6 +31,178 @@ import Testing
         return try #require(tickets.entries[space])
     }
 
+    /// Waits for what the comments of the open ticket become.
+    private func opened(
+        _ tickets: SpaceTickets, _ space: String = "one",
+        until isThere: (SpaceTickets.OpenTicket) -> Bool = { $0.comments != nil || $0.problem != nil }
+    ) async throws -> SpaceTickets.OpenTicket {
+        let deadline = ContinuousClock.now + .seconds(10)
+        while true {
+            if let ticket = tickets.entries[space]?.path.last, isThere(ticket) { return ticket }
+            try #require(ContinuousClock.now < deadline, "\(String(describing: tickets.entries[space]?.path))")
+            try await Task.sleep(for: .milliseconds(5))
+        }
+    }
+
+    /// A space with the made-up project, read.
+    private func withRead(_ body: (FakeGitLab, SpaceTickets) async throws -> Void) async throws {
+        try await withFiles { server, files in
+            let all = tickets(server, files, FakeTokens([server.host: try server.token]))
+            try await all.save(
+                ProjectSettings(project: server.project, labels: FakeGitLab.rules), token: nil, for: "one")
+            _ = try await ended(all)
+            try await body(server, all)
+        }
+    }
+
+    private func path(_ tickets: SpaceTickets) -> [Int] { tickets.entries["one"]?.path.map(\.iid) ?? [] }
+
+    @Test func ticketsOpenOverEachOtherAndCloseOneByOneOrAllAtOnce() async throws {
+        try await withRead { server, tickets in
+            tickets.open(9, in: "one")
+            tickets.open(1842, in: "two")
+            #expect(path(tickets) == [] && tickets.entries["one"]?.opened == nil)
+
+            tickets.open(1842, in: "one")
+            #expect(tickets.entries["one"]?.opened?.issue.iid == 1842)
+            #expect(tickets.entries["one"]?.path.last == .init(iid: 1842), "being read")
+            let read = try await opened(tickets).comments
+            #expect(read?.items.map(\.id) == [901, 902])
+            tickets.open(1842, in: "one")
+            tickets.open(1843, in: "one")
+            #expect(path(tickets) == [1842, 1843])
+            let broken = try await opened(tickets).comments
+            #expect(broken?.unreadable == 1)
+
+            tickets.goBack("one")
+            #expect(path(tickets) == [1842] && tickets.entries["one"]?.path.last?.comments?.items.count == 2)
+            tickets.goBack("one")
+            tickets.goBack("one")
+            #expect(path(tickets) == [])
+            tickets.open(1842, in: "one")
+            tickets.open(1843, in: "one")
+            tickets.closeTicket("one")
+            #expect(path(tickets) == [])
+
+            // Choosing a view in the sidebar shows it, also when it is the one that was already chosen.
+            tickets.open(1842, in: "one")
+            tickets.choose("one") { $0.layout = .board }
+            #expect(path(tickets) == [] && tickets.entries["one"]?.view.layout == .board)
+            tickets.open(1842, in: "one")
+            tickets.choose("one") { $0.layout = .board }
+            #expect(path(tickets) == [])
+        }
+    }
+
+    @Test func aLinkToATicketOfTheListOpensItAndTheOthersAreGivenBack() async throws {
+        try await withRead { _, tickets in
+            let project = "https://gitlab.example/atelier/web"
+            @MainActor func follow(_ address: String) throws -> String? {
+                tickets.follow(try #require(URL(string: address)), in: "one")?.absoluteString
+            }
+            tickets.open(1843, in: "one")
+            let ticket = try follow("\(project)/-/issues/1842")
+            #expect(ticket == nil && path(tickets) == [1843, 1842])
+            for other in ["\(project)/-/issues/9", "\(project)/-/merge_requests/328"] {
+                let page = try follow(other)
+                #expect(page == other, "not a ticket of the list")
+            }
+            let file = try follow("file:///etc/passwd")
+            #expect(file == nil && path(tickets) == [1843, 1842])
+        }
+    }
+
+    @Test func aNewReadingKeepsTheCommentsUntilItHasOthers() async throws {
+        try await withRead { server, tickets in
+            tickets.open(1842, in: "one")
+            _ = try await opened(tickets)
+
+            server.answers { $0.path.hasSuffix("/notes") ? .status(500) : .project }
+            tickets.read("one")
+            var ticket = try await opened(tickets) { $0.problem != nil }
+            #expect(ticket.problem == .serverFailed(status: 500) && ticket.comments?.items.count == 2)
+
+            server.answers { $0.path.hasSuffix("/notes") ? .held : .project }
+            tickets.readComments("one")
+            ticket = try #require(tickets.entries["one"]?.path.last)
+            #expect(ticket.problem == nil && ticket.comments?.items.count == 2, "while it is read")
+            _ = try await ended(tickets)
+            let asked = server.requests.count { $0.path.hasSuffix("/notes") }
+            #expect(asked >= 2)
+            server.release()
+            ticket = try await opened(tickets)
+            #expect(ticket.problem == nil)
+        }
+    }
+
+    @Test func aTicketThatIsGoneLeavesThePath() async throws {
+        try await withRead { server, tickets in
+            tickets.open(1842, in: "one")
+            tickets.open(1831, in: "one")
+            tickets.open(1842, in: "one")
+            // Closed tickets are too old to be read.
+            server.answers { request in
+                request.query["state"] == "closed" ? .status(200, body: "[]") : .project
+            }
+            tickets.read("one")
+            _ = try await ended(tickets)
+            #expect(path(tickets) == [1842])
+
+            // A failure changes nothing of what is open.
+            server.answers { _ in .failure(.notConnectedToInternet) }
+            tickets.read("one")
+            _ = try await ended(tickets)
+            #expect(path(tickets) == [1842])
+        }
+    }
+
+    @Test func anAnswerForAClosedTicketOrAnotherProjectChangesNothing() async throws {
+        try await withRead { server, tickets in
+            server.answers { $0.path.hasSuffix("/1843/notes") ? .held : .project }
+            tickets.open(1842, in: "one")
+            _ = try await opened(tickets)
+            tickets.open(1843, in: "one")
+            func waitForTheRequest() async throws {
+                let deadline = ContinuousClock.now + .seconds(10)
+                while !server.requests.contains(where: { $0.path.hasSuffix("/1843/notes") }) {
+                    try #require(ContinuousClock.now < deadline, "the comments are not asked")
+                    try await Task.sleep(for: .milliseconds(5))
+                }
+            }
+            try await waitForTheRequest()
+            tickets.goBack("one")
+            let before = tickets.entries["one"]?.path
+            server.release()
+            // Long enough for the late answer to arrive.
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(tickets.entries["one"]?.path == before && path(tickets) == [1842])
+
+            server.answers { $0.path.hasSuffix("/1843/notes") ? .held : .project }
+            tickets.open(1843, in: "one")
+            try await waitForTheRequest()
+            let same = try #require(tickets.entries["one"]?.settings)
+            try await tickets.save(same, token: nil, for: "one")
+            #expect(path(tickets) == [1842, 1843], "the same project keeps what is open")
+            _ = try await ended(tickets)
+
+            let other = ProjectSettings(project: try GitLabProject(host: server.host, path: "atelier/mobile"))
+            try await tickets.save(other, token: nil, for: "one")
+            #expect(path(tickets) == [])
+            server.release()
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(path(tickets) == [])
+        }
+    }
+
+    @Test func aFileOfTheProjectIsReadForItsSpace() async throws {
+        try await withRead { server, tickets in
+            let upload = Markdown.Upload(secret: "0123456789abcdef0123456789abcdef", name: "remboursement.png")
+            let image = try await tickets.image(upload, in: "one")
+            #expect(!image.isEmpty)
+            await #expect(throws: GitLabProblem.projectNotFound) { try await tickets.image(upload, in: "two") }
+        }
+    }
+
     @Test func aProjectIsAddedReadKeptAndRefreshed() async throws {
         try await withFiles { server, files in
             let tokens = FakeTokens()

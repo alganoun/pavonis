@@ -30,6 +30,8 @@ struct TicketRows: View {
     let folded: Set<TicketGroup>
     /// False while something else in the window has the keyboard, such as the space selector.
     let takesKeys: Bool
+    /// Shows the page of a ticket.
+    let open: (Int) -> Void
     let openPage: (URL) -> Void
     let fold: (TicketGroup) -> Void
     @State private var selection: TicketItem.ID?
@@ -56,9 +58,9 @@ struct TicketRows: View {
         .scrollContentBackground(.hidden)
         // A double click, and Return.
         .contextMenu(forSelectionType: TicketItem.ID.self) { ids in
-            if let page = page(of: ids) { Button("Ouvrir dans GitLab") { openPage(page) } }
+            if let page = issue(of: ids)?.page { Button("Ouvrir dans GitLab") { openPage(page) } }
         } primaryAction: { ids in
-            if let page = page(of: ids) { openPage(page) }
+            if let issue = issue(of: ids) { open(issue.iid) }
         }
         .onGeometryChange(for: Bool.self) {
             $0.size.width < Theme.Tickets.compactWidth
@@ -77,12 +79,13 @@ struct TicketRows: View {
                 .padding(.bottom, Theme.Tickets.headerBottom)
         case .ticket(let ticket):
             TicketRow(row: ticket, isSelected: selection == item.id, isCompact: isCompact)
+                .accessibilityAction { open(ticket.issue.iid) }
         }
     }
 
-    /// The page on GitLab of the ticket among `ids`.
-    private func page(of ids: Set<TicketItem.ID>) -> URL? {
-        for case .ticket(let row) in items where ids.contains(.ticket(row.id)) { return row.issue.page }
+    /// The ticket among `ids`.
+    private func issue(of ids: Set<TicketItem.ID>) -> Issue? {
+        for case .ticket(let row) in items where ids.contains(.ticket(row.id)) { return row.issue }
         return nil
     }
 }
@@ -337,7 +340,7 @@ struct Chip: View {
 }
 
 /// On the same 16 x 16 grid as `StatusShape`.
-private struct MergeRequestShape: Shape {
+struct MergeRequestShape: Shape {
     func path(in rect: CGRect) -> Path {
         var path = Path()
         for (x, y) in [(3.5, 3.0), (3.5, 13.0), (12.5, 13.0)] {

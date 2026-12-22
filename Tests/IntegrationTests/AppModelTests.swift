@@ -15,10 +15,11 @@ final class HiddenWindow: NSWindow {
     }
     override var isKeyWindow: Bool { isKey }
 
-    init(showing container: NSView) {
+    /// Not deferred, it has a number, by which `NSApplication` hands it its events.
+    init(showing container: NSView, isDeferred: Bool = true) {
         super.init(
             contentRect: CGRect(x: 0, y: 0, width: 1200, height: 800), styleMask: [.titled], backing: .buffered,
-            defer: true)
+            defer: isDeferred)
         isReleasedWhenClosed = false
         contentView = container
     }
