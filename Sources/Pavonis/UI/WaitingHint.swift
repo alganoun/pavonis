@@ -70,7 +70,8 @@ struct WaitingHint: View {
         let addresses = edge == .top ? hidden.above : hidden.below
         if let address = addresses.first, let item = model.items[address] {
             Button {
-                model.selection = address
+                // Also from a page in place of the terminal, whatever session is under it.
+                model.show(session: address)
                 reveal(address)
             } label: {
                 HStack(spacing: Theme.Space.x2) {
