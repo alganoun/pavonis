@@ -343,7 +343,11 @@ extension Date {
     /// The time, with the day unless it is today.
     var dayAndTime: String {
         if Calendar.current.isDateInToday(self) { return clockTime }
-        let day = formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "fr_FR")))
-        return "\(day) à \(clockTime)"
+        return "\(shortDay) à \(clockTime)"
+    }
+
+    /// "2 déc."
+    var shortDay: String {
+        formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "fr_FR")))
     }
 }

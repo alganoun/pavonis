@@ -4,12 +4,14 @@ import SwiftUI
 /// The cloud agents in the sidebar: the rows of each repository, then a line that says how recent they are.
 struct CloudSection: View {
     let cloud: CloudFollowing
+    /// The row that the sidebar lights.
+    let listed: SidebarRow?
 
     var body: some View {
         Section {
             if cloud.hasUnreadableSettings { CloudLine(text: "Réglages des agents cloud illisibles") }
             ForEach(cloud.sources) { source in
-                ForEach(source.ordered, id: \.row) { CloudRow(agent: $0).sidebarRow().selectionDisabled() }
+                ForEach(source.ordered, id: \.row) { CloudRow(agent: $0, isSelected: $0.row == listed).sidebarRow() }
                 CloudLine(text: source.line, help: source.help)
             }
         } header: {
@@ -37,25 +39,39 @@ private struct CloudLine: View {
     }
 }
 
-/// Its number and title, then its project and what it is doing. It has no page yet (#29).
+/// Its number and title, then its forge, its project and what it is doing.
 private struct CloudRow: View {
     let agent: CloudAgent
+    let isSelected: Bool
+    @State private var isHovered = false
 
     var body: some View {
+        let waits = agent.status == .needsInput
         VStack(alignment: .leading, spacing: Theme.Row.secondCentre - Theme.Row.titleCentre - Theme.Row.line) {
-            HStack(spacing: Theme.Space.x2) {
-                Text("#\(agent.id.key)").foregroundStyle(Theme.muted).layoutPriority(1)
-                Text(agent.name).foregroundStyle(Theme.text).truncationMode(.tail)
-                Spacer(minLength: 0)
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Cloud.numberGap) {
+                Text(verbatim: "#\(agent.id.key)")
+                    .font(Typeface.text(Theme.TextSize.secondary))
+                    .foregroundStyle(Theme.muted)
+                    .layoutPriority(1)
+                Text(verbatim: agent.name)
+                    .font(Typeface.text(Theme.TextSize.body, .semibold))
+                    .foregroundStyle(Theme.text)
+                    .truncationMode(.tail)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .font(Typeface.text(Theme.TextSize.body))
             .frame(height: Theme.Row.line)
-            HStack(spacing: Theme.Space.x2) {
-                Text(agent.repository.project).foregroundStyle(Theme.muted).truncationMode(.middle)
-                Spacer(minLength: 0)
+            HStack(spacing: 0) {
+                GitLabChip()
+                Text(verbatim: agent.repository.project)
+                    .foregroundStyle(Theme.muted)
+                    .truncationMode(.middle)
+                    .padding(.leading, Theme.Cloud.projectGap)
+                Spacer(minLength: Theme.Space.x1)
                 HStack(spacing: Theme.Space.x1) {
                     CloudStatusIcon(status: agent.status)
-                    Text(agent.status.words).foregroundStyle(agent.status.color)
+                    Text(agent.status.rowWords)
+                        .font(Typeface.text(Theme.TextSize.secondary, waits ? .semibold : .medium))
+                        .foregroundStyle(agent.status.color)
                 }
                 .layoutPriority(1)
             }
@@ -64,16 +80,69 @@ private struct CloudRow: View {
         }
         .lineLimit(1)
         .padding(.top, Theme.Row.titleCentre - Theme.Row.line / 2)
-        .padding(.leading, Theme.Row.tileX)
-        .padding(.trailing, Theme.Row.trailing)
+        .padding(.leading, Theme.Cloud.leading)
+        .padding(.trailing, Theme.Cloud.trailing)
         .frame(height: Theme.Row.agentHeight, alignment: .top)
+        .background(SystemHighlightRemover())
+        .background {
+            if waits {
+                WaitingBackground(isSelected: isSelected)
+            } else {
+                RowBackground(isSelected: isSelected, isHovered: isHovered)
+            }
+        }
+        .onHover { isHovered = $0 }
+        .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(agent.spoken)
+        .help("#\(agent.id.key) \(agent.name)\n\(agent.repository.project)")
+    }
+}
+
+/// The row of an agent that waits for an answer: tinted, with a bar at its left that follows its corners.
+private struct WaitingBackground: View {
+    let isSelected: Bool
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.row)
+        shape.fill(Theme.Cloud.waitingRow)
+            .overlay(alignment: .leading) { Theme.waiting.frame(width: Theme.Cloud.waitingBar) }
+            .clipShape(shape)
+            .overlay { if isSelected { shape.strokeBorder(Theme.Cloud.waitingRowEdge) } }
+    }
+}
+
+/// The forge of an agent. There is only GitLab for now.
+struct GitLabChip: View {
+    var body: some View {
+        HStack(spacing: Theme.Cloud.chipIconGap) {
+            GitLabShape()
+                .stroke(style: StrokeStyle(lineWidth: Theme.Cloud.chipIconLine, lineCap: .round, lineJoin: .round))
+                .frame(width: Theme.Cloud.chipIcon, height: Theme.Cloud.chipIcon)
+                .accessibilityHidden(true)
+            Text(verbatim: "GitLab")
+        }
+        .font(Typeface.text(Theme.Cloud.chipText))
+        .foregroundStyle(Theme.rowText)
+        .frame(width: Theme.Cloud.chip.width, height: Theme.Cloud.chip.height)
+        .background(Theme.raised, in: .rect(cornerRadius: Theme.Cloud.chipRadius))
+    }
+}
+
+/// The outline of the tanuki of boards 04 and 17, on the same 16 x 16 grid as `StatusShape`.
+private struct GitLabShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        func line(_ points: (CGFloat, CGFloat)...) { path.addLines(points.map { CGPoint(x: $0.0, y: $0.1) }) }
+        line((3, 2), (5.7, 5.8), (10.3, 5.8), (13, 2), (14.7, 8.8), (8, 14), (1.3, 8.8))
+        path.closeSubpath()
+        line((5.7, 5.8), (8, 14), (10.3, 5.8))
+        return path.applying(CGAffineTransform(scaleX: rect.width / 16, y: rect.height / 16))
     }
 }
 
 /// The icons of the sessions where the status is the same, else a symbol.
-private struct CloudStatusIcon: View {
+struct CloudStatusIcon: View {
     let status: CloudAgentStatus
 
     var body: some View {
@@ -102,6 +171,9 @@ extension CloudAgentStatus {
         }
     }
 
+    /// In a row, what is asked of the user.
+    var rowWords: String { self == .needsInput ? "Répondre" : words }
+
     fileprivate var ofSession: SessionStatus? {
         switch self {
         case .running: .working
@@ -112,7 +184,7 @@ extension CloudAgentStatus {
         }
     }
 
-    fileprivate var color: Color { ofSession?.color ?? Theme.muted }
+    var color: Color { ofSession?.color ?? Theme.muted }
 }
 
 extension CloudAgent {
@@ -129,6 +201,9 @@ extension CloudFollowing.Source {
         let known = answeredAt.map { " · état de \($0.dayAndTime)" } ?? ""
         return "GitLab · \(problem.words)\(known)"
     }
+
+    /// Above the page of one of its agents, which says more than the rows only when something is wrong.
+    var pageLine: String { problem == nil ? "Suivi GitLab · périodique" : line }
 
     var help: String {
         // A broken header can give a date that means nothing.

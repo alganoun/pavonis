@@ -704,6 +704,7 @@ struct TicketActions: View {
 /// The text of a page, which the keys scroll. Esc goes back.
 struct PageColumn<Content: View>: View {
     let top: CGFloat
+    var margin = Theme.Page.margin
     let takesKeys: Bool
     /// The list of the sidebar keeps the keys and its arrows when it has them: see `PageKeys`.
     var leavesList = false
@@ -716,7 +717,7 @@ struct PageColumn<Content: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) { content }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, Theme.Page.margin)
+                .padding(.horizontal, margin)
                 .padding(.top, top)
                 .padding(.bottom, Theme.Page.bottom)
         }

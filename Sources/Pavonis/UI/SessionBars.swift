@@ -4,6 +4,8 @@ import GitLab
 import HerdrCore
 import SwiftUI
 
+import struct CloudAgents.CloudAgent
+
 /// Above the terminal: which session it is and what it is doing, or which tickets are listed. In the title bar of the
 /// window.
 struct SessionHeader: ToolbarContent {
@@ -59,6 +61,9 @@ struct SessionHeader: ToolbarContent {
     private var ticketWidth: CGFloat {
         max(0, ticketRoom - (isLaunchShort ? Theme.LaunchAgent.shortButton : Theme.LaunchAgent.button))
     }
+
+    /// The cloud agent of the open page, while it is followed.
+    private var cloudAgent: CloudAgent? { model.page.cloudAgent.flatMap { model.cloud.agent($0) } }
 
     /// What a new ticket can be added to from here: the project, or the goal that is open.
     private var adding: (space: Space, goal: Goal?)? {
@@ -148,6 +153,8 @@ struct SessionHeader: ToolbarContent {
         } else if let changes, let item {
             ToolbarItem(placement: .navigation) { ChangesTitle(item: item, model: model, width: changes.title) }
                 .withoutGlass()
+        } else if model.page.cloudAgent != nil {
+            ToolbarItem(placement: .navigation) { CloudTitle(width: titleWidth) }.withoutGlass()
         } else if let item {
             ToolbarItem(placement: .navigation) {
                 SessionTitle(item: item, model: model, dialogs: dialogs, width: max(0, titleWidth - changesRoom))
@@ -242,6 +249,12 @@ struct SessionHeader: ToolbarContent {
                 }
                 .withoutGlass()
             }
+        }
+        if let cloudAgent {
+            ToolbarItem(placement: .primaryAction) {
+                LinkedTicketButton(model: model, agent: cloudAgent, openPage: openPage)
+            }
+            .withoutGlass()
         }
         if let adding {
             ToolbarItem(placement: .primaryAction) {

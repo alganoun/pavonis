@@ -27,7 +27,8 @@ struct MainView: View {
             switch model.page {
             case .files: Theme.Files.besideTitle
             case .changes: Theme.Changes.besideTitle
-            case .agents, .tickets, .cloud: Theme.Bar.besideTitle
+            case .agents, .tickets: Theme.Bar.besideTitle
+            case .cloud: Theme.Cloud.besideTitle
             }
         let others =
             beside
@@ -67,6 +68,10 @@ struct MainView: View {
                         openPage: openPage
                     )
                     .id(item.address)
+                } else if case .cloud(let id) = model.page {
+                    CloudAgentPage(model: model, id: id, takesKeys: !selector.isOpen, openPage: openPage)
+                        // Each agent has a page of its own, from its top.
+                        .id(id)
                 }
             }
             .navigationTitle(shown?.title ?? "Pavonis")
@@ -202,7 +207,9 @@ private struct Sidebar: View {
                         number: shortcuts.firstIndex(of: item.address).map { $0 + 1 })
                 }
             }
-            if !model.cloud.sources.isEmpty || model.cloud.hasUnreadableSettings { CloudSection(cloud: model.cloud) }
+            if !model.cloud.sources.isEmpty || model.cloud.hasUnreadableSettings {
+                CloudSection(cloud: model.cloud, listed: model.listed)
+            }
         }
         .environment(\.defaultMinListRowHeight, 0)
         .environment(visible)

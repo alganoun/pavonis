@@ -8,7 +8,8 @@ With --no-epics, it has the free plan of GitLab: Pavonis shows its milestones.
 With --writes, it takes the changes that Pavonis sends and keeps them in memory, never in the JSON files. Without it,
 they get a 403. FakeGitLab does the same.
 With --agents, cloud agents work on some issues, as agents.json says. FakeGitLab does the same.
-"agent 1830 agent::working" on the standard input then replaces the "agent::" labels of that issue with this one.
+"agent 1830 agent::working" on the standard input then replaces the "agent::" labels of that issue with this one, as a
+bot does: its label events say so.
 A number on the standard input, such as 429, is the status of every answer from then on. An empty line ends that.
 "running", "failed" or "success" there is what the pipeline of the merge request !328 becomes.
 "ready" there makes !328 open, approved, no draft and mergeable, "draft" puts it back, and "push" gives it a new commit.
@@ -43,6 +44,9 @@ kept = {}
 changed = {}
 # The label that the standard input gave to an issue, and when, by its number.
 relabelled = {}
+# The label events that the standard input added to an issue, by its number.
+moved = {}
+bot = {"id": 99, "username": "atelier-bot", "name": "Bot GitLab"}
 words = {
     "ready": dict(state="opened", draft=False, detailed_merge_status="mergeable"),
     "draft": dict(state="opened", draft=True, detailed_merge_status="draft_status"),
@@ -78,6 +82,17 @@ def repeated(issues, count):
 def agent(iid):
     """What cloud agents add to one issue. FakeGitLab does the same."""
     return one_of("agents").get(str(iid), {}) if arguments.agents else {}
+
+
+def move(iid, label, date):
+    """The bot takes off the "agent::" label of the issue and puts this one."""
+    events = moved.setdefault(iid, [])
+    held = [events[-1]["label"]["name"]] if events else agent(iid).get("labels", [])
+    changes = [(name, "remove") for name in held if name.startswith("agent::")] + [(label, "add")]
+    for name, action in changes:
+        number = 100000 + sum(map(len, moved.values()))
+        event = dict(id=number, user=bot, created_at=date, resource_type="Issue", action=action)
+        events.append({**event, "label": {"id": number, "name": name}})
 
 
 def relabel(issues):
@@ -163,7 +178,8 @@ class GitLab(BaseHTTPRequestHandler):
         more = re.fullmatch(r"projects/atelier%2Fweb/issues/(\d+)/(resource_label_events|related_merge_requests)", path)
         if more and arguments.agents:
             iid, key = int(more[1]), "label_events" if more[2] == "resource_label_events" else more[2]
-            return self.paged(agent(iid).get(key, []), query) if self.issue(iid) else self.not_found()
+            found = agent(iid).get(key, []) + (moved.get(iid, []) if key == "label_events" else [])
+            return self.paged(found, query) if self.issue(iid) else self.not_found()
         noted = re.fullmatch(r"projects/atelier%2Fweb/issues/(\d+)/notes", path)
         of_agents = arguments.agents and path == "projects/atelier%2Fweb/issues"
         name = "comments" if noted else "issues" if of_agents else lists.get(path)
@@ -365,5 +381,6 @@ for line in sys.stdin:
     elif line.startswith("agent "):
         _, iid, label = line.split()
         relabelled[int(iid)] = (label, now())
+        move(int(iid), label, relabelled[int(iid)][1])
     else:
         error = int(line) if line.strip() else None
