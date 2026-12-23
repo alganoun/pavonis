@@ -708,6 +708,8 @@ struct PageColumn<Content: View>: View {
     let takesKeys: Bool
     /// The list of the sidebar keeps the keys and its arrows when it has them: see `PageKeys`.
     var leavesList = false
+    /// What the content takes at least, with its margins, so that a spacer can push its end down.
+    var minHeight: CGFloat?
     let back: () -> Void
     @ViewBuilder let content: Content
     @State private var scroll = PageScroll()
@@ -720,6 +722,7 @@ struct PageColumn<Content: View>: View {
                 .padding(.horizontal, margin)
                 .padding(.top, top)
                 .padding(.bottom, Theme.Page.bottom)
+                .frame(minHeight: minHeight, alignment: .top)
         }
         .scrollPosition($scroll.position)
         .onScrollGeometryChange(for: PageScroll.Place.self) {

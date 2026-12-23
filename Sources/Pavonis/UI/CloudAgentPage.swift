@@ -3,13 +3,14 @@ import GitLab
 import SwiftUI
 
 /// The page of one cloud agent: what it said last, and beside that its links, its history and the labels of its
-/// ticket. It only reads.
+/// ticket. An agent that waits is answered under its comment.
 struct CloudAgentPage: View {
     let model: AppModel
     let id: CloudAgent.ID
     /// False while something else in the window has the keyboard, such as the space selector.
     let takesKeys: Bool
     let openPage: (URL) -> Void
+    @FocusState private var isAnswering: Bool
 
     var body: some View {
         Group {
@@ -46,7 +47,7 @@ struct CloudAgentPage: View {
         GeometryReader { area in
             let isNarrow = area.size.width < Theme.Page.narrow
             HStack(alignment: .top, spacing: 0) {
-                column(agent, of: source, isNarrow: isNarrow)
+                column(agent, of: source, height: isNarrow ? nil : area.size.height)
                 if !isNarrow {
                     Theme.border.frame(width: Theme.Bar.line)
                     ScrollView {
@@ -61,9 +62,11 @@ struct CloudAgentPage: View {
         }
     }
 
-    private func column(_ agent: CloudAgent, of source: CloudFollowing.Source, isNarrow: Bool) -> some View {
+    /// With its height when the answer goes at its bottom. Nil in a narrow window, where the panel is under it.
+    private func column(_ agent: CloudAgent, of source: CloudFollowing.Source, height: CGFloat?) -> some View {
         PageColumn(
-            top: Theme.Cloud.top, margin: Theme.Cloud.margin, takesKeys: takesKeys, leavesList: true, back: back
+            top: Theme.Cloud.top, margin: Theme.Cloud.margin, takesKeys: takesKeys, leavesList: true,
+            minHeight: height, back: back
         ) {
             HStack(spacing: Theme.Cloud.iconGap) {
                 CloudStatusIcon(status: agent.status)
@@ -98,7 +101,12 @@ struct CloudAgentPage: View {
             .frame(height: Theme.Cloud.line)
             .padding(.top, Theme.Cloud.numberTop)
             card(agent).padding(.top, Theme.Cloud.cardTop)
-            if isNarrow { panel(agent).padding(.top, Theme.Page.sectionTop) }
+            if agent.status == .needsInput {
+                Spacer(minLength: Theme.Cloud.replyTop).frame(maxHeight: height == nil ? Theme.Cloud.replyTop : nil)
+                CloudAnswerField(
+                    cloud: model.cloud, agent: agent, triggerLabel: source.triggerLabel, focus: $isAnswering)
+            }
+            if height == nil { panel(agent).padding(.top, Theme.Page.sectionTop) }
         }
     }
 

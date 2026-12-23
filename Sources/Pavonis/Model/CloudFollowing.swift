@@ -16,6 +16,10 @@ final class CloudFollowing {
 
     struct Source: Identifiable, Equatable {
         let repository: Repository
+        /// What starts an agent on an issue.
+        var triggerLabel: String
+        /// What stays on the issue of every agent, when the settings have it.
+        var followLabel: String?
         /// The last known ones, also when the forge could not be asked since.
         var agents: [CloudAgent] = []
         var answeredAt: Date?
@@ -30,6 +34,10 @@ final class CloudFollowing {
     }
 
     private(set) var sources: [Source] = []
+    /// What is typed for each agent, and what became of it. Kept until Pavonis quits.
+    private(set) var answers: [CloudAgent.ID: AnswerDraft] = [:]
+    /// Its projects say whether the agents can be started and answered. Without it, they cannot.
+    @ObservationIgnored weak var tickets: SpaceTickets?
     /// What follows each repository now.
     @ObservationIgnored private var providers: [Repository: GitLabLabelProvider] = [:]
     private(set) var hasUnreadableSettings = false
@@ -61,7 +69,13 @@ final class CloudFollowing {
         var named: Set<Repository> = []
         configs = configs.filter { named.insert($0.repository).inserted }
         sources = configs.map { config in
-            sources.first { $0.repository == config.repository } ?? Source(repository: config.repository)
+            var source = Source(repository: config.repository, triggerLabel: config.triggerLabel)
+            if let known = sources.first(where: { $0.repository == config.repository }) {
+                source = known
+                source.triggerLabel = config.triggerLabel
+            }
+            source.followLabel = config.followLabel
+            return source
         }
         await withTaskGroup(of: Void.self) { group in
             for config in configs { group.addTask { await self.follow(config) } }
@@ -84,6 +98,58 @@ final class CloudFollowing {
         }
     }
 
+    // MARK: Starting and answering. Only a button calls these.
+
+    /// Whether the switch of the project is on in one of the spaces.
+    func canWrite(to repository: Repository) -> Bool {
+        guard let project = try? GitLabProject(host: repository.host, path: repository.project) else { return false }
+        return tickets?.settings(allowingToWrite: project) != nil
+    }
+
+    /// Starts an agent on an issue, or gives the one of the user that is already at work there.
+    func start(on iid: Int, in repository: Repository) async throws(CloudAgentError) -> CloudAgent.ID {
+        // Without a provider, there is no token to use.
+        guard let provider = providers[repository] else { throw .notAllowed }
+        let agent = try await provider.launch(.init(repository: repository, work: .issue(iid)))
+        update(repository) { source in
+            source.agents.removeAll { $0.id == agent.id }
+            // The provider gives the newest issue first.
+            let place = source.agents.firstIndex { (Int($0.id.key) ?? 0) < iid }
+            source.agents.insert(agent, at: place ?? source.agents.count)
+        }
+        return agent.id
+    }
+
+    /// What the page of an agent shows of the answer to it.
+    func answer(to agent: CloudAgent) -> AnswerDraft { answers[agent.id]?.now(for: agent) ?? AnswerDraft() }
+
+    func type(_ text: String, to id: CloudAgent.ID) {
+        guard let agent = agent(id) else { return }
+        var draft = answer(to: agent)
+        guard draft.canEdit, draft.text != text else { return }
+        draft.text = text
+        answers[id] = draft
+    }
+
+    /// Sends what is typed to an agent that waits for it, then reads that agent again.
+    func sendAnswer(to id: CloudAgent.ID) async {
+        guard let source = source(of: id), canWrite(to: source.repository), let provider = providers[source.repository],
+            let agent = agent(id), agent.status == .needsInput
+        else { return }
+        var draft = answer(to: agent)
+        guard draft.canSend else { return }
+        (draft.step, draft.asked) = (.running, .init(agent))
+        answers[id] = draft
+        do {
+            try await provider.followUp(id, message: draft.text)
+            (draft.step, draft.text) = (.sent, "")
+        } catch {
+            draft.step = .failed(error)
+        }
+        answers[id] = draft
+        await refresh(id)
+    }
+
     /// Asks less often while nobody sees the window.
     func setHidden(_ isHidden: Bool) { pace.setHidden(isHidden) }
 
@@ -94,7 +160,8 @@ final class CloudFollowing {
             while !Task.isCancelled {
                 if let token = try await SpaceTickets.away({ try tokens.token(for: project.host) }) {
                     let provider = try GitLabLabelProvider(
-                        config: config, token: token, session: session, pace: pace, now: now)
+                        config: config, token: token, session: session, pace: pace, now: now,
+                        writer: { [weak tickets = self.tickets] in try await tickets?.writer(to: project) })
                     providers[repository] = provider
                     for await event in provider.events() {
                         take(event, of: repository)

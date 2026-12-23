@@ -72,6 +72,8 @@ struct Closing {
 /// What stops an agent on a ticket, or the removal of its folder, beside what git and the core say.
 enum TicketAgentProblem: Error, Equatable {
     case noProject, noCommand
+    /// A first cloud agent in a project, which the user has not confirmed.
+    case notConfirmed
     /// The core may have started it, so its folder and its branch stay.
     case unanswered(folder: String, branch: String)
     /// Asked to be removed, and kept after all.
