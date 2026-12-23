@@ -146,4 +146,50 @@ extension AppModelTests {
             #expect(files.diff?.cardView === card && files.review.notes.map(\.text) == ["Pourquoi ?"])
         }
     }
+
+    @Test func notesBeingSentAreSentOnceAndDoNotComeBack() async throws {
+        let notes = ReviewNotes()
+        try await withFiles(Self.files, notes: notes, prepare: change) { files in
+            try await files.openChanges()
+            try await files.expectShown("a.txt")
+            try await write("Une fois.", on: "2", in: files)
+            let note = try #require(files.review.notes.first)
+            let other = BranchReview(notes: notes)
+            let following = Task { await other.follow(folder: files.folder.path) { files.folder.environment } }
+            defer { following.cancel() }
+            try await files.expect("the other session has the note") { other.notesToSend == [note] }
+
+            var messages = 0
+            await files.review.sendNotes { _ in
+                messages += 1
+                #expect(other.notesToSend.isEmpty)
+                await other.sendNotes { _ in messages += 1 }
+                // Opened again before it arrived.
+                files.review.open(note)
+                #expect(files.review.writing == note)
+            }
+            #expect(messages == 1 && files.review.sending == .sent(1) && files.review.writing == nil)
+            files.review.type("Encore")
+            #expect(files.review.notes.isEmpty)
+            try await files.expect("no card") { files.diff?.cardView == nil }
+
+            // What the other session wrote is not lost by a card that was open here.
+            try await write("Un", on: "2", in: files)
+            other.open(try #require(other.notes.first))
+            other.type("Un et deux")
+            #expect(files.review.writing?.text == "Un et deux")
+        }
+    }
+
+    @Test func theKeyNWritesOnTheFirstChangeInSight() async throws {
+        try await withFiles(Self.files, prepare: change) { files in
+            try await files.openChanges()
+            try await files.expectShown("a.txt")
+            files.window.makeFirstResponder(files.diff?.text)
+            try files.type("n")
+            try await files.expect("the card on the removed line") {
+                files.review.writing?.code == "two" && files.diff?.cardView != nil
+            }
+        }
+    }
 }

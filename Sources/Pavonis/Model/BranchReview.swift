@@ -35,19 +35,27 @@ final class BranchReview {
         let text: DiffText
         /// For the diff of a single file, the version that is on screen: the one that gets marked, never a newer one
         /// that the user has not seen.
-        var file: ChangedFile?
+        let file: ChangedFile?
 
-        /// The rows of each file of the changes that has some. None for a commit, which is not the folder as it is.
-        var files: [(file: ChangedFile, rows: Range<Int>)] {
+        /// The rows of each file. None for a commit, which is not the folder as it is.
+        let parts: [Part]
+
+        struct Part: Equatable, Sendable {
+            let file: ChangedFile
+            let rows: Range<Int>
+        }
+
+        init(shown: Shown, text: DiffText, file: ChangedFile? = nil) {
+            (self.shown, self.text, self.file) = (shown, text, file)
             switch shown {
-            case .commit: return []
-            case .file: return file.map { [($0, text.rows.indices)] } ?? []
+            case .commit: parts = []
+            case .file: parts = file.map { [Part(file: $0, rows: text.rows.indices)] } ?? []
             case .all:
                 let starts = text.rows.indices.compactMap { row in
                     if case .file(let file) = text.rows[row].kind { (file: file, row: row) } else { nil }
                 }
                 let ends = starts.dropFirst().map(\.row) + [text.rows.count]
-                return zip(starts, ends).map { ($0.file, $0.row..<$1) }
+                parts = zip(starts, ends).map { Part(file: $0.file, rows: $0.row..<$1) }
             }
         }
     }
@@ -74,7 +82,7 @@ final class BranchReview {
     private(set) var changes: BranchChanges?
     private(set) var problem: Problem?
     private(set) var shown: Shown? {
-        didSet { if shown != oldValue { writing = nil } }
+        didSet { if shown != oldValue { opened = nil } }
     }
     private(set) var diff: Diff?
     private(set) var tab = Tab.files
@@ -82,8 +90,10 @@ final class BranchReview {
     /// Counts the times the list takes the keys.
     private(set) var listFocus = 0
     private(set) var jump: Jump?
-    /// The note that is open to be written, which is kept as it is typed.
-    private(set) var writing: ReviewNote?
+    /// The note that was opened. Once it has a text, `ReviewNotes` has the true one.
+    private var opened: ReviewNote?
+    /// Counts the times a note was opened, to bring its line in sight again.
+    private(set) var openings = 0
     var isNotesListOpen = false
     private(set) var sending = Sending.none
 
@@ -330,8 +340,18 @@ final class BranchReview {
         return (root.map(kept.notes) ?? []).sorted { place($0) < place($1) }
     }
 
-    /// Those whose file is in the changes. The others can be about another branch.
-    var notesToSend: [ReviewNote] { notes.filter { file(of: $0) != nil } }
+    /// Those whose file is in the changes, as the others can be about another branch, and that no session is sending.
+    var notesToSend: [ReviewNote] {
+        let paths = Set((changes?.files ?? []).map(\.path))
+        return notes.filter { paths.contains($0.path) && !kept.outgoing.contains($0.id) }
+    }
+
+    /// The note that is open to be written, which is kept as it is typed. Nil once it was sent or removed, also by
+    /// another session of the folder.
+    var writing: ReviewNote? {
+        guard let opened, let root, !opened.isEmpty else { return opened }
+        return kept.notes(in: root).first { $0.id == opened.id }
+    }
 
     /// The file of a note as it is now. Nil when the folder no longer changes it.
     func file(of note: ReviewNote) -> ChangedFile? { changes?.files.first { $0.path == note.path } }
@@ -342,9 +362,9 @@ final class BranchReview {
         let notes = Dictionary(grouping: notes, by: \.path)
         guard !notes.isEmpty else { return [:] }
         var found: [Int: ReviewNote] = [:]
-        for (file, rows) in diff.files {
-            for note in notes[file.path] ?? [] {
-                if let row = note.row(in: diff.text, rows, of: file), found[row] == nil { found[row] = note }
+        for part in diff.parts {
+            for note in notes[part.file.path] ?? [] {
+                if let row = note.row(in: diff.text, part.rows, of: part.file), found[row] == nil { found[row] = note }
             }
         }
         return found
@@ -353,18 +373,18 @@ final class BranchReview {
     /// The row of the open note. `isThere` is false while its file is not on screen.
     var writingPlace: (isThere: Bool, row: Int?) {
         guard let writing, let diff, diff.shown == shown,
-            let (file, rows) = diff.files.first(where: { $0.file.path == writing.path })
+            let part = diff.parts.first(where: { $0.file.path == writing.path })
         else { return (false, nil) }
-        return (true, writing.row(in: diff.text, rows, of: file))
+        return (true, writing.row(in: diff.text, part.rows, of: part.file))
     }
 
     /// Opens the note of a row of the diff on screen, or a new one. Nothing for a row without code.
     func openNote(at row: Int) {
         guard let diff, diff.shown == shown, diff.text.rows.indices.contains(row),
-            let line = diff.text.rows[row].line, let file = diff.files.first(where: { $0.rows.contains(row) })?.file
+            let line = diff.text.rows[row].line, let file = diff.parts.first(where: { $0.rows.contains(row) })?.file
         else { return }
-        isNotesListOpen = false
-        writing =
+        (isNotesListOpen, openings) = (false, openings + 1)
+        opened =
             noteRows[row]
             ?? ReviewNote(
                 id: UUID(), path: file.path, line: line, version: file.fingerprint, code: diff.text.line(at: row),
@@ -375,21 +395,21 @@ final class BranchReview {
     func open(_ note: ReviewNote) {
         guard file(of: note) != nil else { return }
         choose(.file(note.path))
-        (writing, isNotesListOpen) = (note, false)
+        (opened, isNotesListOpen, openings) = (note, false, openings + 1)
     }
 
     func type(_ text: String) {
-        guard let root, writing != nil else { return }
-        writing?.text = text
-        if let writing { kept.keep(writing, in: root) }
+        guard let root, var note = writing else { return }
+        note.text = text
+        opened = note
+        kept.keep(note, in: root)
         if case .running = sending {} else { sending = .none }
     }
 
-    func closeNote() { writing = nil }
+    func closeNote() { opened = nil }
 
     func remove(_ note: ReviewNote) {
         if let root { kept.remove([note], in: root) }
-        if writing?.id == note.id { writing = nil }
     }
 
     /// Gives the notes to `send` as one message, once. They are kept until it says that they arrived.
@@ -397,14 +417,20 @@ final class BranchReview {
         let sent = notesToSend
         if case .running = sending { return }
         guard let root, let files = changes?.files, !sent.isEmpty else { return }
-        (writing, isNotesListOpen, sending) = (nil, false, .running(sent.count))
+        (opened, isNotesListOpen, sending) = (nil, false, .running(sent.count))
+        let ids = Set(sent.map(\.id))
+        kept.outgoing.formUnion(ids)
+        defer { kept.outgoing.subtract(ids) }
+        let result: Sending
         do {
             try await send(ReviewNote.message(sent, on: files))
             kept.remove(sent, in: root)
-            sending = .sent(sent.count)
+            result = .sent(sent.count)
         } catch {
-            sending = .failed(error as? CoreError ?? .unsupported(error.localizedDescription))
+            result = .failed(error as? CoreError ?? .unsupported(error.localizedDescription))
         }
+        // Not said of another folder, where the session can be by now.
+        if self.root == root { sending = result }
     }
 
     // MARK: The review
@@ -538,8 +564,8 @@ private enum ReviewDisk {
     @concurrent static func diff(
         of files: [ChangedFile], _ shown: BranchReview.Shown, headers: Bool, onScreen: BranchReview.Diff?
     ) async -> BranchReview.Diff? {
-        var new = BranchReview.Diff(shown: shown, text: DiffText(files, headers: headers))
-        if case .file = shown { new.file = files.first }
+        let file: ChangedFile? = if case .file = shown { files.first } else { nil }
+        let new = BranchReview.Diff(shown: shown, text: DiffText(files, headers: headers), file: file)
         return new == onScreen ? nil : new
     }
 

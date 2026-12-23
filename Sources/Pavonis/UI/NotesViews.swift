@@ -12,11 +12,13 @@ struct NoteCard: View {
 
     private func card(_ note: ReviewNote) -> some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.card)
+        let row = review.writingPlace.row
+        let line = row.flatMap { review.text?.rows[$0].line } ?? note.line
         return VStack(alignment: .leading, spacing: Theme.Space.x2) {
             HStack(spacing: Theme.Space.x2) {
                 Text("Note").font(Typeface.text(Theme.TextSize.label, .semibold)).foregroundStyle(Theme.text)
-                Text(verbatim: note.line.shown).font(Typeface.code(Theme.TextSize.label)).foregroundStyle(Theme.done)
-                if review.writingPlace.row == nil {
+                Text(verbatim: line.shown).font(Typeface.code(Theme.TextSize.label)).foregroundStyle(Theme.done)
+                if row == nil {
                     Text("Cette ligne a changé depuis.").foregroundStyle(Theme.waiting).lineLimit(1)
                 }
             }
@@ -39,7 +41,7 @@ struct NoteCard: View {
                             .accessibilityHidden(true)
                     }
                 }
-                .accessibilityLabel("Note sur la ligne \(note.line.number)")
+                .accessibilityLabel("Note sur la ligne \(line.number)")
                 // AppKit puts the text a little to the right of its view.
                 .padding(.leading, -Theme.Page.editorInset)
             HStack(spacing: Theme.Space.x2) {

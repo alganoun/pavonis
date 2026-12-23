@@ -79,6 +79,8 @@ final class DiffContainer: NSView {
         let note: UUID
         /// Nil when its line is gone: the card then stays at the top.
         let row: Int?
+        /// A new number brings the line in sight again.
+        var opening = 0
     }
     private(set) var card: Card?
     private(set) var cardView: NSView?
@@ -218,6 +220,8 @@ final class DiffContainer: NSView {
             style(0..<new.text.rows.count, of: new.text, in: storage)
             paint(NSRange(location: 0, length: storage.length), new.text.tokens[...], of: new.text, in: storage)
             storage.endEditing()
+            // AppKit moves it to the end with the text.
+            text.setSelectedRange(NSRange(location: 0, length: 0))
             layOut()
             return
         }
@@ -305,9 +309,9 @@ final class DiffContainer: NSView {
     /// The row of code at a place of this view.
     private func row(under point: CGPoint) -> Int? {
         let y = point.y + scroll.contentView.bounds.minY
-        guard diff?.files.isEmpty == false, point.y >= 0, y < tops[tops.count - 1] else { return nil }
+        guard let diff, !diff.parts.isEmpty, point.y >= 0, y < tops[tops.count - 1] else { return nil }
         let row = row(atHeight: y)
-        return diff?.text.rows[row].line == nil ? nil : row
+        return diff.text.rows[row].line == nil ? nil : row
     }
 
     /// A click left of the numbers.
@@ -315,8 +319,13 @@ final class DiffContainer: NSView {
         if point.x < Theme.Changes.noteZone, let row = row(under: point) { note(row) }
     }
 
+    /// On the line of the cursor when it is in sight, else on the first line in sight that changes.
     func noteAtCursor() {
-        if let diff, !diff.text.rows.isEmpty { note(diff.text.row(at: text.selectedRange().location)) }
+        guard let rows = diff?.text.rows, !rows.isEmpty, let cursor = diff?.text.row(at: text.selectedRange().location)
+        else { return }
+        let seen = rowsInSight().map(\.row)
+        let chosen = seen.contains(cursor) && rows[cursor].line != nil
+        if let row = chosen ? cursor : seen.first(where: { [.added, .removed].contains(rows[$0].kind) }) { note(row) }
     }
 
     /// Opens the card, moves it with its line, or takes it away and gives the keys back to the diff.
@@ -338,6 +347,8 @@ final class DiffContainer: NSView {
             } else if hadKeys == true {
                 window?.makeFirstResponder(text)
             }
+        } else if new?.opening != old?.opening {
+            bringCardLineInSight()
         }
         placeCard()
     }

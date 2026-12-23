@@ -47,13 +47,17 @@ private func note(
 
     @Test func theMessageNamesEachLineAndItsCode() {
         let (one, two) = (file("src/a.ts", " a", "-b", "+  c"), file("b.ts", "+x"))
-        let now = file("b.ts", "+x", "+y")
+        // One line that moved, and one that is gone.
+        let now = file("b.ts", "+new", "+x")
         let message = ReviewNote.message(
-            [note(2, on: one, "  c", "Un\r\ndeux \n"), note(2, isRemoved: true, on: one, "b"), note(1, on: two, "x")],
+            [
+                note(2, on: one, "  c", "Un\r\ndeux \n"), note(2, isRemoved: true, on: one, "b"), note(1, on: two, "x"),
+                note(1, on: two, "z"),
+            ],
             on: [one, now])
         #expect(
             message == """
-                Voici 3 notes de relecture sur les modifications de ce dossier. Traite-les toutes.
+                Voici 4 notes de relecture sur les modifications de ce dossier. Traite-les toutes.
 
                 1. src/a.ts, ligne 2
                 > c
@@ -64,8 +68,12 @@ private func note(
                 > b
                 Vérifier.
 
-                3. b.ts, ligne 1 (le fichier a changé depuis cette note)
+                3. b.ts, ligne 2
                 > x
+                Vérifier.
+
+                4. b.ts, ligne 1 quand j’ai écrit cette note (le fichier a changé depuis)
+                > z
                 Vérifier.
                 """)
     }
