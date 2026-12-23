@@ -96,7 +96,12 @@ final class SessionItem: Identifiable {
 }
 
 /// What the window is about. It is not kept: Pavonis opens on the agents.
-enum Page { case agents, tickets, files }
+enum Page {
+    case agents, tickets, files, changes
+
+    /// The files and the changes are pages of the shown session, in place of its terminal.
+    var isOfSession: Bool { self == .files || self == .changes }
+}
 
 @MainActor
 @Observable
@@ -131,8 +136,8 @@ final class AppModel {
             if selection != oldValue {
                 // A shown session is always in the current section.
                 if let selection, let section = Self.section(holding: selection, in: sections) { shown = section.id }
-                // The files are those of one session.
-                if page == .files { page = .agents }
+                // The files and the changes are those of one session.
+                if page.isOfSession { page = .agents }
                 openSelection(selection == typeOnSelect ? .typing : .watching)
                 followBranches()
                 remember()
@@ -155,6 +160,8 @@ final class AppModel {
 
     /// What the files page of each session had open.
     @ObservationIgnored private var browsers: [String: FileBrowser] = [:]
+    /// What the page of the changes of each session had chosen.
+    @ObservationIgnored private var reviews: [String: BranchReview] = [:]
 
     let host: TerminalHost
     let tickets: SpaceTickets
@@ -360,6 +367,7 @@ final class AppModel {
         }
         for address in items.keys where terminals[address] == nil { items[address] = nil }
         for address in browsers.keys where terminals[address] == nil { browsers[address] = nil }
+        for address in reviews.keys where terminals[address] == nil { reviews[address] = nil }
         refreshSections()
         if let started, terminals[started] != nil { select(started: started) }
     }
@@ -387,12 +395,12 @@ final class AppModel {
         selection = address
     }
 
-    /// The row that the sidebar lights. None on the files page, so that a click on any row, also the one of the shown
-    /// session, shows its terminal.
+    /// The row that the sidebar lights. None on the files and changes pages, so that a click on any row, also the one
+    /// of the shown session, shows its terminal.
     var listed: String? {
-        get { page == .files ? nil : selection }
+        get { page.isOfSession ? nil : selection }
         set {
-            if page != .files {
+            if !page.isOfSession {
                 selection = newValue
             } else if let newValue {
                 show(session: newValue)
@@ -419,6 +427,34 @@ final class AppModel {
         let browser = FileBrowser()
         browsers[address] = browser
         return browser
+    }
+
+    // MARK: Changes
+
+    /// What the folder of the shown session changes, or back to it. False without a repository.
+    func toggleChanges() -> Bool {
+        if page == .changes {
+            page = .agents
+            host.takeKeyboard()
+        } else {
+            guard branch != nil else { return false }
+            page = .changes
+        }
+        return true
+    }
+
+    func review(of address: String) -> BranchReview {
+        if let review = reviews[address] { return review }
+        let review = BranchReview()
+        reviews[address] = review
+        return review
+    }
+
+    /// Opens the changes of the shown session on a file, by its path from the top of the worktree.
+    func showChanges(of path: String) {
+        guard let selection else { return }
+        review(of: selection).choose(.file(path))
+        page = .changes
     }
 
     /// Shows the session `step` rows further in the current section, and goes round at both ends. False without any.

@@ -85,8 +85,8 @@ struct TextChange {
     let oldLines: TextLines
     let newLines: TextLines
     /// How many lines are the same at the start and at the end.
-    private var lead = 0
-    private var trail = 0
+    private(set) var lead = 0
+    private(set) var trail = 0
 
     init(from old: String, to new: String) {
         let (old, new) = (Array(old.utf16), Array(new.utf16))

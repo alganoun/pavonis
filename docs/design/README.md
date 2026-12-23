@@ -83,7 +83,7 @@ names them. Both are under the SIL Open Font License 1.1, which lets an app ship
 
 The picture above shows them, in a session open to type in. What still differs:
 
-- Other tickets bring « Modifications » (#73) and the conversation view (#86).
+- The conversation view comes with #86. The picture was taken before « Modifications », which is [below](#code-review).
 - « Contexte 61 % » and « Mode plan » are left out: Claude Code does not say them. See
   [decisions.md](../decisions.md#header-and-footer).
 - « Lecture seule » is not on the board, which shows a session to type in.
@@ -318,7 +318,7 @@ The board is on the left, the window on the right. Sizes live in `Theme.Files`. 
 [agents and sessions](#agents-and-sessions) differs here too, and:
 
 - The open file has no row in « Sessions ». It belongs to the folder of a session, and a click on any row shows its terminal.
-- « Voir le diff » comes with #73, and the search at the top with #83.
+- The search at the top comes with #83. The picture was taken before « Voir le diff », which is [below](#code-review).
 - The button of the files is beside the one that hides the sidebar, not at the right edge.
 - « Modifié à 17 h 25 » replaces « Enregistré », as Pavonis does not edit files.
 - The header is 52 high, as macOS makes it, and not 44. Its button for a large window is on every session.
@@ -330,6 +330,28 @@ The board is on the left, the window on the right. Sizes live in `Theme.Files`. 
 - No board shows these. The marks are those of git: M, A, D, R, « ? » for a new file and « ! » for a conflict.
 - A closed folder that holds changes has a dot. A file that git ignores is dimmed.
 - The scroll bars show because this Mac always shows them.
+
+## Code review
+
+![Board 13 and the window, with the same changes](changes.png)
+
+The board is on the left, the window on the right. Sizes live in `Theme.Changes`. What differs:
+
+- The guide is on the board, and comes with #75, as do its marks « L9 » and « L16 » in the diff. The list of the files is in its
+  place, and no board shows that list.
+- « Relu et suivant », the progress, « Précédent » and « Suivant » come with #74.
+- The notes, the « + » beside a line and « Continuer avec » come with #76.
+- « Aperçu », the number of the merge request and its pipeline come with #77, and « Préparer la fusion » with #78.
+- So the second bar of the board has nothing left to hold. The base branch is beside the branch: « → main ».
+- « Brief », the filters, the link and the arrows of the menus are left out: nothing is behind them yet.
+- The title is that of the session, as there is no merge request yet.
+- The header is 52 high, as macOS makes it, and not 44. It holds the buttons of the window, of the sidebar and of the files, and
+  the one for a large window.
+
+![The button of a session, a commit, all the files, the end of a long file, a file of the files page, the smallest window](changes-states.png)
+
+- No board shows these, except « Voir le diff », which is on board 12.
+- « Modifications » shows its icon alone when its word would leave no room for the title.
 
 ## GitLab connection
 

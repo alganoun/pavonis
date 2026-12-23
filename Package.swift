@@ -57,7 +57,7 @@ let package = Package(
         .testTarget(
             name: "PavonisTests",
             dependencies: [
-                "FakeGitLab", "Files", "GitLab", "HerdrCore", "Pavonis",
+                "FakeGitLab", "Files", "Git", "GitLab", "HerdrCore", "Pavonis",
                 .product(name: "SwiftTerm", package: "SwiftTerm"),
             ],
             swiftSettings: checked

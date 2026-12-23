@@ -1,4 +1,5 @@
 import AppKit
+import Git
 import GitLab
 import HerdrCore
 import SwiftUI
@@ -71,8 +72,37 @@ struct SessionHeader: ToolbarContent {
         return min(titleWidth, max(0, addRoom - button))
     }
 
+    /// What « Modifications » takes of the title bar, only for a folder in a repository. Its icon alone when its words
+    /// would leave no room for the title.
+    private var changesRoom: CGFloat {
+        guard model.page == .agents, let item, model.branches[item.path] != nil else { return 0 }
+        return titleWidth - Theme.Changes.button < Theme.Changes.title
+            ? Theme.Changes.shortButton : Theme.Changes.button
+    }
+
+    /// The file of the files page that git marks as changed.
+    private var changedFile: String? {
+        guard model.page == .files, let item else { return nil }
+        let browser = model.files(of: item.address)
+        return browser.content.path.flatMap { browser.marks[$0] == nil ? nil : $0 }
+    }
+
+    /// The branch of the page of the changes, and what the title and it each get of the room.
+    private var changes: (branch: String, base: BranchChanges.Base?, title: CGFloat, room: CGFloat)? {
+        guard model.page == .changes, let item else { return nil }
+        let branch = model.branch ?? ""
+        let base = model.review(of: item.address).changes?.base
+        let wanted = ChangesBranch.wanted(branch, base)
+        // Each gets what it wants. When that is too much, the branch keeps at least two fifths.
+        let room = min(wanted, max(titleWidth * 0.4, titleWidth - ChangesTitle.wanted(item, model)))
+        return (branch, base, max(0, titleWidth - room), room)
+    }
+
     var body: some ToolbarContent {
         let ticket = ticket
+        let changes = changes
+        let changesRoom = changesRoom
+        let changedFile = changedFile
         if let ticket {
             ToolbarItem(placement: .navigation) {
                 TicketPageTitle(row: ticket.row, behind: ticket.behind, width: ticketWidth) {
@@ -85,11 +115,17 @@ struct SessionHeader: ToolbarContent {
         } else if model.page == .tickets {
             ToolbarItem(placement: .navigation) { TicketsTitle(model: model, width: listWidth) }.withoutGlass()
         } else if model.page == .files, let item {
-            ToolbarItem(placement: .navigation) { FilesTitle(item: item, model: model, width: titleWidth) }
+            ToolbarItem(placement: .navigation) {
+                let button = changedFile == nil ? 0 : Theme.Changes.diffButton
+                FilesTitle(item: item, model: model, width: max(0, titleWidth - button))
+            }
+            .withoutGlass()
+        } else if let changes, let item {
+            ToolbarItem(placement: .navigation) { ChangesTitle(item: item, model: model, width: changes.title) }
                 .withoutGlass()
         } else if let item {
             ToolbarItem(placement: .navigation) {
-                SessionTitle(item: item, model: model, dialogs: dialogs, width: titleWidth)
+                SessionTitle(item: item, model: model, dialogs: dialogs, width: max(0, titleWidth - changesRoom))
             }
             .withoutGlass()
         }
@@ -117,7 +153,40 @@ struct SessionHeader: ToolbarContent {
                 .withoutGlass()
             }
         }
+        if let changedFile {
+            ToolbarItem(placement: .primaryAction) {
+                HeaderButton {
+                    model.showChanges(of: changedFile)
+                } label: {
+                    ChangesIcon()
+                    Text("Voir le diff")
+                }
+                .help("Voir le diff de ce fichier")
+            }
+            .withoutGlass()
+        }
+        if let changes {
+            ToolbarItem(placement: .primaryAction) {
+                ChangesBranch(branch: changes.branch, base: changes.base, width: changes.room)
+                    .padding(.trailing, Theme.Changes.itemGap)
+            }
+            .withoutGlass()
+        }
         if model.page == .agents, let item {
+            if changesRoom > 0 {
+                ToolbarItem(placement: .primaryAction) {
+                    HeaderButton {
+                        _ = model.toggleChanges()
+                    } label: {
+                        ChangesIcon()
+                        if changesRoom == Theme.Changes.button { Text("Modifications") }
+                    }
+                    .help("Modifications (⇧⌘D)")
+                    .accessibilityLabel("Modifications")
+                    .padding(.trailing, Theme.Changes.itemGap)
+                }
+                .withoutGlass()
+            }
             if let status = item.status {
                 ToolbarItem(placement: .primaryAction) { StatusPill(status: status) }.withoutGlass()
             }
@@ -231,7 +300,7 @@ private struct SessionTitle: View {
 }
 
 /// A button of the header, with an icon and a text.
-private struct HeaderButton<Label: View>: View {
+struct HeaderButton<Label: View>: View {
     let action: () -> Void
     @ViewBuilder let label: Label
 

@@ -75,6 +75,20 @@ public struct Repository: Sendable {
         return "HEAD"
     }
 
+    /// What the changes of the folder it was found from are counted from: `startingPoint()`, but not the branch that
+    /// the folder is on, as it cannot have left itself. "HEAD" when there is no other.
+    public func baseBranch() async throws -> String {
+        let head = try await git.ask(found, ["symbolic-ref", "--quiet", "HEAD"])
+        let own = head.output.trimmingCharacters(in: .newlines)
+        let start = try await startingPoint()
+        if start != "HEAD", "refs/heads/" + start != own { return start }
+        for name in ["origin/main", "origin/master", "main", "master"] {
+            let reference = (name.hasPrefix("origin/") ? "refs/remotes/" : "refs/heads/") + name
+            if reference != own, try await commit(reference) != nil { return name }
+        }
+        return "HEAD"
+    }
+
     /// Whether the folder that the repository was found from holds what is not committed.
     public func hasChanges() async throws -> Bool {
         // A bare repository has no files.
@@ -230,19 +244,35 @@ struct Git: Sendable {
     }
 
     /// Throws only when git cannot run: what it answers is the caller's to judge.
-    func ask(_ folder: String, _ arguments: [String]) async throws -> Answer {
-        let answer = try await output(
-            of: "/usr/bin/env", ["git", "-C", folder] + arguments, environment, folder: "/", timeout: .seconds(300))
-        // Not the status alone: a hook that lacks a command ends the same way.
-        guard answer.status != 127 || !answer.errors.hasPrefix("env: git:") else { throw GitProblem.noGit }
-        return answer
+    func ask(_ folder: String, _ arguments: [String], adding variables: [String: String] = [:]) async throws -> Answer {
+        let answer = try await answer(folder, arguments, variables)
+        return (answer.status, String(decoding: answer.output, as: UTF8.self), answer.errors)
     }
 
     /// The answer of a command that must succeed.
-    func run(_ folder: String, _ arguments: [String]) async throws -> String {
-        let answer = try await ask(folder, arguments)
-        guard answer.status == 0 else { throw GitProblem.refused(Self.words(answer)) }
+    func run(_ folder: String, _ arguments: [String], adding variables: [String: String] = [:]) async throws -> String {
+        String(decoding: try await data(folder, arguments, adding: variables), as: UTF8.self)
+    }
+
+    /// The same as bytes, for an answer that is long or that is not all UTF-8.
+    func data(_ folder: String, _ arguments: [String], adding variables: [String: String] = [:]) async throws -> Data {
+        let answer = try await answer(folder, arguments, variables)
+        guard answer.status == 0 else {
+            let output = String(decoding: answer.output.suffix(600), as: UTF8.self)
+            throw GitProblem.refused(Self.words((answer.status, output, answer.errors)))
+        }
         return answer.output
+    }
+
+    private func answer(
+        _ folder: String, _ arguments: [String], _ variables: [String: String]
+    ) async throws -> (status: Int32, output: Data, errors: String) {
+        let answer = try await bytes(
+            of: "/usr/bin/env", ["git", "-C", folder] + arguments,
+            environment.merging(variables) { _, added in added }, folder: "/", timeout: .seconds(300))
+        // Not the status alone: a hook that lacks a command ends the same way.
+        guard answer.status != 127 || !answer.errors.hasPrefix("env: git:") else { throw GitProblem.noGit }
+        return answer
     }
 
     /// Changes, staged or not, and untracked files. Without the lock that another git of the user may want.

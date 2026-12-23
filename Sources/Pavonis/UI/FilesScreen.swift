@@ -79,7 +79,7 @@ extension Int {
     }
 }
 
-private struct FileMessage: View {
+struct FileMessage: View {
     let text: String
 
     var body: some View {

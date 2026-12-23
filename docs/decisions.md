@@ -388,6 +388,28 @@ Decided on 22 December 2026.
   the code: a quote in a regular expression of JavaScript, or an apostrophe in a heredoc, can give wrong colors after it.
 - **A Git submodule is one row**, and a commit made in it shows at the next change of the folder.
 
+## The changes of a session
+
+Decided on 23 December 2026.
+
+- **The page compares the folder with the commit where its branch left the base branch**, so it holds what is committed, what is
+  not, and new files that git does not ignore. What others added to the base since then does not show.
+- **The base is the default branch of `origin`**, else the branch of the main worktree, else `main` or `master`. It is never the
+  branch of the folder itself. Without any, the page shows what changed since the last commit.
+- **Nothing is fetched.** The base is as old as the last fetch.
+- **The diff is the one of `git diff`.** The user's choice of algorithm is kept. Settings that change the shape of the answer, such as colors, prefixes or an
+  external tool, are not used, as Pavonis could not read it.
+- **Git works on a copy of the index**, thrown away after. New files must be in an index to be compared, and `git diff` alone
+  can write the index of an agent at work.
+- **A commit is compared with its first parent**, so a merge shows what it brought to the branch.
+- **The page has the whole window**, as on its board. The sidebar hides, and comes back with the terminal.
+- **Read only.** The keys never go to the session, and a copy holds the code without the numbers, the signs and the headings.
+- **The first 2 MB of a diff are shown, and no colors above 500,000 characters**, as for a [file](#the-files-of-a-session).
+- **The removed and the added side of each part are colored apart.** Only the lines of the diff are read, so a comment opened above
+  them is not known.
+- **When the disk changes, the reader keeps their line.** A new read waits for as long as the last one took, 5 s at most, so a
+  big repository does not keep the Mac busy.
+
 ## Changes of tickets
 
 Decided on 22 December 2026, on a fake server.

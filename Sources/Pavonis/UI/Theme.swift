@@ -571,6 +571,70 @@ enum Theme {
         static let besideTitle: CGFloat = 110
     }
 
+    /// The page of the changes, in points, measured on board 13. Places across the diff are from its left side.
+    enum Changes {
+        /// The list, or this share of a narrower page, never under its smallest width.
+        static let list: CGFloat = 402
+        static let listShare: CGFloat = 0.3466
+        static let listMin: CGFloat = 220
+        static let listFill = color(0x161719)
+        /// Above the list and above the diff.
+        static let bar: CGFloat = 46
+        static let listBarFill = color(0x121315)
+        static let switchInset: CGFloat = 11
+        /// A row of the commits, with its two lines.
+        static let commit: CGFloat = 46
+
+        static let icon: CGFloat = 13
+        static let iconCentre: CGFloat = 28.5
+        static let pathX: CGFloat = 43.5
+        static let countsGap: CGFloat = 17
+        static let countGap: CGFloat = 9
+        static let actionGap: CGFloat = 18
+        static let separator: CGFloat = 16
+        static let expandCentre: CGFloat = 27.5
+
+        /// The rows of the diff.
+        static let hunk: CGFloat = 30
+        static let code: CGFloat = 25
+        static let file: CGFloat = 46
+        static let note: CGFloat = 30
+        static let hunkFill = color(0x141B21)
+        static let hunkInk = color(0x85ABD1)
+        static let dotsCentre: CGFloat = 74
+        static let headingX: CGFloat = 106
+        /// The right sides of the two numbers, the middle of the sign, and where the code starts.
+        static let oldRight: CGFloat = 57
+        static let newRight: CGFloat = 90
+        static let signCentre: CGFloat = 108
+        static let codeX: CGFloat = 126.5
+        /// Longer numbers push everything to the right.
+        static let digits = 4
+        static let changeBar: CGFloat = 2
+        /// How much of the color of a selection is over the rows.
+        static let selection: CGFloat = 0.6
+        static let addedFill = color(0x152D20)
+        static let addedBar = color(0x2C6F45)
+        static let addedNumber = color(0x70AB75)
+        static let removedFill = color(0x2E1C1F)
+        static let removedBar = color(0x854650)
+        static let removedNumber = color(0xC97C82)
+
+        /// « Modifications » in the header of a session, with its words and with its icon alone, and what the title
+        /// keeps beside the words.
+        static let button: CGFloat = 132 + itemGap
+        static let shortButton: CGFloat = 48 + itemGap
+        static let title: CGFloat = 200
+        /// Between an item of the title bar and the next one.
+        static let itemGap: CGFloat = 8
+        /// « Voir le diff » in the title bar of the files page.
+        static let diffButton: CGFloat = 122
+
+        /// The title bar of the page: what the full screen button and the space around the items take.
+        static let besideTitle: CGFloat = 110 + itemGap
+        static let branchGap: CGFloat = 9
+    }
+
     /// The color of a label, as GitLab writes it: `#RRGGBB`.
     static func label(_ text: String) -> Color { UInt32(text.dropFirst(), radix: 16).map(color) ?? muted }
 

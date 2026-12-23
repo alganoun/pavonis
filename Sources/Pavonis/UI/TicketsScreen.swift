@@ -12,15 +12,15 @@ struct PageSwitch: View {
                 .init(value: Page.agents, title: "Agents", icon: "apple.terminal"),
                 .init(value: .tickets, title: "Tickets", icon: "ticket"),
             ],
-            // The files are those of a session.
-            chosen: model.page == .files ? .agents : model.page, height: Theme.Tickets.switchHeight,
+            // The files and the changes are those of a session.
+            chosen: model.page.isOfSession ? .agents : model.page, height: Theme.Tickets.switchHeight,
             chosenHeight: Theme.Tickets.switchChosen
         ) { model.page = $0 }
     }
 }
 
 /// A few choices side by side, one of them chosen.
-private struct SegmentedSwitch<Value: Hashable>: View {
+struct SegmentedSwitch<Value: Hashable>: View {
     struct Choice {
         let value: Value
         let title: String

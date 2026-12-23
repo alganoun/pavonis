@@ -94,7 +94,7 @@ command and never touch the core you use. GitHub Actions runs all of this on eve
 | Folder | Role |
 |---|---|
 | `Sources/HerdrCore` | Connection, frames, events, spaces, and the core that the app starts. No UI. |
-| `Sources/Git` | The branch of a folder, what git says of its files, and the worktrees of the agents. No UI. |
+| `Sources/Git` | The branch of a folder, what git says of its files, what its branch changes, and the worktrees of the agents. No UI. |
 | `Sources/Files` | Folders, files, their changes on disk and the colors of the code. No UI. |
 | `Sources/CloudAgents` | Cloud agents, their statuses, and what a provider of them does. No UI, not used by the app yet. |
 | `Sources/Pavonis/Terminal` | SwiftTerm, its input and its style, and the view that hosts it |

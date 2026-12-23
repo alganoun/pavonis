@@ -219,9 +219,10 @@ private struct FileResultView: View {
     }
 }
 
-/// What a row of the tree and a result share.
-private struct FileLine<Content: View>: View {
+/// What a row of the tree, a result and a row of the changes share.
+struct FileLine<Content: View>: View {
     let isSelected: Bool
+    var height = Theme.Files.row
     @ViewBuilder let content: Content
     @State private var isHovered = false
 
@@ -230,7 +231,7 @@ private struct FileLine<Content: View>: View {
             .font(Typeface.text(Theme.TextSize.body))
             .foregroundStyle(Theme.text)
             .padding(.trailing, Theme.Files.markTrailing)
-            .frame(height: Theme.Files.row)
+            .frame(height: height)
             .background(
                 isSelected ? Theme.Files.selected : isHovered ? Theme.hover : .clear,
                 in: .rect(cornerRadius: Theme.Radius.button)
@@ -251,7 +252,7 @@ private struct PathActions: View {
     }
 }
 
-private struct FileMark: View {
+struct FileMark: View {
     let status: FileStatuses.Status
 
     var body: some View {

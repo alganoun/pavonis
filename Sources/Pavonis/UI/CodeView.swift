@@ -40,9 +40,14 @@ struct CodeView: NSViewRepresentable {
 final class CodeTextView: NSTextView {
     var copyText: (String) -> Void = { _ in }
     var leave: () -> Void = {}
+    /// What a copy of a selection holds, when it is not all of it.
+    var copied: ((NSRange) -> String)?
+
     override func copy(_ sender: Any?) {
         let selected = selectedRange()
-        if selected.length > 0 { copyText((string as NSString).substring(with: selected)) }
+        guard selected.length > 0 else { return }
+        let text = copied?(selected) ?? (string as NSString).substring(with: selected)
+        if !text.isEmpty { copyText(text) }
     }
 
     /// AppKit scrolls then to the line that it had at the top, without the space above the first one. No line of ours
@@ -61,52 +66,20 @@ final class CodeTextView: NSTextView {
     }
 }
 
-/// The numbers of the lines, which stay in place when the text scrolls sideways.
-final class CodeContainer: NSView {
-    let text: CodeTextView
-    private let scroll = NSScrollView()
-    private let container: NSTextContainer
-    private let gutter = LineNumbers()
-    private(set) var document: TextDocument?
-    private var lines = TextLines([])
-    var keep: (TextPlace) -> Void = { _ in }
-    /// Put back once the view has a size.
-    var pending: TextPlace?
-
-    override var isFlipped: Bool { true }
-
-    init() {
+extension CodeTextView {
+    /// A text to read, select and copy, as wide as its longest line.
+    static func reading() -> CodeTextView {
         let storage = NSTextStorage()
         // Contiguous: else TextKit guesses the height of what it has not laid out, at less than half of ours, and a
         // scroll lands on another line.
         let layout = NSLayoutManager()
         storage.addLayoutManager(layout)
         let endless = CGFloat.greatestFiniteMagnitude
-        container = NSTextContainer(size: CGSize(width: endless, height: endless))
+        let container = NSTextContainer(size: CGSize(width: endless, height: endless))
         container.widthTracksTextView = false
         container.lineFragmentPadding = 0
         layout.addTextContainer(container)
-        text = CodeTextView(frame: .zero, textContainer: container)
-        super.init(frame: .zero)
-        configureText()
-        scroll.documentView = text
-        scroll.hasVerticalScroller = true
-        scroll.hasHorizontalScroller = true
-        scroll.autohidesScrollers = true
-        scroll.drawsBackground = false
-        scroll.automaticallyAdjustsContentInsets = false
-        addSubview(scroll)
-        addSubview(gutter)
-        gutter.owner = self
-        gutter.clipsToBounds = true
-        scroll.contentView.postsBoundsChangedNotifications = true
-        NotificationCenter.default.addObserver(
-            self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: scroll.contentView)
-    }
-
-    @available(*, unavailable) required init?(coder: NSCoder) { nil }
-
-    private func configureText() {
+        let text = CodeTextView(frame: .zero, textContainer: container)
         text.isEditable = false
         text.isSelectable = true
         text.isRichText = false
@@ -124,23 +97,68 @@ final class CodeContainer: NSView {
         text.smartInsertDeleteEnabled = false
         text.isHorizontallyResizable = true
         text.isVerticallyResizable = true
-        text.maxSize = CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
-        text.textContainerInset = CGSize(width: 0, height: Theme.Files.codeTop)
+        text.maxSize = CGSize(width: endless, height: endless)
+        return text
     }
+}
+
+extension NSScrollView {
+    /// Puts a text in it, with only the scroll bars that it needs and nothing behind.
+    func hold(_ text: CodeTextView) {
+        documentView = text
+        hasVerticalScroller = true
+        hasHorizontalScroller = true
+        autohidesScrollers = true
+        drawsBackground = false
+        automaticallyAdjustsContentInsets = false
+    }
+
+    /// Gives its text the room that there is, or the width of its longest line.
+    func fit(_ text: CodeTextView) {
+        // Asked for before the text gets the width of the room: a view as wide as the room without the vertical bar
+        // would need the other bar too.
+        let needed = text.textContainer.flatMap { text.layoutManager?.usedRect(for: $0).width } ?? 0
+        let bar = NSScroller.scrollerWidth(for: .regular, scrollerStyle: scrollerStyle)
+        hasHorizontalScroller = needed > bounds.width - (scrollerStyle == .overlay ? 0 : bar)
+        tile()
+        text.minSize = contentSize
+        text.sizeToFit()
+    }
+}
+
+/// The numbers of the lines, which stay in place when the text scrolls sideways.
+final class CodeContainer: NSView {
+    let text = CodeTextView.reading()
+    private let scroll = NSScrollView()
+    private let gutter = LineNumbers()
+    private(set) var document: TextDocument?
+    private var lines = TextLines([])
+    var keep: (TextPlace) -> Void = { _ in }
+    /// Put back once the view has a size.
+    var pending: TextPlace?
+
+    override var isFlipped: Bool { true }
+
+    init() {
+        super.init(frame: .zero)
+        text.textContainerInset = CGSize(width: 0, height: Theme.Files.codeTop)
+        scroll.hold(text)
+        addSubview(scroll)
+        addSubview(gutter)
+        gutter.owner = self
+        gutter.clipsToBounds = true
+        scroll.contentView.postsBoundsChangedNotifications = true
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: scroll.contentView)
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { nil }
 
     override func layout() {
         super.layout()
         let width = gutterWidth
         scroll.frame = CGRect(x: width, y: 0, width: max(bounds.width - width, 0), height: bounds.height)
-        // Asked for before the text gets the width of the room: a view as wide as the room without the vertical bar
-        // would need the other bar too.
-        let needed = text.layoutManager?.usedRect(for: container).width ?? 0
-        let bar = NSScroller.scrollerWidth(for: .regular, scrollerStyle: scroll.scrollerStyle)
-        let isOverlay = scroll.scrollerStyle == .overlay
-        scroll.hasHorizontalScroller = needed > scroll.bounds.width - (isOverlay ? 0 : bar)
-        scroll.tile()
-        text.minSize = scroll.contentSize
-        text.sizeToFit()
+        scroll.fit(text)
         // Not beside the bar at the bottom, where there is no line.
         gutter.frame = CGRect(x: 0, y: 0, width: width, height: scroll.contentSize.height)
         if let pending, bounds.height > 0 {
@@ -289,7 +307,7 @@ final class CodeContainer: NSView {
     }
 }
 
-private final class LineNumbers: NSView {
+final class LineNumbers: NSView {
     weak var owner: CodeContainer?
 
     static let font = Typeface.nsCode(Theme.Files.numberSize)
