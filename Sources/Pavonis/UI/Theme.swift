@@ -105,6 +105,10 @@ enum Theme {
         static let trailing: CGFloat = 8.5
         static let titleCentre: CGFloat = 16
         static let secondCentre: CGFloat = 36.5
+        /// One of the two lines of a row.
+        static let line: CGFloat = 20
+        /// The symbols of the cloud statuses that have no icon of their own.
+        static let cloudSymbol: CGFloat = 12
         /// A terminal row: the centre of its icon and the left side of its title.
         static let iconCentre: CGFloat = 17.5
         static let terminalIcon: CGFloat = 16

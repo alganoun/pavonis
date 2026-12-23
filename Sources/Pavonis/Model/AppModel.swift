@@ -168,6 +168,7 @@ final class AppModel {
 
     let host: TerminalHost
     let tickets: SpaceTickets
+    let cloud: CloudFollowing
     /// What was read of the changes, for every session.
     private let marks: ReadingMarks
     /// The guides of the changes, for every session.
@@ -210,9 +211,11 @@ final class AppModel {
     init(
         endpoint: Endpoint = .current(), core: OwnCore? = nil, shell: LoginShell = LoginShell(), lastFile: URL? = nil,
         tickets: SpaceTickets = SpaceTickets(), marks: ReadingMarks = ReadingMarks(),
-        guides: ReviewGuides = ReviewGuides(), notes: ReviewNotes = ReviewNotes(), metal: Bool = true
+        guides: ReviewGuides = ReviewGuides(), notes: ReviewNotes = ReviewNotes(),
+        cloud: CloudFollowing = CloudFollowing(), metal: Bool = true
     ) {
         (self.tickets, self.marks, self.guides, self.notes) = (tickets, marks, guides, notes)
+        self.cloud = cloud
         self.endpoint = endpoint
         self.lastFile = lastFile
         let last = LastShown(file: lastFile)
