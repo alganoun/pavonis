@@ -3,26 +3,44 @@ import GitLab
 import HerdrCore
 import Observation
 
+/// A page that is open over a list, by the number of what it shows.
+enum OpenPage: Hashable {
+    case ticket(Int)
+    case request(Int)
+
+    var ticket: Int? { if case .ticket(let iid) = self { iid } else { nil } }
+    var request: Int? { if case .request(let iid) = self { iid } else { nil } }
+
+    /// As GitLab writes it.
+    var name: String {
+        switch self {
+        case .ticket(let iid): "#\(iid)"
+        case .request(let iid): "!\(iid)"
+        }
+    }
+}
+
 /// Where a link of a description or a comment leads.
 enum PageLink: Equatable {
-    /// A ticket of the list, which opens in Pavonis.
-    case ticket(Int)
+    /// A ticket or a merge request of the lists, which opens in Pavonis.
+    case page(OpenPage)
     case web(URL)
     case nowhere
 
-    init(_ url: URL, project: URL, isListed: (Int) -> Bool) {
+    init(_ url: URL, project: URL, isListed: (OpenPage) -> Bool) {
         guard url.isWebPage else {
             self = .nowhere
             return
         }
         self = .web(url)
         let (path, ofProject) = (url.path.lowercased(), project.path.lowercased())
-        let ticket = /\/(?:-\/(?:issues|work_items)|issues)\/([0-9]+)\/?/
+        let address = /\/(?:-\/)?(issues|work_items|merge_requests)\/([0-9]+)\/?/
         if url.host()?.lowercased() == project.host()?.lowercased(), url.port == project.port,
             path.hasPrefix(ofProject),
-            let match = path.dropFirst(ofProject.count).wholeMatch(of: ticket), let iid = Int(match.1), isListed(iid)
+            let match = path.dropFirst(ofProject.count).wholeMatch(of: address), let iid = Int(match.2)
         {
-            self = .ticket(iid)
+            let page: OpenPage = match.1 == "merge_requests" ? .request(iid) : .ticket(iid)
+            if isListed(page) { self = .page(page) }
         }
     }
 }
@@ -46,6 +64,14 @@ final class SpaceTickets {
         var problem: GitLabProblem?
     }
 
+    enum Base: Equatable {
+        /// The list or the board, as the view says.
+        case tickets
+        /// The page of a goal, by its id.
+        case goal(String)
+        case requests
+    }
+
     struct Entry: Equatable {
         var settings: ProjectSettings { didSet { listTickets() } }
         /// The last ones read, also when a newer reading failed.
@@ -53,12 +79,14 @@ final class SpaceTickets {
         var reading = Reading.notYet
         /// What the user chose to see.
         fileprivate(set) var view: TicketView
-        /// The id of the goal whose page is open, under the open tickets.
-        fileprivate(set) var goal: String?
-        /// The number of the open ticket, after those that its links were followed from.
-        fileprivate(set) var path: [Int] = []
+        /// What is under the open pages.
+        fileprivate(set) var base = Base.tickets
+        /// The open page, after those that led to it.
+        fileprivate(set) var path: [OpenPage] = []
         /// Of the tickets that were on screen, by their number. Kept until Pavonis quits.
         var discussions: [Int: Discussion] = [:]
+        /// The same for the merge requests.
+        fileprivate(set) var requests: [Int: RequestReading] = [:]
         /// The one change of a ticket that the user prepares or has just sent.
         var change: PendingChange?
         /// What is typed under each ticket, by its number. Kept as long as the project of the space.
@@ -71,10 +99,24 @@ final class SpaceTickets {
             (self.settings, self.view) = (settings, view)
         }
 
+        var goal: String? { if case .goal(let id) = base { id } else { nil } }
+
         var openedGoal: GoalProgress? { goal.flatMap { list?.goal($0) } }
 
-        /// The row of the open ticket. Nil when the list or a goal is what shows.
-        var opened: TicketList.Row? { path.last.flatMap { list?.row($0) } }
+        /// The row of the open ticket. Nil when something else is what shows.
+        var opened: TicketList.Row? { path.last?.ticket.flatMap { list?.row($0) } }
+
+        /// The open merge request, as it was read last.
+        var openedRequest: MergeRequest? {
+            path.last?.request.flatMap { requests[$0]?.details?.request ?? list?.request($0) }
+        }
+
+        fileprivate func has(_ page: OpenPage) -> Bool {
+            switch page {
+            case .ticket(let iid): list?.row(iid) != nil
+            case .request(let iid): list?.request(iid) != nil
+            }
+        }
 
         private mutating func listTickets() { list = tickets.map { TicketList($0, rules: settings.labels) } }
 
@@ -101,12 +143,12 @@ final class SpaceTickets {
     /// What is being sent, so that a change of the settings can stop it and wait for it.
     @ObservationIgnored var writings: [Writing: Task<Void, Never>] = [:]
     @ObservationIgnored var creations: [String: Task<Int, any Error>] = [:]
-    /// One at most for each ticket, so that an older answer never replaces a newer one.
-    @ObservationIgnored private var commentReadings: [CommentReading: Task<Void, Never>] = [:]
+    /// One at most for each ticket and each merge request, so that an older answer never replaces a newer one.
+    @ObservationIgnored private var pageReadings: [PageReading: Task<Void, Never>] = [:]
 
-    private struct CommentReading: Hashable {
+    private struct PageReading: Hashable {
         let space: String
-        let iid: Int
+        let page: OpenPage
     }
 
     init(
@@ -163,9 +205,9 @@ final class SpaceTickets {
             case .success(let tickets):
                 entries[space]?.tickets = tickets
                 entries[space]?.reading = .done
-                // The open ticket may have new comments.
+                // The open page may have more to say.
                 dropGonePages(space)
-                if let iid = entries[space]?.path.last { readComments(of: iid, in: space) }
+                readOpenPage(space)
             case .failure(let problem): entries[space]?.reading = .failed(problem)
             }
             entries[space]?.endedAt = now()
@@ -178,53 +220,69 @@ final class SpaceTickets {
     func open(goal: String, in space: String) {
         guard entries[space]?.list?.goal(goal) != nil else { return }
         closePages(space)
-        entries[space]?.goal = goal
+        entries[space]?.base = .goal(goal)
+    }
+
+    /// Puts the list of the merge requests on screen, in place of what is open.
+    func openRequests(in space: String) {
+        closePages(space)
+        entries[space]?.base = .requests
     }
 
     /// Opens the page of a ticket of the list, over the one that is open, and reads its comments.
-    func open(_ iid: Int, in space: String) {
-        guard let entry = entries[space], entry.list?.row(iid) != nil, entry.path.last != iid else { return }
-        entries[space]?.path.append(iid)
-        readComments(of: iid, in: space)
+    func open(_ iid: Int, in space: String) { open(.ticket(iid), in: space) }
+
+    func open(_ page: OpenPage, in space: String) {
+        guard let entry = entries[space], entry.has(page), entry.path.last != page else { return }
+        entries[space]?.path.append(page)
+        readOpenPage(space)
+    }
+
+    private func readOpenPage(_ space: String) {
+        switch entries[space]?.path.last {
+        case .ticket(let iid): readComments(of: iid, in: space)
+        case .request(let iid): readRequest(iid, in: space)
+        case nil: break
+        }
     }
 
     /// Where a link of a ticket of the space leads.
     func destination(of url: URL, in space: String) -> PageLink {
-        guard let list = entries[space]?.list, let project = list.rows.first?.issue.projectPage else {
+        guard let project = entries[space]?.list?.projectPage else {
             return url.isWebPage ? .web(url) : .nowhere
         }
-        return PageLink(url, project: project, isListed: { list.row($0) != nil })
+        return PageLink(url, project: project, isListed: { entries[space]?.has($0) == true })
     }
 
-    /// Follows a link of the open page. One to a ticket of the list opens here; the address of any other page of the
+    /// Follows a link of the open page. One to a page of Pavonis opens here; the address of any other page of the
     /// web is given back, for the browser.
     func follow(_ url: URL, in space: String) -> URL? {
         switch destination(of: url, in: space) {
-        case .ticket(let iid): open(iid, in: space)
+        case .page(let page): open(page, in: space)
         case .web(let url): return url
         case .nowhere: break
         }
         return nil
     }
 
-    /// Back to the ticket or the goal under the open page, or to the tickets.
+    /// Back to the page under the open one, or to the tickets.
     func goBack(_ space: String) {
-        if entries[space]?.path.popLast() == nil { entries[space]?.goal = nil }
+        if entries[space]?.path.popLast() == nil { entries[space]?.base = .tickets }
     }
 
     /// Back to the tickets, whatever was followed.
     func closePages(_ space: String) {
         entries[space]?.path = []
-        entries[space]?.goal = nil
+        entries[space]?.base = .tickets
     }
 
-    /// A ticket or a goal that left the list has no page any more.
+    /// What left the lists has no page any more.
     private func dropGonePages(_ space: String) {
         guard let entry = entries[space] else { return }
-        if entry.openedGoal == nil { entries[space]?.goal = nil }
-        var path: [Int] = []
+        if entry.goal != nil, entry.openedGoal == nil { entries[space]?.base = .tickets }
+        var path: [OpenPage] = []
         // Without the one between them, two pages of the same ticket are one.
-        for iid in entry.path where entry.list?.row(iid) != nil && path.last != iid { path.append(iid) }
+        for page in entry.path where entry.has(page) && path.last != page { path.append(page) }
         if path != entry.path { entries[space]?.path = path }
     }
 
@@ -232,9 +290,9 @@ final class SpaceTickets {
     func readComments(of iid: Int, in space: String) {
         guard let entry = entries[space], let issue = entry.list?.row(iid)?.issue else { return }
         entries[space]?.discussions[iid, default: Discussion()].problem = nil
-        let (project, key) = (entry.settings.project, CommentReading(space: space, iid: iid))
-        commentReadings[key]?.cancel()
-        commentReadings[key] = Task {
+        let (project, key) = (entry.settings.project, PageReading(space: space, page: .ticket(iid)))
+        pageReadings[key]?.cancel()
+        pageReadings[key] = Task {
             let result: Result<Comments, GitLabProblem>
             do { result = .success(try await reader(of: project).comments(of: issue)) } catch {
                 result = .failure(error as? GitLabProblem ?? .unreachable)
@@ -245,6 +303,54 @@ final class SpaceTickets {
             case .success(let comments): entries[space]?.discussions[iid] = Discussion(comments: comments)
             case .failure(let problem): entries[space]?.discussions[iid, default: Discussion()].problem = problem
             }
+        }
+    }
+
+    /// Reads all there is to know of a merge request, and keeps what is known until the answer.
+    @discardableResult
+    func readRequest(_ iid: Int, in space: String) -> Task<Void, Never>? {
+        guard let entry = entries[space], entry.has(.request(iid)) else { return nil }
+        let old = entry.requests[iid] ?? RequestReading()
+        entries[space]?.requests[iid] = old
+        entries[space]?.requests[iid]?.problem = nil
+        let (project, key) = (entry.settings.project, PageReading(space: space, page: .request(iid)))
+        pageReadings[key]?.cancel()
+        let task = Task {
+            let result: Result<RequestReading, GitLabProblem>
+            do {
+                let details = try await reader(of: project).details(of: iid, after: old.details)
+                result = .success(await RequestReading(details, after: old))
+            } catch {
+                result = .failure(error as? GitLabProblem ?? .unreachable)
+            }
+            // An answer about another project says nothing of this one.
+            guard !Task.isCancelled, entries[space]?.settings.project == project else { return }
+            switch result {
+            case .success(let new):
+                entries[space]?.requests[iid] = new
+                keepInList(new.details?.request, of: space)
+            case .failure(let problem): entries[space]?.requests[iid]?.problem = problem
+            }
+        }
+        pageReadings[key] = task
+        return task
+    }
+
+    /// The list must not say something else than the page.
+    private func keepInList(_ request: MergeRequest?, of space: String) {
+        guard let request,
+            let index = entries[space]?.tickets?.mergeRequests?.firstIndex(where: { $0.id == request.id }),
+            entries[space]?.tickets?.mergeRequests?[index] != request
+        else { return }
+        entries[space]?.tickets?.mergeRequests?[index] = request
+    }
+
+    /// Reads a merge request again and again while GitLab is at work on it, until it is done, a reading fails or the
+    /// caller is cancelled.
+    func followRequest(_ iid: Int, in space: String, every pace: Duration = .seconds(15)) async {
+        while entries[space]?.requests[iid]?.isMoving == true {
+            guard (try? await Task.sleep(for: pace)) != nil else { return }
+            await readRequest(iid, in: space)?.value
         }
     }
 
@@ -290,7 +396,7 @@ final class SpaceTickets {
         var entry = Entry(settings)
         if let known = entries[space], known.settings.project == settings.project {
             (entry.tickets, entry.view, entry.path) = (known.tickets, known.view, known.path)
-            (entry.goal, entry.discussions) = (known.goal, known.discussions)
+            (entry.base, entry.discussions, entry.requests) = (known.base, known.discussions, known.requests)
             (entry.change, entry.commentDrafts) = (known.change, known.commentDrafts)
         }
         entries[space] = entry

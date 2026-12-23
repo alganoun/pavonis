@@ -109,6 +109,9 @@ public final class FakeGitLab: Sendable {
     /// Changes what the next requests get.
     public func answers(_ rule: @escaping @Sendable (Request) -> Answer) { answering.state.withLock { $0.rule = rule } }
 
+    /// What the pipeline of !328 becomes: "running", "failed" or "success", as it is at first.
+    public func pipeline(_ status: String) { answering.state.withLock { $0.store.pipeline = status } }
+
     /// Lets the requests that wait have their answer, and every later one too.
     public func release() {
         let held = answering.state.withLock { state in
@@ -146,6 +149,7 @@ public final class FakeGitLab: Sendable {
             let found = store.list("issues")?.first { $0["iid"] as? Int == one }
             return found.map { FakeStore.reply(200, $0) } ?? FakeStore.notFound
         }
+        if let answer = store.mergeRequest(request) { return answer }
         /// The ticket whose comments are asked.
         let noted = request.path.wholeMatch(of: /.*\/atelier%2Fweb\/issues\/([0-9]+)\/notes/).flatMap { Int($0.1) }
         guard let file = noted == nil ? files[request.path] : "comments", var all = store.list(file) else {
@@ -171,11 +175,7 @@ public final class FakeGitLab: Sendable {
             if let before = request.query["updated_before"], updated > before { return false }
             return true
         }
-        let page = request.query["page"].flatMap(Int.init) ?? 1
-        let size = request.query["per_page"].flatMap(Int.init) ?? 20
-        let items = Array(kept.dropFirst((page - 1) * size).prefix(size))
-        let body = try? JSONSerialization.data(withJSONObject: items)
-        return .reply(headers: ["X-Next-Page": page * size < kept.count ? "\(page + 1)" : ""], body: body ?? Data())
+        return FakeStore.page(of: kept, for: request)
     }
 }
 

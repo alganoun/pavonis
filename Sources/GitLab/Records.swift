@@ -58,11 +58,15 @@ public struct Issue: Codable, Equatable, Sendable, Identifiable {
     public var isClosed: Bool { state == "closed" }
 
     /// The web address of its project: what comes before the ticket in its own.
-    public var projectPage: URL? {
-        let address = webUrl.absoluteString
-        for mark in ["/-/issues/", "/-/work_items/", "/issues/"] {
-            if let place = address.range(of: mark, options: .backwards) {
-                return URL(string: String(address[..<place.lowerBound]))
+    public var projectPage: URL? { webUrl.before(["/-/issues/", "/-/work_items/", "/issues/"]) }
+}
+
+extension URL {
+    /// What comes before the first of these marks that it holds.
+    fileprivate func before(_ marks: [String]) -> URL? {
+        for mark in marks {
+            if let place = absoluteString.range(of: mark, options: .backwards) {
+                return URL(string: String(absoluteString[..<place.lowerBound]))
             }
         }
         return nil
@@ -110,10 +114,20 @@ public struct MergeRequest: Codable, Equatable, Sendable, Identifiable {
     public var draft: Bool?
     public var sourceBranch: String
     public var targetBranch: String
+    /// Another project than the target for one that comes from a fork.
+    var sourceProjectId: Int?
+    var targetProjectId: Int?
     public var author: Person?
     public var assignees: [Person]?
+    /// Nil, as the next one, in what was kept before Pavonis read it.
+    public var reviewers: [Person]?
+    /// In the words of GitLab. `readiness` says what they mean.
+    var detailedMergeStatus: String?
     public var updatedAt: Date
     public var webUrl: URL
+
+    /// The web address of its project.
+    public var projectPage: URL? { webUrl.before(["/-/merge_requests/", "/merge_requests/"]) }
 }
 
 /// Everything known of a project after one reading.

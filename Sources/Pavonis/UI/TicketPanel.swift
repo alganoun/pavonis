@@ -147,7 +147,7 @@ struct TicketPanel: View {
 
     private func follow(_ url: URL) -> OpenURLAction.Result {
         switch model.tickets.destination(of: url, in: space.id) {
-        case .ticket(let iid): model.showPage(of: iid, in: space)
+        case .page(let page): model.show(page, in: space)
         case .web(let url): openPage(url)
         case .nowhere: break
         }

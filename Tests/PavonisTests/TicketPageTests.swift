@@ -9,13 +9,13 @@ import Testing
 /// What the page of a ticket does with its links, its keys and its copy menu.
 @MainActor
 @Suite struct TicketPageTests {
-    private enum Expected: Equatable { case ticket(Int), web, nowhere }
+    private enum Expected: Equatable { case page(OpenPage), web, nowhere }
 
-    private func link(_ address: String, listed: Set<Int> = [12]) throws -> Expected {
+    private func link(_ address: String, listed: Set<OpenPage> = [.ticket(12), .request(328)]) throws -> Expected {
         let url = try #require(URL(string: address))
         let project = try #require(URL(string: "https://gitlab.example/Atelier/web"))
         return switch PageLink(url, project: project, isListed: listed.contains) {
-        case .ticket(let iid): .ticket(iid)
+        case .page(let page): .page(page)
         case .web(url): .web
         case .web, .nowhere: .nowhere
         }
@@ -27,7 +27,16 @@ import Testing
         "https://gitlab.example/atelier/web/-/issues/12?sort=asc#note_1",
     ])
     func aTicketOfTheListOpensInPavonis(_ address: String) throws {
-        #expect(try link(address) == .ticket(12))
+        #expect(try link(address) == .page(.ticket(12)))
+    }
+
+    @Test(arguments: [
+        "https://gitlab.example/atelier/web/-/merge_requests/328",
+        "https://gitlab.example/atelier/web/merge_requests/328/",
+        "https://gitlab.example/atelier/web/-/merge_requests/328#note_1",
+    ])
+    func aMergeRequestOfTheListOpensInPavonis(_ address: String) throws {
+        #expect(try link(address) == .page(.request(328)))
     }
 
     @Test(arguments: [
@@ -91,8 +100,9 @@ import Testing
             let reader = try GitLabReader(project: server.project, token: server.token, session: server.session)
             let issues = try await reader.tickets(now: FakeGitLab.now).issues
             var copied: [String] = []
+            let issue = try #require(issues.first { $0.iid == 1842 })
             let actions = TicketActions(
-                issue: try #require(issues.first { $0.iid == 1842 }), openPage: { _ in },
+                address: issue.webUrl, number: OpenPage.ticket(issue.iid).name, openPage: { _ in },
                 copy: { copied.append($0) })
             #expect(TicketCopy.allCases.map(\.title) == ["Copier le lien", "Copier le numéro"])
             for choice in TicketCopy.allCases { actions.take(choice) }

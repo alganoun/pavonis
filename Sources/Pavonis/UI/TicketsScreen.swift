@@ -85,10 +85,11 @@ struct TicketViews: View {
         let opened = entry?.openedGoal?.id
         let isMine = entry?.view.isMine == true
         let isBoard = entry?.view.layout == .board
+        let isList = entry?.base == .tickets
         let goals = entry?.list?.goals ?? []
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Row.spacing) {
-                ViewRow(title: "Mes tickets", icon: "person", isSelected: isMine && opened == nil) {
+                ViewRow(title: "Mes tickets", icon: "person", isSelected: isMine && isList) {
                     choose { $0.isMine = true }
                 }
                 if let first = goals.first {
@@ -104,14 +105,17 @@ struct TicketViews: View {
                 title("Vues")
                 ViewRow(
                     title: "Tous les tickets", icon: "square.on.square",
-                    isSelected: !isMine && !isBoard && opened == nil
+                    isSelected: !isMine && !isBoard && isList
                 ) {
                     choose { ($0.isMine, $0.stage, $0.layout) = (false, .all, .list) }
                 }
                 ViewRow(
-                    title: "Tableau", icon: TicketLayout.board.symbol, isSelected: !isMine && isBoard && opened == nil
+                    title: "Tableau", icon: TicketLayout.board.symbol, isSelected: !isMine && isBoard && isList
                 ) {
                     choose { ($0.isMine, $0.layout) = (false, .board) }
+                }
+                ViewRow(title: "Merge requests", icon: nil, isSelected: entry?.base == .requests) {
+                    if let space { model.tickets.openRequests(in: space.id) }
                 }
             }
             .padding(.horizontal, Theme.Row.margin)
@@ -139,7 +143,8 @@ struct TicketViews: View {
 
 private struct ViewRow: View {
     let title: String
-    let icon: String
+    /// Nil for the merge requests: the symbol of macOS cannot be read at this size.
+    let icon: String?
     let isSelected: Bool
     var count: Int?
     let choose: () -> Void
@@ -148,10 +153,15 @@ private struct ViewRow: View {
     var body: some View {
         Button(action: choose) {
             HStack(spacing: 0) {
-                Image(systemName: icon)
-                    .font(.system(size: Theme.Tickets.viewIcon, weight: .medium))
-                    .frame(width: Theme.Row.terminalIcon)
-                    .padding(.leading, Theme.Row.iconCentre - Theme.Row.terminalIcon / 2)
+                Group {
+                    if let icon {
+                        Image(systemName: icon).font(.system(size: Theme.Tickets.viewIcon, weight: .medium))
+                    } else {
+                        ChangesIcon()
+                    }
+                }
+                .frame(width: Theme.Row.terminalIcon)
+                .padding(.leading, Theme.Row.iconCentre - Theme.Row.terminalIcon / 2)
                 Text(title)
                     .font(Typeface.text(Theme.TextSize.body))
                     .lineLimit(1)
@@ -186,7 +196,7 @@ struct TicketsTitle: View {
 
     var body: some View {
         let section = model.current
-        let isMine = section?.space.flatMap { model.tickets.entries[$0.id]?.view.isMine } == true
+        let entry = section?.space.flatMap { model.tickets.entries[$0.id] }
         HStack(spacing: Theme.Bar.titleGap) {
             Image(systemName: "square.3.layers.3d").foregroundStyle(Theme.muted).accessibilityHidden(true)
             if let section {
@@ -196,7 +206,8 @@ struct TicketsTitle: View {
                     .foregroundStyle(Theme.muted)
                     .accessibilityHidden(true)
             }
-            Text(isMine ? "Mes tickets" : "Tickets").layoutPriority(1)
+            Text(entry?.base == .requests ? "Merge requests" : entry?.view.isMine == true ? "Mes tickets" : "Tickets")
+                .layoutPriority(1)
         }
         .font(Typeface.text(Theme.TextSize.body, .medium))
         .foregroundStyle(Theme.text)
@@ -277,6 +288,7 @@ struct TicketsScreen: View {
     let dialogs: Dialogs
     let selector: SpaceSelector
     let openPage: (URL) -> Void
+    let copy: (String) -> Void
     @State private var scroll = BoardScroll()
     /// The keys are in the comment field of the open ticket.
     @FocusState private var isCommenting: Bool
@@ -290,39 +302,50 @@ struct TicketsScreen: View {
         let reason = NoTickets(hasSpace: space != nil, entry: entry, shown: total)
         let (opened, goal) = (entry?.opened, entry?.openedGoal)
         // A page has the keys in place of what is under it.
-        let isCovered = opened != nil || goal != nil
+        let isCovered = entry?.path.isEmpty == false || goal != nil
         let takesKeys = !selector.isOpen && !isCovered
         let editing = space.flatMap { TicketEditing(model.tickets, space: $0.id) }
         VStack(spacing: 0) {
             ZStack {
                 // Stays under the open pages, so that going back finds its scroll and its selection.
                 VStack(spacing: 0) {
-                    if let space, let entry, let list = entry.list {
-                        TicketsBar(
-                            view: view(of: space, entry.view), list: list, total: total, columns: columns,
-                            scroll: scroll, canScroll: reason == nil)
-                    }
-                    if let reason {
-                        // Over the page, as over the terminal: macOS measures the least height of the page at
-                        // almost no width, where the text of the card is taller than the window.
-                        Color.clear.overlay { card(reason, space) }
-                    } else if let space, let entry {
-                        tickets(
-                            of: space, entry.view, editing, groups: groups, columns: columns, takesKeys: takesKeys
+                    if let space, let entry, entry.base == .requests, let list = entry.list {
+                        RequestsList(
+                            requests: list.requests, takesKeys: takesKeys,
+                            open: { model.tickets.open(.request($0), in: space.id) }, openPage: openPage
                         )
-                        // Each space has a list or a board of its own, from its top.
+                        .padding(.top, Theme.Tickets.barBottom)
                         .id(space.id)
+                    } else {
+                        if let space, let entry, let list = entry.list {
+                            TicketsBar(
+                                view: view(of: space, entry.view), list: list, total: total, columns: columns,
+                                scroll: scroll, canScroll: reason == nil)
+                        }
+                        if let reason {
+                            // Over the page, as over the terminal: macOS measures the least height of the page at
+                            // almost no width, where the text of the card is taller than the window.
+                            Color.clear.overlay { card(reason, space) }
+                        } else if let space, let entry {
+                            tickets(
+                                of: space, entry.view, editing, groups: groups, columns: columns, takesKeys: takesKeys
+                            )
+                            // Each space has a list or a board of its own, from its top.
+                            .id(space.id)
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .accessibilityHidden(isCovered)
                 .allowsHitTesting(!isCovered)
                 if let space, let goal, let issue = entry?.list?.rows.first?.issue {
-                    page(of: goal, issue.projectPage ?? issue.webUrl, space, isCovered: opened != nil)
-                        .accessibilityHidden(opened != nil)
-                        .allowsHitTesting(opened == nil)
+                    let isUnder = entry?.path.isEmpty == false
+                    page(of: goal, issue.projectPage ?? issue.webUrl, space, isCovered: isUnder)
+                        .accessibilityHidden(isUnder)
+                        .allowsHitTesting(!isUnder)
                 }
                 if let space, let entry, let opened { page(of: opened, entry, space, editing) }
+                if let space, let entry, let request = entry.openedRequest { page(of: request, entry, space) }
             }
             if let space, editing != nil, let entry, let change = entry.change {
                 ChangeBar(
@@ -362,7 +385,8 @@ struct TicketsScreen: View {
             row: row, editing: editing, commentFocus: $isCommenting, discussion: entry.discussions[iid],
             project: project, agents: agents,
             beside: agents.first { $0.address == model.selection } ?? agents.first,
-            takesKeys: !selector.isOpen, openPage: openPage, show: { model.show(session: $0) },
+            takesKeys: !selector.isOpen, openRequest: { model.tickets.open(.request($0), in: space.id) },
+            show: { model.show(session: $0) },
             showBeside: { address in
                 dialogs.run {
                     // First, so that the terminal opens at its width.
@@ -375,6 +399,21 @@ struct TicketsScreen: View {
         .modifier(PageLinks(tickets: model.tickets, space: space.id, openPage: openPage))
         // Each ticket has a page of its own, from its top.
         .id("\(space.id) \(iid)")
+    }
+
+    private func page(of request: MergeRequest, _ entry: SpaceTickets.Entry, _ space: Space) -> some View {
+        let (iid, reading) = (request.iid, entry.requests[request.iid] ?? RequestReading())
+        return RequestPage(
+            request: request, reading: reading,
+            tickets: (entry.list?.tickets(of: request) ?? []).map { ($0, model.agents(on: $0.issue.iid)) },
+            project: request.projectPage ?? request.webUrl, takesKeys: !selector.isOpen, openPage: openPage, copy: copy,
+            openTicket: { model.tickets.open($0, in: space.id) }, show: { model.show(session: $0) },
+            retry: { model.tickets.readRequest(iid, in: space.id) }, back: { model.tickets.goBack(space.id) }
+        )
+        .modifier(PageLinks(tickets: model.tickets, space: space.id, openPage: openPage))
+        .task(id: reading.isMoving) { await model.tickets.followRequest(iid, in: space.id) }
+        // Each merge request has a page of its own, from its top.
+        .id("\(space.id) !\(iid)")
     }
 
     @ViewBuilder private func tickets(

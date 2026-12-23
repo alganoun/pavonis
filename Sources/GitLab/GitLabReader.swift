@@ -129,6 +129,34 @@ public struct GitLabReader: Sendable {
         }
     }
 
+    /// One merge request, as it is now. Its files are those of `last` while its commits are the same.
+    public func details(of iid: Int, after last: MergeRequestDetails? = nil) async throws -> MergeRequestDetails {
+        struct More: Decodable {
+            let headPipeline: Pipeline?
+            let diffRefs: MergeRequestDetails.Versions?
+        }
+        let path = "\(connection.projectPath)/merge_requests/\(iid)"
+        let data = try await answer(path).data
+        let (request, more): (MergeRequest, More) = try (decode(data), decode(data))
+        async let jobs = jobs(of: more.headPipeline)
+        async let approvals: Approvals? = ifAny { try await decode(answer(path + "/approvals").data) }
+        let known = more.diffRefs != nil && more.diffRefs == last?.versions ? last?.files : nil
+        async let files = known == nil ? ifAny { try await all(path + "/diffs", as: RequestFile.self) } : known
+        return try await MergeRequestDetails(
+            request: request, pipeline: more.headPipeline, jobs: jobs, approvals: approvals, files: files,
+            versions: more.diffRefs)
+    }
+
+    /// Those that start another pipeline are in a list of their own. A job that was tried again counts once.
+    private func jobs(of pipeline: Pipeline?) async throws -> [Job]? {
+        guard let pipeline else { return nil }
+        let path = "/projects/\(pipeline.projectId)/pipelines/\(pipeline.id)"
+        async let jobs = ifAny { try await all(path + "/jobs", as: Job.self) }
+        async let bridges = ifAny { try await all(path + "/bridges", as: Job.self) }
+        guard let jobs = try await jobs else { return nil }
+        return try await (jobs + (bridges ?? [])).sorted { $0.id < $1.id }
+    }
+
     /// A file that a description or a comment of the project holds.
     public func upload(_ upload: Markdown.Upload) async throws -> Data {
         let (secret, name) = (GitLabConnection.escape(upload.secret), GitLabConnection.escape(upload.name))

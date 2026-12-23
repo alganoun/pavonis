@@ -36,7 +36,8 @@ struct TicketEditing {
     /// labels that contradict each other, which no status means.
     func drop(_ urls: [URL], on group: TicketGroup) -> Bool {
         guard let status = group.status, let url = urls.first,
-            case .ticket(let iid) = tickets.destination(of: url, in: space), let issue = entry?.list?.row(iid)?.issue,
+            case .page(.ticket(let iid)) = tickets.destination(of: url, in: space),
+            let issue = entry?.list?.row(iid)?.issue,
             canMove(issue, to: status)
         else { return false }
         move(issue, to: status)

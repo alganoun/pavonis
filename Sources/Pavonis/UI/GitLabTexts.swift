@@ -153,6 +153,102 @@ extension TicketList.Filter {
     }
 }
 
+extension MergeRequest {
+    var stateTitle: String {
+        switch state {
+        case "merged": "Fusionnée"
+        case "closed": "Fermée"
+        default: draft == true ? "Brouillon" : "Ouverte"
+        }
+    }
+
+    /// Whether it can be merged, or what is missing. Nil when the rest of its page says it already.
+    func missing(approvals: Approvals?) -> String? {
+        switch readiness {
+        case nil, .draft: nil
+        case .approval: approvals.map { $0.left > 0 } == true ? nil : "Il manque une approbation"
+        case .ready: "GitLab peut la fusionner"
+        case .checking: "GitLab vérifie si elle peut être fusionnée"
+        case .changesRequested: "Une review demande des changements"
+        case .discussions: "Des discussions ne sont pas résolues"
+        case .pipelineRunning, .pipelineNeeded: "Le pipeline doit réussir avant la fusion"
+        case .conflict: "Conflit avec \(targetBranch)"
+        case .rebase: "À rebaser sur \(targetBranch)"
+        case .blocked: "Une règle du projet empêche la fusion"
+        }
+    }
+}
+
+extension MergeRequest.Readiness {
+    /// In the list.
+    var title: String {
+        switch self {
+        case .ready: "Peut être fusionnée"
+        case .draft: "Brouillon"
+        case .checking: "Pas encore vérifiée"
+        case .approval: "Approbation requise"
+        case .changesRequested: "Changements demandés"
+        case .discussions: "Discussions ouvertes"
+        case .pipelineRunning: "Pipeline en cours"
+        case .pipelineNeeded: "Pipeline à réussir"
+        case .conflict: "Conflit"
+        case .rebase: "À rebaser"
+        case .blocked: "Bloquée"
+        }
+    }
+}
+
+extension Approvals {
+    /// Nil when none is needed and nobody gave one.
+    var words: String? {
+        if left > 0 { return left == 1 ? "Une approbation requise" : "\(left) approbations requises" }
+        return people.isEmpty
+            ? nil : "Approuvée par \(people.map(\.name).formatted(.list(type: .and).locale(Self.french)))"
+    }
+
+    private static let french = Locale(identifier: "fr_FR")
+}
+
+extension PipelineStatus {
+    var pipelineTitle: String {
+        switch self {
+        case .passed: "Pipeline réussi"
+        case .failed, .tolerated: "Pipeline échoué"
+        case .running: "Pipeline en cours"
+        case .waiting: "Pipeline en attente"
+        case .manual: "Pipeline à lancer à la main"
+        case .skipped: "Pipeline ignoré"
+        case .canceled: "Pipeline annulé"
+        }
+    }
+
+    /// What this many jobs are.
+    func title(of count: Int) -> String {
+        let s = count > 1 ? "s" : ""
+        return switch self {
+        case .passed: "réussi\(s)"
+        case .failed: "échoué\(s)"
+        case .tolerated: "échoué\(s) sans bloquer"
+        case .running: "en cours"
+        case .waiting: "en attente"
+        case .manual: count > 1 ? "manuels" : "manuel"
+        case .skipped: "ignoré\(s)"
+        case .canceled: "annulé\(s)"
+        }
+    }
+}
+
+extension Double {
+    /// "44 s", "12 min 16 s" and "1 h 4 min", for a number of seconds.
+    var writtenDuration: String {
+        let seconds = Int(rounded(.down))
+        let (hours, minutes) = (seconds / 3600, seconds / 60 % 60)
+        if hours > 0 { return minutes == 0 ? "\(hours) h" : "\(hours) h \(minutes) min" }
+        guard minutes > 0 else { return "\(seconds) s" }
+        return seconds % 60 == 0 ? "\(minutes) min" : "\(minutes) min \(seconds % 60) s"
+    }
+}
+
 extension Goal.Kind {
     var title: String { self == .epic ? "Epic" : "Milestone" }
     var titles: String { title + "s" }
