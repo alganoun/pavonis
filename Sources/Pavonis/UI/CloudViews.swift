@@ -223,7 +223,10 @@ extension CloudFollowing.Problem {
         case .provider(.notFound): "projet introuvable"
         case .provider(.unreachable): "injoignable"
         case .provider(.tooManyRequests): "trop de demandes"
-        case .provider(.badAnswer), .provider(.unsupported): "réponse inattendue"
+        // The last four are never the result of a reading.
+        case .provider(.badAnswer), .provider(.unsupported), .provider(.busy), .provider(.changed),
+            .provider(.onlyPublished):
+            "réponse inattendue"
         }
     }
 }

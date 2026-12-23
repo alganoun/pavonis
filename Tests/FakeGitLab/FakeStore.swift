@@ -28,6 +28,45 @@ struct FakeStore {
         agents ? Self.object(of: "agents")?[String(iid)] as? [String: Any] ?? [:] : [:]
     }
 
+    /// The label events of an issue, those of `agents.json` first.
+    func labelEvents(of iid: Int) -> [[String: Any]] {
+        let later = list("label_events")?.filter { $0["iid"] as? Int == iid } ?? []
+        return (agent(iid)["label_events"] as? [[String: Any]] ?? []) + later
+    }
+
+    /// Changes the labels of an issue as this person, or the bot, would: its label events say so. Of the labels of one
+    /// scope, the last one stays.
+    mutating func relabel(
+        _ iid: Int, by user: [String: Any], _ edit: (inout [String: Any]) -> Void
+    ) -> [String: Any]? {
+        var (before, after): ([String], [String]) = ([], [])
+        let issue = change(iid) { issue in
+            before = issue["labels"] as? [String] ?? []
+            edit(&issue)
+            after = issue["labels"] as? [String] ?? []
+            func scope(_ label: String) -> Substring? {
+                label.range(of: "::", options: .backwards).map { label[..<$0.lowerBound] }
+            }
+            for added in after where !before.contains(added) {
+                after.removeAll { $0 != added && scope($0) != nil && scope($0) == scope(added) }
+            }
+            issue["labels"] = after
+        }
+        guard let issue, let date = issue["updated_at"] else { return issue }
+        var events = list("label_events") ?? []
+        let changes =
+            before.filter { !after.contains($0) }.map { ($0, "remove") }
+            + after.filter { !before.contains($0) }.map { ($0, "add") }
+        for (name, action) in changes {
+            events.append([
+                "id": 100_000 + events.count, "iid": iid, "user": user, "created_at": date, "action": action,
+                "label": ["id": 300, "name": name],
+            ])
+        }
+        keep("label_events", events)
+        return issue
+    }
+
     private func labelled(_ issue: [String: Any]) -> [String: Any] {
         var issue = issue
         let added = (issue["iid"] as? Int).flatMap { agent($0)["labels"] as? [String] } ?? []
@@ -72,7 +111,7 @@ struct FakeStore {
 
     func member(_ id: Int) -> [String: Any]? { list("members")?.first { $0["id"] as? Int == id } }
 
-    /// As GitLab answers to what `GitLabWriter` sends. Scoped labels are left as they are.
+    /// As GitLab answers to what `GitLabWriter` sends. Without `agents`, scoped labels are left as they are.
     mutating func write(_ request: FakeServer.Request) -> FakeServer.Answer {
         let fields = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any] ?? [:]
         guard request.body.isEmpty || request.headers["Content-Type"] == "application/json" else {
@@ -89,7 +128,8 @@ struct FakeStore {
         case ("POST", nil, false, nil): return create(fields)
         case ("PUT", let iid?, false, nil):
             let members = list("members") ?? []
-            let changed = change(iid) { Self.apply(fields, to: &$0, among: members) }
+            let edit = { (issue: inout [String: Any]) in Self.apply(fields, to: &issue, among: members) }
+            let changed = agents ? relabel(iid, by: Self.object(of: "user") ?? [:], edit) : change(iid, edit)
             return changed.map { Self.reply(200, $0) } ?? Self.notFound
         case ("POST", let iid?, true, nil):
             guard let body = fields["body"] as? String, !body.isEmpty else { return .reply(status: 400) }
