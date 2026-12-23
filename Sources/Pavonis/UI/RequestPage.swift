@@ -2,7 +2,8 @@ import Git
 import GitLab
 import SwiftUI
 
-/// Whether a merge request can be merged, and what it changes. Nothing here changes it.
+/// Whether a merge request can be merged, and what it changes. Nothing here changes it: « Préparer la fusion » opens
+/// the sheet that does.
 struct RequestPage: View {
     /// As it was read last.
     let request: MergeRequest
@@ -20,6 +21,8 @@ struct RequestPage: View {
     let show: (String) -> Void
     let retry: () -> Void
     let back: () -> Void
+    /// Opens the sheet of the merge. Nil while it cannot be prepared: the switch is off, or it is not open.
+    let prepareMerge: (() -> Void)?
     @State private var tab = Tab.overview
 
     private enum Tab: Equatable {
@@ -57,6 +60,19 @@ struct RequestPage: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
             Spacer(minLength: 0)
+            if let prepareMerge {
+                Button(action: prepareMerge) {
+                    Label {
+                        Text("Préparer la fusion")
+                    } icon: {
+                        MergeRequestShape()
+                            .stroke(style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
+                            .frame(width: Theme.Request.icon, height: Theme.Request.icon)
+                    }
+                }
+                .buttonStyle(CardButtonStyle(isMain: true))
+                .fixedSize()
+            }
         }
         .padding(.horizontal, Theme.Request.barInset)
         .frame(height: Theme.Request.bar)
@@ -161,45 +177,23 @@ struct RequestPage: View {
                     .padding(.top, Theme.Request.cardTop)
             }
             VStack(alignment: .leading, spacing: Theme.Request.checkGap) {
-                if details.pipeline == nil, request.state == "opened" { check("Aucun pipeline visible", isDone: false) }
+                if details.pipeline == nil, request.state == "opened" {
+                    CheckRow(words: "Aucun pipeline visible", isDone: false)
+                }
                 if let approvals = details.approvals, let words = approvals.words {
                     let isDone = approvals.left == 0
                     let approved = Set(approvals.people.map(\.id))
-                    check(
-                        words, isDone: isDone,
+                    CheckRow(
+                        words: words, isDone: isDone,
                         people: isDone
                             ? approvals.people : (request.reviewers ?? []).filter { !approved.contains($0.id) })
                 }
                 if let words = request.missing(approvals: details.approvals) {
-                    check(words, isDone: request.readiness == .ready)
+                    CheckRow(words: words, isDone: request.readiness == .ready)
                 }
             }
             .padding(.top, Theme.Request.checksTop)
         }
-    }
-
-    private func check(_ words: String, isDone: Bool, people: [Person] = []) -> some View {
-        HStack(spacing: 0) {
-            Group {
-                if isDone {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: Theme.Request.dot, weight: .bold))
-                        .foregroundStyle(Theme.working)
-                } else {
-                    Circle().strokeBorder(Theme.muted, lineWidth: Theme.Request.dotLine)
-                }
-            }
-            .frame(width: Theme.Request.dot, height: Theme.Request.dot)
-            Text(verbatim: words)
-                .font(Typeface.text(Theme.Page.text))
-                .foregroundStyle(Theme.rowText)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.leading, Theme.Request.checkTextX - Theme.Request.dot)
-            Spacer(minLength: Theme.Space.x3)
-            HStack(spacing: Theme.Space.x1) { ForEach(people) { Avatar(people: [$0]) } }
-        }
-        .frame(minHeight: Theme.Tickets.avatar)
-        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder private var files: some View {
@@ -287,6 +281,37 @@ struct RequestPage: View {
                 .padding(.top, Theme.Request.resumeTop)
             }
         }
+    }
+}
+
+/// One thing that a merge request has or still asks for.
+struct CheckRow: View {
+    let words: String
+    let isDone: Bool
+    var people: [Person] = []
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Group {
+                if isDone {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: Theme.Request.dot, weight: .bold))
+                        .foregroundStyle(Theme.working)
+                } else {
+                    Circle().strokeBorder(Theme.muted, lineWidth: Theme.Request.dotLine)
+                }
+            }
+            .frame(width: Theme.Request.dot, height: Theme.Request.dot)
+            Text(verbatim: words)
+                .font(Typeface.text(Theme.Page.text))
+                .foregroundStyle(Theme.rowText)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.leading, Theme.Request.checkTextX - Theme.Request.dot)
+            Spacer(minLength: Theme.Space.x3)
+            HStack(spacing: Theme.Space.x1) { ForEach(people) { Avatar(people: [$0]) } }
+        }
+        .frame(minHeight: Theme.Tickets.avatar)
+        .accessibilityElement(children: .combine)
     }
 }
 
