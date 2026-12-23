@@ -3,7 +3,7 @@ import HerdrCore
 import SwiftUI
 
 /// The agent programs that Pavonis knows by name and logo.
-enum AgentProgram: CaseIterable {
+enum AgentProgram: String, CaseIterable, Codable {
     case claudeCode, codex, openCode, copilot
 
     /// How a program takes its first message, so that it starts working on it.
@@ -66,10 +66,13 @@ enum AgentProgram: CaseIterable {
 
     /// The programs that a PATH leads to.
     static func installed(in path: String) -> [AgentProgram] {
-        let folders = path.split(separator: ":")
-        return allCases.filter { program in
-            folders.contains { FileManager.default.isExecutableFile(atPath: "\($0)/\(program.command)") }
-        }
+        allCases.filter { $0.path(in: path) != nil }
+    }
+
+    /// The file of the program, in the first folder of a PATH that has it.
+    func path(in path: String) -> String? {
+        path.split(separator: ":").map { "\($0)/\(command)" }
+            .first { FileManager.default.isExecutableFile(atPath: $0) }
     }
 
     var ink: Color { Self.table[self]?.ink ?? Theme.muted }

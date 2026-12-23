@@ -98,5 +98,8 @@ private func version(_ text: String, of path: String = "a.txt") -> ChangedFile {
         #expect(path("/tmp/one", "pavonis") == "/tmp/one/Library/Application Support/Pavonis/Reviews/pavonis")
         #expect(path("/tmp/one", "pavonis") != path("/tmp/two", "pavonis"))
         #expect(path("/tmp/one", "pavonis") != path("/tmp/one", "other"))
+        #expect(
+            ReviewGuides.folder(for: .named("pavonis"), ["HOME": "/tmp/one"]).path
+                == "/tmp/one/Library/Application Support/Pavonis/Guides/pavonis")
     }
 }

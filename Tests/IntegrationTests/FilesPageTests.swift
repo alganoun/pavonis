@@ -124,7 +124,8 @@ extension AppModelTests {
 
     /// A session that says what it is sent, in a folder that holds these files, and the window.
     func withFiles(
-        _ files: [String: String], isRepository: Bool = true, marks: ReadingMarks = ReadingMarks(),
+        _ files: [String: String], isRepository: Bool = true, shell: LoginShell = LoginShell(),
+        marks: ReadingMarks = ReadingMarks(), guides: ReviewGuides = ReviewGuides(),
         prepare: (Folder) async throws -> Void = { _ in }, _ body: (FilesWindow) async throws -> Void
     ) async throws {
         let temporary = FolderEvents.realPath(NSTemporaryDirectory()) + "/pavonis-page-\(UUID().uuidString)"
@@ -140,7 +141,7 @@ extension AppModelTests {
         try await TestCore.with { core in
             let address = try await core.run(
                 "cd '\(temporary)' && echo ready; while read line; do echo \"got $line\"; done")
-            try await withModel(of: core, marks: marks) { model in
+            try await withModel(of: core, shell: shell, marks: marks, guides: guides) { model in
                 try await show(address, in: model)
                 try await eventually("the folder of the session") { model.items[address]?.path == temporary }
                 let (sidebar, copied) = (SidebarState(model: model), Copied())

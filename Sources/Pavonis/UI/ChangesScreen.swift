@@ -9,6 +9,7 @@ struct ChangesScreen: View {
     let item: SessionItem
     let selector: SpaceSelector
     let copy: (String) -> Void
+    let openPage: (URL) -> Void
     /// How many rows of the list are in sight, for Page Up and Page Down.
     @State private var page = 1
 
@@ -24,8 +25,10 @@ struct ChangesScreen: View {
                             max(Theme.Changes.listMin, room.size.width * Theme.Changes.listShare))
                         HStack(spacing: 0) {
                             if !review.isListHidden {
-                                ChangesList(review: review, changes: changes, page: $page)
-                                    .frame(width: width)
+                                ChangesList(review: review, changes: changes, page: $page) {
+                                    GuideView(model: model, review: review, item: item, openPage: openPage)
+                                }
+                                .frame(width: width)
                                 Theme.border.frame(width: Theme.Bar.line)
                             }
                             VStack(spacing: 0) {
@@ -69,7 +72,8 @@ struct ChangesScreen: View {
     @ViewBuilder private func diff(_ changes: BranchChanges) -> some View {
         if let diff = review.diff, !diff.text.rows.isEmpty {
             DiffView(
-                diff: diff, place: review.place, keep: { review.place = $0 }, copy: copy,
+                diff: diff, pointed: Set(review.guide?.points.map(\.line) ?? []), jump: review.jump,
+                place: review.place, keep: { review.place = $0 }, copy: copy,
                 leave: { _ = model.toggleChanges() }, review: { review.press($0) })
         } else if case .commit = review.diff?.shown {
             FileMessage(text: "Ce commit ne change aucun fichier.")
@@ -104,27 +108,25 @@ extension BranchChanges.Base {
 
 // MARK: The list
 
-private struct ChangesList: View {
+private struct ChangesList<Guide: View>: View {
     let review: BranchReview
     let changes: BranchChanges
     @Binding var page: Int
+    @ViewBuilder let guide: Guide
 
     var body: some View {
         VStack(spacing: 0) {
-            SegmentedSwitch(
-                choices: [
-                    .init(value: BranchReview.Tab.files, title: "Fichiers \(changes.files.count)", icon: "list.bullet"),
-                    .init(
-                        value: .commits, title: "Commits \(changes.commits.count)",
-                        icon: "circle.and.line.horizontal"),
-                ],
-                chosen: review.tab, height: Theme.Tickets.stagesHeight, chosenHeight: Theme.Tickets.stageChosen
-            ) { review.open($0) }
+            // Without its icons where they would cut its words.
+            ViewThatFits(in: .horizontal) {
+                tabs(icons: true)
+                tabs(icons: false)
+            }
             .padding(.horizontal, Theme.Changes.switchInset)
             .frame(height: Theme.Changes.bar)
             .background(Theme.Changes.listBarFill)
             Theme.border.frame(height: Theme.Bar.line)
             switch review.tab {
+            case .guide: guide
             case .files:
                 rows(changes.files, height: Theme.Files.row, label: "Fichiers changés") {
                     ChangedFileRow(file: $0, review: review)
@@ -143,6 +145,22 @@ private struct ChangesList: View {
         }
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Theme.Changes.listFill)
+    }
+
+    private func tabs(icons: Bool) -> some View {
+        func choice(_ tab: BranchReview.Tab, _ title: String, _ icon: String)
+            -> SegmentedSwitch<BranchReview.Tab>.Choice
+        {
+            .init(value: tab, title: title, icon: icons ? icon : nil)
+        }
+        return SegmentedSwitch(
+            choices: [
+                choice(.guide, "Guide", "book"),
+                choice(.files, "Fichiers \(changes.files.count)", "list.bullet"),
+                choice(.commits, "Commits \(changes.commits.count)", "circle.and.line.horizontal"),
+            ],
+            chosen: review.tab, height: Theme.Tickets.stagesHeight, chosenHeight: Theme.Tickets.stageChosen
+        ) { review.open($0) }
     }
 
     /// The chosen one, by the id of its row.
