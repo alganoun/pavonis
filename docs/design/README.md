@@ -339,7 +339,6 @@ The board is on the left, the window on the right. Sizes live in `Theme.Changes`
 
 - The guide is on the board, and comes with #75, as do its marks « L9 » and « L16 » in the diff. The list of the files is in its
   place, and no board shows that list.
-- « Relu et suivant », the progress, « Précédent » and « Suivant » come with #74.
 - The notes, the « + » beside a line and « Continuer avec » come with #76.
 - « Aperçu », the number of the merge request and its pipeline come with #77, and « Préparer la fusion » with #78.
 - So the second bar of the board has nothing left to hold. The base branch is beside the branch: « → main ».
@@ -352,6 +351,22 @@ The board is on the left, the window on the right. Sizes live in `Theme.Changes`
 
 - No board shows these, except « Voir le diff », which is on board 12.
 - « Modifications » shows its icon alone when its word would leave no room for the title.
+
+### File by file
+
+![Board 13 and the window, with the bar of the review](review-progress.png)
+
+The pictures above were taken before this bar. What differs from the board, besides the list above:
+
+- The texts of the bar are in the font of the app, a little wider than on the board, so the main button is 164 wide and not 160.
+- « Pipeline réussi » and « Continuer avec Codex », over the bar, come with #77 and #76.
+
+![After a restart, after a commit that changed one file, all read, all the files, nine files, the smallest window](review-progress-states.png)
+
+- No board shows these. A read file is dimmed, with a check that takes the mark back. One to read again has an orange dot.
+- « Relu et suivant » says « Relu » when no other file is left, and is dimmed when all of them are read.
+- The segments take 177 at most. When they would be too narrow, there is one for each state.
+- « Précédent » and « Suivant » keep only their keys and arrows when the window is narrow.
 
 ## GitLab connection
 

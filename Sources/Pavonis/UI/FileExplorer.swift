@@ -302,9 +302,12 @@ struct FileKeys: NSViewRepresentable {
     /// A new number takes the keys back.
     let focus: Int
     let press: (TreeKey) -> Void
+    /// The keys of a review, for the changes.
+    var review: ((ReviewKey) -> Void)?
 
     final class Catcher: NSView {
         var press: (TreeKey) -> Void = { _ in }
+        var review: ((ReviewKey) -> Void)?
         var focus = 0
 
         override var acceptsFirstResponder: Bool { true }
@@ -322,6 +325,7 @@ struct FileKeys: NSViewRepresentable {
             guard event.modifierFlags.isDisjoint(with: [.command, .control, .option]) else {
                 return super.keyDown(with: event)
             }
+            if ReviewKey.take(event, for: review) { return }
             let key: TreeKey? =
                 switch event.specialKey {
                 case .upArrow: .up
@@ -341,12 +345,12 @@ struct FileKeys: NSViewRepresentable {
 
     func makeNSView(context: Context) -> Catcher {
         let view = Catcher()
-        (view.press, view.focus) = (press, focus)
+        (view.press, view.review, view.focus) = (press, review, focus)
         return view
     }
 
     func updateNSView(_ view: Catcher, context: Context) {
-        view.press = press
+        (view.press, view.review) = (press, review)
         guard view.focus != focus else { return }
         view.focus = focus
         view.window?.makeFirstResponder(view)

@@ -11,6 +11,7 @@ struct DiffView: NSViewRepresentable {
     let copy: (String) -> Void
     /// Esc.
     let leave: () -> Void
+    let review: (ReviewKey) -> Void
 
     func makeNSView(context: Context) -> DiffContainer {
         let view = DiffContainer()
@@ -20,7 +21,7 @@ struct DiffView: NSViewRepresentable {
     }
 
     func updateNSView(_ view: DiffContainer, context: Context) {
-        (view.keep, view.text.copyText, view.text.leave) = (keep, copy, leave)
+        (view.keep, view.text.copyText, view.text.leave, view.text.review) = (keep, copy, leave, review)
         view.show(diff)
     }
 

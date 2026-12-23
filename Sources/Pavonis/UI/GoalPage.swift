@@ -136,12 +136,17 @@ enum ProgressBar {
     /// One part for each ticket. When they would be too narrow to tell apart, one for each status, as wide as its share,
     /// but never too narrow to see.
     static func parts(of groups: [TicketList.Group], in width: CGFloat) -> [(group: TicketGroup, width: CGFloat)] {
+        parts(of: groups.map { ($0.id, $0.rows.count) }, in: width).map { ($0.part, $0.width) }
+    }
+
+    /// The same for any parts, each with how many there are of it.
+    static func parts<Part>(of counts: [(Part, Int)], in width: CGFloat) -> [(part: Part, width: CGFloat)] {
         let (gap, least) = (Theme.Goal.barGap, Theme.Goal.bar)
-        let total = CGFloat(groups.reduce(0) { $0 + $1.rows.count })
+        let total = CGFloat(counts.reduce(0) { $0 + $1.1 })
         let each = (width + gap) / total - gap
-        if each >= least { return groups.flatMap { group in group.rows.map { _ in (group.id, each) } } }
-        let shared = max(width - gap * CGFloat(groups.count - 1) - least * CGFloat(groups.count), 0)
-        return groups.map { ($0.id, least + shared * CGFloat($0.rows.count) / total) }
+        if each >= least { return counts.flatMap { part, count in (0..<count).map { _ in (part, each) } } }
+        let shared = max(width - gap * CGFloat(counts.count - 1) - least * CGFloat(counts.count), 0)
+        return counts.map { ($0.0, least + shared * CGFloat($0.1) / total) }
     }
 }
 

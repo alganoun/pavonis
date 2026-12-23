@@ -58,14 +58,16 @@ extension AppModelTests {
         var browser: FileBrowser { model.files(of: address) }
         var tree: FileKeys.Catcher? { window.firstResponder as? FileKeys.Catcher }
 
-        func press(_ key: Int, _ characters: Int, _ modifiers: NSEvent.ModifierFlags = []) throws {
+        func press(
+            _ key: Int, _ characters: Int, _ modifiers: NSEvent.ModifierFlags = [], isARepeat: Bool = false
+        ) throws {
             let text = String(try #require(Unicode.Scalar(characters)).description)
             window.sendEvent(
                 try #require(
                     NSEvent.keyEvent(
                         with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0,
                         windowNumber: window.windowNumber, context: nil, characters: text,
-                        charactersIgnoringModifiers: text, isARepeat: false, keyCode: UInt16(key))))
+                        charactersIgnoringModifiers: text, isARepeat: isARepeat, keyCode: UInt16(key))))
         }
 
         func down() throws { try press(kVK_DownArrow, NSDownArrowFunctionKey, [.function, .numericPad]) }
@@ -122,8 +124,8 @@ extension AppModelTests {
 
     /// A session that says what it is sent, in a folder that holds these files, and the window.
     func withFiles(
-        _ files: [String: String], isRepository: Bool = true, prepare: (Folder) async throws -> Void = { _ in },
-        _ body: (FilesWindow) async throws -> Void
+        _ files: [String: String], isRepository: Bool = true, marks: ReadingMarks = ReadingMarks(),
+        prepare: (Folder) async throws -> Void = { _ in }, _ body: (FilesWindow) async throws -> Void
     ) async throws {
         let temporary = FolderEvents.realPath(NSTemporaryDirectory()) + "/pavonis-page-\(UUID().uuidString)"
         let folder = Folder(path: temporary)
@@ -138,7 +140,7 @@ extension AppModelTests {
         try await TestCore.with { core in
             let address = try await core.run(
                 "cd '\(temporary)' && echo ready; while read line; do echo \"got $line\"; done")
-            try await withModel(of: core) { model in
+            try await withModel(of: core, marks: marks) { model in
                 try await show(address, in: model)
                 try await eventually("the folder of the session") { model.items[address]?.path == temporary }
                 let (sidebar, copied) = (SidebarState(model: model), Copied())

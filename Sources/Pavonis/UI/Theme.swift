@@ -633,6 +633,44 @@ enum Theme {
         /// The title bar of the page: what the full screen button and the space around the items take.
         static let besideTitle: CGFloat = 110 + itemGap
         static let branchGap: CGFloat = 9
+
+        /// Whether a file was read, at the end of its row.
+        static let markSlot: CGFloat = 16
+        static let markIcon: CGFloat = 10
+
+        /// The bar of the review, under the whole page and its line. It is lighter at the left.
+        static let reviewBar: CGFloat = 56
+        static let reviewFill = LinearGradient(
+            colors: [color(0x252628), rail], startPoint: .leading, endPoint: UnitPoint(x: 0.57, y: 0.5))
+        static let reviewLeading: CGFloat = 24
+        static let reviewTrailing: CGFloat = 20
+        /// One segment of the progress for each file, and the most that all of them take.
+        static let segment: CGFloat = 42
+        static let segments: CGFloat = 177
+        static let segmentHeight: CGFloat = 5
+        static let segmentFill = color(0x3D4046)
+        static let progressGap: CGFloat = 12.5
+        static let progressSize: CGFloat = 12.5
+        /// Around « 1 / 2 », and the arrows beside their words.
+        static let counterGap: CGFloat = 19
+        static let arrow: CGFloat = 11.5
+        static let arrowGap: CGFloat = 11
+        /// Before the separator of the main button, and after it.
+        static let beforeRead: CGFloat = 23
+        static let afterRead: CGFloat = 13
+        /// « Relu et suivant », which keeps its width when it only says « Relu ».
+        static let readHeight: CGFloat = 31
+        static let readWidth: CGFloat = 160
+        static let readInset: CGFloat = 13
+        static let checkGap: CGFloat = 9
+        /// The letter of a key, in its box.
+        static let keyWidth: CGFloat = 17.5
+        static let keyHeight: CGFloat = 18.5
+        static let keyRadius: CGFloat = 4
+        static let keySize: CGFloat = 10.5
+        static let keyGap: CGFloat = 8
+        /// The border of the box on the main button, over its light color.
+        static let keyEdgeOnMain = surface.opacity(0.2)
     }
 
     /// The color of a label, as GitLab writes it: `#RRGGBB`.
