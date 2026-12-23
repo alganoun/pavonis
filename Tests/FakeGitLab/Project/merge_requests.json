@@ -3,7 +3,7 @@
   "id": 70328,
   "iid": 328,
   "title": "Plafond de remboursement",
-  "description": "Closes #1842",
+  "description": "Le calcul prend en compte les remboursements déjà effectués et les frais non remboursables. Un montant négatif est systématiquement refusé.\n\nCloses #1842",
   "state": "opened",
   "draft": true,
   "source_branch": "feat/1842-refund",
@@ -27,7 +27,18 @@
    }
   ],
   "updated_at": "2026-12-01T15:02:00.000Z",
-  "web_url": "https://gitlab.example/atelier/web/-/merge_requests/328"
+  "web_url": "https://gitlab.example/atelier/web/-/merge_requests/328",
+  "reviewers": [
+   {
+    "id": 13,
+    "username": "camille",
+    "name": "Camille Marin",
+    "state": "active",
+    "avatar_url": null,
+    "web_url": "https://gitlab.example/camille"
+   }
+  ],
+  "detailed_merge_status": "draft_status"
  },
  {
   "id": 70319,
@@ -48,6 +59,17 @@
   },
   "assignees": [],
   "updated_at": "2026-12-09T09:40:00+01:00",
-  "web_url": "https://gitlab.example/atelier/web/-/merge_requests/319"
+  "web_url": "https://gitlab.example/atelier/web/-/merge_requests/319",
+  "reviewers": [
+   {
+    "id": 12,
+    "username": "jules",
+    "name": "Jules Dorval",
+    "state": "active",
+    "avatar_url": null,
+    "web_url": "https://gitlab.example/jules"
+   }
+  ],
+  "detailed_merge_status": "not_open"
  }
 ]

@@ -651,7 +651,8 @@ import Testing
                     == #"POST /api/v4/projects/atelier%2Fweb/issues "#
                     + #"{"epic_id":61,"labels":"statut::en cours","title":"Exporter les reçus"}"#)
             #expect(try row(tickets, iid).group == .inProgress)
-            #expect(try entry(tickets).path == [iid] && entry(tickets).goal == "epic 61", "back goes to the epic")
+            #expect(
+                try entry(tickets).path == [.ticket(iid)] && entry(tickets).goal == "epic 61", "back goes to the epic")
         }
     }
 

@@ -18,7 +18,7 @@ struct TicketPage: View {
     let beside: SessionItem?
     /// False while something else in the window has the keyboard, such as the space selector.
     let takesKeys: Bool
-    let openPage: (URL) -> Void
+    let openRequest: (Int) -> Void
     let show: (String) -> Void
     /// Shows an agent with the ticket beside its terminal.
     let showBeside: (String) -> Void
@@ -115,9 +115,7 @@ struct TicketPage: View {
             heading("Développement").padding(.top, Theme.Page.sectionTop)
             VStack(spacing: Theme.Page.sectionGap) {
                 ForEach(row.mergeRequests) { request in
-                    MergeRequestCard(request: request) {
-                        if request.webUrl.isWebPage { openPage(request.webUrl) }
-                    }
+                    MergeRequestCard(request: request) { openRequest(request.iid) }
                 }
             }
             .padding(.top, Theme.Page.sectionGap)
@@ -155,15 +153,7 @@ struct TicketComments: View {
             }
         }
         if let problem = discussion?.problem {
-            VStack(alignment: .leading, spacing: Theme.Card.spacing) {
-                Text(verbatim: "GitLab · \(problem.title)")
-                    .font(Typeface.text(Theme.TextSize.body, .semibold))
-                    .foregroundStyle(Theme.waiting)
-                note(problem.advice)
-                Button(action: retry) { Label("Réessayer", systemImage: "arrow.clockwise") }
-                    .buttonStyle(CardButtonStyle())
-            }
-            .padding(.top, Theme.Page.commentTop)
+            ReadProblem(problem: problem, retry: retry).padding(.top, Theme.Page.commentTop)
         } else if discussion?.comments == nil {
             note("Lecture des commentaires…").padding(.top, Theme.Page.commentTop)
         }
@@ -175,6 +165,27 @@ struct TicketComments: View {
             .foregroundStyle(Theme.muted)
             .fixedSize(horizontal: false, vertical: true)
             .textSelection(.enabled)
+    }
+}
+
+/// Why a part of a page could not be read.
+struct ReadProblem: View {
+    let problem: GitLabProblem
+    let retry: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Card.spacing) {
+            Text(verbatim: "GitLab · \(problem.title)")
+                .font(Typeface.text(Theme.TextSize.body, .semibold))
+                .foregroundStyle(Theme.waiting)
+            Text(problem.advice)
+                .font(Typeface.text(Theme.TextSize.body))
+                .foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+            Button(action: retry) { Label("Réessayer", systemImage: "arrow.clockwise") }
+                .buttonStyle(CardButtonStyle())
+        }
     }
 }
 
@@ -206,15 +217,11 @@ private struct CommentView: View {
     }
 }
 
-/// A merge request that closes the ticket. Until Pavonis has a page for it (#77), a click opens it on GitLab.
+/// A merge request that closes the ticket. A click opens its page.
 private struct MergeRequestCard: View {
     let request: MergeRequest
     let open: () -> Void
     @State private var isHovered = false
-
-    private var state: String {
-        if request.state == "merged" { "Fusionnée" } else { request.draft == true ? "Brouillon" : "Ouverte" }
-    }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.card)
@@ -234,7 +241,7 @@ private struct MergeRequestCard: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
                 Spacer(minLength: 0)
-                Text(state)
+                Text(request.stateTitle)
                     .font(Typeface.text(Theme.TextSize.label))
                     .padding(.horizontal, Theme.Page.stateInset)
                     .frame(height: Theme.Page.stateHeight)
@@ -252,9 +259,9 @@ private struct MergeRequestCard: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
-        .help("Ouvrir !\(request.iid) dans GitLab")
+        .help("Ouvrir !\(request.iid)")
         .accessibilityLabel(
-            "Merge request \(request.iid), \(request.title), \(state), de \(request.sourceBranch) "
+            "Merge request \(request.iid), \(request.title), \(request.stateTitle), de \(request.sourceBranch) "
                 + "vers \(request.targetBranch)")
     }
 }
@@ -436,23 +443,40 @@ private struct TicketProperties: View {
         .foregroundStyle(Theme.muted)
     }
 
-    private func title(_ text: String) -> some View {
+    private func title(_ text: String) -> some View { PanelTitle(text: text) }
+
+    private func property(
+        _ name: String, isControl: Bool = false, @ViewBuilder value: () -> some View
+    ) -> some View {
+        PanelProperty(name: name, isControl: isControl, value: value)
+    }
+}
+
+/// The title of a part of the panel beside a page.
+struct PanelTitle: View {
+    let text: String
+
+    var body: some View {
         Text(text)
             .font(Typeface.text(Theme.TextSize.label, .semibold))
             .foregroundStyle(Theme.muted)
             .accessibilityAddTraits(.isHeader)
     }
+}
 
-    /// Read as one by VoiceOver, unless it holds a control.
-    private func property(
-        _ name: String, isControl: Bool = false, @ViewBuilder value: () -> some View
-    ) -> some View {
+/// A line of that panel. Read as one by VoiceOver, unless it holds a control.
+struct PanelProperty<Value: View>: View {
+    let name: String
+    var isControl = false
+    @ViewBuilder let value: Value
+
+    var body: some View {
         HStack(alignment: .top, spacing: 0) {
             Text(name)
                 .font(Typeface.text(Theme.TextSize.label))
                 .foregroundStyle(Theme.muted)
                 .frame(width: Theme.Page.panelLabel, height: Theme.Page.stateHeight, alignment: .leading)
-            HStack(spacing: Theme.Page.valueGap) { value() }
+            HStack(spacing: Theme.Page.valueGap) { value }
                 .frame(minHeight: Theme.Page.stateHeight)
         }
         .frame(minHeight: Theme.Page.panelRow)
@@ -606,7 +630,7 @@ struct TicketPageTitle: View {
     }
 }
 
-/// What can be copied of a ticket.
+/// What can be copied of a ticket or of a merge request.
 enum TicketCopy: CaseIterable {
     case link, number
 
@@ -617,25 +641,21 @@ enum TicketCopy: CaseIterable {
         }
     }
 
-    func text(of issue: Issue) -> String {
-        switch self {
-        case .link: issue.webUrl.absoluteString
-        case .number: "#\(issue.iid)"
-        }
-    }
 }
 
-/// What can be done with a ticket without changing it.
+/// What can be done with a ticket or a merge request without changing it.
 struct TicketActions: View {
-    let issue: Issue
+    /// Its address, and its number as GitLab writes it.
+    let address: URL
+    let number: String
     let openPage: (URL) -> Void
     let copy: (String) -> Void
 
     var body: some View {
         HStack(spacing: Theme.Page.valueGap) {
-            if let page = issue.page {
+            if address.isWebPage {
                 Button {
-                    openPage(page)
+                    openPage(address)
                 } label: {
                     symbol("arrow.up.right.square")
                 }
@@ -671,7 +691,12 @@ struct TicketActions: View {
             .contentShape(.rect)
     }
 
-    func take(_ choice: TicketCopy) { copy(choice.text(of: issue)) }
+    func take(_ choice: TicketCopy) {
+        switch choice {
+        case .link: copy(address.absoluteString)
+        case .number: copy(number)
+        }
+    }
 }
 
 // MARK: Keys and scrolling

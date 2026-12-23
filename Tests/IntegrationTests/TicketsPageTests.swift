@@ -31,7 +31,7 @@ extension AppModelTests {
         var keys: PageKeys.Catcher? { window.firstResponder as? PageKeys.Catcher }
 
         /// The numbers of the open tickets, the one on screen last.
-        var path: [Int] { model.tickets.entries[space.id]?.path ?? [] }
+        var path: [Int] { model.tickets.entries[space.id]?.path.compactMap(\.ticket) ?? [] }
 
         func press(_ key: Int, _ characters: Int, _ modifiers: NSEvent.ModifierFlags = []) throws {
             let text = String(try #require(Unicode.Scalar(characters)).description)
@@ -616,6 +616,48 @@ extension AppModelTests {
             }
             model.page = .tickets
             try await tickets.expectPage([1842])
+        }
+    }
+
+    @Test func aMergeRequestOpensFromItsListAndEscapeGoesBackOneStepAtATime() async throws {
+        try await withTickets { tickets in
+            let (model, space) = (tickets.model, tickets.space.id)
+            var path: [OpenPage] { model.tickets.entries[space]?.path ?? [] }
+            model.page = .tickets
+            try await tickets.expectList(of: 14, "the list")
+            model.tickets.openRequests(in: space)
+            try await eventually("the two merge requests under their titles") {
+                tickets.draw()
+                return tickets.table?.numberOfRows == 4
+            }
+            try tickets.down()
+            try tickets.enter()
+            try await eventually("its page has the keys, not \(path)") {
+                tickets.draw()
+                return path == [.request(328)] && tickets.keys != nil
+            }
+            try await eventually("its pipeline") {
+                model.tickets.entries[space]?.requests[328]?.details?.pipeline != nil
+            }
+            // The two buttons of the sidebar, the title, the branch, the menu and the full screen.
+            try await tickets.expectTitleBar(of: 6, "the title bar of a merge request")
+
+            model.tickets.open(1842, in: space)
+            try await eventually("its ticket") {
+                tickets.draw()
+                return path == [.request(328), .ticket(1842)] && tickets.keys != nil
+            }
+            try tickets.escape()
+            try await eventually("the merge request again") {
+                tickets.draw()
+                return path == [.request(328)] && tickets.keys != nil
+            }
+            try tickets.escape()
+            try await eventually("the list again") {
+                tickets.draw()
+                return path == [] && tickets.table?.numberOfRows == 4
+            }
+            #expect(tickets.opened.pages == [], "nothing goes to the browser")
         }
     }
 

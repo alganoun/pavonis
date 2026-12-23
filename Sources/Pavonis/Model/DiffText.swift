@@ -33,7 +33,8 @@ struct DiffText: Equatable, Sendable {
     static let patchLimit = 2_000_000
 
     init(
-        _ files: [ChangedFile], headers: Bool = false, limit: Int = DiffText.patchLimit,
+        _ files: [ChangedFile], headers: Bool = false, leftOut: Set<String> = [],
+        others: String = "choisis-les dans la liste", limit: Int = DiffText.patchLimit,
         coloredLimit: Int = TextDocument.coloredLimit
     ) {
         var left = limit
@@ -49,7 +50,9 @@ struct DiffText: Equatable, Sendable {
             isCut = !patch.isWhole
             if headers { add(.file(file), file.path) }
             if let modes = patch.modes { add(.note, "Droits : \(modes.old) → \(modes.new)") }
-            if patch.isBinary {
+            if leftOut.contains(file.path) {
+                add(.note, "Trop grand : GitLab ne donne pas son diff")
+            } else if patch.isBinary {
                 add(.note, "Fichier binaire")
             } else if patch.hunks.isEmpty, patch.isWhole {
                 if file.status == .renamed { add(.note, "Renommé, contenu identique") }
@@ -82,7 +85,7 @@ struct DiffText: Equatable, Sendable {
         }
         let more = files.count - shown
         if more > 0 {
-            add(.note, "\(more) fichier\(more > 1 ? "s" : "") de plus : choisis-les dans la liste")
+            add(.note, "\(more) fichier\(more > 1 ? "s" : "") de plus : \(others)")
         }
         digits = String(rows.reduce(1) { max($0, $1.old ?? 0, $1.new ?? 0) }).count
         if starts[rows.count] <= coloredLimit { color(hunks) }

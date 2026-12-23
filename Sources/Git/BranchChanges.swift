@@ -24,6 +24,18 @@ public struct ChangedFile: Equatable, Sendable, Identifiable {
         fingerprint = Data(SHA256.hash(data: patch)).base64EncodedString()
     }
 
+    /// One that comes from elsewhere than git on this Mac. Its lines are counted in `patch`, which holds what git writes
+    /// after the names of the file.
+    public init(path: String, oldPath: String?, status: FileStatuses.Status, patch text: String) {
+        let patch = Data(text.utf8)
+        let read = Patch(parsing: patch, limit: patch.count)
+        let lines = read.hunks.flatMap(\.lines)
+        self.init(
+            path: path, oldPath: oldPath, status: status,
+            added: read.isBinary ? nil : lines.count { $0.kind == .added },
+            removed: read.isBinary ? nil : lines.count { $0.kind == .removed }, patch: patch)
+    }
+
     /// How long its diff is.
     public var patchSize: Int { patch.count }
     /// The lines of the first `limit` bytes of its diff.

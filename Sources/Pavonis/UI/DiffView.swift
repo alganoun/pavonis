@@ -6,43 +6,54 @@ import SwiftUI
 struct DiffView: NSViewRepresentable {
     let diff: BranchReview.Diff
     /// The lines that the guide points at.
-    let pointed: Set<ReviewGuide.Line>
-    let jump: BranchReview.Jump?
+    var pointed: Set<ReviewGuide.Line> = []
+    var jump: BranchReview.Jump?
     /// The rows that have a note.
-    let noted: Set<Int>
+    var noted: Set<Int> = []
     /// Where the open note is written.
-    let card: DiffContainer.Card?
+    var card: DiffContainer.Card?
     /// Opens the note of a row.
-    let note: (Int) -> Void
-    /// What the card holds. Asked for once for each note.
-    let cardContent: () -> NoteCard
+    var note: (Int) -> Void = { _ in }
+    /// What the card holds. Asked for once for each note. Nil for a diff without notes.
+    var cardContent: (() -> NoteCard)?
     let place: TextPlace?
+    /// The row to start at, without a place.
+    var start = 0
+    /// Whether the diff has the keys of the page. False when a list beside it has them.
+    var takesKeys = false
     /// Told where the reader is when the diff leaves the screen.
     let keep: (TextPlace) -> Void
     let copy: (String) -> Void
     /// Esc.
     let leave: () -> Void
-    let review: (ReviewKey) -> Void
+    var review: ((ReviewKey) -> Void)?
 
     func makeNSView(context: Context) -> DiffContainer {
         let view = DiffContainer()
-        view.pending = place?.path == diff.shown.key ? place : nil
         // One from before is not made again.
         view.jump = jump
         updateNSView(view, context: context)
+        if let place { view.pending = place.path == diff.shown.key ? place : nil } else { view.start(at: start) }
         return view
     }
 
     func updateNSView(_ view: DiffContainer, context: Context) {
         (view.keep, view.text.copyText, view.text.leave, view.note) = (keep, copy, leave, note)
-        view.text.review = { [weak view] key in if key == .note { view?.noteAtCursor() } else { review(key) } }
+        view.text.review = review.map { review in
+            { [weak view] key in if key == .note { view?.noteAtCursor() } else { review(key) } }
+        }
         view.show(diff)
         (view.pointed, view.noted) = (pointed, noted)
         if let jump, jump != view.jump {
             view.jump = jump
             view.go(to: jump.line)
         }
-        view.show(card, cardContent)
+        if let cardContent { view.show(card, cardContent) }
+        if takesKeys, !view.takesKeys {
+            // SwiftUI is still putting the window together.
+            DispatchQueue.main.async { view.window?.makeFirstResponder(view.text) }
+        }
+        view.takesKeys = takesKeys
     }
 
     static func dismantleNSView(_ view: DiffContainer, coordinator: ()) {
@@ -89,6 +100,8 @@ final class DiffContainer: NSView {
     var jump: BranchReview.Jump?
     /// Put back once the view has a size.
     var pending: TextPlace?
+    /// Whether it has the keys of its page, as it was told last.
+    var takesKeys = false
 
     override var isFlipped: Bool { true }
 
@@ -149,6 +162,14 @@ final class DiffContainer: NSView {
         diff.map {
             TextPlace(path: $0.shown.key, origin: scroll.contentView.bounds.origin, selection: text.selectedRange())
         }
+    }
+
+    /// Puts a row at the top once the view has a size.
+    func start(at row: Int) {
+        guard let diff, diff.text.rows.indices.contains(row) else { return }
+        pending = TextPlace(
+            path: diff.shown.key, origin: CGPoint(x: 0, y: tops[row]),
+            selection: NSRange(location: diff.text.starts[row], length: 0))
     }
 
     private func restore(_ place: TextPlace) {
@@ -384,6 +405,7 @@ final class DiffContainer: NSView {
         case .file(let path): "Diff de \((path as NSString).lastPathComponent)"
         case .all: "Diff de tous les fichiers"
         case .commit(let hash): "Diff du commit \(hash.shortHash)"
+        case .request(let iid): "Diff de la merge request \(iid)"
         }
     }
 }
@@ -464,7 +486,11 @@ private final class DiffRows: NSView {
     override func draw(_ dirtyRect: NSRect) {
         guard let owner, let diff = owner.diff?.text else { return }
         let shift = owner.shift
-        let hasNotes = if case .commit = owner.diff?.shown { false } else { true }
+        let hasNotes =
+            switch owner.diff?.shown {
+            case .commit, .request: false
+            case .file, .all, nil: true
+            }
         let code = Typeface.nsCode(Theme.TextSize.body)
         let small = Typeface.nsCode(Theme.TextSize.secondary)
         for (index, y, height) in owner.rowsInSight() {
@@ -498,7 +524,7 @@ private final class DiffRows: NSView {
                 draw(sign, at: Theme.Changes.signCentre + 2 * shift, ink, code, anchor: 0.5)
                 note()
             }
-            /// What opens the note of the row. A commit takes none.
+            /// What opens the note of the row. A commit and a merge request take none.
             func note() {
                 let (centre, middle) = (Theme.Changes.plusCentre, y + height / 2)
                 if owner.noted.contains(index) {

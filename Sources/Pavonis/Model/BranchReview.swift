@@ -13,6 +13,8 @@ final class BranchReview {
     enum Shown: Hashable, Sendable {
         case file(String), all
         case commit(String)
+        /// All the files of a merge request, as GitLab gives them.
+        case request(Int)
 
         /// Names it for the place of the reader.
         var key: String {
@@ -20,6 +22,7 @@ final class BranchReview {
             case .file(let path): "file \(path)"
             case .all: "all"
             case .commit(let hash): "commit \(hash)"
+            case .request(let iid): "request \(iid)"
             }
         }
     }
@@ -37,7 +40,7 @@ final class BranchReview {
         /// that the user has not seen.
         let file: ChangedFile?
 
-        /// The rows of each file. None for a commit, which is not the folder as it is.
+        /// The rows of each file. None for a commit or a merge request, which are not the folder as it is.
         let parts: [Part]
 
         struct Part: Equatable, Sendable {
@@ -48,7 +51,7 @@ final class BranchReview {
         init(shown: Shown, text: DiffText, file: ChangedFile? = nil) {
             (self.shown, self.text, self.file) = (shown, text, file)
             switch shown {
-            case .commit: parts = []
+            case .commit, .request: parts = []
             case .file: parts = file.map { [Part(file: $0, rows: text.rows.indices)] } ?? []
             case .all:
                 let starts = text.rows.indices.compactMap { row in
@@ -509,6 +512,8 @@ final class BranchReview {
                     return
                 }
             }
+        // GitLab gives it, not the folder.
+        case .request: return
         }
         // A file that is chosen says its own name above the text.
         let headers = if case .file = shown { false } else { true }

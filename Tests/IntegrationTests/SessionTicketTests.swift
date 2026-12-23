@@ -46,7 +46,7 @@ extension AppModelTests {
         }
 
         /// The numbers of the open tickets of the space, the one on screen last.
-        var path: [Int] { model.tickets.entries[space.id]?.path ?? [] }
+        var path: [Int] { model.tickets.entries[space.id]?.path.compactMap(\.ticket) ?? [] }
 
         /// The number of the ticket of a session.
         func ticket(_ address: String) -> Int? { model.ticket(of: address)?.issue.iid }
@@ -202,9 +202,9 @@ extension AppModelTests {
             #expect(it.model.agents(on: 1843).map(\.address) == [other])
             #expect(it.model.agents(on: 1830).isEmpty)
 
-            it.model.showPage(of: 1843, in: it.space)
+            it.model.show(.ticket(1843), in: it.space)
             #expect(it.model.page == .tickets && it.path == [1843])
-            it.model.showPage(of: 1842, in: it.space)
+            it.model.show(.ticket(1842), in: it.space)
             #expect(it.model.page == .tickets && it.path == [1842], "in place of the one that was open")
         }
     }

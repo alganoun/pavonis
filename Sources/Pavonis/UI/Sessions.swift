@@ -95,7 +95,7 @@ struct SessionActions: View {
             Menu("Ticket") {
                 let row = model.ticket(of: item.address)
                 Button("Ouvrir la page du ticket") {
-                    if let row { model.showPage(of: row.issue.iid, in: space) }
+                    if let row { model.show(.ticket(row.issue.iid), in: space) }
                 }
                 .disabled(row == nil)
                 Divider()

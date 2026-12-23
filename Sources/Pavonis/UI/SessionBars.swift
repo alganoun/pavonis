@@ -27,8 +27,23 @@ struct SessionHeader: ToolbarContent {
     /// The open ticket of the tickets page, with what the back button goes to.
     private var ticket: (row: TicketList.Row, behind: String, space: String)? {
         guard let (entry, space) = tickets, let row = entry.opened else { return nil }
-        let behind = entry.path.dropLast().last.map { "#\($0)" } ?? entry.openedGoal?.goal.kind.title
-        return (row, behind ?? "Tickets", space)
+        return (row, behind(entry), space)
+    }
+
+    /// What is under the open page.
+    private func behind(_ entry: SpaceTickets.Entry) -> String {
+        if let page = entry.path.dropLast().last { return page.name }
+        return entry.base == .requests ? "Merge requests" : entry.openedGoal?.goal.kind.title ?? "Tickets"
+    }
+
+    /// The open merge request, and what its title and its branch each get of the room.
+    private var request:
+        (request: MergeRequest, entry: SpaceTickets.Entry, space: String, title: CGFloat, branch: CGFloat)?
+    {
+        guard let (entry, space) = tickets, let request = entry.openedRequest else { return nil }
+        let room = max(0, ticketRoom - 2 * Theme.Changes.itemGap)
+        let branch = min(ChangesBranch.wanted(request.sourceBranch, nil), room * 0.4)
+        return (request, entry, space, room - branch, branch)
     }
 
     /// What the title of a ticket and the button that starts an agent share.
@@ -47,7 +62,7 @@ struct SessionHeader: ToolbarContent {
 
     /// What a new ticket can be added to from here: the project, or the goal that is open.
     private var adding: (space: Space, goal: Goal?)? {
-        guard let (entry, space) = tickets, entry.opened == nil, entry.list != nil,
+        guard let (entry, space) = tickets, entry.path.isEmpty, entry.base != .requests, entry.list != nil,
             TicketEditing(model.tickets, space: space) != nil, let current = model.currentSpace
         else { return nil }
         return (current, entry.openedGoal?.goal)
@@ -100,6 +115,7 @@ struct SessionHeader: ToolbarContent {
 
     var body: some ToolbarContent {
         let ticket = ticket
+        let request = request
         let changes = changes
         let changesRoom = changesRoom
         let changedFile = changedFile
@@ -108,6 +124,15 @@ struct SessionHeader: ToolbarContent {
                 TicketPageTitle(row: ticket.row, behind: ticket.behind, width: ticketWidth) {
                     model.tickets.goBack(ticket.space)
                 }
+            }
+            .withoutGlass()
+        } else if let request {
+            ToolbarItem(placement: .navigation) {
+                RequestTitle(
+                    request: request.request, ticket: request.entry.list?.tickets(of: request.request).first,
+                    counts: request.entry.requests[request.request.iid]?.counts, behind: behind(request.entry),
+                    width: request.title
+                ) { model.tickets.goBack(request.space) }
             }
             .withoutGlass()
         } else if let goal = tickets?.entry.openedGoal?.goal {
@@ -133,7 +158,9 @@ struct SessionHeader: ToolbarContent {
         ToolbarItem(placement: .primaryAction) { Spacer() }.withoutGlass()
         if let ticket {
             ToolbarItem(placement: .primaryAction) {
-                TicketActions(issue: ticket.row.issue, openPage: openPage, copy: copy)
+                TicketActions(
+                    address: ticket.row.issue.webUrl, number: OpenPage.ticket(ticket.row.issue.iid).name,
+                    openPage: openPage, copy: copy)
             }
             .withoutGlass()
             if let space = model.currentSpace {
@@ -152,6 +179,18 @@ struct SessionHeader: ToolbarContent {
                 }
                 .withoutGlass()
             }
+        }
+        if let (request, _, _, _, room) = request {
+            ToolbarItem(placement: .primaryAction) {
+                ChangesBranch(branch: request.sourceBranch, base: nil, width: room)
+                    .padding(.trailing, Theme.Changes.itemGap)
+            }
+            .withoutGlass()
+            ToolbarItem(placement: .primaryAction) {
+                TicketActions(
+                    address: request.webUrl, number: OpenPage.request(request.iid).name, openPage: openPage, copy: copy)
+            }
+            .withoutGlass()
         }
         if let changedFile {
             ToolbarItem(placement: .primaryAction) {

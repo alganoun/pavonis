@@ -1,5 +1,6 @@
 import AppKit
 import Git
+import GitLab
 import SwiftUI
 
 /// What the folder of a session changes: on the left the files and the commits, on the right the diff of the chosen one.
@@ -12,6 +13,20 @@ struct ChangesScreen: View {
     let openPage: (URL) -> Void
     /// How many rows of the list are in sight, for Page Up and Page Down.
     @State private var page = 1
+
+    /// The merge request of the branch, and the last reading of its project.
+    private struct Following: Equatable {
+        let space: String
+        let iid: Int
+        let readAt: Date?
+    }
+
+    private var request: MergeRequest? { model.request(of: item.address) }
+
+    private var following: Following? {
+        guard let request, let space = model.space(of: item.address)?.id else { return nil }
+        return Following(space: space, iid: request.iid, readAt: model.tickets.entries[space]?.tickets?.readAt)
+    }
 
     var body: some View {
         Group {
@@ -38,7 +53,7 @@ struct ChangesScreen: View {
                                     .overlay(alignment: .topTrailing) {
                                         if review.isNotesListOpen { NotesList(review: review) }
                                     }
-                                if item.takesMessages || !review.notes.isEmpty {
+                                if item.takesMessages || !review.notes.isEmpty || request != nil {
                                     Theme.border.frame(height: Theme.Bar.line)
                                     ContinueBar(model: model, review: review, item: item)
                                 }
@@ -71,6 +86,11 @@ struct ChangesScreen: View {
         }
         // Else the list and the card would both ask for the keys on coming back.
         .onDisappear { review.closeNote() }
+        .task(id: following) {
+            guard let following else { return }
+            await model.tickets.readRequest(following.iid, in: following.space)?.value
+            await model.tickets.followRequest(following.iid, in: following.space)
+        }
         // The root can be another one when a shell leaves its repository.
         .task(id: item.path) {
             let model = model
@@ -187,7 +207,7 @@ private struct ChangesList<Guide: View>: View {
         switch review.shown {
         case .file(let path): path
         case .commit(let hash): hash
-        case .all, nil: nil
+        case .all, .request, nil: nil
         }
     }
 
@@ -349,7 +369,7 @@ private struct CommitRow: View {
 }
 
 /// « +3 -2 », or that the file is binary.
-private struct LineCounts: View {
+struct LineCounts: View {
     let added: Int?
     let removed: Int?
     var gap = Theme.Space.x2
@@ -454,6 +474,7 @@ private struct DiffBar: View {
                     Text(verbatim: commit.subject).lineLimit(1).truncationMode(.middle).help(commit.subject)
                 }
             }
+        case .request: EmptyView()
         }
     }
 
