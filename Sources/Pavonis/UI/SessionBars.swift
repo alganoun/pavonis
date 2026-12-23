@@ -253,6 +253,7 @@ struct SessionHeader: ToolbarContent {
         if let cloudAgent {
             ToolbarItem(placement: .primaryAction) {
                 LinkedTicketButton(model: model, agent: cloudAgent, openPage: openPage)
+                    .padding(.trailing, Theme.Changes.itemGap)
             }
             .withoutGlass()
         }
