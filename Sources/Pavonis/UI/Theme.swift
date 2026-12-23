@@ -549,6 +549,9 @@ enum Theme {
         static let dotLine: CGFloat = 1.5
         static let checkTextX: CGFloat = 16.5
 
+        /// The least width of the title bar's text that shows the count of lines too.
+        static let countedTitle: CGFloat = 320
+
         /// The ticket, beside the text.
         static let ticketTop: CGFloat = 20
         static let ticketGap: CGFloat = 8

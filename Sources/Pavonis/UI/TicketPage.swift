@@ -259,7 +259,7 @@ private struct MergeRequestCard: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
-        .help("Ouvrir !\(request.iid)")
+        .help(Text(verbatim: "Ouvrir !\(request.iid)"))
         .accessibilityLabel(
             "Merge request \(request.iid), \(request.title), \(request.stateTitle), de \(request.sourceBranch) "
                 + "vers \(request.targetBranch)")
