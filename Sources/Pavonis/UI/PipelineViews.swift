@@ -98,7 +98,7 @@ struct PipelineCard: View {
                     Text(status.title(of: count)).foregroundStyle(Theme.muted).lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .help("\(count) \(status.title(of: count))")
+                .help(Text(verbatim: "\(count) \(status.title(of: count))"))
                 .accessibilityElement(children: .combine)
             }
             ForEach(0..<empty, id: \.self) { _ in Color.clear.frame(maxWidth: .infinity, maxHeight: 0) }

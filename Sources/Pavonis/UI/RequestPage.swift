@@ -274,8 +274,8 @@ struct RequestPage: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .help("Ouvrir le ticket #\(row.issue.iid)")
-            .accessibilityLabel("Ticket \(row.issue.iid), \(row.issue.title)")
+            .help(Text(verbatim: "Ouvrir le ticket #\(row.issue.iid)"))
+            .accessibilityLabel(Text(verbatim: "Ticket \(row.issue.iid), \(row.issue.title)"))
             if let agent {
                 Button {
                     show(agent.address)
@@ -370,7 +370,9 @@ struct RequestTitle: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .help(request.title)
-            if let counts { LineCounts(added: counts.added, removed: counts.removed) }
+            if let counts, width >= Theme.Request.countedTitle {
+                LineCounts(added: counts.added, removed: counts.removed)
+            }
         }
         .frame(maxWidth: width, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
