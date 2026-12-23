@@ -22,9 +22,16 @@ final class CloudFollowing {
         var problem: Problem?
 
         var id: String { "\(repository.host)/\(repository.project)" }
+
+        /// Those that wait for an answer first, else as the provider gives them.
+        var ordered: [CloudAgent] {
+            agents.filter { $0.status == .needsInput } + agents.filter { $0.status != .needsInput }
+        }
     }
 
     private(set) var sources: [Source] = []
+    /// What follows each repository now.
+    @ObservationIgnored private var providers: [Repository: GitLabLabelProvider] = [:]
     private(set) var hasUnreadableSettings = false
     /// Nil to follow nothing.
     private let file: URL?
@@ -61,6 +68,22 @@ final class CloudFollowing {
         }
     }
 
+    /// The source that has this agent.
+    func source(of id: CloudAgent.ID) -> Source? { sources.first { $0.agents.contains { $0.id == id } } }
+
+    func agent(_ id: CloudAgent.ID) -> CloudAgent? { source(of: id)?.agents.first { $0.id == id } }
+
+    /// Reads one agent again, as when its page opens: an edited comment does not mark its issue as updated, so the polls
+    /// would not see it. A failure changes nothing: the polls say what is wrong.
+    func refresh(_ id: CloudAgent.ID) async {
+        guard let repository = source(of: id)?.repository, let provider = providers[repository],
+            let agent = try? await provider.get(id)
+        else { return }
+        update(repository) { source in
+            if let index = source.agents.firstIndex(where: { $0.id == id }) { source.agents[index] = agent }
+        }
+    }
+
     /// Asks less often while nobody sees the window.
     func setHidden(_ isHidden: Bool) { pace.setHidden(isHidden) }
 
@@ -72,6 +95,7 @@ final class CloudFollowing {
                 if let token = try await SpaceTickets.away({ try tokens.token(for: project.host) }) {
                     let provider = try GitLabLabelProvider(
                         config: config, token: token, session: session, pace: pace, now: now)
+                    providers[repository] = provider
                     for await event in provider.events() {
                         take(event, of: repository)
                         if case .failed(.notAllowed) = event { break }

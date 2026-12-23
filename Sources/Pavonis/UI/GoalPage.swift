@@ -217,14 +217,16 @@ private struct GoalTicket: View {
 /// A word in a box.
 struct Tag: View {
     let text: String
+    var font = Typeface.text(Theme.TextSize.label)
+    var height = Theme.Page.stateHeight
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Tickets.chipRadius)
         Text(verbatim: text)
-            .font(Typeface.text(Theme.TextSize.label))
+            .font(font)
             .lineLimit(1)
             .padding(.horizontal, Theme.Page.stateInset)
-            .frame(height: Theme.Page.stateHeight)
+            .frame(height: height)
             .background(Theme.raised, in: shape)
             .overlay { shape.strokeBorder(Theme.border) }
     }

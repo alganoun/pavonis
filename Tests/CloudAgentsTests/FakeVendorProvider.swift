@@ -102,6 +102,6 @@ struct FakeVendorProvider: CloudAgentProvider {
         CloudAgent(
             id: .init(provider: name, key: wire.id), name: wire.name, status: Self.statuses.status(of: [wire.status]),
             repository: wire.repository, branch: wire.branch, changeURL: wire.prUrl, webURL: wire.url,
-            lastMessage: wire.summary, updatedAt: wire.updatedAt)
+            lastMessage: wire.summary.map { .init(text: $0) }, updatedAt: wire.updatedAt)
     }
 }

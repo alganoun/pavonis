@@ -41,7 +41,7 @@ func printCloudAgents(
                 if let url = agent.changeURL {
                     show("    merge request \(url.absoluteString)  branch \(agent.branch ?? "?")")
                 }
-                if let message = agent.lastMessage { show("    last message: \(message)") }
+                if let message = agent.lastMessage { show("    last message: \(message.text)") }
             }
         } catch let mistake as GitLabProject.Mistake {
             complain("\(title): the \(mistake == .path ? "project" : "host") in the settings cannot be used")

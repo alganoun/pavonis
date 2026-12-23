@@ -1,4 +1,5 @@
 import Foundation
+import GitLab
 
 /// How the agents of one repository are started and followed through the labels of its issues.
 ///
@@ -69,5 +70,41 @@ public struct LabelConfig: Equatable, Decodable, Sendable {
         let labels = labels.filter { $0 != followLabel }
         if labels.contains(triggerLabel) && !labels.contains(where: statuses.knows) { return .queued }
         return statuses.status(of: labels)
+    }
+
+    /// The statuses that the labels of an issue went through, from the first time the trigger label was added.
+    func history(of events: [LabelEvent]) -> [CloudAgent.Step] {
+        let events = events.sorted { ($0.createdAt, $0.id) < ($1.createdAt, $1.id) }
+        guard let start = events.first(where: { $0.action == "add" && $0.label?.name == triggerLabel })?.createdAt
+        else { return [] }
+        var labels: Set<String> = []
+        var steps: [CloudAgent.Step] = []
+        for (index, event) in events.enumerated() {
+            // Nil once the label was deleted.
+            if let name = event.label?.name {
+                if event.action == "add" {
+                    // Of the labels of one scope, GitLab keeps one, and does not always say that it took off another.
+                    if let scope = Self.scope(of: name) { labels = labels.filter { Self.scope(of: $0) != scope } }
+                    labels.insert(name)
+                } else {
+                    labels.remove(name)
+                }
+            }
+            // What changed at one instant is one change.
+            let next = index + 1
+            guard event.createdAt >= start, next == events.count || events[next].createdAt > event.createdAt else {
+                continue
+            }
+            let status = status(of: labels)
+            // Labels change one by one: what says nothing for a moment was not a step.
+            if steps.last?.status == .unknown, status != .unknown { steps.removeLast() }
+            if steps.last?.status != status { steps.append(.init(status: status, date: event.createdAt)) }
+        }
+        return steps
+    }
+
+    /// What `agent::working` shares with `agent::done`. Nil for a label without a scope.
+    private static func scope(of label: String) -> Substring? {
+        label.range(of: "::", options: .backwards).map { label[..<$0.lowerBound] }
     }
 }

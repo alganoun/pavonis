@@ -39,7 +39,7 @@ All need Command or the globe key, so no shell shortcut is lost. Those of the fi
 | ⌥⌘↑, ⌥⌘↓ | Show the previous or next session of the space, to watch it. They go round at both ends |
 | ⌥⌘→ | Type in the shown session |
 | ⌃⌘T | Show or hide the ticket beside the shown terminal. The keys stay where they are |
-| ⌥⌘← | Go to the list of sessions, where ↑ and ↓ choose |
+| ⌥⌘← | Go to the list of sessions and cloud agents, where ↑ and ↓ choose |
 | ⌘T | New terminal, in the space on screen |
 | ⌘1 to ⌘9 | Show the first nine terminals of the space, to watch them |
 
@@ -131,6 +131,20 @@ In the sheet « Choisir un ticket », the search field has the keys. It takes a 
 | ↑, ↓ | Move the choice, and go round at both ends |
 | ↵ | Give the chosen ticket to the session |
 | Esc | Close it |
+
+## Cloud agents
+
+↑ and ↓ in the list of the sidebar go on from the sessions to the cloud agents, and the page of the chosen one shows at once.
+The list keeps ↑ and ↓, and no key goes to a session until one is shown again.
+
+| Key | Action |
+|---|---|
+| ↑, ↓ | Show the previous or next row of the list |
+| Space, ⇧Space, Page Down, Page Up | Scroll the page by a screen |
+| Home, End | Go to the top or the bottom of the page |
+| Esc | Go back to the session |
+
+⇧⌘R, ⌥⌘↑ and ⌥⌘↓ go through local sessions only.
 
 ## Files
 

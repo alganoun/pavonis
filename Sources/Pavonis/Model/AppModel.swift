@@ -1,8 +1,12 @@
+import AppKit
 import Foundation
 import Git
 import GitLab
 import HerdrCore
 import Observation
+
+/// Only this one: `CloudAgents` has a `Repository` of its own.
+import struct CloudAgents.CloudAgent
 
 /// One session in the sidebar. Its fields change only when what is drawn changes, so that a
 /// program animating its title does not redraw the list.
@@ -99,11 +103,22 @@ final class SessionItem: Identifiable {
 }
 
 /// What the window is about. It is not kept: Pavonis opens on the agents.
-enum Page {
+enum Page: Hashable {
     case agents, tickets, files, changes
+    /// The page of one cloud agent. Nothing else says which one is open.
+    case cloud(CloudAgent.ID)
 
-    /// The files and the changes are pages of the shown session, in place of its terminal.
-    var isOfSession: Bool { self == .files || self == .changes }
+    /// In place of the terminal, under the Agents tab: the files and the changes of the shown session, and the page of a
+    /// cloud agent.
+    var isUnderAgents: Bool { self != .agents && self != .tickets }
+
+    var cloudAgent: CloudAgent.ID? { if case .cloud(let id) = self { id } else { nil } }
+}
+
+/// A row of the sidebar that can be chosen.
+enum SidebarRow: Hashable {
+    case session(String)
+    case cloud(CloudAgent.ID)
 }
 
 @MainActor
@@ -129,8 +144,10 @@ final class AppModel {
         didSet {
             guard page != .agents, page != oldValue else { return }
             setAccess(.watching)
-            // Not even a field under the page keeps the keys. What it lists takes them.
-            host.container.window?.makeFirstResponder(nil)
+            // Not even a field under the page keeps the keys. What it lists takes them. The page of a cloud agent
+            // leaves them to the list of the sidebar when it has them, so that the arrows go on from row to row.
+            let window = host.container.window
+            if page.cloudAgent == nil || !(window?.firstResponder is NSTableView) { window?.makeFirstResponder(nil) }
         }
     }
     private(set) var items: [String: SessionItem] = [:]
@@ -139,9 +156,12 @@ final class AppModel {
             if selection != oldValue {
                 // A shown session is always in the current section.
                 if let selection, let section = Self.section(holding: selection, in: sections) { shown = section.id }
-                // The files and the changes are those of one session.
-                if page.isOfSession { page = .agents }
-                openSelection(selection == typeOnSelect ? .typing : .watching)
+                // The files and the changes are those of one session. A cloud agent is of none: a session that only
+                // goes away leaves its page.
+                let isGone = oldValue.map { sessions.terminals[$0] == nil } ?? false
+                if page.isUnderAgents, !(isGone && page.cloudAgent != nil) { page = .agents }
+                // Without a session, nothing is opened to type in: that would leave the page on screen.
+                openSelection(selection != nil && selection == typeOnSelect ? .typing : .watching)
                 followBranches()
                 remember()
             }
@@ -408,15 +428,21 @@ final class AppModel {
         selection = address
     }
 
-    /// The row that the sidebar lights. None on the files and changes pages, so that a click on any row, also the one
-    /// of the shown session, shows its terminal.
-    var listed: String? {
-        get { page.isOfSession ? nil : selection }
+    /// The row that the sidebar lights: the cloud agent of the open page, else the shown session. None on the files and
+    /// changes pages, so that a click on any row, also the one of the shown session, shows its terminal.
+    var listed: SidebarRow? {
+        get {
+            if let agent = page.cloudAgent { return .cloud(agent) }
+            return page.isUnderAgents ? nil : selection.map(SidebarRow.session)
+        }
         set {
-            if !page.isOfSession {
-                selection = newValue
-            } else if let newValue {
-                show(session: newValue)
+            switch newValue {
+            case .cloud(let agent): page = .cloud(agent)
+            case .session(let address) where page.isUnderAgents: show(session: address)
+            case .session(let address): selection = address
+            // A list also writes this when the row it lit is gone, which must not close the page of its agent.
+            case nil where !page.isUnderAgents: selection = nil
+            case nil: break
             }
         }
     }
