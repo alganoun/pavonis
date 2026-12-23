@@ -5,7 +5,7 @@ import Testing
 
 @Suite(.timeLimit(.minutes(1))) struct LabelProviderTests {
     private func provider(_ server: FakeServer, name: String = "fake-labels") throws -> FakeLabelProvider {
-        FakeLabelProvider(name: name, config: try sampleConfig(), server: server, interval: .milliseconds(5))
+        FakeLabelProvider(name: name, config: try sampleConfig(), server: server, pace: quickPace())
     }
 
     private func reply(_ body: String) -> FakeServer.Answer { .reply(body: body) }
@@ -45,13 +45,14 @@ import Testing
         }
     }
 
-    @Test func givesTheSameListOnlyOnce() async throws {
+    @Test func givesTheListAtEachAnswerAlsoWhenNothingChanged() async throws {
         let queued = reply(jsonArray(issueJSON(12, labels: ["agent::start"])))
         let running = reply(jsonArray(issueJSON(12, labels: ["agent::start", "agent::working"])))
         let server = FakeServer(answering: [queued, queued, queued, running])
         var events = try provider(server).events().makeAsyncIterator()
-        #expect(try #require(await events.next()?.agents).map(\.status) == [.queued])
-        #expect(try #require(await events.next()?.agents).map(\.status) == [.running])
+        for status in [CloudAgentStatus.queued, .queued, .queued, .running] {
+            #expect(try #require(await events.next()?.agents).map(\.status) == [status])
+        }
     }
 
     @Test(
@@ -89,8 +90,8 @@ import Testing
         let server = FakeServer(answering: [running, lost, lost, lost, running])
         var events = try provider(server).events().makeAsyncIterator()
         #expect(try #require(await events.next()?.agents).map(\.status) == [.running])
-        #expect(try #require(await events.next()?.failure).isUnreachable)
-        // Once for the outage, then the list again, as it says that the outage is over.
+        for _ in 1...3 { #expect(try #require(await events.next()?.failure).isUnreachable) }
+        // The list again says that the outage is over.
         #expect(try #require(await events.next()?.agents).map(\.status) == [.running])
     }
 

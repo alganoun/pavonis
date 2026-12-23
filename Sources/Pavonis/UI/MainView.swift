@@ -97,6 +97,10 @@ struct MainView: View {
             withTransaction(\.disablesAnimations, true) { sidebar.follow(model.page) }
         }
         .onChange(of: dialogs.sheet != nil) { _, isOpen in if isOpen { selector.close() } }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)) { _ in
+            let windows = NSApplication.shared.windows
+            model.cloud.setHidden(!windows.contains { $0.isVisible && $0.occlusionState.contains(.visible) })
+        }
         .dialogs(dialogs, model: model)
         .font(Typeface.text(Theme.TextSize.body))
         .foregroundStyle(Theme.text)
@@ -194,6 +198,7 @@ private struct Sidebar: View {
                         number: shortcuts.firstIndex(of: item.address).map { $0 + 1 })
                 }
             }
+            if !model.cloud.sources.isEmpty || model.cloud.hasUnreadableSettings { CloudSection(cloud: model.cloud) }
         }
         .environment(\.defaultMinListRowHeight, 0)
         .environment(visible)
@@ -215,21 +220,11 @@ private struct Sidebar: View {
                 if let item = model.items[address] {
                     row(item, address == model.listed)
                         .contextMenu { SessionActions(item: item, model: model, dialogs: dialogs) }
-                        // The space between two rows is the insets of both. The list puts a cell 16 from the edge,
-                        // and a row is 10 from it: the content goes out of the cell by the difference.
-                        .listRowInsets(
-                            EdgeInsets(
-                                top: Theme.Row.spacing / 2, leading: Theme.Row.margin - Theme.Row.cellInset,
-                                bottom: Theme.Row.spacing / 2, trailing: Theme.Row.margin - Theme.Row.cellInset)
-                        )
-                        .listRowSeparator(.hidden)
+                        .sidebarRow()
                 }
             }
         } header: {
-            HStack(spacing: Theme.Space.x3) {
-                Text(title)
-                Text("\(addresses.count)").monospacedDigit()
-                Spacer()
+            SectionHeader(title: title, count: addresses.count) {
                 Button(action: action) {
                     Image(systemName: "plus").font(.system(size: Theme.iconSize, weight: .medium)).frame(
                         width: Theme.Space.x6, height: Theme.Space.x6
@@ -240,14 +235,43 @@ private struct Sidebar: View {
                 .help(label)
                 .accessibilityLabel(label)
             }
-            .font(Typeface.text(Theme.TextSize.label))
-            .foregroundStyle(Theme.muted)
-            .padding(.leading, Theme.sectionInset)
-            .padding(.trailing, Theme.Row.addTrailing)
-            .frame(height: Theme.Row.headerContent)
-            .frame(height: Theme.Row.header, alignment: .top)
         }
         .collapsible(false)
+    }
+}
+
+/// The title of a section of the sidebar, its count, and at the right what adds to it.
+struct SectionHeader<Trailing: View>: View {
+    let title: String
+    let count: Int
+    @ViewBuilder let trailing: Trailing
+
+    var body: some View {
+        HStack(spacing: Theme.Space.x3) {
+            Text(title)
+            Text("\(count)").monospacedDigit()
+            Spacer()
+            trailing
+        }
+        .font(Typeface.text(Theme.TextSize.label))
+        .foregroundStyle(Theme.muted)
+        .padding(.leading, Theme.sectionInset)
+        .padding(.trailing, Theme.Row.addTrailing)
+        .frame(height: Theme.Row.headerContent)
+        .frame(height: Theme.Row.header, alignment: .top)
+    }
+}
+
+extension View {
+    /// The space between two rows is the insets of both. The list puts a cell 16 from the edge, and a row is 10 from
+    /// it: the content goes out of the cell by the difference.
+    func sidebarRow() -> some View {
+        listRowInsets(
+            EdgeInsets(
+                top: Theme.Row.spacing / 2, leading: Theme.Row.margin - Theme.Row.cellInset,
+                bottom: Theme.Row.spacing / 2, trailing: Theme.Row.margin - Theme.Row.cellInset)
+        )
+        .listRowSeparator(.hidden)
     }
 }
 
@@ -341,7 +365,7 @@ private struct AgentRow: View {
         HStack(alignment: .top, spacing: 0) {
             AgentLogo(program: item.agent, isSelected: isSelected)
                 .padding(.top, Theme.Row.tileY)
-            VStack(alignment: .leading, spacing: Theme.Row.secondCentre - Theme.Row.titleCentre - Line.height) {
+            VStack(alignment: .leading, spacing: Theme.Row.secondCentre - Theme.Row.titleCentre - Theme.Row.line) {
                 HStack(spacing: Theme.Space.x2) {
                     Text(item.title)
                         .font(Typeface.text(Theme.TextSize.body))
@@ -351,7 +375,7 @@ private struct AgentRow: View {
                     Spacer(minLength: 0)
                     if let status = item.status { StatusIcon(status: status) }
                 }
-                .frame(height: Line.height)
+                .frame(height: Theme.Row.line)
                 HStack(spacing: Theme.Space.x2) {
                     if let status = item.status {
                         Text(status.label).foregroundStyle(status.rowColor).layoutPriority(1)
@@ -361,9 +385,9 @@ private struct AgentRow: View {
                 }
                 .font(Typeface.text(Theme.TextSize.secondary))
                 .lineLimit(1)
-                .frame(height: Line.height)
+                .frame(height: Theme.Row.line)
             }
-            .padding(.top, Theme.Row.titleCentre - Line.height / 2)
+            .padding(.top, Theme.Row.titleCentre - Theme.Row.line / 2)
             .padding(.leading, Theme.Row.textX - Theme.Row.tileX - Theme.Row.tile)
         }
         .padding(.leading, Theme.Row.tileX)
@@ -376,8 +400,6 @@ private struct AgentRow: View {
         .accessibilityLabel(item.spoken)
         .help("\(item.title)\n\(item.folder)")
     }
-
-    private enum Line { static let height: CGFloat = 20 }
 }
 
 /// A terminal: one line, with its shortcut on the right.

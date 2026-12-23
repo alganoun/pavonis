@@ -1,4 +1,5 @@
 import AppKit
+import CloudAgents
 import GitLab
 import HerdrCore
 import SwiftUI
@@ -17,12 +18,15 @@ struct PavonisApp: App {
     private let options = LaunchOptions()
 
     init() {
+        let cloudSettings = LabelConfig.file(
+            session: Endpoint.current().session, home: Endpoint.home(ProcessInfo.processInfo.environment))
         let model = AppModel(
             core: OwnCore(for: .current()), lastFile: LastShown.file(for: .current()),
             tickets: SpaceTickets(files: GitLabFiles(folder: SpaceTickets.folder(for: .current()))),
             marks: ReadingMarks(folder: ReadingMarks.folder(for: .current())),
             guides: ReviewGuides(folder: ReviewGuides.folder(for: .current())),
-            notes: ReviewNotes(folder: ReviewNotes.folder(for: .current())))
+            notes: ReviewNotes(folder: ReviewNotes.folder(for: .current())),
+            cloud: CloudFollowing(file: cloudSettings))
         _model = State(initialValue: model)
         _sidebar = State(initialValue: SidebarState(model: model))
         // Needed when the program runs outside its .app bundle (`swift run`).
@@ -35,6 +39,7 @@ struct PavonisApp: App {
             MainView(model: model, dialogs: dialogs, sidebar: sidebar)
                 .preferredColorScheme(.dark)
                 .task { await model.run() }
+                .task { await model.cloud.follow() }
                 .task { await options.apply(to: model) }
         }
         .windowToolbarStyle(.unified)

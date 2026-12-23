@@ -8,8 +8,7 @@ func printCloudAgents(
     session: String, environment: [String: String] = ProcessInfo.processInfo.environment,
     tokens: any TokenStore = KeychainTokens()
 ) async -> Int32 {
-    let file = URL(
-        filePath: Endpoint.home(environment) + "/Library/Application Support/Pavonis/Cloud agents/\(session).json")
+    let file = LabelConfig.file(session: session, home: Endpoint.home(environment))
     let configs: [LabelConfig]
     do {
         configs = try LabelConfig.read(file)

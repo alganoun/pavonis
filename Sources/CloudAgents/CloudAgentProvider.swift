@@ -11,29 +11,35 @@ public protocol CloudAgentProvider: Sendable {
     func launch(_ launch: CloudAgentLaunch) async throws(CloudAgentError) -> CloudAgent
     func followUp(_ id: CloudAgent.ID, message: String) async throws(CloudAgentError)
 
-    /// Starts with the current agents, and goes on after a failure, until its reader stops.
+    /// Starts with the current agents, gives them again each time the provider answers, changed or not, and goes on
+    /// after a failure, until its reader stops.
     func events() -> AsyncStream<CloudAgentEvent>
 }
 
 extension CloudAgentProvider {
-    /// The `events` of a provider that can only be asked again and again.
-    public func polled(every interval: Duration) -> AsyncStream<CloudAgentEvent> {
+    /// The `events` of a provider that can only be asked again and again: the result of every poll, as an answer says
+    /// when the provider last spoke.
+    public func polled(at pace: PollingPace) -> AsyncStream<CloudAgentEvent> {
         AsyncStream { continuation in
             let task = Task {
-                var last: [CloudAgent]?
-                var failing = false
                 while !Task.isCancelled {
+                    let event: CloudAgentEvent
                     do throws(CloudAgentError) {
-                        let agents = try await list()
-                        if agents != last { continuation.yield(.agents(agents)) }
-                        (last, failing) = (agents, false)
+                        event = .agents(try await list())
                     } catch {
-                        // A poll that was stopped says nothing of the provider.
-                        if !failing && !Task.isCancelled { continuation.yield(.failed(error)) }
-                        // The list after an outage is given again, even if it did not change: it says the outage is over.
-                        (last, failing) = (nil, true)
+                        event = .failed(error)
                     }
-                    try? await Task.sleep(for: interval)
+                    // A poll that was stopped says nothing of the provider.
+                    if Task.isCancelled { break }
+                    continuation.yield(event)
+                    switch event {
+                    case .failed(.tooManyRequests(let until?)):
+                        // A broken header can give any date at all, which must neither crash nor stop all polls.
+                        let asked = until.timeIntervalSinceNow
+                        await pace.pause(atLeast: .seconds(asked > 0 ? min(asked, 3600) : 0))
+                    case .failed(.tooManyRequests): await pace.pause(slowly: true)
+                    default: await pace.pause()
+                    }
                 }
                 continuation.finish()
             }
@@ -43,7 +49,7 @@ extension CloudAgentProvider {
 }
 
 public enum CloudAgentEvent: Equatable, Sendable {
-    /// Every agent of the provider, in place of those before.
+    /// Every agent of the provider, in place of those before. The same ones again say that it was heard again.
     case agents([CloudAgent])
     /// The provider could not be followed. This says nothing about its agents: keep the last ones.
     case failed(CloudAgentError)
@@ -73,6 +79,8 @@ public enum CloudAgentError: Error, Equatable, LocalizedError {
     case unsupported(String)
     /// No answer.
     case unreachable(String)
+    /// Until when to wait, if the provider says it.
+    case tooManyRequests(until: Date?)
     /// An answer that we cannot use.
     case badAnswer(String)
 
@@ -82,6 +90,7 @@ public enum CloudAgentError: Error, Equatable, LocalizedError {
         case .notFound: "The provider does not know this agent or this project"
         case .unsupported(let what): "This provider does not support \(what)"
         case .unreachable(let reason): "Cannot reach the provider: \(reason)"
+        case .tooManyRequests: "The provider asks to wait"
         case .badAnswer(let reason): "The provider gave an unexpected answer: \(reason)"
         }
     }
