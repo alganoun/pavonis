@@ -30,7 +30,7 @@ reads and watches the disk only while the page is on screen. `CodeView` draws th
 
 `BranchReview` holds the page of the changes of one session, and reads only while it is on screen. `DiffText` turns the answer of
 git into one text and its rows. `DiffView` draws them: the code is an `NSTextView`, with the numbers and signs under it and the
-headings over it, so they are never copied.
+headings over it, so they are never copied. `ReadingMarks` keeps which version of each file was read, for all the sessions.
 
 `Goal` is an epic or a milestone. `TicketList` gives the ones to show, with their tickets.
 `Markdown` turns a description or a comment into blocks, which `MarkdownView` draws. Foundation parses the syntax. Tests use the made-up project in `Tests/FakeGitLab`. For a window check, run
