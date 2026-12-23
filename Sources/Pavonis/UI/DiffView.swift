@@ -50,6 +50,10 @@ final class DiffContainer: NSView {
         // Else a font with leading would make a row higher than it is counted.
         text.layoutManager?.usesFontLeading = false
         text.copied = { [weak self] in self?.diff?.text.code(in: $0) ?? "" }
+        // Seen through and without its own ink: else macOS shows the clear letters of a heading beside the drawn ones.
+        text.selectedTextAttributes = [
+            .backgroundColor: NSColor.selectedTextBackgroundColor.withAlphaComponent(Theme.Changes.selection)
+        ]
         scroll.hold(text)
         backdrop.owner = self
         backdrop.clipsToBounds = true
