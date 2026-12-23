@@ -227,13 +227,23 @@ Decided on 21 December 2026.
 
 ## Cloud agents
 
-Decided on 19 December 2026. The model and the protocol are built (#26), no real provider yet.
+Decided on 19 December 2026. The model and the protocol are built (#26), and the GitLab
+provider reads (#27).
 
 - **Read through providers, and only the user's own agents.** One protocol for all, in a target without UI.
 - **Forges driven by labels first**, GitLab then GitHub. An agent is an issue where the user added the trigger label, which
   the label events tell with their author and date. Its statuses come from labels.
-- **Everything is set per repository**: host, project, trigger label, which label means which status, mark of the bot.
-  Nothing is hard-coded.
+- **Mine means that I added the trigger label at least once**, even if someone else added it too. Taking it off, or adding
+  another label, does not count.
+- **Issues are searched by every label of the settings**, not by the trigger alone: a bot can take it off, and GitLab does so
+  itself when `agent::working` replaces `agent::start`. A follow label, which every agent keeps, makes two searches enough and
+  keeps an agent whose status label is not known. Closed issues are read for 90 days, as tickets are.
+- **The merge request of an agent was made after the trigger label was first added.** GitLab also relates those that only
+  mention the issue. Those of the bot's own account come first, then the open ones, then the newest. None is shown rather than
+  an older one.
+- **A comment is the bot's when its author or its text has the mark.** One that calls it, as `@bot`, is a person's.
+- **Everything is set per repository**: host, project, trigger label, follow label, which label means which status, mark of the
+  bot. Nothing is hard-coded. It is one file for each core, `Cloud agents/<session>.json`, until the window writes it (#79).
 - **To start one, add the trigger label. To answer one, comment, then add the label again.**
 - **Cursor's API second**, for repositories where the user has a key. It has no waiting state: an idle agent is shown
   finished, with its last message.

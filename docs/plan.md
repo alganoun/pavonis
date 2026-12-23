@@ -27,7 +27,8 @@ merge requests with their pipeline, approvals and files (#77), and their merge o
 tried on a fake server only. No real agent
 has written a guide or read a note yet: they were tried on a fake model and on scripts.
 
-The model of cloud agents and the protocol of their providers (#26), not used by the app yet.
+The model of cloud agents and the protocol of their providers (#26), and the agents started with GitLab labels, which
+`pavonis-probe --cloud` lists (#27). The app does not use them yet. #27 was tried on a fake server only.
 
 ## 1 · Workspace
 
@@ -61,7 +62,7 @@ All tickets are done. The user has yet to try it, on a test project for the merg
 
 ## 4 · Cloud agents
 
-#27 GitLab labels → #28 updates → #29 sidebar and page → #79 settings → #30 start and answer → #31 Cursor →
+#28 updates → #29 sidebar and page → #79 settings → #30 start and answer → #31 Cursor →
 #80 error cases.
 
 ## 5 · Oversight
