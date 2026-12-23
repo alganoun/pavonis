@@ -8,6 +8,7 @@ With --no-epics, it has the free plan of GitLab: Pavonis shows its milestones.
 With --writes, it takes the changes that Pavonis sends and keeps them in memory, never in the JSON files. Without it,
 they get a 403. FakeGitLab does the same.
 With --agents, cloud agents work on some issues, as agents.json says. FakeGitLab does the same.
+"agent 1830 agent::working" on the standard input then replaces the "agent::" labels of that issue with this one.
 A number on the standard input, such as 429, is the status of every answer from then on. An empty line ends that.
 "running", "failed" or "success" there is what the pipeline of the merge request !328 becomes.
 "ready" there makes !328 open, approved, no draft and mergeable, "draft" puts it back, and "push" gives it a new commit.
@@ -40,6 +41,8 @@ pipeline = "success"
 kept = {}
 # What became of the merge requests since the files, by their number.
 changed = {}
+# The label that the standard input gave to an issue, and when, by its number.
+relabelled = {}
 words = {
     "ready": dict(state="opened", draft=False, detailed_merge_status="mergeable"),
     "draft": dict(state="opened", draft=True, detailed_merge_status="draft_status"),
@@ -77,6 +80,17 @@ def agent(iid):
     return one_of("agents").get(str(iid), {}) if arguments.agents else {}
 
 
+def relabel(issues):
+    """As "agent" on the standard input asked. With --writes the issues are kept, so a change is made once."""
+    for issue in issues:
+        change = relabelled.pop(issue["iid"], None) if arguments.writes else relabelled.get(issue["iid"])
+        if change:
+            label, date = change
+            others = [one for one in issue["labels"] if not one.startswith("agent::")]
+            issue.update(labels=others + [label], updated_at=date)
+    return issues
+
+
 def in_pipeline(item):
     """What it is while the pipeline is as asked: "when" holds what differs. FakeGitLab does the same."""
     item = dict(item)
@@ -94,7 +108,7 @@ class GitLab(BaseHTTPRequestHandler):
 
     def items(self, name):
         if name in kept:
-            return kept[name]
+            return relabel(kept[name]) if name == "issues" else kept[name]
         items = one_of(name)
         if name == "merge_requests":
             return [{**item, **changed.get(item["iid"], {})} for item in items]
@@ -103,6 +117,7 @@ class GitLab(BaseHTTPRequestHandler):
         if name == "issues":
             for item in items:
                 item["labels"] = item["labels"] + agent(item["iid"]).get("labels", [])
+            relabel(items)
         if arguments.no_epics:
             for item in items:
                 item.pop("epic", None)
@@ -347,5 +362,8 @@ for line in sys.stdin:
         change_request(328, **words[line.strip()])
     elif line.strip() == "push":
         push()
+    elif line.startswith("agent "):
+        _, iid, label = line.split()
+        relabelled[int(iid)] = (label, now())
     else:
         error = int(line) if line.strip() else None

@@ -435,6 +435,13 @@ The board is on the left, the window on the right. What differs, besides the lis
 - No board shows these. Sizes live in `Theme.Merge`. The sheet is the same in the smallest window, and what is long scrolls.
 - « Fusionner » is not where « Continuer » was, so a double click cannot reach it.
 
+## Cloud agents in the sidebar
+
+![Running, then finished by itself, then a server that asks to wait, then a lost connection](cloud-updates.png)
+
+No board shows the last line. Board 17 says « Suivi GitLab · périodique » on the page of an agent, which comes with #29. So do the
+provider beside the project, the search and the click on a row. The section is there once the settings file is.
+
 ## GitLab connection
 
 | Board | Pavonis with the fake project |
