@@ -35,6 +35,27 @@ private func terminal(_ address: String, _ argv: [String] = ["/bin/zsh", "-l"]) 
         #expect(!shell.isAgent)
     }
 
+    @Test func aMessageIsForAnAgentThatIsThereAndNeverForAShell() {
+        func runs(_ name: String) -> Foreground { Foreground(pid: 1, name: name, argv: [name], cwd: "/") }
+        var agent = terminal("t1", ["claude"])
+        #expect(!agent.takesMessages, "a program that nobody called an agent")
+        agent.labels = [TerminalRecord.agentLabel: "yes"]
+        #expect(agent.takesMessages)
+        // The shell that comes in place of a lost agent keeps its labels.
+        agent.foreground = runs("zsh")
+        agent.records = ["startup/trust": working]
+        #expect(!agent.takesMessages)
+        agent.foreground = runs("claude")
+        #expect(agent.takesMessages)
+        agent.state = "finished"
+        #expect(!agent.takesMessages)
+
+        var shell = terminal("t2")
+        #expect(!shell.takesMessages)
+        shell.status = working
+        #expect(shell.takesMessages, "an agent reports from it")
+    }
+
     @Test(arguments: [[], ["/bin/zsh"], ["/bin/zsh", "-il"], ["fish"]])
     func aShellIsAnAgentOnlyWhileOneRunsInIt(argv: [String]) {
         var shell = terminal("t1", argv)

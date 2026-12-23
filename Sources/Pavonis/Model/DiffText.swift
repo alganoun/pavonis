@@ -147,6 +147,11 @@ struct DiffText: Equatable, Sendable {
         return low
     }
 
+    /// What a row says, without its "\n".
+    func line(at row: Int) -> String {
+        (string as NSString).substring(with: NSRange(location: starts[row], length: starts[row + 1] - starts[row] - 1))
+    }
+
     /// The code that a selection holds, without the headings and the notes.
     func code(in selection: NSRange) -> String {
         guard selection.length > 0, !rows.isEmpty else { return "" }

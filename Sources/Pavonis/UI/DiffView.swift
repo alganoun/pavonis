@@ -8,6 +8,14 @@ struct DiffView: NSViewRepresentable {
     /// The lines that the guide points at.
     let pointed: Set<ReviewGuide.Line>
     let jump: BranchReview.Jump?
+    /// The rows that have a note.
+    let noted: Set<Int>
+    /// Where the open note is written.
+    let card: DiffContainer.Card?
+    /// Opens the note of a row.
+    let note: (Int) -> Void
+    /// What the card holds. Asked for once for each note.
+    let cardContent: () -> NoteCard
     let place: TextPlace?
     /// Told where the reader is when the diff leaves the screen.
     let keep: (TextPlace) -> Void
@@ -26,13 +34,15 @@ struct DiffView: NSViewRepresentable {
     }
 
     func updateNSView(_ view: DiffContainer, context: Context) {
-        (view.keep, view.text.copyText, view.text.leave, view.text.review) = (keep, copy, leave, review)
+        (view.keep, view.text.copyText, view.text.leave, view.note) = (keep, copy, leave, note)
+        view.text.review = { [weak view] key in if key == .note { view?.noteAtCursor() } else { review(key) } }
         view.show(diff)
-        view.pointed = pointed
+        (view.pointed, view.noted) = (pointed, noted)
         if let jump, jump != view.jump {
             view.jump = jump
             view.go(to: jump.line)
         }
+        view.show(card, cardContent)
     }
 
     static func dismantleNSView(_ view: DiffContainer, coordinator: ()) {
@@ -55,6 +65,26 @@ final class DiffContainer: NSView {
     var pointed: Set<ReviewGuide.Line> = [] {
         didSet { if pointed != oldValue { redraw() } }
     }
+    var noted: Set<Int> = [] {
+        didSet { if noted != oldValue { redraw() } }
+    }
+    var note: (Int) -> Void = { _ in }
+    /// The row under the mouse, which shows its « + » also when it does not change.
+    fileprivate private(set) var hovered: Int? {
+        didSet { if hovered != oldValue { redraw() } }
+    }
+
+    /// Where the open note is written.
+    struct Card: Equatable {
+        let note: UUID
+        /// Nil when its line is gone: the card then stays at the top.
+        let row: Int?
+        /// A new number brings the line in sight again.
+        var opening = 0
+    }
+    private(set) var card: Card?
+    private(set) var cardView: NSView?
+
     /// The last one that was made.
     var jump: BranchReview.Jump?
     /// Put back once the view has a size.
@@ -80,6 +110,16 @@ final class DiffContainer: NSView {
         scroll.contentView.postsBoundsChangedNotifications = true
         NotificationCenter.default.addObserver(
             self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: scroll.contentView)
+        addTrackingArea(
+            NSTrackingArea(
+                rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
+                owner: self))
+        text.setAccessibilityCustomActions([
+            NSAccessibilityCustomAction(name: "Écrire une note sur la ligne du curseur") { [weak self] in
+                self?.noteAtCursor()
+                return true
+            }
+        ])
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { nil }
@@ -96,6 +136,7 @@ final class DiffContainer: NSView {
             self.pending = nil
             restore(pending)
         }
+        placeCard()
         redraw()
     }
 
@@ -179,6 +220,8 @@ final class DiffContainer: NSView {
             style(0..<new.text.rows.count, of: new.text, in: storage)
             paint(NSRange(location: 0, length: storage.length), new.text.tokens[...], of: new.text, in: storage)
             storage.endEditing()
+            // AppKit moves it to the end with the text.
+            text.setSelectedRange(NSRange(location: 0, length: 0))
             layOut()
             return
         }
@@ -252,7 +295,87 @@ final class DiffContainer: NSView {
         }
     }
 
-    @objc private func scrolled() { redraw() }
+    @objc private func scrolled() {
+        hovered = nil
+        placeCard()
+        redraw()
+    }
+
+    // MARK: Notes
+
+    override func mouseMoved(with event: NSEvent) { hovered = row(under: convert(event.locationInWindow, from: nil)) }
+    override func mouseExited(with event: NSEvent) { hovered = nil }
+
+    /// The row of code at a place of this view.
+    private func row(under point: CGPoint) -> Int? {
+        let y = point.y + scroll.contentView.bounds.minY
+        guard let diff, !diff.parts.isEmpty, point.y >= 0, y < tops[tops.count - 1] else { return nil }
+        let row = row(atHeight: y)
+        return diff.text.rows[row].line == nil ? nil : row
+    }
+
+    /// A click left of the numbers.
+    fileprivate func click(at point: CGPoint) {
+        if point.x < Theme.Changes.noteZone, let row = row(under: point) { note(row) }
+    }
+
+    /// On the line of the cursor when it is in sight, else on the first line in sight that changes.
+    func noteAtCursor() {
+        guard let rows = diff?.text.rows, !rows.isEmpty, let cursor = diff?.text.row(at: text.selectedRange().location)
+        else { return }
+        let seen = rowsInSight().map(\.row)
+        let chosen = seen.contains(cursor) && rows[cursor].line != nil
+        if let row = chosen ? cursor : seen.first(where: { [.added, .removed].contains(rows[$0].kind) }) { note(row) }
+    }
+
+    /// Opens the card, moves it with its line, or takes it away and gives the keys back to the diff.
+    func show(_ new: Card?, _ content: () -> NoteCard) {
+        guard new != card else { return }
+        let old = card
+        card = new
+        if new?.note != old?.note {
+            let hadKeys = (window?.firstResponder as? NSView).map { view in
+                cardView.map(view.isDescendant) ?? false
+            }
+            cardView?.removeFromSuperview()
+            cardView = nil
+            if new != nil {
+                let view = NSHostingView(rootView: content())
+                addSubview(view)
+                cardView = view
+                bringCardLineInSight()
+            } else if hadKeys == true {
+                window?.makeFirstResponder(text)
+            }
+        } else if new?.opening != old?.opening {
+            bringCardLineInSight()
+        }
+        placeCard()
+    }
+
+    private func bringCardLineInSight() {
+        guard let row = card?.row, bounds.height > 0 else { return }
+        let sight = scroll.contentView.bounds
+        guard tops[row] < sight.minY || tops[row + 1] > sight.maxY else { return }
+        let y = (tops[row] + tops[row + 1] - sight.height) / 2
+        scrollTo(CGPoint(x: sight.minX, y: max(min(y, tops[tops.count - 1] - sight.height), 0)))
+    }
+
+    /// Under its line, or over it when there is no room. It stays in sight when its line is scrolled away.
+    private func placeCard() {
+        guard let cardView, let card else { return }
+        let (size, gap) = (Theme.Changes.noteCard, Theme.Changes.noteGap)
+        let x = scroll.frame.minX
+        let width = min(size.width, max(bounds.width - x - 2 * gap, 0))
+        var y = gap
+        if let row = card.row, row + 1 < tops.count {
+            let origin = scroll.contentView.bounds.minY
+            y = tops[row + 1] - origin + gap
+            if y + size.height + gap > bounds.height { y = tops[row] - origin - gap - size.height }
+        }
+        y = max(min(y, bounds.height - size.height - gap), gap)
+        cardView.frame = CGRect(x: x, y: y, width: width, height: size.height)
+    }
 
     private func redraw() { (backdrop.needsDisplay, headings.needsDisplay) = (true, true) }
 
@@ -331,12 +454,17 @@ private final class DiffRows: NSView {
     /// The mouse goes to the text under the headings.
     override func hitTest(_ point: NSPoint) -> NSView? { isOver ? nil : super.hitTest(point) }
 
+    override func mouseDown(with event: NSEvent) {
+        if let owner { owner.click(at: owner.convert(event.locationInWindow, from: nil)) }
+    }
+
     /// Over the numbers too, the wheel scrolls the diff.
     override func scrollWheel(with event: NSEvent) { owner?.scroll.scrollWheel(with: event) }
 
     override func draw(_ dirtyRect: NSRect) {
         guard let owner, let diff = owner.diff?.text else { return }
         let shift = owner.shift
+        let hasNotes = if case .commit = owner.diff?.shown { false } else { true }
         let code = Typeface.nsCode(Theme.TextSize.body)
         let small = Typeface.nsCode(Theme.TextSize.secondary)
         for (index, y, height) in owner.rowsInSight() {
@@ -368,6 +496,35 @@ private final class DiffRows: NSView {
                 fill(bar, CGRect(x: 0, y: y, width: Theme.Changes.changeBar, height: height))
                 numbers(number)
                 draw(sign, at: Theme.Changes.signCentre + 2 * shift, ink, code, anchor: 0.5)
+                note()
+            }
+            /// What opens the note of the row. A commit takes none.
+            func note() {
+                let (centre, middle) = (Theme.Changes.plusCentre, y + height / 2)
+                if owner.noted.contains(index) {
+                    let size = Theme.Changes.noteIcon
+                    let look = NSImage.SymbolConfiguration(pointSize: size, weight: .regular)
+                        .applying(.init(paletteColors: [NSColor(Theme.done)]))
+                    guard
+                        let icon = NSImage(systemSymbolName: "text.bubble.fill", accessibilityDescription: nil)?
+                            .withSymbolConfiguration(look)
+                    else { return }
+                    icon.draw(
+                        in: CGRect(
+                            x: centre - icon.size.width / 2, y: middle - icon.size.height / 2, width: icon.size.width,
+                            height: icon.size.height),
+                        from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+                } else if hasNotes, row.kind != .context || owner.hovered == index {
+                    let half = Theme.Changes.plus / 2
+                    let path = NSBezierPath()
+                    path.move(to: CGPoint(x: centre - half, y: middle))
+                    path.line(to: CGPoint(x: centre + half, y: middle))
+                    path.move(to: CGPoint(x: centre, y: middle - half))
+                    path.line(to: CGPoint(x: centre, y: middle + half))
+                    path.lineWidth = 1.2
+                    NSColor(Theme.Changes.plusInk).setStroke()
+                    path.stroke()
+                }
             }
             switch row.kind {
             case .file(let file) where isOver:
@@ -407,7 +564,9 @@ private final class DiffRows: NSView {
                 change(
                     Theme.Changes.removedFill, Theme.Changes.removedBar, Theme.Changes.removedNumber, "-",
                     Theme.error)
-            case .context: numbers(Theme.Files.number)
+            case .context:
+                numbers(Theme.Files.number)
+                note()
             case .note: break
             }
         }
