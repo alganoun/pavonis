@@ -639,6 +639,20 @@ enum Theme {
         static let pointDot: CGFloat = 6
         static let pointGap: CGFloat = 6
         static let pointTrailing: CGFloat = 19
+        /// The notes: what opens one, left of the numbers of its line, and how far a click there counts.
+        static let plusCentre: CGFloat = 14.5
+        static let plus: CGFloat = 11
+        static let plusInk = muted.opacity(0.6)
+        static let noteZone: CGFloat = 29
+        static let noteIcon: CGFloat = 12
+        /// The card where a note is written, over the diff, and the list of all the notes.
+        static let noteCard = CGSize(width: 440, height: 146)
+        static let noteGap: CGFloat = 4
+        static let notesList: CGFloat = 380
+        static let notesListHeight: CGFloat = 420
+        /// Under the diff: what gives the notes to the agent.
+        static let continueBar: CGFloat = 38
+        static let continueTrailing: CGFloat = 21
         /// The calculation of an example.
         static let exampleInset: CGFloat = 15
         static let exampleHeight: CGFloat = 54.5

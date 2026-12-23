@@ -19,6 +19,8 @@ final class SessionItem: Identifiable {
     private(set) var status: SessionStatus?
     private(set) var isLive = true
     private(set) var isAgent = false
+    /// An agent is there to read a message.
+    private(set) var takesMessages = false
     /// Ending it would interrupt something. Only an idle shell, or a program that says it is not working, is not.
     private(set) var isBusy = false
     private(set) var ticketChoice = TicketChoice.byBranch
@@ -46,6 +48,7 @@ final class SessionItem: Identifiable {
         set(\.status, SessionStatus(record))
         set(\.isLive, record.isLive)
         set(\.isAgent, record.isAgent)
+        set(\.takesMessages, record.takesMessages)
         set(\.isBusy, Self.isBusy(record))
         set(\.ticketChoice, TicketChoice(label: record.labels[Self.ticketLabel]))
         set(\.wantsTicketPanel, record.labels[Self.panelLabel] == Self.ticketPanel)
@@ -169,6 +172,8 @@ final class AppModel {
     private let marks: ReadingMarks
     /// The guides of the changes, for every session.
     private let guides: ReviewGuides
+    /// The notes on the changes, for every session.
+    private let notes: ReviewNotes
     let endpoint: Endpoint
     /// Nil when the core is not ours to start.
     private let core: OwnCore?
@@ -205,9 +210,9 @@ final class AppModel {
     init(
         endpoint: Endpoint = .current(), core: OwnCore? = nil, shell: LoginShell = LoginShell(), lastFile: URL? = nil,
         tickets: SpaceTickets = SpaceTickets(), marks: ReadingMarks = ReadingMarks(),
-        guides: ReviewGuides = ReviewGuides(), metal: Bool = true
+        guides: ReviewGuides = ReviewGuides(), notes: ReviewNotes = ReviewNotes(), metal: Bool = true
     ) {
-        (self.tickets, self.marks, self.guides) = (tickets, marks, guides)
+        (self.tickets, self.marks, self.guides, self.notes) = (tickets, marks, guides, notes)
         self.endpoint = endpoint
         self.lastFile = lastFile
         let last = LastShown(file: lastFile)
@@ -450,7 +455,7 @@ final class AppModel {
 
     func review(of address: String) -> BranchReview {
         if let review = reviews[address] { return review }
-        let review = BranchReview(marks: marks, guides: guides)
+        let review = BranchReview(marks: marks, guides: guides, notes: notes)
         reviews[address] = review
         return review
     }
@@ -460,6 +465,20 @@ final class AppModel {
         guard let selection else { return }
         review(of: selection).choose(.file(path))
         page = .changes
+    }
+
+    /// Whether the agent of a session can be given notes now.
+    func canContinue(in address: String) -> Bool { isOnline && items[address]?.takesMessages == true }
+
+    /// Gives the notes on the changes of a session to its agent. Without any, shows it to type in it.
+    func continueReview(in address: String) async {
+        guard canContinue(in: address) else { return }
+        let review = review(of: address)
+        guard !review.notesToSend.isEmpty else { return write(in: address) }
+        await review.sendNotes { message in
+            guard let connection, canContinue(in: address) else { throw CoreError.disconnected }
+            try await connection.send(message, to: address)
+        }
     }
 
     /// Shows the session `step` rows further in the current section, and goes round at both ends. False without any.

@@ -4,6 +4,8 @@ import SwiftUI
 /// The keys that go through the files of a review, as typed letters.
 enum ReviewKey {
     case next, previous, read
+    /// Writes a note on the line of the cursor, in the diff only.
+    case note
 
     /// Gives `press` the key of a review that an event is, and says whether it was one. V held down is taken and does
     /// nothing: it must not mark one file after the other.
@@ -14,6 +16,7 @@ enum ReviewKey {
             case "j": .next
             case "k": .previous
             case "v": .read
+            case "n": .note
             default: nil
             }
         guard let key else { return false }
@@ -28,6 +31,7 @@ extension BranchReview {
         case .next: step(1)
         case .previous: step(-1)
         case .read: readAndGoOn()
+        case .note: break
         }
     }
 }

@@ -35,6 +35,13 @@ struct ChangesScreen: View {
                                 DiffBar(review: review, changes: changes)
                                 Theme.border.frame(height: Theme.Bar.line)
                                 diff(changes).frame(maxWidth: .infinity, maxHeight: .infinity)
+                                    .overlay(alignment: .topTrailing) {
+                                        if review.isNotesListOpen { NotesList(review: review) }
+                                    }
+                                if item.takesMessages || !review.notes.isEmpty {
+                                    Theme.border.frame(height: Theme.Bar.line)
+                                    ContinueBar(model: model, review: review, item: item)
+                                }
                             }
                         }
                     }
@@ -58,7 +65,7 @@ struct ChangesScreen: View {
                 FileKeys(
                     focus: review.listFocus,
                     press: { key in
-                        if key == .escape { _ = model.toggleChanges() } else { review.press(key, page: page) }
+                        if key == .escape { leave() } else { review.press(key, page: page) }
                     }, review: { review.press($0) })
             }
         }
@@ -69,12 +76,21 @@ struct ChangesScreen: View {
         }
     }
 
+    /// Closes the list of the notes, else goes back to the terminal.
+    private func leave() {
+        if review.isNotesListOpen { review.isNotesListOpen = false } else { _ = model.toggleChanges() }
+    }
+
     @ViewBuilder private func diff(_ changes: BranchChanges) -> some View {
         if let diff = review.diff, !diff.text.rows.isEmpty {
+            let place = review.writingPlace
             DiffView(
                 diff: diff, pointed: Set(review.guide?.points.map(\.line) ?? []), jump: review.jump,
-                place: review.place, keep: { review.place = $0 }, copy: copy,
-                leave: { _ = model.toggleChanges() }, review: { review.press($0) })
+                noted: Set(review.noteRows.keys),
+                card: place.isThere ? review.writing.map { .init(note: $0.id, row: place.row) } : nil,
+                note: { review.openNote(at: $0) }, cardContent: { NoteCard(review: review) },
+                place: review.place, keep: { review.place = $0 }, copy: copy, leave: leave,
+                review: { review.press($0) })
         } else if case .commit = review.diff?.shown {
             FileMessage(text: "Ce commit ne change aucun fichier.")
         } else if changes.files.isEmpty {
@@ -379,6 +395,8 @@ private struct DiffBar: View {
                     .padding(.leading, Theme.Changes.pathX - Theme.Changes.iconCentre - icon / 2)
             }
             Spacer(minLength: Theme.Space.x2)
+            NotesButton(review: review)
+                .padding(.trailing, Theme.Changes.actionGap)
             Button {
                 review.toggleAll()
             } label: {
