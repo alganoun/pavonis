@@ -53,7 +53,8 @@ struct MainView: View {
                     .accessibilityHidden(isCovered)
                     .allowsHitTesting(!isCovered)
                 if model.page == .tickets {
-                    TicketsScreen(model: model, dialogs: dialogs, selector: selector, openPage: openPage)
+                    TicketsScreen(
+                        model: model, dialogs: dialogs, selector: selector, openPage: openPage, copy: copy)
                 } else if model.page == .files, let item = shown {
                     FilesScreen(
                         model: model, browser: model.files(of: item.address), item: item, selector: selector, copy: copy

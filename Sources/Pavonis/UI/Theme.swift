@@ -508,6 +508,56 @@ enum Theme {
         static let dateRight: CGFloat = 16.5
     }
 
+    /// The merge requests, in points, measured on board 14. What it does not say is in `Page` and `Tickets`.
+    enum Request {
+        /// The bar above the page: its switch, and the number after it.
+        static let bar: CGFloat = 44.5
+        static let barInset: CGFloat = 16
+        static let barGap: CGFloat = 14
+        static let switchWidth: CGFloat = 149
+
+        /// Above the state, and between the parts of the column.
+        static let top: CGFloat = 26
+        static let stateGap: CGFloat = 9
+        static let branchTop: CGFloat = 12
+        static let summaryTop: CGFloat = 26
+        static let cardTop: CGFloat = 20
+        static let checksTop: CGFloat = 19
+        static let checkGap: CGFloat = 9
+        static let filesTop: CGFloat = 26
+        static let filesBottom: CGFloat = 8.5
+        static let file: CGFloat = 40
+
+        /// The card of the pipeline. Places are from its sides.
+        static let cardHeader: CGFloat = 40.5
+        static let cardFooter: CGFloat = 40.5
+        static let cardTrailing: CGFloat = 18
+        static let job: CGFloat = 32.5
+        static let icon: CGFloat = 14
+        static let jobIconCentre: CGFloat = 21.5
+        static let jobNameX: CGFloat = 38.5
+        static let stageWidth: CGFloat = 40
+        static let durationWidth: CGFloat = 61
+        static let jobTrailing: CGFloat = 14.5
+        static let countLeading: CGFloat = 22
+        static let countColumns = 3
+        /// How many jobs show before the others are asked for.
+        static let jobsShown = 3
+
+        /// What is still missing: a ring, then its words.
+        static let dot: CGFloat = 7
+        static let dotLine: CGFloat = 1.5
+        static let checkTextX: CGFloat = 16.5
+
+        /// The ticket, beside the text.
+        static let ticketTop: CGFloat = 20
+        static let ticketGap: CGFloat = 8
+        static let resumeTop: CGFloat = 16
+
+        /// In the list, which no board shows.
+        static let listIconCentre: CGFloat = 32
+    }
+
     /// The files page, in points, measured on board 12. Places across the page are from the sides of its parts.
     enum Files {
         static let icon: CGFloat = 13

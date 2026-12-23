@@ -711,11 +711,20 @@ final class AppModel {
         try await label(address, [SessionItem.panelLabel: isOpen ? SessionItem.ticketPanel : ""])
     }
 
-    /// Opens the page of a ticket of a space, in place of the one that was open.
-    func showPage(of iid: Int, in space: Space) {
+    /// Opens the page of a ticket or of a merge request of a space, in place of the one that was open.
+    func show(_ opened: OpenPage, in space: Space) {
         page = .tickets
-        tickets.closePages(space.id)
-        tickets.open(iid, in: space.id)
+        if opened.request == nil { tickets.closePages(space.id) } else { tickets.openRequests(in: space.id) }
+        tickets.open(opened, in: space.id)
+    }
+
+    /// The open merge request of the branch of a session, in the project of its space.
+    func request(of address: String) -> MergeRequest? {
+        guard let item = items[address], let space = space(of: address), let entry = tickets.entries[space.id],
+            let branch = branches[item.path], let origin = branch.origin,
+            entry.settings.project.isAt(remote: origin)
+        else { return nil }
+        return entry.list?.request(ofBranch: branch.name)
     }
 
     // MARK: An agent on a ticket

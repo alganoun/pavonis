@@ -39,7 +39,9 @@ import Testing
         let deadline = ContinuousClock.now + .seconds(10)
         while true {
             let entry = tickets.entries[space]
-            if let ticket = entry?.path.last.flatMap({ entry?.discussions[$0] }), isThere(ticket) { return ticket }
+            if let ticket = entry?.path.last?.ticket.flatMap({ entry?.discussions[$0] }), isThere(ticket) {
+                return ticket
+            }
             try #require(ContinuousClock.now < deadline, "\(String(describing: entry?.discussions))")
             try await Task.sleep(for: .milliseconds(5))
         }
@@ -56,7 +58,7 @@ import Testing
         }
     }
 
-    private func path(_ tickets: SpaceTickets) -> [Int] { tickets.entries["one"]?.path ?? [] }
+    private func path(_ tickets: SpaceTickets) -> [Int] { tickets.entries["one"]?.path.compactMap(\.ticket) ?? [] }
 
     @Test func ticketsOpenOverEachOtherAndCloseOneByOneOrAllAtOnce() async throws {
         try await withRead { server, tickets in
@@ -95,7 +97,7 @@ import Testing
         }
     }
 
-    @Test func aLinkToATicketOfTheListOpensItAndTheOthersAreGivenBack() async throws {
+    @Test func aLinkToWhatTheListHasOpensItAndTheOthersAreGivenBack() async throws {
         try await withRead { _, tickets in
             let project = "https://gitlab.example/atelier/web"
             @MainActor func follow(_ address: String) throws -> String? {
@@ -104,12 +106,14 @@ import Testing
             tickets.open(1843, in: "one")
             let ticket = try follow("\(project)/-/issues/1842")
             #expect(ticket == nil && path(tickets) == [1843, 1842])
-            for other in ["\(project)/-/issues/9", "\(project)/-/merge_requests/328"] {
+            for other in ["\(project)/-/issues/9", "\(project)/-/merge_requests/9"] {
                 let page = try follow(other)
-                #expect(page == other, "not a ticket of the list")
+                #expect(page == other, "not in the list")
             }
             let file = try follow("file:///etc/passwd")
             #expect(file == nil && path(tickets) == [1843, 1842])
+            let request = try follow("\(project)/-/merge_requests/328")
+            #expect(request == nil && tickets.entries["one"]?.openedRequest?.iid == 328)
         }
     }
 

@@ -8,6 +8,7 @@ With --no-epics, it has the free plan of GitLab: Pavonis shows its milestones.
 With --writes, it takes the changes that Pavonis sends and keeps them in memory, never in the JSON files. Without it,
 they get a 403. FakeGitLab does the same.
 A number on the standard input, such as 429, is the status of every answer from then on. An empty line ends that.
+"running", "failed" or "success" there is what the pipeline of the merge request !328 becomes.
 """
 
 import argparse
@@ -30,6 +31,7 @@ lists = {
 }
 image = "projects/atelier%2Fweb/uploads/0123456789abcdef0123456789abcdef/remboursement.png"
 error = None
+pipeline = "success"
 # With --writes, the lists by their name, as they were first read and then written to.
 kept = {}
 lock = threading.Lock()
@@ -58,6 +60,12 @@ def repeated(issues, count):
             issue["web_url"] = issue["web_url"].replace(f"/{issue['iid']}", f"/{new}")
             issue.update(id=60000 + index, iid=new, updated_at=updated.isoformat(timespec="milliseconds"))
         yield issue
+
+
+def in_pipeline(item):
+    """What it is while the pipeline is as asked: "when" holds what differs. FakeGitLab does the same."""
+    item = dict(item)
+    return {**item, **item.pop("when", {}).get(pipeline, {})}
 
 
 class GitLab(BaseHTTPRequestHandler):
@@ -108,6 +116,10 @@ class GitLab(BaseHTTPRequestHandler):
         if one:
             found = self.issue(int(one[1]))
             return self.reply(200, found) if found else self.not_found()
+        request = re.fullmatch(r"projects/atelier%2Fweb/merge_requests/(\d+)(?:/(approvals|diffs))?", path)
+        piped = re.fullmatch(r"projects/42/pipelines/(\d+)/(jobs|bridges)", path)
+        if request or piped:
+            return self.merge_request(request, piped, query)
         noted = re.fullmatch(r"projects/atelier%2Fweb/issues/(\d+)/notes", path)
         name = "comments" if noted else lists.get(path)
         if name is None or (name == "epics" and arguments.no_epics):
@@ -118,7 +130,28 @@ class GitLab(BaseHTTPRequestHandler):
             if all(issue["iid"] != iid for issue in self.items("issues")):
                 return self.reply(404, {"message": "404 Not Found"})
             items = [item for item in items if item["noteable_iid"] == iid]
-        items = [item for item in items if query.get("state") in (None, item.get("state"))]
+        self.paged([item for item in items if query.get("state") in (None, item.get("state"))], query)
+
+    def merge_request(self, request, piped, query):
+        details = one_of("merge_request_details")
+        if piped:
+            pipelines = [(one["more"]["head_pipeline"] or {}).get("id") for one in details.values()]
+            if int(piped[1]) not in pipelines:
+                return self.not_found()
+            jobs = list(details.values())[pipelines.index(int(piped[1]))]["jobs"] if piped[2] == "jobs" else []
+            return self.paged([in_pipeline(job) for job in jobs], query)
+        found = next((one for one in self.items("merge_requests") if one["iid"] == int(request[1])), None)
+        if not found:
+            return self.not_found()
+        more = details[request[1]]
+        if request[2] == "diffs":
+            return self.paged(more["diffs"], query)
+        if request[2]:
+            return self.reply(200, more["approvals"])
+        head = more["more"]["head_pipeline"]
+        self.reply(200, {**found, **more["more"], "head_pipeline": head and in_pipeline(head)})
+
+    def paged(self, items, query):
         page, size = int(query.get("page", 1)), int(query.get("per_page", 20))
         more = str(page + 1) if page * size < len(items) else ""
         self.reply(200, items[(page - 1) * size : page * size], X_Next_Page=more)
@@ -236,4 +269,7 @@ server = ThreadingHTTPServer(("127.0.0.1", arguments.port), GitLab)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 print(f"http://127.0.0.1:{server.server_port}/atelier/web", flush=True)
 for line in sys.stdin:
-    error = int(line) if line.strip() else None
+    if line.strip() in ("running", "failed", "success"):
+        pipeline = line.strip()
+    else:
+        error = int(line) if line.strip() else None
