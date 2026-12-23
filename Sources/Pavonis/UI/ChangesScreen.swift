@@ -17,21 +17,27 @@ struct ChangesScreen: View {
             if let problem = review.problem {
                 FileMessage(text: problem.words)
             } else if let changes = review.changes {
-                GeometryReader { room in
-                    let width = min(
-                        Theme.Changes.list,
-                        max(Theme.Changes.listMin, room.size.width * Theme.Changes.listShare))
-                    HStack(spacing: 0) {
-                        if !review.isListHidden {
-                            ChangesList(review: review, changes: changes, page: $page)
-                                .frame(width: width)
-                            Theme.border.frame(width: Theme.Bar.line)
+                VStack(spacing: 0) {
+                    GeometryReader { room in
+                        let width = min(
+                            Theme.Changes.list,
+                            max(Theme.Changes.listMin, room.size.width * Theme.Changes.listShare))
+                        HStack(spacing: 0) {
+                            if !review.isListHidden {
+                                ChangesList(review: review, changes: changes, page: $page)
+                                    .frame(width: width)
+                                Theme.border.frame(width: Theme.Bar.line)
+                            }
+                            VStack(spacing: 0) {
+                                DiffBar(review: review, changes: changes)
+                                Theme.border.frame(height: Theme.Bar.line)
+                                diff(changes).frame(maxWidth: .infinity, maxHeight: .infinity)
+                            }
                         }
-                        VStack(spacing: 0) {
-                            DiffBar(review: review, changes: changes)
-                            Theme.border.frame(height: Theme.Bar.line)
-                            diff(changes).frame(maxWidth: .infinity, maxHeight: .infinity)
-                        }
+                    }
+                    if !changes.files.isEmpty {
+                        Theme.border.frame(height: Theme.Bar.line)
+                        ReviewBar(review: review)
                     }
                 }
             } else {
@@ -46,9 +52,11 @@ struct ChangesScreen: View {
         .background {
             // Not while something else has the keys. Coming back, the list takes them again.
             if !selector.isOpen {
-                FileKeys(focus: review.listFocus) { key in
-                    if key == .escape { _ = model.toggleChanges() } else { review.press(key, page: page) }
-                }
+                FileKeys(
+                    focus: review.listFocus,
+                    press: { key in
+                        if key == .escape { _ = model.toggleChanges() } else { review.press(key, page: page) }
+                    }, review: { review.press($0) })
             }
         }
         // The root can be another one when a shell leaves its repository.
@@ -62,7 +70,7 @@ struct ChangesScreen: View {
         if let diff = review.diff, !diff.text.rows.isEmpty {
             DiffView(
                 diff: diff, place: review.place, keep: { review.place = $0 }, copy: copy,
-                leave: { _ = model.toggleChanges() })
+                leave: { _ = model.toggleChanges() }, review: { review.press($0) })
         } else if case .commit = review.diff?.shown {
             FileMessage(text: "Ce commit ne change aucun fichier.")
         } else if changes.files.isEmpty {
@@ -182,11 +190,13 @@ private struct ChangedFileRow: View {
         let name = (file.path as NSString).lastPathComponent
         let folder = file.path.folder
         let isChosen = review.shown == .file(file.path)
+        let reading = review.reading(of: file)
         FileLine(isSelected: isChosen) {
             FileMark(status: file.status)
                 .frame(width: Theme.Files.icon)
                 .padding(.leading, Theme.Files.iconX)
             Text(verbatim: name)
+                .foregroundStyle(reading == .read ? Theme.muted : Theme.text)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .layoutPriority(1)
@@ -199,20 +209,72 @@ private struct ChangedFileRow: View {
             Spacer(minLength: Theme.Space.x2)
             LineCounts(added: file.added, removed: file.removed)
                 .layoutPriority(2)
+            // Its room is there without a mark too, so that the counts stay aligned.
+            ReadMark(reading: reading) { review.unmark(file.path) }
+                .padding(.leading, Theme.Space.x1)
         }
         .help(file.shownPath)
         .onTapGesture { review.click(.file(file.path)) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
-            [name, folder, file.status.words, spokenCounts].filter { !$0.isEmpty }.joined(separator: ", ")
+            [name, folder, file.status.words, spokenCounts, reading.words].filter { !$0.isEmpty }
+                .joined(separator: ", ")
         )
         .accessibilityAddTraits(isChosen ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { review.click(.file(file.path)) }
+        .accessibilityActions {
+            if reading == .read {
+                Button(ReadMark.unmarkWords) { review.unmark(file.path) }
+            }
+        }
     }
 
     private var spokenCounts: String {
         guard let added = file.added, let removed = file.removed else { return "binaire" }
         return "\(added) lignes ajoutées, \(removed) supprimées"
+    }
+}
+
+/// At the end of the row of a file: a check that unmarks it once it is read, a dot when it has to be read again.
+private struct ReadMark: View {
+    static let unmarkWords = "Marquer comme non relu"
+
+    let reading: ReadingMarks.Reading
+    let unmark: () -> Void
+
+    var body: some View {
+        let width = Theme.Changes.markSlot
+        switch reading {
+        case .toRead:
+            Color.clear.frame(width: width)
+        case .read:
+            Button(action: unmark) {
+                Image(systemName: "checkmark")
+                    .font(.system(size: Theme.Changes.markIcon, weight: .semibold))
+                    .foregroundStyle(Theme.working)
+                    .frame(width: width, height: Theme.Files.row)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .help(Self.unmarkWords)
+        case .toReadAgain:
+            Circle()
+                .fill(Theme.waiting)
+                .frame(width: Theme.Files.dot, height: Theme.Files.dot)
+                .frame(width: width)
+                .help("À relire")
+        }
+    }
+}
+
+extension ReadingMarks.Reading {
+    /// What VoiceOver adds to the row of the file.
+    fileprivate var words: String {
+        switch self {
+        case .toRead: ""
+        case .read: "relu"
+        case .toReadAgain: "à relire"
+        }
     }
 }
 

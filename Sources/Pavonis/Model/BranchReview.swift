@@ -30,6 +30,16 @@ final class BranchReview {
     struct Diff: Equatable, Sendable {
         let shown: Shown
         let text: DiffText
+        /// For the diff of a single file, the version that is on screen: the one that gets marked, never a newer one
+        /// that the user has not seen.
+        var file: ChangedFile?
+    }
+
+    /// How far the review of the files is.
+    struct Progress: Equatable {
+        let read: Int
+        let again: Int
+        let total: Int
     }
 
     private(set) var changes: BranchChanges?
@@ -47,6 +57,7 @@ final class BranchReview {
     /// How many times git was asked for the changes.
     @ObservationIgnored private(set) var reads = 0
 
+    private let marks: ReadingMarks
     @ObservationIgnored private var root: String?
     @ObservationIgnored private var environment: @Sendable () async -> [String: String] = { [:] }
     /// The file to go back to when all of them are no longer shown.
@@ -56,6 +67,10 @@ final class BranchReview {
     /// Each text that is made has a number, and an older one never replaces a newer one.
     @ObservationIgnored private var builds = 0
     @ObservationIgnored private var built = 0
+
+    init(marks: ReadingMarks = ReadingMarks()) {
+        self.marks = marks
+    }
 
     /// Reads the changes of the folder, then again after each change on disk that counts, until cancelled.
     func follow(folder: String, environment: @escaping @Sendable () async -> [String: String]) async {
@@ -82,6 +97,7 @@ final class BranchReview {
 
     private func reset(to root: String) {
         self.root = root
+        marks.load(root)
         (changes, problem, shown, diff, place, lastFile) = (nil, nil, nil, nil, nil, nil)
         (tab, commits) = (.files, [:])
         built = builds
@@ -120,8 +136,8 @@ final class BranchReview {
         }
     }
 
-    /// Keeps the choice among the changes. The first time, the first file. When what was chosen is gone, the one that
-    /// is now at its place in the list, else nothing.
+    /// Keeps the choice among the changes. The first time, the first file that is left to read. When what was chosen is
+    /// gone, the one that is now at its place in the list, else nothing.
     private func settle(after old: BranchChanges?) {
         guard let changes else { return }
         let files = changes.files.map(\.path)
@@ -135,7 +151,8 @@ final class BranchReview {
         case .commit(let hash) where !changes.commits.contains(where: { $0.id == hash }):
             shown = now(at: old?.commits.firstIndex { $0.id == hash }, in: changes.commits.map(\.id)).map(Shown.commit)
         case nil where old?.files.isEmpty ?? true:
-            shown = files.first.map(Shown.file)
+            let left = changes.files.first { reading(of: $0) != .read }
+            shown = (left?.path ?? files.first).map(Shown.file)
         default: break
         }
         if case .file(let path) = shown { lastFile = path }
@@ -168,8 +185,13 @@ final class BranchReview {
     /// All of the files, or the one from before.
     func toggleAll() {
         guard shown == .all else { return choose(.all) }
+        if let path = fileToReturnTo { choose(.file(path)) }
+    }
+
+    /// The last file that was shown, else the first.
+    private var fileToReturnTo: String? {
         let files = changes?.files.map(\.path) ?? []
-        if let path = lastFile.flatMap({ files.contains($0) ? $0 : nil }) ?? files.first { choose(.file(path)) }
+        return lastFile.flatMap { files.contains($0) ? $0 : nil } ?? files.first
     }
 
     /// `page` is how many rows are in sight. Esc is not one of the list's.
@@ -194,6 +216,52 @@ final class BranchReview {
         case .end: go(list.count - 1)
         case .enter, .escape: break
         }
+    }
+
+    // MARK: The review
+
+    func reading(of file: ChangedFile) -> ReadingMarks.Reading {
+        root.map { marks.reading(of: file, in: $0) } ?? .toRead
+    }
+
+    /// Of each file, in the order of the list.
+    var readings: [ReadingMarks.Reading] { (changes?.files ?? []).map(reading) }
+
+    var progress: Progress {
+        let readings = readings
+        return Progress(
+            read: readings.count { $0 == .read }, again: readings.count { $0 == .toReadAgain }, total: readings.count)
+    }
+
+    /// Where the chosen file is in the list. Nil when all the files or a commit is chosen.
+    var position: Int? {
+        guard case .file(let path) = shown else { return nil }
+        return changes?.files.firstIndex { $0.path == path }
+    }
+
+    /// The file before or after the chosen one. Without one, back to the last one that was.
+    func step(_ by: Int) {
+        let files = changes?.files ?? []
+        if let position {
+            if files.indices.contains(position + by) { choose(.file(files[position + by].path)) }
+        } else if let path = fileToReturnTo {
+            choose(.file(path))
+        }
+    }
+
+    /// Marks the version on screen, then goes to the next file that is not read, going round from the top.
+    func readAndGoOn() {
+        // Nothing when what is on screen is not, or not yet, the chosen file.
+        guard problem == nil, let root, let diff, diff.shown == shown, let file = diff.file, let position,
+            let files = changes?.files
+        else { return }
+        marks.mark(file.path, file.fingerprint, in: root)
+        let after = files[(position + 1)...] + files[..<position]
+        if let next = after.first(where: { reading(of: $0) != .read }) { choose(.file(next.path)) }
+    }
+
+    func unmark(_ path: String) {
+        if let root { marks.unmark(path, in: root) }
     }
 
     // MARK: The text
@@ -281,7 +349,8 @@ private enum ReviewDisk {
     @concurrent static func diff(
         of files: [ChangedFile], _ shown: BranchReview.Shown, headers: Bool, onScreen: BranchReview.Diff?
     ) async -> BranchReview.Diff? {
-        let new = BranchReview.Diff(shown: shown, text: DiffText(files, headers: headers))
+        var new = BranchReview.Diff(shown: shown, text: DiffText(files, headers: headers))
+        if case .file = shown { new.file = files.first }
         return new == onScreen ? nil : new
     }
 
