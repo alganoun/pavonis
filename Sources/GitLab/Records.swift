@@ -119,6 +119,8 @@ public struct MergeRequest: Codable, Equatable, Sendable, Identifiable {
     var targetProjectId: Int?
     public var author: Person?
     public var assignees: [Person]?
+    /// Nil in what was kept before Pavonis read it.
+    public var createdAt: Date?
     /// Nil, as the next one, in what was kept before Pavonis read it.
     public var reviewers: [Person]?
     /// In the words of GitLab. `readiness` says what they mean.
@@ -135,6 +137,21 @@ public struct MergeRequest: Codable, Equatable, Sendable, Identifiable {
 
     /// The web address of its project.
     public var projectPage: URL? { webUrl.before(["/-/merge_requests/", "/merge_requests/"]) }
+}
+
+/// One change of the labels of a ticket.
+public struct LabelEvent: Decodable, Equatable, Sendable, Identifiable {
+    public struct Name: Decodable, Equatable, Sendable {
+        public var name: String
+    }
+
+    public let id: Int
+    public var user: Person?
+    public var createdAt: Date
+    /// Nil once the label was deleted.
+    public var label: Name?
+    /// `add` or `remove`.
+    public var action: String
 }
 
 /// Everything known of a project after one reading.

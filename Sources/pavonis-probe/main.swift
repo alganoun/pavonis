@@ -1,4 +1,5 @@
 // Reads a Herdr Core without changing anything: `swift run pavonis-probe [--session name] [terminal]`.
+// With `--cloud`, it prints the cloud agents of the settings of that session, and connects to no core.
 import Foundation
 import HerdrCore
 
@@ -8,6 +9,8 @@ if let i = arguments.firstIndex(of: "--session"), arguments.indices.contains(i +
     endpoint = .named(arguments[i + 1])
     arguments.removeSubrange(i...(i + 1))
 }
+
+if arguments.contains("--cloud") { exit(await printCloudAgents(session: endpoint.session)) }
 
 func milliseconds(_ duration: Duration) -> String { String(format: "%.2f ms", duration / .milliseconds(1)) }
 

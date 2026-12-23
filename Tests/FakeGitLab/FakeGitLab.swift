@@ -41,16 +41,19 @@ public final class FakeGitLab: Sendable {
 
         let state: Mutex<State>
 
-        init(tickets: Int?) { state = Mutex(State(store: FakeStore(tickets: tickets))) }
+        init(tickets: Int?, agents: Bool) {
+            state = Mutex(State(store: FakeStore(tickets: tickets, agents: agents)))
+        }
     }
 
     /// Fails the test if anything but a read was asked, whatever the test is about, unless `writes` is true.
     /// With `tickets`, the project is a big one: the made-up issues come again until there are that many.
+    /// With `agents`, cloud agents work on some of its issues.
     public static func with(
-        tickets: Int? = nil, writes: Bool = false, isolation: isolated (any Actor)? = #isolation,
+        tickets: Int? = nil, writes: Bool = false, agents: Bool = false, isolation: isolated (any Actor)? = #isolation,
         _ body: (FakeGitLab) async throws -> Void
     ) async throws {
-        let server = FakeGitLab(tickets: tickets)
+        let server = FakeGitLab(tickets: tickets, agents: agents)
         try await body(server)
         for request in server.requests {
             let isRead = request.method == "GET" && request.body.isEmpty
@@ -58,8 +61,8 @@ public final class FakeGitLab: Sendable {
         }
     }
 
-    private init(tickets: Int?) {
-        let answering = Answering(tickets: tickets)
+    private init(tickets: Int?, agents: Bool) {
+        let answering = Answering(tickets: tickets, agents: agents)
         self.answering = answering
         server = FakeServer { request in
             answering.state.withLock { state in
@@ -165,15 +168,23 @@ public final class FakeGitLab: Sendable {
             return found.map { FakeStore.reply(200, $0) } ?? FakeStore.notFound
         }
         if let answer = store.mergeRequest(request) { return answer }
+        if store.agents, let answer = agentAnswer(request, store) { return answer }
         /// The ticket whose comments are asked.
         let noted = request.path.wholeMatch(of: /.*\/atelier%2Fweb\/issues\/([0-9]+)\/notes/).flatMap { Int($0.1) }
-        guard let file = noted == nil ? files[request.path] : "comments", var all = store.list(file) else {
+        let listed = store.agents && request.path == ofProject + "issues" ? "issues" : files[request.path]
+        guard let file = noted == nil ? listed : "comments", var all = store.list(file) else {
             return FakeStore.notFound
         }
         if let noted {
             let issues = store.list("issues") ?? []
             guard issues.contains(where: { $0["iid"] as? Int == noted }) else { return FakeStore.notFound }
             all = all.filter { $0["noteable_iid"] as? Int == noted }
+            if store.agents {
+                all += store.agent(noted)["notes"] as? [[String: Any]] ?? []
+                let written = { (note: [String: Any]) in note["created_at"] as? String ?? "" }
+                all.sort { written($0) < written($1) }
+                if request.query["sort"] == "desc" { all.reverse() }
+            }
         }
         let kept = all.filter { item in
             if let state = request.query["state"], item["state"] as? String != state { return false }
@@ -185,12 +196,28 @@ public final class FakeGitLab: Sendable {
             {
                 return false
             }
+            if let labels = request.query["labels"]?.split(separator: ",").map(String.init),
+                !Set(labels).isSubset(of: item["labels"] as? [String] ?? [])
+            {
+                return false
+            }
             guard let updated = item["updated_at"] as? String else { return true }
             if let after = request.query["updated_after"], updated <= after { return false }
             if let before = request.query["updated_before"], updated > before { return false }
             return true
         }
         return FakeStore.page(of: kept, for: request)
+    }
+
+    /// The lists about one issue that only cloud agents need. Nil for a request about anything else.
+    private static func agentAnswer(_ request: Request, _ store: FakeStore) -> FakeServer.Answer? {
+        let path = /.*\/atelier%2Fweb\/issues\/([0-9]+)\/(resource_label_events|related_merge_requests)/
+        guard let match = request.path.wholeMatch(of: path), let iid = Int(match.1) else { return nil }
+        guard store.list("issues")?.contains(where: { $0["iid"] as? Int == iid }) == true else {
+            return FakeStore.notFound
+        }
+        let key = match.2 == "resource_label_events" ? "label_events" : String(match.2)
+        return FakeStore.page(of: store.agent(iid)[key] as? [[String: Any]] ?? [], for: request)
     }
 }
 
