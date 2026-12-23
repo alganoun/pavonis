@@ -144,6 +144,15 @@ The list keeps ↑ and ↓, and no key goes to a session until one is shown agai
 | Home, End | Go to the top or the bottom of the page |
 | Esc | Go back to the session |
 
+In the field « Répondre sur GitLab » of an agent that waits:
+
+| Key | Action |
+|---|---|
+| ⌘↩ | Publish the comment and start the agent again |
+| Esc | Leave the field, and keep the text |
+
+The confirmation of the first cloud agent of a project has no key that starts it.
+
 ⇧⌘R, ⌥⌘↑ and ⌥⌘↓ go through local sessions only.
 
 ## Files

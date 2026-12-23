@@ -228,7 +228,7 @@ Decided on 21 December 2026.
 ## Cloud agents
 
 Decided on 19 December 2026. The model and the protocol are built (#26), and the GitLab
-provider reads (#27).
+provider reads (#27), starts and answers (#30).
 
 - **Read through providers, and only the user's own agents.** One protocol for all, in a target without UI.
 - **Forges driven by labels first**, GitLab then GitHub. An agent is an issue where the user added the trigger label, which
@@ -244,7 +244,16 @@ provider reads (#27).
 - **A comment is the bot's when its author or its text has the mark.** One that calls it, as `@bot`, is a person's.
 - **Everything is set per repository**: host, project, trigger label, follow label, which label means which status, mark of the
   bot. Nothing is hard-coded. It is one file for each core, `Cloud agents/<session>.json`, until the window writes it (#79).
-- **To start one, add the trigger label. To answer one, comment, then add the label again.**
+- **To start one, add the trigger label. To answer one, comment, then add the label again.** The window says these steps before
+  they are sent.
+- **Starting one also adds the follow label** when the settings have one and the ticket does not (#30). Without it, the agent
+  leaves the list if the bot replaces the trigger label with a label that the settings do not know.
+- **Starting and answering use the writing client of the tickets**, so nothing is sent while the changes of the project are off.
+  The first agent of a project is confirmed, with the name of the project.
+- **What is left to send is read from GitLab, not remembered.** A comment already published is not published twice, and a ticket
+  where the user's agent is at work is not started again.
+- **An answer goes only to the question that was on screen.** If the agent moved or wrote meanwhile, Pavonis shows it and sends nothing.
+- **Only an agent that waits can be answered.** One that is finished is started again from its ticket.
 - **Cursor's API second**, for repositories where the user has a key. It has no waiting state: an idle agent is shown
   finished, with its last message.
 - **A plain token has no live events**, so forges are asked from time to time, less often when the window is hidden.
@@ -262,8 +271,8 @@ provider reads (#27).
   makes no more requests than before.
 - **The history is the label events played again.** Labels of one instant count together, and a scoped label replaces the
   others of its scope, as on GitLab. A moment between two known statuses whose labels say nothing is left out.
-- **Agents that wait for an answer come first in « Cloud ».** The number beside the space and ⇧⌘R still count local agents only,
-  because Pavonis cannot answer a cloud agent before #30.
+- **Agents that wait for an answer come first in « Cloud ».** The number beside the space and ⇧⌘R still count local agents only.
+  Pavonis can answer the others since #30, so this can be looked at again.
 - **« Ticket lié » opens the ticket in Pavonis when the space has that project**, else in the browser. The links of the page
   always open the browser.
 - **Tokens and keys are in the macOS Keychain.**

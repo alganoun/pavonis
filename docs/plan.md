@@ -29,8 +29,8 @@ has written a guide or read a note yet: they were tried on a fake model and on s
 
 The model of cloud agents and the protocol of their providers (#26), the agents started with GitLab labels, which
 `pavonis-probe --cloud` lists (#27), and their rows in the sidebar, updated by themselves (#28). Then these rows as
-on the boards, and the page of each agent, with its last comment, links, history and labels (#29). #27 to #29 were tried on a
-fake server only.
+on the boards, and the page of each agent, with its last comment, links, history and labels (#29). Then starting an agent
+from a ticket and answering it (#30). #27 to #30 were tried on a fake server only: no real GitLab, bot or agent.
 
 ## 1 · Workspace
 
@@ -64,7 +64,7 @@ All tickets are done. The user has yet to try it, on a test project for the merg
 
 ## 4 · Cloud agents
 
-#79 settings → #30 start and answer → #31 Cursor →
+#79 settings → #31 Cursor →
 #80 error cases.
 
 ## 5 · Oversight
