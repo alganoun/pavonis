@@ -91,6 +91,8 @@ final class SpaceTickets {
         var change: PendingChange?
         /// What is typed under each ticket, by its number. Kept as long as the project of the space.
         var commentDrafts: [Int: CommentDraft] = [:]
+        /// The one merge that the user prepares.
+        var merge: PendingMerge?
         /// Made once for each reading, not each time the window draws.
         private(set) var list: TicketList?
         fileprivate var endedAt: Date?
@@ -120,6 +122,15 @@ final class SpaceTickets {
 
         private mutating func listTickets() { list = tickets.map { TicketList($0, rules: settings.labels) } }
 
+        /// Puts a merge request as GitLab just gave it in the list and on its page, which must say the same.
+        mutating func take(_ request: MergeRequest) {
+            requests[request.iid]?.take(request)
+            guard let index = tickets?.mergeRequests?.firstIndex(where: { $0.id == request.id }),
+                tickets?.mergeRequests?[index] != request
+            else { return }
+            tickets?.mergeRequests?[index] = request
+        }
+
         /// Whether to read again without being asked. A failure is tried again sooner, but never before the server allows.
         func isDue(at now: Date) -> Bool {
             switch reading {
@@ -143,6 +154,8 @@ final class SpaceTickets {
     /// What is being sent, so that a change of the settings can stop it and wait for it.
     @ObservationIgnored var writings: [Writing: Task<Void, Never>] = [:]
     @ObservationIgnored var creations: [String: Task<Int, any Error>] = [:]
+    /// What is read before a merge, so that a cancel or a newer one drops it.
+    @ObservationIgnored var mergeReadings: [String: Task<Void, Never>] = [:]
     /// One at most for each ticket and each merge request, so that an older answer never replaces a newer one.
     @ObservationIgnored private var pageReadings: [PageReading: Task<Void, Never>] = [:]
 
@@ -328,21 +341,15 @@ final class SpaceTickets {
             switch result {
             case .success(let new):
                 entries[space]?.requests[iid] = new
-                keepInList(new.details?.request, of: space)
+                if let sight = new.details?.sight {
+                    entries[space]?.take(sight.request)
+                    followMerge(sight, in: space)
+                }
             case .failure(let problem): entries[space]?.requests[iid]?.problem = problem
             }
         }
         pageReadings[key] = task
         return task
-    }
-
-    /// The list must not say something else than the page.
-    private func keepInList(_ request: MergeRequest?, of space: String) {
-        guard let request,
-            let index = entries[space]?.tickets?.mergeRequests?.firstIndex(where: { $0.id == request.id }),
-            entries[space]?.tickets?.mergeRequests?[index] != request
-        else { return }
-        entries[space]?.tickets?.mergeRequests?[index] = request
     }
 
     /// Reads a merge request again and again while GitLab is at work on it, until it is done, a reading fails or the
@@ -360,7 +367,7 @@ final class SpaceTickets {
         return try await reader(of: project).upload(upload)
     }
 
-    private func reader(of project: GitLabProject, token typed: GitLabToken? = nil) async throws -> GitLabReader {
+    func reader(of project: GitLabProject, token typed: GitLabToken? = nil) async throws -> GitLabReader {
         let tokens = tokens
         let kept = typed == nil ? try await Self.away { try tokens.token(for: project.host) } : nil
         guard let token = typed ?? kept else { throw GitLabProblem.noToken }
@@ -384,6 +391,7 @@ final class SpaceTickets {
             entries[space]?.change = nil
         }
         let sendings = stopWritings(space)
+        entries[space]?.merge = nil
         try await Self.away {
             if let token { try tokens.save(token, for: settings.project.host) }
             try files?.save(settings, of: space)

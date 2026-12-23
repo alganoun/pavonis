@@ -16,9 +16,13 @@ public final class FakeGitLab: Sendable {
         case failure(URLError.Code)
         /// Waits for `release`, then answers as the project.
         case held
+        /// The project takes what is sent, and its answer is lost.
+        case lost
     }
 
     public static let secret = "made-up-token"
+    /// What !328 needs to be merged: it is a draft in the made-up project.
+    public static let ready: [String: any Sendable] = ["draft": false, "detailed_merge_status": "mergeable"]
     /// During the days that the made-up project shows.
     public static let now = Date(timeIntervalSince1970: 1_797_000_000)
 
@@ -64,6 +68,9 @@ public final class FakeGitLab: Sendable {
                 case .status(let status, let headers, let body):
                     return .reply(status: status, headers: headers, body: Data(body.utf8))
                 case .failure(let code): return .failure(URLError(code))
+                case .lost:
+                    _ = Self.byProject(request, &state.store)
+                    return .failure(URLError(.networkConnectionLost))
                 case .held:
                     let (answers, held) = AsyncStream<FakeServer.Answer>.makeStream()
                     state.held.append {
@@ -96,6 +103,14 @@ public final class FakeGitLab: Sendable {
             state.store.change(iid) { issue in for (key, value) in fields { issue[key] = value } } != nil
         }
         #expect(changed, "no ticket #\(iid)")
+    }
+
+    /// Changes a merge request as another person would, between two requests. The fields are those of GitLab.
+    public func change(request iid: Int, to fields: [String: any Sendable]) {
+        let changed = answering.state.withLock { state in
+            state.store.change(request: iid) { one in for (key, value) in fields { one[key] = value } }
+        }
+        #expect(changed, "no merge request !\(iid)")
     }
 
     /// Adds a comment of another person of the project, and gives its number.

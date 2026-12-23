@@ -490,6 +490,25 @@ Decided on 23 December 2026, on a fake server.
 - **The diff is the one of GitLab, without notes.** The local changes of a session have them, and an agent to read them.
 - **« Reprendre » shows the terminal of the agent that is on the ticket**, and is not there without one.
 
+## Merge
+
+Decided on 23 December 2026, on a fake server.
+
+- **Only « Fusionner » merges**, on a second step that names the branch and its target. It is away from « Continuer », it has no
+  key, and the focus is on « Retour ».
+- **Only when GitLab says that it can be merged**, the project allows changes and the request is open. Else the sheet says what is
+  missing. Pavonis never asks GitLab to merge later, when the pipeline ends.
+- **The merge request is read again after the click.** When its state, commits, branches, title, description, pipeline or right to
+  merge changed, nothing is sent and the user confirms again. Comments do not count.
+- **The commit that the user saw goes with the request**, so GitLab refuses it when another one arrives in between. It has no such
+  check for the target: a change of target in that short time would not be seen.
+- **Nothing is sent twice.** After a failure the sheet says what is known, and the user confirms again.
+- **The rules of the project hold**: its way to merge, and a squash that it always or never wants.
+- **The message is the one GitLab writes by default.** When the project has a template, the field is empty and GitLab fills it.
+- **What is chosen for the source branch is always sent**, also when it is to be kept. That this wins over the setting of the project
+  comes from the documentation of GitLab and was not tried on a real one.
+- **The page of the local changes has no merge**: what it shows may not be pushed.
+
 ## Changes of tickets
 
 Decided on 22 December 2026, on a fake server.

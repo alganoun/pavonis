@@ -115,6 +115,15 @@ When the project allows changes:
 | ⌘↩ | Send the comment being written, else the change in the bar. After a failure or a warning, the bar needs a click |
 | Esc | In the comment field, leave it. The text stays |
 
+In the sheet « Préparer la fusion »:
+
+| Key | Action |
+|---|---|
+| ↵ | « Continuer », except in a message, where it adds a line |
+| Esc | Go back from the confirmation, else close the sheet |
+
+« Fusionner » has no key.
+
 In the sheet « Choisir un ticket », the search field has the keys. It takes a number or a part of the title.
 
 | Key | Action |

@@ -37,12 +37,13 @@ The sidebar shows **GitLab · à jour** after a successful read. Use the arrow t
 The Mac keeps the last tickets if the next read fails.
 To change tickets from Pavonis, use a token with `api` and turn on **Autoriser les changements dans GitLab** in the same sheet.
 It is off for each project until then. Pavonis shows what it will send, and sends it only when you press **Envoyer**,
-**Commenter** or **Créer le ticket**.
+**Commenter**, **Créer le ticket** or **Fusionner**.
 
 The Keychain holds one token per host. **Retirer** removes it for all spaces on that host.
 
 **Merge requests**, in the sidebar, lists the open ones and those merged lately. The page of each says whether it can be merged:
-its pipeline, its approvals and its files. Pavonis only reads them.
+its pipeline, its approvals and its files. When changes are allowed, **Préparer la fusion** shows what is missing, the message and
+the options. Nothing is merged until you confirm the branch and its target with **Fusionner**.
 
 ## Start an agent from a ticket
 

@@ -409,6 +409,17 @@ enum Theme {
         static let columnGap: CGFloat = 4
     }
 
+    /// The sheet that merges. No board shows it.
+    enum Merge {
+        static let width: CGFloat = 520
+        /// Above the buttons. With them, it holds in the smallest window.
+        static let content: CGFloat = 340
+        static let message: CGFloat = 96
+        static let squashMessage: CGFloat = 52
+        /// The words of each button, without what is around them.
+        static let button: CGFloat = 76
+    }
+
     /// The bar of a change, at the bottom of the tickets page. No board shows it.
     enum Change {
         static let inset: CGFloat = 16

@@ -94,6 +94,7 @@ extension SpaceTickets {
         enum What: Hashable {
             case change
             case comment(Int)
+            case merge
         }
 
         let space: String
@@ -295,6 +296,10 @@ extension SpaceTickets {
             stopped.append(Task { _ = await creation.result })
         }
         if entries[space]?.change?.step == .running { entries[space]?.change?.step = .failed(.unreachable) }
+        mergeReadings.removeValue(forKey: space)?.cancel()
+        if let draft = entries[space]?.merge?.draft, entries[space]?.merge?.step == .sending {
+            entries[space]?.merge?.state = .drafted(draft, .failed(.unreachable))
+        }
         for (iid, draft) in entries[space]?.commentDrafts ?? [:] where draft.isBusy {
             if case .sent(var posted) = draft.step {
                 posted.removal = .failed(.unreachable)
@@ -321,7 +326,7 @@ extension SpaceTickets {
 
     /// Sends one thing. `then` and `failed` are not called once it is stopped: what was stopped says nothing of the
     /// space as it is now.
-    private func send<Answer: Sendable>(
+    func send<Answer: Sendable>(
         _ writing: Writing, _ work: @escaping @Sendable (GitLabWriter) async throws -> Answer,
         then: @escaping @MainActor (Answer) async -> Void, failed: @escaping @MainActor (GitLabProblem) -> Void
     ) {
@@ -358,7 +363,7 @@ extension SpaceTickets {
     }
 
     /// Reads the project from now on, whatever was asked before.
-    private func readAgain(_ space: String) {
+    func readAgain(_ space: String) {
         if entries[space]?.reading == .running {
             stop(space)
             entries[space]?.reading = .notYet

@@ -179,6 +179,55 @@ extension MergeRequest {
     }
 }
 
+extension MergeRequest {
+    /// What says that there is nothing left to merge. Nil while it is open.
+    var overWords: String? {
+        switch state {
+        case "opened": nil
+        case "merged": "Elle est fusionnée."
+        case "closed": "Elle a été fermée sans être fusionnée."
+        case "locked": "GitLab est en train de la fusionner."
+        default: "Elle n’est plus ouverte."
+        }
+    }
+}
+
+extension MergeSight {
+    /// What says whether it can be merged, in the sheet. The pipeline and the approvals have rows of their own.
+    func words(approvals: Approvals?) -> [String] {
+        var words = canMerge == false ? ["Ton compte ne peut pas la fusionner"] : []
+        switch request.readiness {
+        case nil: words.append("GitLab ne dit pas si elle peut être fusionnée")
+        case .draft: words.append("C’est un brouillon : marque-la comme prête dans GitLab")
+        case .ready:
+            if isMergeable {
+                words.append("GitLab peut la fusionner")
+            } else if canMerge != false {
+                words.append("GitLab ne donne pas son dernier commit")
+            }
+        default: if let missing = request.missing(approvals: approvals) { words.append(missing) }
+        }
+        return words
+    }
+}
+
+extension MergeDifference {
+    /// What the user is told, with the merge request as it is now.
+    func line(_ now: MergeSight) -> String {
+        switch self {
+        case .state: "Son état a changé."
+        case .commits: "De nouveaux commits sont arrivés sur \(now.request.sourceBranch)."
+        case .source: "La branche source est maintenant \(now.request.sourceBranch)."
+        case .target: "La branche cible est maintenant \(now.request.targetBranch)."
+        case .title: "Le titre a changé."
+        case .description: "La description a changé."
+        case .readiness: "Ce que GitLab demande avant de la fusionner a changé."
+        case .canMerge: "Le droit de ton compte de la fusionner a changé."
+        case .pipeline: "\(now.pipeline?.state.pipelineTitle ?? "Aucun pipeline visible") désormais."
+        }
+    }
+}
+
 extension MergeRequest.Readiness {
     /// In the list.
     var title: String {
