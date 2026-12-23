@@ -7,7 +7,7 @@ Pavonis.app ── HerdrCore (Swift) ── socket ── Herdr Core, session "p
 
 - **Herdr Core** runs the programs, keeps their screens and stores the spaces. It belongs to launchd, not to the app.
 - **`Sources/HerdrCore`** speaks to it: frames, requests, events, the spaces, and installing and starting it. No UI.
-- **`Sources/Git`** reads the branch of a folder and its remote `origin` from git's own files and follows them, without the git program. `Repository` runs that program, to add and remove worktrees. `FileStatuses` asks it what changed. No UI.
+- **`Sources/Git`** reads the branch of a folder and its remote `origin` from git's own files and follows them, without the git program. `Repository` runs that program, to add and remove worktrees. `FileStatuses` asks it what changed, and `BranchChanges` what a folder changes since its base branch. No UI.
 - **`Sources/Files`** lists one folder at a time, reads the text of a file, says when something changes on disk, and finds the
   parts of the code to color. No UI.
 - **`Sources/Programs`** runs a program and gives what it printed.
@@ -27,6 +27,10 @@ read in each space. The page of a ticket and the panel beside a terminal show th
 
 `FileBrowser` holds the files page of one session: the open folders, the chosen file, the search and the place of the reader. It
 reads and watches the disk only while the page is on screen. `CodeView` draws the file with an `NSTextView`.
+
+`BranchReview` holds the page of the changes of one session, and reads only while it is on screen. `DiffText` turns the answer of
+git into one text and its rows. `DiffView` draws them: the code is an `NSTextView`, with the numbers and signs under it and the
+headings over it, so they are never copied.
 
 `Goal` is an epic or a milestone. `TicketList` gives the ones to show, with their tickets.
 `Markdown` turns a description or a comment into blocks, which `MarkdownView` draws. Foundation parses the syntax. Tests use the made-up project in `Tests/FakeGitLab`. For a window check, run
