@@ -167,6 +167,8 @@ final class AppModel {
     let tickets: SpaceTickets
     /// What was read of the changes, for every session.
     private let marks: ReadingMarks
+    /// The guides of the changes, for every session.
+    private let guides: ReviewGuides
     let endpoint: Endpoint
     /// Nil when the core is not ours to start.
     private let core: OwnCore?
@@ -202,9 +204,10 @@ final class AppModel {
 
     init(
         endpoint: Endpoint = .current(), core: OwnCore? = nil, shell: LoginShell = LoginShell(), lastFile: URL? = nil,
-        tickets: SpaceTickets = SpaceTickets(), marks: ReadingMarks = ReadingMarks(), metal: Bool = true
+        tickets: SpaceTickets = SpaceTickets(), marks: ReadingMarks = ReadingMarks(),
+        guides: ReviewGuides = ReviewGuides(), metal: Bool = true
     ) {
-        (self.tickets, self.marks) = (tickets, marks)
+        (self.tickets, self.marks, self.guides) = (tickets, marks, guides)
         self.endpoint = endpoint
         self.lastFile = lastFile
         let last = LastShown(file: lastFile)
@@ -447,7 +450,7 @@ final class AppModel {
 
     func review(of address: String) -> BranchReview {
         if let review = reviews[address] { return review }
-        let review = BranchReview(marks: marks)
+        let review = BranchReview(marks: marks, guides: guides)
         reviews[address] = review
         return review
     }

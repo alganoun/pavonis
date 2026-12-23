@@ -61,7 +61,9 @@ struct MainView: View {
                     .id(item.address)
                 } else if model.page == .changes, let item = shown {
                     ChangesScreen(
-                        model: model, review: model.review(of: item.address), item: item, selector: selector, copy: copy
+                        model: model, review: model.review(of: item.address), item: item, selector: selector,
+                        copy: copy,
+                        openPage: openPage
                     )
                     .id(item.address)
                 }

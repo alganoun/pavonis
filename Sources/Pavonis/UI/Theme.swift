@@ -620,6 +620,29 @@ enum Theme {
         static let removedBar = color(0x854650)
         static let removedNumber = color(0xC97C82)
 
+        /// The guide, in place of the list.
+        static let guideInset: CGFloat = 21
+        static let guideTop: CGFloat = 17
+        static let guideTitle: CGFloat = 18
+        static let guideHeading: CGFloat = 13.5
+        static let guideLogo: CGFloat = 16
+        /// Between two lines of a text, and between a text and the heading after it.
+        static let guideLeading: CGFloat = 2.5
+        static let guideSection: CGFloat = 20
+        /// What the guide points at, there and at the end of its line in the diff.
+        static let point = color(0xEAB579)
+        static let pointFill = color(0x292522)
+        static let pointWidth: CGFloat = 40
+        static let pointHeight: CGFloat = 21
+        static let pointRadius: CGFloat = 5
+        static let pointTextGap: CGFloat = 11
+        static let pointDot: CGFloat = 6
+        static let pointGap: CGFloat = 6
+        static let pointTrailing: CGFloat = 19
+        /// The calculation of an example.
+        static let exampleInset: CGFloat = 15
+        static let exampleHeight: CGFloat = 54.5
+
         /// « Modifications » in the header of a session, with its words and with its icon alone, and what the title
         /// keeps beside the words.
         static let button: CGFloat = 132 + itemGap
