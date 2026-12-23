@@ -39,21 +39,44 @@ private func request(_ number: Int) throws -> URL {
 private func mine(on server: FakeGitLab) throws -> [CloudAgent] {
     let name = "gitlab \(server.host)/atelier/web"
     let repository = Repository(host: server.host, project: "atelier/web")
+    func bot(_ text: String, at time: String) throws -> CloudAgent.Message {
+        try .init(text: text, author: "Bot GitLab", date: date(time))
+    }
+    func steps(_ steps: (CloudAgentStatus, String)...) throws -> [CloudAgent.Step] {
+        try steps.map { try .init(status: $0.0, date: date($0.1)) }
+    }
     return try [
         CloudAgent(
             id: .init(provider: name, key: "1830"), name: "Ajouter le reçu PDF", status: .queued,
-            repository: repository, webURL: url(page(1830)), updatedAt: date("2026-12-06T14:22:31.123Z")),
+            repository: repository, webURL: url(page(1830)), updatedAt: date("2026-12-06T14:22:31.123Z"),
+            history: steps((.queued, "2026-12-06T14:00:00.000Z")),
+            labels: ["priorité::moyenne", "type::tâche", "projet::Facturation", "agent::start", "cloud-agent"],
+            startedAt: date("2026-12-06T14:00:00.000Z")),
         CloudAgent(
             id: .init(provider: name, key: "1829"), name: "Tracer les remboursements", status: .finished,
             repository: repository, branch: "feat/1829-log", changeURL: request(319), webURL: url(page(1829)),
-            lastMessage: "La trace des remboursements est prête à relire.",
-            updatedAt: date("2026-12-09T14:22:31.123Z")),
+            lastMessage: bot("La trace des remboursements est prête à relire.", at: "2026-12-09T09:00:00.000Z"),
+            updatedAt: date("2026-12-09T14:22:31.123Z"),
+            history: steps(
+                (.queued, "2026-12-07T09:00:00.000Z"), (.running, "2026-12-07T09:01:00.000Z"),
+                (.finished, "2026-12-09T09:00:00.000Z")),
+            labels: ["priorité::basse", "type::tâche", "projet::Paiements", "agent::done", "cloud-agent"],
+            startedAt: date("2026-12-07T09:00:00.000Z")),
         CloudAgent(
             id: .init(provider: name, key: "1812"), name: "Aligner le récapitulatif mobile", status: .needsInput,
             repository: repository, branch: "1812-ticket", changeURL: request(314), webURL: url(page(1812)),
-            lastMessage: "Sur mobile, le récapitulatif dépasse sur deux lignes. Je garde le prix visible en "
-                + "permanence ou je le place sous les dates ?",
-            updatedAt: date("2026-12-04T14:22:31.123Z")),
+            lastMessage: bot(
+                "Sur mobile, le récapitulatif dépasse sur deux lignes. Je garde le prix visible en "
+                    + "permanence ou je le place sous les dates ?", at: "2026-12-04T10:00:00.000Z"),
+            updatedAt: date("2026-12-04T14:22:31.123Z"),
+            history: steps(
+                (.queued, "2026-12-02T09:00:00.000Z"), (.running, "2026-12-02T09:05:00.000Z"),
+                (.needsInput, "2026-12-04T10:00:00.000Z")),
+            labels: [
+                "priorité::haute", "type::bug", "projet::Réservations", "statut::en revue", "agent::needs_input",
+                "cloud-agent",
+            ],
+            startedAt: date("2026-12-02T09:00:00.000Z")),
     ]
 }
 
@@ -168,7 +191,8 @@ private func kind(of error: CloudAgentError) -> String {
                 + #"{"id":1,"body":"Prêt. atelier-bot","created_at":"2026-12-06T15:00:00Z",\#(person)}]"#
             answer(server, ["/1830/notes": notes])
             let agents = try await provider(server).list()
-            #expect(agents.first?.lastMessage == "Prêt. atelier-bot")
+            #expect(agents.first?.lastMessage?.text == "Prêt. atelier-bot")
+            #expect(agents.first?.lastMessage?.author == "Alex Laurent")
         }
     }
 
@@ -268,6 +292,36 @@ private func kind(of error: CloudAgentError) -> String {
         try await FakeGitLab.with(agents: true) { server in
             let expected = try #require(mine(on: server).last)
             #expect(try await provider(server).get(expected.id) == expected)
+        }
+    }
+
+    @Test func datesTheStartByTheLastOneOfTheUser() async throws {
+        try await FakeGitLab.with(agents: true) { server in
+            let events = [
+                addJSON(1, "agent::start", by: 11, at: "2026-12-01T09:00:00Z"),
+                addJSON(2, "agent::start", by: 11, at: "2026-12-03T09:00:00Z"),
+                addJSON(3, "agent::start", by: 12, at: "2026-12-05T09:00:00Z"),
+            ].joined(separator: ",")
+            answer(server, ["/1812/resource_label_events": "[\(events)]"])
+            let agent = try #require(await provider(server).list().first { $0.id.key == "1812" })
+            #expect(try agent.startedAt == date("2026-12-03T09:00:00.000Z"))
+        }
+    }
+
+    /// A comment that is edited does not mark its issue as updated.
+    @Test func keepsWhatItReadAgainForTheNextList() async throws {
+        try await FakeGitLab.with(agents: true) { server in
+            let provider = try provider(server)
+            let before = try #require(try await provider.list().first { $0.id.key == "1812" })
+            let bot = #""author":{"id":99,"username":"atelier-bot","name":"Bot GitLab"},"system":false"#
+            answer(
+                server, ["/1812/notes": #"[{"id":9002,"body":"Corrigé.","created_at":"2026-12-04T10:00:00Z",\#(bot)}]"#]
+            )
+            let unseen = try await provider.list().first { $0.id.key == "1812" }
+            #expect(unseen?.lastMessage == before.lastMessage)
+            #expect(try await provider.get(before.id).lastMessage?.text == "Corrigé.")
+            let after = try await provider.list().first { $0.id.key == "1812" }
+            #expect(after?.lastMessage?.text == "Corrigé.")
         }
     }
 

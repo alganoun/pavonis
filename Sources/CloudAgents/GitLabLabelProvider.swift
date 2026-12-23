@@ -45,12 +45,13 @@ public struct GitLabLabelProvider: CloudAgentProvider {
         }
     }
 
+    /// Reads it again whatever its issue says, and keeps it, so that the next poll does not bring the older one back.
     public func get(_ id: CloudAgent.ID) async throws(CloudAgentError) -> CloudAgent {
         guard let iid = Int(id.key) else { throw .notFound }
         let found: CloudAgent?
         do {
-            let me = try await reader.user()
-            found = try await agent(on: reader.issue(iid), startedBy: me)
+            let me = try await me()
+            found = try await readAgent(on: reader.issue(iid), startedBy: me)
         } catch {
             throw CloudAgentError(reading: error)
         }
@@ -75,10 +76,14 @@ public struct GitLabLabelProvider: CloudAgentProvider {
         return me
     }
 
-    /// Without a request for an issue that is listed as it was. Each one is kept as soon as it is read, so that a list
-    /// that fails halfway does not start over.
+    /// Without a request for an issue that is listed as it was.
     private func unchangedAgent(on issue: Issue, startedBy me: Person) async throws -> CloudAgent? {
         if let last = kept.state.withLock({ $0.read[issue.iid] }), last.issue == issue { return last.agent }
+        return try await readAgent(on: issue, startedBy: me)
+    }
+
+    /// Each one is kept as soon as it is read, so that a list that fails halfway does not start over.
+    private func readAgent(on issue: Issue, startedBy me: Person) async throws -> CloudAgent? {
         let agent = try await agent(on: issue, startedBy: me)
         kept.state.withLock { $0.read[issue.iid] = (issue, agent) }
         return agent
@@ -103,12 +108,11 @@ public struct GitLabLabelProvider: CloudAgentProvider {
 
     /// Nil when the user did not start it. Nothing more than its labels is read of such an issue.
     private func agent(on issue: Issue, startedBy me: Person) async throws -> CloudAgent? {
-        let starts = try await reader.labelEvents(of: issue.iid).filter {
-            $0.action == "add" && $0.label?.name == config.triggerLabel
-        }
-        guard let first = starts.map(\.createdAt).min(), starts.contains(where: { $0.user?.id == me.id }) else {
-            return nil
-        }
+        let events = try await reader.labelEvents(of: issue.iid)
+        let starts = events.filter { $0.action == "add" && $0.label?.name == config.triggerLabel }
+        guard let first = starts.map(\.createdAt).min(),
+            let mine = starts.filter({ $0.user?.id == me.id }).map(\.createdAt).max()
+        else { return nil }
         let marker = config.botMarker
         async let comment = reader.lastComment(of: issue.iid) { Self.isBot($0, marker) }
         async let requests = reader.relatedRequests(of: issue.iid)
@@ -116,7 +120,9 @@ public struct GitLabLabelProvider: CloudAgentProvider {
         return try await CloudAgent(
             id: .init(provider: name, key: String(issue.iid)), name: issue.title,
             status: config.status(of: issue.labels), repository: config.repository, branch: request?.sourceBranch,
-            changeURL: request?.webUrl, webURL: issue.webUrl, lastMessage: comment?.body, updatedAt: issue.updatedAt)
+            changeURL: request?.webUrl, webURL: issue.webUrl,
+            lastMessage: comment.map { .init(text: $0.body, author: $0.author.name, date: $0.createdAt) },
+            updatedAt: issue.updatedAt, history: config.history(of: events), labels: issue.labels, startedAt: mine)
     }
 
     /// Its own account, or a signature. A person who calls it is not it.

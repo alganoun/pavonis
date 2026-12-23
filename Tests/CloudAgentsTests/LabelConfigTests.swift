@@ -1,6 +1,8 @@
-import CloudAgents
 import Foundation
+import GitLab
 import Testing
+
+@testable import CloudAgents
 
 @Suite struct LabelConfigTests {
     private func decode(_ data: Data) throws -> LabelConfig { try JSONDecoder().decode(LabelConfig.self, from: data) }
@@ -108,5 +110,101 @@ import Testing
     @Test func noTriggerAndNoKnownLabelIsUnknown() throws {
         #expect(try sampleConfig().status(of: ["bug", "urgent"]) == .unknown)
         #expect(try sampleConfig().status(of: [String]()) == .unknown)
+    }
+
+    // MARK: History
+
+    /// `+label` adds it and `-label` takes it off, at a second of 1970. Their numbers are in the order given.
+    private func events(_ changes: (Int, String?)...) throws -> [LabelEvent] {
+        let objects = changes.enumerated().map { id, change -> [String: Any] in
+            var object: [String: Any] = [
+                "id": id, "created_at": change.0, "action": change.1?.first == "-" ? "remove" : "add",
+            ]
+            // A label that was deleted since is null.
+            object["label"] = change.1.map { ["name": String($0.dropFirst())] } ?? NSNull()
+            return object
+        }
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        decoder.dateDecodingStrategy = .secondsSince1970
+        return try decoder.decode([LabelEvent].self, from: JSONSerialization.data(withJSONObject: objects))
+    }
+
+    private func step(_ status: CloudAgentStatus, _ second: Int) -> CloudAgent.Step {
+        .init(status: status, date: Date(timeIntervalSince1970: Double(second)))
+    }
+
+    private func history(_ events: [LabelEvent]) throws -> [CloudAgent.Step] {
+        try sampleConfig().history(of: events)
+    }
+
+    @Test func theHistoryFollowsTheLabelsFromTheStart() throws {
+        let events = try events(
+            (10, "+agent::start"), (20, "-agent::start"), (20, "+agent::working"), (30, "-agent::working"),
+            (30, "+agent::question"))
+        #expect(try history(events) == [step(.queued, 10), step(.running, 20), step(.needsInput, 30)])
+        // In any order: the time and then the number of each event decide.
+        #expect(try history(events.reversed()) == history(events))
+    }
+
+    @Test func thereIsNoHistoryWithoutAStart() throws {
+        #expect(try history([]) == [])
+        #expect(try history(events((10, "+agent::working"), (20, "-agent::start"))) == [])
+    }
+
+    @Test func labelsFromBeforeTheStartCountAndGiveNoStep() throws {
+        let events = try events((5, "+agent::done"), (7, "+bug"), (10, "+agent::start"))
+        // The new one of the scope takes off the old one, without an event that says so.
+        #expect(try history(events) == [step(.queued, 10)])
+        let unscoped = try self.events((5, "+agent::working"), (10, "+go"), (10, "+agent::start"))
+        #expect(try history(unscoped) == [step(.queued, 10)])
+    }
+
+    @Test func aScopeEndsAtTheLastColons() throws {
+        let config = try decode(
+            configJSON(["triggerLabel": "team::agent::start", "followLabel": "cloud-agent"]))
+        let events = try events((10, "+team::agent::start"), (20, "+team::other"), (30, "+team::agent::stop"))
+        // `team::other` is of the scope `team`: it takes off nothing of `team::agent`.
+        #expect(config.history(of: events) == [step(.queued, 10), step(.unknown, 30)])
+    }
+
+    /// The bot takes off a label and puts the next one a moment later.
+    @Test func whatSaysNothingForAMomentIsNoStep() throws {
+        let events = try events(
+            (10, "+agent::start"), (20, "-agent::start"), (21, "+agent::working"), (30, "-agent::working"),
+            (31, "+agent::working"), (40, "-agent::working"), (41, "+agent::done"))
+        #expect(try history(events) == [step(.queued, 10), step(.running, 21), step(.finished, 41)])
+    }
+
+    @Test func whatSaysNothingAtTheEndStaysWithItsFirstDate() throws {
+        let events = try events(
+            (10, "+agent::start"), (20, "+agent::working"), (30, "-agent::working"), (40, "+bug"))
+        #expect(try history(events) == [step(.queued, 10), step(.running, 20), step(.unknown, 30)])
+    }
+
+    @Test func aSecondStartGoesOnTheSameHistory() throws {
+        let events = try events(
+            (10, "+agent::start"), (20, "+agent::question"), (30, "+agent::start"), (40, "+agent::working"))
+        #expect(
+            try history(events)
+                == [step(.queued, 10), step(.needsInput, 20), step(.queued, 30), step(.running, 40)])
+    }
+
+    @Test func labelsThatContradictEachOtherAreUnknownUntilOneIsTakenOff() throws {
+        // Without a scope, so that one label does not take off the other.
+        let json = """
+            {"host":"a.test","project":"a/b","triggerLabel":"go","botMarker":"bot",
+             "statuses":{"working":"running","asking":"needsInput"}}
+            """
+        let config = try decode(Data(json.utf8))
+        let both = try events((10, "+go"), (20, "+working"), (30, "+asking"))
+        #expect(config.history(of: both) == [step(.queued, 10), step(.running, 20), step(.unknown, 30)])
+        let one = try events((10, "+go"), (20, "+working"), (30, "+asking"), (40, "-working"))
+        #expect(config.history(of: one) == [step(.queued, 10), step(.running, 20), step(.needsInput, 40)])
+    }
+
+    @Test func aDeletedLabelIsSkipped() throws {
+        let events = try events((10, "+agent::start"), (20, nil), (30, "+agent::working"))
+        #expect(try history(events) == [step(.queued, 10), step(.running, 30)])
     }
 }
