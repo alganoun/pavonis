@@ -122,6 +122,67 @@ enum Theme {
         static let hintHeight: CGFloat = 32
     }
 
+    /// The cloud agents: their rows and their page, in points, measured on boards 04 and 17.
+    enum Cloud {
+        /// What a row holds, from its edges. Its height and the centres of its lines are those of an agent row.
+        static let leading: CGFloat = 10
+        static let trailing: CGFloat = 10.5
+        static let numberGap: CGFloat = 6
+        static let chip = CGSize(width: 61, height: 18)
+        static let chipRadius: CGFloat = 5
+        static let chipText: CGFloat = 11
+        static let chipIcon: CGFloat = 12
+        static let chipIconLine: CGFloat = 1.2
+        static let chipIconGap: CGFloat = 4
+        static let projectGap: CGFloat = 8
+        /// A row that waits for an answer, and the card of its comment on the page.
+        static let waitingRow = waiting.opacity(0.12)
+        static let waitingRowEdge = waiting.opacity(0.5)
+        static let waitingBar: CGFloat = 3
+        static let waitingCard = waiting.opacity(0.08)
+        static let waitingCardEdge = waiting.opacity(0.4)
+
+        /// Around the column of the page. Under the line of the header, the centres of the status, of the title and of
+        /// the number are 35.5, 71 and 105.5, and the card starts at 133.
+        static let margin: CGFloat = 29
+        static let top: CGFloat = 24.5
+        static let line: CGFloat = 20
+        static let iconGap: CGFloat = 7
+        static let title: CGFloat = 21
+        static let titleTracking: CGFloat = -0.6
+        static let titleTop: CGFloat = 12
+        static let numberTop: CGFloat = 11
+        static let cardTop: CGFloat = 17.5
+        static let cardInset: CGFloat = 17
+        static let cardHeaderTop: CGFloat = 15
+        static let cardTextTop: CGFloat = 15
+
+        /// The panel beside the page, with the line at its left. Its rows: an icon, then words.
+        static let panel: CGFloat = 290
+        static let panelInset: CGFloat = 20
+        static let panelTop: CGFloat = 21
+        static let icon: CGFloat = 15
+        static let textX: CGFloat = 23.5
+        static let link: CGFloat = 28
+        static let linksTop: CGFloat = 6.5
+        /// Above and under a line.
+        static let lineTop: CGFloat = 12
+        static let lineBottom: CGFloat = 17.5
+        static let captionTop: CGFloat = 12
+        static let caption: CGFloat = 18
+        static let stepsTop: CGFloat = 6
+        static let step: CGFloat = 32
+        static let stepLine: CGFloat = 14
+        static let labelsTop: CGFloat = 11.5
+        static let label: CGFloat = 23
+        static let labelGap: CGFloat = 5
+
+        /// What « Ticket lié » and the full screen button take of the title bar, and the room a title needs to show the
+        /// forge too.
+        static let besideTitle: CGFloat = 224 + Changes.itemGap
+        static let chippedTitle: CGFloat = 230
+    }
+
     /// The card of a window without a session, in points, measured on board 03.
     enum Card {
         static let width: CGFloat = 528

@@ -57,6 +57,7 @@ struct FakeLabelProvider: CloudAgentProvider {
         CloudAgent(
             id: .init(provider: name, key: String(issue.number)), name: issue.title,
             status: config.status(of: issue.labels), repository: config.repository, webURL: issue.url,
-            lastMessage: issue.comments.last { $0.body.contains(config.botMarker) }?.body, updatedAt: issue.updatedAt)
+            lastMessage: issue.comments.last { $0.body.contains(config.botMarker) }.map { .init(text: $0.body) },
+            updatedAt: issue.updatedAt)
     }
 }

@@ -1,0 +1,301 @@
+import AppKit
+import Carbon.HIToolbox
+import CloudAgents
+import FakeGitLab
+import SwiftTerm
+import SwiftUI
+import Testing
+
+@testable import Pavonis
+
+/// The page of a cloud agent in a window that is not shown, on a real core and the fake server.
+extension AppModelTests {
+    /// The model with one session and the made-up cloud agents, and its window.
+    @MainActor struct CloudWindow {
+        let model: AppModel
+        let core: TestCore
+        let address: String
+        let sidebar: SidebarState
+        let window: HiddenWindow
+        let opened: Browsed
+
+        /// The list of the sidebar, the only table of the window.
+        var table: NSTableView? { find(NSTableView.self) }
+        /// The keys of the page, when the list does not have them.
+        var keys: PageKeys.Catcher? { window.firstResponder as? PageKeys.Catcher }
+        var isListFocused: Bool { window.firstResponder === table }
+
+        private func find<V: NSView>(_ type: V.Type, in view: NSView? = nil) -> V? {
+            guard let view = view ?? window.contentView else { return nil }
+            return view as? V ?? view.subviews.lazy.compactMap { find(type, in: $0) }.first
+        }
+
+        /// The scroll view of the column of the page: the widest of those that are neither the list nor the terminal
+        /// under it.
+        var pageScroll: NSScrollView? {
+            guard let content = window.contentView else { return nil }
+            func scrolls(_ view: NSView) -> [NSScrollView] {
+                view.subviews.flatMap { ($0 as? NSScrollView).map { [$0] } ?? scrolls($0) }
+            }
+            return scrolls(content)
+                .filter { !($0.documentView is NSTableView) && !($0 is TerminalScroll) }
+                .filter { $0.frame.height > content.bounds.height / 2 }
+                .max { $0.frame.width < $1.frame.width }
+        }
+
+        /// What is in the title bar, without the spaces and what macOS puts there.
+        var titleItems: [NSToolbarItem] {
+            (window.toolbar?.items ?? []).filter { ($0.view?.frame.width ?? 0) > 0 }
+        }
+
+        /// The buttons of the sidebar, the title, the ticket and the full screen, all in sight: macOS puts what does
+        /// not fit in a menu.
+        func expectTitleBar(_ what: Testing.Comment) async throws {
+            try await eventually(what) {
+                draw()
+                return titleItems.count == 5
+            }
+            // It moves what does not fit one moment later.
+            try await Task.sleep(for: .milliseconds(100))
+            draw()
+            #expect(titleItems.count == 5 && titleItems.allSatisfy(\.isVisible), what)
+        }
+
+        /// The split between the sidebar and the page.
+        var split: NSSplitView? { find(NSSplitView.self) }
+
+        private func event(_ key: Int, _ character: Int) throws -> NSEvent {
+            let text = String(try #require(Unicode.Scalar(character)).description)
+            let isFunction = character >= 0xF700
+            return try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: isFunction ? [.function, .numericPad] : [],
+                    timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: text,
+                    charactersIgnoringModifiers: text, isARepeat: false, keyCode: UInt16(key)))
+        }
+
+        /// A key as macOS hands it out, so that what watches the keys of the window sees it. No window is the key one
+        /// here, so a key that is left to its view goes no further: `press` types.
+        func send(_ key: Int, _ character: Int) throws {
+            NSApplication.shared.sendEvent(try event(key, character))
+        }
+
+        /// A key for the view that has the keys.
+        func press(_ key: Int, _ character: Int) throws { window.sendEvent(try event(key, character)) }
+
+        func down() throws { try press(kVK_DownArrow, NSDownArrowFunctionKey) }
+        func up() throws { try press(kVK_UpArrow, NSUpArrowFunctionKey) }
+
+        /// The agent on the issue of this number.
+        func agent(_ number: Int) throws -> CloudAgent.ID {
+            try #require(model.cloud.sources.first?.agents.first { $0.id.key == String(number) }?.id)
+        }
+
+        func draw() {
+            window.layoutIfNeeded()
+            window.displayIfNeeded()
+        }
+
+        func expect(_ what: Testing.Comment, _ condition: () -> Bool) async throws {
+            try await eventually(what) {
+                draw()
+                return condition()
+            }
+        }
+    }
+
+    /// The addresses that the window asked the browser to open.
+    @MainActor final class Browsed {
+        var pages: [URL] = []
+    }
+
+    func withCloud(_ body: (CloudWindow) async throws -> Void) async throws {
+        try await FakeGitLab.with(agents: true) { server in
+            let file = FileManager.default.temporaryDirectory.appending(path: "pavonis-\(UUID().uuidString).json")
+            defer { try? FileManager.default.removeItem(at: file) }
+            let settings: [String: Any] = [
+                "host": server.host, "project": "atelier/web", "triggerLabel": "agent::start",
+                "followLabel": "cloud-agent", "botMarker": "atelier-bot",
+                "statuses": [
+                    "agent::queued": "queued", "agent::working": "running", "agent::done": "finished",
+                    "agent::needs_input": "needsInput",
+                ],
+            ]
+            try JSONSerialization.data(withJSONObject: [settings]).write(to: file)
+            let cloud = CloudFollowing(
+                file: file, tokens: FakeTokens([server.host: try server.token]), session: server.session)
+            try await TestCore.with { core in
+                let address = try await core.run("sleep 60")
+                try await withModel(of: core, cloud: cloud) { model in
+                    try await show(address, in: model)
+                    let follow = Task { await cloud.follow() }
+                    let (sidebar, opened) = (SidebarState(model: model), Browsed())
+                    let view = MainView(
+                        model: model, dialogs: Dialogs(), sidebar: sidebar, openPage: { opened.pages.append($0) })
+                    let window = HiddenWindow(showing: NSHostingView(rootView: view), isDeferred: false)
+                    window.setContentSize(CGSize(width: 1160, height: 740))
+                    let result: Result<Void, any Error>
+                    do {
+                        try await eventually("the agents") { cloud.sources.first?.agents.count == 3 }
+                        try await body(
+                            CloudWindow(
+                                model: model, core: core, address: address, sidebar: sidebar, window: window,
+                                opened: opened))
+                        result = .success(())
+                    } catch {
+                        result = .failure(error)
+                    }
+                    follow.cancel()
+                    await follow.value
+                    try result.get()
+                }
+            }
+        }
+    }
+
+    @Test func thePageOfACloudAgentTakesThePlaceOfTheTerminal() async throws {
+        try await withCloud { it in
+            let model = it.model
+            let (first, second) = (try it.agent(1812), try it.agent(1830))
+            let session = SidebarRow.session(it.address)
+
+            model.listed = .cloud(first)
+            #expect(model.page == .cloud(first) && model.listed == .cloud(first))
+            #expect(model.selection == it.address, "the session stays under the page")
+            model.listed = .cloud(second)
+            #expect(model.page == .cloud(second) && model.listed == .cloud(second))
+            // What a list writes when the row it lit is gone.
+            model.listed = nil
+            #expect(model.page == .cloud(second) && model.selection == it.address)
+            // The list of the sidebar has the row of the agent: the page stays when the keys go there.
+            it.sidebar.takeKeyboard()
+            #expect(model.page == .cloud(second))
+
+            // A click on the row of the shown session.
+            model.listed = session
+            #expect(model.page == .agents && model.listed == session)
+
+            model.listed = .cloud(first)
+            let other = try await it.core.run("sleep 60")
+            try await eventually("the other one") { model.items[other] != nil }
+            model.selection = other
+            #expect(model.page == .agents, "another session")
+
+            model.listed = .cloud(first)
+            #expect(model.toggleFiles() && model.page == .files && model.listed == nil)
+            model.listed = .cloud(first)
+            #expect(model.page == .cloud(first))
+
+            // A session that only goes away takes no page of an agent with it.
+            try await it.core.hc("kill", other)
+            try await eventually("ended") { model.items[other]?.isLive == false }
+            try await model.close(other)
+            try await eventually("removed") { model.selection == nil }
+            #expect(model.page == .cloud(first) && model.listed == .cloud(first))
+        }
+    }
+
+    @Test func theArrowsGoFromRowToRowAndTheOtherKeysAreForThePage() async throws {
+        try await withCloud { it in
+            let model = it.model
+            let (first, second) = (try it.agent(1812), try it.agent(1830))
+            // The smallest one, so that the page is longer than the window.
+            it.window.setContentSize(CGSize(width: 760, height: 440))
+            // Three titles, the terminal, three agents and the line of their forge.
+            try await it.expect("the list") { it.table?.numberOfRows == 8 }
+            #expect(it.window.makeFirstResponder(it.table))
+
+            @MainActor func expect(_ page: Page, _ what: Testing.Comment) async throws {
+                try await it.expect(what) { model.page == page && it.isListFocused }
+            }
+            try it.down()
+            try await expect(.cloud(first), "the first agent, and the list keeps the keys")
+            try it.down()
+            try await expect(.cloud(second), "the next one")
+            try it.up()
+            try await expect(.cloud(first), "back")
+            try it.up()
+            try await expect(.agents, "the session above")
+            try it.down()
+            try await expect(.cloud(first), "the first agent again")
+
+            try await it.expect("the page is drawn") {
+                (it.pageScroll?.documentView?.frame.height ?? 0) > (it.pageScroll?.frame.height ?? .infinity)
+            }
+            var offset: CGFloat { it.pageScroll?.documentVisibleRect.minY ?? 0 }
+            let top = offset
+            // ↑ and ↓ are left to the list, the others scroll the page.
+            try it.send(kVK_DownArrow, NSDownArrowFunctionKey)
+            try it.send(kVK_Space, 32)
+            try await it.expect("a screen down, at \(offset)") { offset > top + Theme.Page.arrowStep }
+            try it.send(kVK_Home, NSHomeFunctionKey)
+            try await it.expect("the top") { offset == top }
+            #expect(model.page == .cloud(first) && it.isListFocused)
+            try it.send(kVK_Escape, 27)
+            try await it.expect("the terminal, with the keys") {
+                model.page == .agents && it.window.firstResponder is TerminalView
+            }
+        }
+    }
+
+    @Test func openingThePageStopsTypingAndItsKeysAreItsOwnWithoutTheList() async throws {
+        try await withCloud { it in
+            let model = it.model
+            let first = try it.agent(1812)
+            it.window.setContentSize(CGSize(width: 760, height: 440))
+            try await startTyping(in: model)
+            #expect(it.window.firstResponder is TerminalView)
+            model.page = .cloud(first)
+            #expect(model.host.access == .watching)
+            try await it.expect("the page has the keys") { it.keys != nil }
+            try await it.expect("the page is drawn") {
+                (it.pageScroll?.documentView?.frame.height ?? 0) > (it.pageScroll?.frame.height ?? .infinity)
+            }
+            var offset: CGFloat { it.pageScroll?.documentVisibleRect.minY ?? 0 }
+            let top = offset
+            try it.press(kVK_DownArrow, NSDownArrowFunctionKey)
+            try await it.expect("a line down") { offset == top + Theme.Page.arrowStep }
+
+            // ⌥⌘←: the keys go to the list, and the page stays.
+            it.sidebar.takeKeyboard()
+            try await it.expect("the list has the keys") { it.isListFocused }
+            #expect(model.page == .cloud(first))
+        }
+    }
+
+    @Test func thePageDrawsInTheSmallestWindowAndAWiderOne() async throws {
+        try await withCloud { it in
+            let model = it.model
+            for size in [CGSize(width: 760, height: 440), CGSize(width: 1160, height: 740)] {
+                it.window.setContentSize(size)
+                for number in [1812, 1830] {
+                    model.page = .cloud(try it.agent(number))
+                    try await it.expect("the page of #\(number) at \(size)") { it.pageScroll != nil }
+                    try await it.expectTitleBar("at \(size)")
+                    #expect(it.window.contentView?.frame.size == size, "the page asks for no more room")
+                }
+            }
+            it.window.setContentSize(CGSize(width: 760, height: 440))
+            try #require(it.split).setPosition(380, ofDividerAt: 0)
+            try await it.expectTitleBar("beside the widest sidebar")
+            it.sidebar.columns = .detailOnly
+            try await it.expectTitleBar("without the sidebar")
+            it.sidebar.columns = .all
+            // An agent that left the list: its page says so, and Esc still goes back.
+            model.page = .cloud(.init(provider: "gone", key: "1"))
+            try await it.expect("the keys of the message") { it.keys != nil }
+            #expect(it.pageScroll == nil)
+            try it.send(kVK_Escape, 27)
+            #expect(model.page == .agents)
+        }
+    }
+
+    @Test func theLinkedTicketOpensInTheBrowserWhenPavonisDoesNotListIt() async throws {
+        try await withCloud { it in
+            let agent = try #require(it.model.cloud.agent(try it.agent(1812)))
+            let button = LinkedTicketButton(model: it.model, agent: agent) { it.opened.pages.append($0) }
+            button.follow()
+            #expect(it.opened.pages == [agent.webURL] && it.model.page == .agents)
+        }
+    }
+}

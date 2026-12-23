@@ -114,7 +114,7 @@ import Testing
                     id: .init(provider: "fake-vendor", key: "a1"), name: "Refund button", status: .running,
                     repository: atelier, branch: "agent/refund",
                     changeURL: try url("https://forge.test/atelier/web/-/merge_requests/3"),
-                    webURL: try url("https://vendor.test/agents/a1"), lastMessage: "Writing the test",
+                    webURL: try url("https://vendor.test/agents/a1"), lastMessage: .init(text: "Writing the test"),
                     updatedAt: Date(timeIntervalSince1970: 1_797_760_800)))
         let request = try #require(server.requests.first)
         #expect((request.method, request.path) == ("GET", "/agents/a1"))

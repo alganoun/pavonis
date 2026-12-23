@@ -13,7 +13,7 @@ Pavonis.app ── HerdrCore (Swift) ── socket ── Herdr Core, session "p
 - **`Sources/Programs`** runs a program and gives what it printed.
 - **`Sources/CloudAgents`** says what a cloud agent is and what a provider of them does. `GitLabLabelProvider` finds those that
   labels started, through `GitLabReader`. `PollingPace` says how often forges are asked. No UI. In the app, `CloudFollowing`
-  follows the repositories of the settings file.
+  follows the repositories of the settings file, and reads one agent again when its page opens.
 - **`Sources/Pavonis/Model`** holds what the window shows, for the main thread. `AppModel` is the only source of truth.
 - **`Sources/Pavonis/Terminal`** draws one session with SwiftTerm. The bytes go straight from the connection to it, never
   through the model.

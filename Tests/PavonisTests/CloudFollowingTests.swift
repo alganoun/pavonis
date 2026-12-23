@@ -199,12 +199,58 @@ import Testing
         }
     }
 
+    @Test func thoseThatWaitForAnAnswerComeFirst() async throws {
+        try await FakeGitLab.with(agents: true) { server in
+            try await following(server, settings(server.host)) { cloud in
+                // These settings do not know the label of a question, so that one says so itself.
+                server.change(1812, to: labels("working"))
+                try await eventually("read") { status(cloud) != nil }
+                var source = try #require(cloud.sources.first)
+                #expect(source.ordered.map(\.id.key) == source.agents.map(\.id.key))
+                source.agents[2].status = .needsInput
+                #expect(source.ordered.map(\.id.key) == ["1812", "1830", "1829"])
+            }
+        }
+    }
+
+    /// The page of an agent reads it again: an edited comment does not mark its issue as updated.
+    @Test func readsOneAgentAgainAndKeepsWhatItRead() async throws {
+        try await FakeGitLab.with(agents: true) { server in
+            try await following(server, settings(server.host)) { cloud in
+                try await eventually("read") { status(cloud) != nil }
+                let id = try #require(cloud.sources.first?.agents.first { $0.id.key == "1812" }?.id)
+                #expect(cloud.source(of: id)?.repository.project == "atelier/web")
+                let read = cloud.agent(id)?.lastMessage?.text
+
+                server.answers { $0.path.hasSuffix("/issues/1812") ? .status(500) : .project }
+                await cloud.refresh(id)
+                #expect(cloud.agent(id)?.lastMessage?.text == read && cloud.sources.first?.problem == nil)
+
+                let bot = #""author":{"id":99,"username":"atelier-bot","name":"Bot GitLab"},"system":false"#
+                let note = #"[{"id":9002,"body":"Corrigé.","created_at":"2026-12-04T10:00:00Z",\#(bot)}]"#
+                server.answers { $0.path.hasSuffix("/1812/notes") ? .status(200, body: note) : .project }
+                await cloud.refresh(id)
+                #expect(cloud.agent(id)?.lastMessage?.text == "Corrigé.")
+                #expect(cloud.sources.first?.agents.count == 3)
+
+                // The next poll does not bring the older one back.
+                let mark = server.requests.count
+                try await clock.sleeping { $0 == [.seconds(60)] }
+                clock.advance(by: .seconds(60))
+                try await eventually("polled") { cloud.sources.first?.answeredAt == Self.date(.seconds(60)) }
+                #expect(server.requests.count > mark)
+                #expect(cloud.agent(id)?.lastMessage?.text == "Corrigé.")
+            }
+        }
+    }
+
     @Test func theSectionSaysHowRecentItsAgentsAre() throws {
         let time = try #require(Calendar.current.date(bySettingHour: 14, minute: 6, second: 0, of: .now))
         var source = CloudFollowing.Source(repository: Repository(host: "gitlab.example", project: "atelier/web"))
         #expect(source.line == "GitLab · périodique · lecture…")
         source.answeredAt = time
         #expect(source.line == "GitLab · périodique · 14 h 06")
+        #expect(source.pageLine == "Suivi GitLab · périodique")
         #expect(source.help == "gitlab.example/atelier/web")
 
         let words: [(CloudFollowing.Problem, String)] = [
@@ -217,6 +263,7 @@ import Testing
             source.problem = problem
             #expect(source.line == "GitLab · \(word) · état de 14 h 06")
         }
+        #expect(source.pageLine == source.line)
         source.answeredAt = nil
         #expect(source.line == "GitLab · réponse inattendue")
 
@@ -227,7 +274,60 @@ import Testing
         #expect(source.help == "gitlab.example/atelier/web")
     }
 
+    private func agent(
+        lastMessage: CloudAgent.Message? = nil, changeURL: String? = nil, history: [CloudAgent.Step] = [],
+        startedAt: Date? = nil
+    ) throws -> CloudAgent {
+        CloudAgent(
+            id: .init(provider: "p", key: "1812"), name: "Aligner le récapitulatif", status: .needsInput,
+            repository: Repository(host: "gitlab.example", project: "atelier/web"),
+            changeURL: changeURL.flatMap(URL.init),
+            webURL: try #require(URL(string: "https://gitlab.example/atelier/web/-/issues/1812")),
+            lastMessage: lastMessage, updatedAt: .now, history: history, startedAt: startedAt)
+    }
+
+    @Test func thePageSaysWhatItKnowsOfItsAgent() throws {
+        let silent = try agent()
+        #expect(silent.messageTitle == "Dernier commentaire" && silent.changeTitle == nil && silent.triggerLine == nil)
+        #expect(silent.historyDays == [])
+        #expect(silent.projectPage.absoluteString == "https://gitlab.example/atelier/web")
+
+        let said = try agent(
+            lastMessage: .init(text: "Oui ?", author: "Bot GitLab"),
+            changeURL: "https://gitlab.example/atelier/web/-/merge_requests/314")
+        #expect(said.messageTitle == "Dernier commentaire · Bot GitLab")
+        #expect(said.changeTitle == "Merge request !314")
+        #expect(try agent(changeURL: "https://gitlab.example/atelier/web").changeTitle == nil)
+
+        let today = try #require(Calendar.current.date(bySettingHour: 13, minute: 46, second: 0, of: .now))
+        #expect(try agent(startedAt: today).triggerLine == "Label déclencheur posé par moi à 13\u{a0}h\u{a0}46.")
+        let past = try #require(
+            Calendar.current.date(from: DateComponents(year: 2025, month: 12, day: 2, hour: 10)))
+        #expect(
+            try agent(startedAt: past).triggerLine
+                == "Label déclencheur posé par moi le 2\u{a0}déc.\u{a0}à\u{a0}10\u{a0}h\u{a0}00.")
+    }
+
+    @Test func theHistoryIsGroupedByDay() throws {
+        func time(_ day: Int, _ hour: Int) throws -> Date {
+            try #require(Calendar.current.date(from: DateComponents(year: 2025, month: 12, day: day, hour: hour)))
+        }
+        let today = try #require(Calendar.current.date(bySettingHour: 13, minute: 46, second: 0, of: .now))
+        let history: [CloudAgent.Step] = try [
+            .init(status: .queued, date: time(2, 9)), .init(status: .running, date: time(2, 10)),
+            .init(status: .needsInput, date: time(4, 10)), .init(status: .running, date: today),
+        ]
+        let days = try agent(history: history).historyDays
+        #expect(days.map(\.caption) == ["2 déc. · heure locale", "4 déc.", "Aujourd’hui"])
+        #expect(days.map(\.steps) == [Array(history[0...1]), [history[2]], [history[3]]])
+        #expect(try agent(history: [history[3]]).historyDays.map(\.caption) == ["Aujourd’hui · heure locale"])
+    }
+
     @Test func aRowIsReadAsItsNumberTitleAndStatus() throws {
+        #expect(
+            CloudAgentStatus.allCases.map(\.rowWords) == [
+                "En file", "En cours", "Terminé", "Répondre", "Erreur", "Annulé", "Inconnu",
+            ])
         #expect(
             CloudAgentStatus.allCases.map(\.words) == [
                 "En file", "En cours", "Terminé", "Réponse attendue", "Erreur", "Annulé", "Inconnu",

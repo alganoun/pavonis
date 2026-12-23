@@ -74,7 +74,7 @@ import Testing
         let waiting = try #require(await provider(FakeServer(answering: [labelled])).list().first)
         #expect(silent.status == .running)
         #expect(waiting.status == .needsInput)
-        #expect(silent.lastMessage == "[atelier-bot] Which database should I use?")
+        #expect(silent.lastMessage?.text == "[atelier-bot] Which database should I use?")
         #expect(waiting.lastMessage == silent.lastMessage)
     }
 
@@ -130,7 +130,8 @@ import Testing
                 == CloudAgent(
                     id: .init(provider: "fake-labels", key: "12"), name: "Add a refund button", status: .running,
                     repository: atelier, webURL: try url("https://forge.test/atelier/web/-/issues/12"),
-                    lastMessage: "[atelier-bot] On it", updatedAt: Date(timeIntervalSince1970: 1_797_760_800)))
+                    lastMessage: .init(text: "[atelier-bot] On it"),
+                    updatedAt: Date(timeIntervalSince1970: 1_797_760_800)))
         let request = try #require(server.requests.first)
         #expect((request.method, request.path) == ("GET", "/projects/atelier/web/issues/12"))
     }

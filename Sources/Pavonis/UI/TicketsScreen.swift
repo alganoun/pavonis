@@ -12,8 +12,7 @@ struct PageSwitch: View {
                 .init(value: Page.agents, title: "Agents", icon: "apple.terminal"),
                 .init(value: .tickets, title: "Tickets", icon: "ticket"),
             ],
-            // The files and the changes are those of a session.
-            chosen: model.page.isOfSession ? .agents : model.page, height: Theme.Tickets.switchHeight,
+            chosen: model.page.isUnderAgents ? .agents : model.page, height: Theme.Tickets.switchHeight,
             chosenHeight: Theme.Tickets.switchChosen
         ) { model.page = $0 }
     }
