@@ -623,8 +623,8 @@ enum Theme {
         /// The guide, in place of the list.
         static let guideInset: CGFloat = 21
         static let guideTop: CGFloat = 17
-        static let guideTitle: CGFloat = 20
-        static let guideHeading: CGFloat = 14
+        static let guideTitle: CGFloat = 18
+        static let guideHeading: CGFloat = 13.5
         static let guideLogo: CGFloat = 16
         /// Between two lines of a text, and between a text and the heading after it.
         static let guideLeading: CGFloat = 2.5

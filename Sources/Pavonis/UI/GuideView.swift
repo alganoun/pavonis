@@ -45,13 +45,12 @@ struct GuideView: View {
         .task { await model.findAgents() }
     }
 
-    /// Nil when the guide has none.
+    /// Nil when the guide has none, and without what it would be checked against, such as tickets not read yet.
     private func balance(of guide: ReviewGuide) -> String? {
-        guide.balance.map { balance in
-            review.guideRequest(for: ticket)?.compared == balance.compared
-                ? balance.text
-                : "Le ticket ou d’autres fichiers ont changé depuis. Régénère le guide pour un nouveau bilan."
-        }
+        guard let balance = guide.balance, let compared = review.guideRequest(for: ticket)?.compared else { return nil }
+        return compared == balance.compared
+            ? balance.text
+            : "Le ticket ou d’autres fichiers ont changé depuis. Régénère le guide pour un nouveau bilan."
     }
 
     // MARK: Without a guide
@@ -146,7 +145,8 @@ extension GuideProblem {
 }
 
 extension ReviewGuide.Line {
-    var shown: String { "L\(number)" }
+    /// With the sign that a removed line has in the diff: the new file can have a line of that number too.
+    var shown: String { isRemoved ? "-\(number)" : "L\(number)" }
 }
 
 /// A guide, as board 13 draws it.
@@ -235,7 +235,9 @@ private struct GuideText<Again: View>: View {
             .buttonStyle(.plain)
             .help(point.line.isRemoved ? "Montrer cette ligne supprimée" : "Montrer cette ligne")
             .accessibilityLabel(
-                "\(point.line.isRemoved ? "Ligne supprimée" : "Ligne") \(point.line.number) : \(point.text)"
+                Text(
+                    verbatim:
+                        "\(point.line.isRemoved ? "Ligne supprimée" : "Ligne") \(point.line.number) : \(point.text)")
             )
             .padding(.top, Theme.Space.x2)
         }
@@ -267,7 +269,8 @@ private struct GuideText<Again: View>: View {
             .buttonStyle(.plain)
             .disabled(openTicket == nil)
             .help("Ouvrir dans GitLab")
-            .accessibilityLabel("Ouvrir le ticket \(ticket) dans GitLab")
+            // Verbatim: else the number is read « 1 842 ».
+            .accessibilityLabel(Text(verbatim: "Ouvrir le ticket \(ticket) dans GitLab"))
         }
         .padding(.top, Theme.Space.x3)
         text(words, Theme.muted).padding(.top, Theme.Space.x2)

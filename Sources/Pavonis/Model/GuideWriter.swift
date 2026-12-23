@@ -28,10 +28,11 @@ enum GuideWriter {
         func run(_ arguments: [String], input: String? = nil) async throws -> (
             status: Int32, output: String, errors: String
         ) {
-            let start = SuspendingClock.now
+            // The clock of the limit, which goes on while the Mac sleeps.
+            let start = ContinuousClock.now
             let answer = try await output(
                 of: program, arguments, environment, input: input, folder: folder.path, timeout: timeout)
-            guard SuspendingClock.now - start < timeout else { throw GuideProblem.tooSlow }
+            guard ContinuousClock.now - start < timeout else { throw GuideProblem.tooSlow }
             return answer
         }
 
@@ -41,9 +42,12 @@ enum GuideWriter {
             try Data(GuideAnswer.schema.utf8).write(to: schema)
             let list = try await run(["mcp", "list", "--json"] + codexWithout)
             guard list.status == 0 else { throw GuideProblem.refused(words(list.errors, list.status)) }
-            answer = try codexAnswer(
-                try await run(
-                    codexArguments(schema: schema.path, servers: try codexServers(list.output)), input: request.prompt))
+            let prompt = request.prompt
+            var said = try await run(
+                codexArguments(schema: schema.path, servers: try codexServers(list.output)), input: prompt)
+            // It repeats the whole message there, which can have an « error » of its own.
+            said.errors = said.errors.replacing(prompt, with: "")
+            answer = try codexAnswer(said)
         } else {
             answer = try claudeAnswer(try await run(claudeArguments, input: request.prompt))
         }
@@ -99,7 +103,6 @@ enum GuideWriter {
 
     static func codexAnswer(_ said: (status: Int32, output: String, errors: String)) throws -> GuideAnswer {
         guard said.status == 0 else {
-            // It repeats the whole message there, before what went wrong.
             let errors = said.errors.split(separator: "\n").filter { $0.lowercased().hasPrefix("error") }
             throw GuideProblem.refused(words(errors.last.map(String.init) ?? "", said.status))
         }

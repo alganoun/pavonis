@@ -39,7 +39,7 @@ private func decoded(_ text: String) throws -> GuideAnswer {
         #expect(
             prompt.contains(
                 "# Fichier à expliquer : src/a.ts\n\n@@ -8,2 +8,3 @@\nA8 - old\nL8 + new\nL9 + more\nL10   end"))
-        #expect(prompt.contains("## b.ts (nouveau)\n\n@@ -1 +1 @@\nL1 + other"))
+        #expect(prompt.contains("## b.ts (nouveau)\n\n@@ -1 +1 @@\n+ other"))
     }
 
     @Test func aFileTooLongToBeGivenIsNamed() {
