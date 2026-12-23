@@ -447,6 +447,30 @@ Decided on 23 December 2026, on Claude Code 2.1.357 and Codex 0.179.0.
 - **Not above 200 KB of diff for the file.** The other files share 200 KB, and the agent is told the names of those left out.
 - **Guides stay on this Mac**, one small file for each folder under Application Support, beside what is read.
 
+## Notes on the changes
+
+Decided on 23 December 2026, on core 0.1.23.
+
+- **« Continuer avec » is the only thing that sends.** One click gives all the notes as one message, and the button says how many
+  first. No timer and no agent calls it. Without notes, it opens the terminal to type in it.
+- **They go to the session of the page**, never to another agent of the same folder. A plain terminal gets none: a shell would run
+  each line of them.
+- **The core delivers the message**, with its `terminal.send`: it pastes the text in one piece, then presses Enter. It waits for the
+  end of what the user is typing there, 60 s at most.
+- **An agent that waits for an answer gets nothing**, as the message could answer its question. The core refuses, and Pavonis never
+  forces it.
+- **Notes stay until the core says that they were delivered**, then they are removed. After a lost connection they stay, and Pavonis
+  says to look at the terminal first. A note changed during the sending stays too.
+- **Sending stays on the page**, so that the reader can go on.
+- **A note is kept as it is typed**, in one file for each folder, beside what is read. So two sessions in one folder share the notes,
+  and one never sends those that the other is sending.
+- **One note for each line**, of a file as it is now. The diff of a commit takes none, as its lines can be gone since.
+- **When the file changes, a note follows its line only when there is no doubt**: the same number with the same code, or the only line
+  with this code. Else it is only in the list. The message gives the line as it is now, or says that the file changed since, and
+  always the code.
+- **A note on a file that is no longer changed is not sent.** It can be about another branch of the folder. The list says so.
+- **Control characters are taken out of the message.** One in the code could end the paste, and what follows would be typed as keys.
+
 ## Changes of tickets
 
 Decided on 22 December 2026, on a fake server.

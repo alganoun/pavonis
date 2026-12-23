@@ -338,7 +338,7 @@ The board is on the left, the window on the right. Sizes live in `Theme.Files`. 
 The board is on the left, the window on the right. Sizes live in `Theme.Changes`. What differs:
 
 - The picture was taken before the guide (#75), which is [below](#guide). No board shows the list of the files.
-- The notes, the « + » beside a line and « Continuer avec » come with #76.
+- The notes, the « + » beside a line and « Continuer avec » came with #76. They are [below](#notes).
 - « Aperçu », the number of the merge request and its pipeline come with #77, and « Préparer la fusion » with #78.
 - So the second bar of the board has nothing left to hold. The base branch is beside the branch: « → main ».
 - « Brief », the filters, the link and the arrows of the menus are left out: nothing is behind them yet.
@@ -358,7 +358,7 @@ The board is on the left, the window on the right. Sizes live in `Theme.Changes`
 The pictures above were taken before this bar. What differs from the board, besides the list above:
 
 - The texts of the bar are in the font of the app, a little wider than on the board, so the main button is 164 wide and not 160.
-- « Pipeline réussi » and « Continuer avec Codex », over the bar, come with #77 and #76.
+- « Pipeline réussi », over the bar, comes with #77. « Continuer avec Codex » is [below](#notes).
 
 ![After a restart, after a commit that changed one file, all read, all the files, nine files, the smallest window](review-progress-states.png)
 
@@ -382,6 +382,23 @@ The board is on the left, the window on the right. A script plays Codex. What di
 - No board shows these. « Guide » is chosen first only when the first file has one, else « Fichiers » is.
 - A removed line is « -8 », with the sign it has in the diff.
 - The tabs lose their icons where they would cut their words.
+
+### Notes
+
+![Board 13 and the window, with the « + » of the lines, « Notes » and « Continuer avec Codex »](notes.png)
+
+The board is on the left, the window on the right. A script plays Codex. What differs, besides the lists above:
+
+- « Notes » is beside « Tous les fichiers », as the second bar of the board is not there yet.
+- The bar of « Continuer avec Codex » has its left side empty until the pipeline (#77).
+- The icon of the ticket is that of an open one: the made-up project gives no meaning to its labels here.
+
+![A note being written, the list, an agent that waits for an answer, after sending, a note on another file, the smallest window](notes-states.png)
+
+- No board shows these. A line with a note has a blue bubble in place of its « + ».
+- A line that does not change shows its « + » under the mouse only.
+- « Continuer avec Codex » says how many notes it will send. Without any, it goes to the terminal.
+- The card covers the lines under its own, or over it when there is no room. It stays in sight when the diff scrolls.
 
 ## GitLab connection
 

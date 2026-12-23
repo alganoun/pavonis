@@ -50,6 +50,11 @@ repository. Pavonis does not fetch, so run `git fetch` first to start from the l
 When you close the session, Pavonis offers to remove the folder. It keeps the branch, and never removes a folder that holds
 work that is not committed.
 
+## Review what an agent changed
+
+Open the session and choose **Modifications**. Click the **+** beside a line to write a note, which stays on this Mac.
+**Continuer avec…** sends all the notes to the agent of the session, as one message. Nothing is sent before that.
+
 ## Run from the code
 
 ```sh

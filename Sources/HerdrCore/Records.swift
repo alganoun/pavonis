@@ -56,7 +56,7 @@ public struct TerminalRecord: Codable, Equatable, Sendable, Identifiable {
     /// of the message would run as a command.
     public var takesMessages: Bool {
         guard isLive, isAgent else { return false }
-        if status != nil || records?.isEmpty == false { return true }
+        if status != nil { return true }
         guard let program = foreground?.name ?? argv.first.map({ ($0 as NSString).lastPathComponent }) else {
             return false
         }

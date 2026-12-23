@@ -69,6 +69,8 @@ struct ChangesScreen: View {
                     }, review: { review.press($0) })
             }
         }
+        // Else the list and the card would both ask for the keys on coming back.
+        .onDisappear { review.closeNote() }
         // The root can be another one when a shell leaves its repository.
         .task(id: item.path) {
             let model = model
@@ -87,7 +89,8 @@ struct ChangesScreen: View {
             DiffView(
                 diff: diff, pointed: Set(review.guide?.points.map(\.line) ?? []), jump: review.jump,
                 noted: Set(review.noteRows.keys),
-                card: place.isThere ? review.writing.map { .init(note: $0.id, row: place.row) } : nil,
+                card: place.isThere
+                    ? review.writing.map { .init(note: $0.id, row: place.row, opening: review.openings) } : nil,
                 note: { review.openNote(at: $0) }, cardContent: { NoteCard(review: review) },
                 place: review.place, keep: { review.place = $0 }, copy: copy, leave: leave,
                 review: { review.press($0) })

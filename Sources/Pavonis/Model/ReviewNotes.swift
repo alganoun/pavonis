@@ -31,14 +31,24 @@ struct ReviewNote: Codable, Equatable, Identifiable, Sendable {
 
     /// The one message that gives these notes to an agent.
     static func message(_ notes: [ReviewNote], on files: [ChangedFile]) -> String {
-        let versions = Dictionary(files.map { ($0.path, $0.fingerprint) }) { first, _ in first }
+        let files = Dictionary(files.map { ($0.path, $0) }) { first, _ in first }
+        var diffs: [String: DiffText] = [:]
+        /// Where a note is now. Nil when that is not sure.
+        func line(of note: ReviewNote) -> ReviewGuide.Line? {
+            guard let file = files[note.path] else { return nil }
+            if file.fingerprint == note.version { return note.line }
+            let diff = diffs[note.path] ?? DiffText([file], coloredLimit: 0)
+            diffs[note.path] = diff
+            return note.row(in: diff, diff.rows.indices, of: file).flatMap { diff.rows[$0].line }
+        }
         let start =
             notes.count == 1
             ? "Voici une note de relecture sur les modifications de ce dossier. Traite-la."
             : "Voici \(notes.count) notes de relecture sur les modifications de ce dossier. Traite-les toutes."
         let parts = notes.enumerated().map { index, note in
-            let line = note.line.isRemoved ? "ligne supprimée \(note.line.number)" : "ligne \(note.line.number)"
-            let changed = versions[note.path] == note.version ? "" : " (le fichier a changé depuis cette note)"
+            let now = line(of: note)
+            let line = (note.line.isRemoved ? "ligne supprimée " : "ligne ") + "\((now ?? note.line).number)"
+            let changed = now == nil ? " quand j’ai écrit cette note (le fichier a changé depuis)" : ""
             let code = note.code.trimmingCharacters(in: .whitespaces)
             return [
                 "\(index + 1). \(note.path), \(line)\(changed)",
@@ -75,6 +85,8 @@ final class ReviewNotes {
 
     /// By the real path of a worktree, in the order they were written.
     private var notes: [String: [ReviewNote]] = [:]
+    /// Those being sent: two sessions of a folder share its notes, and must not both send them.
+    var outgoing: Set<UUID> = []
     @ObservationIgnored private let store: FolderStore<Saved>
 
     init(folder: URL? = nil) {
