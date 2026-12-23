@@ -174,7 +174,7 @@ plainly allows a bare logo in another app**, so ask them before sharing Pavonis,
 
 The board is on the left, the window on the right. Sizes live in `Theme.Tickets`. What still differs:
 
-- Other tickets bring the inbox (#82), the merge requests (#77) and the search (#83). « Nouveau ticket » and the `+` of a group
+- Other tickets bring the inbox (#82) and the search (#83). The [merge requests](#merge-request) came with #77. « Nouveau ticket » and the `+` of a group
   show once [changes are allowed](#changes-in-gitlab). The star, the bell, the display options of the list and « Brief » have no feature yet.
 - Without them, « Vues » is higher in the sidebar and the buttons of the bar are more to the right.
 - The picture was taken before the board (#67), which added « Tableau » and the button beside the filters, and before the
@@ -339,7 +339,7 @@ The board is on the left, the window on the right. Sizes live in `Theme.Changes`
 
 - The picture was taken before the guide (#75), which is [below](#guide). No board shows the list of the files.
 - The notes, the « + » beside a line and « Continuer avec » came with #76. They are [below](#notes).
-- « Aperçu », the number of the merge request and its pipeline come with #77, and « Préparer la fusion » with #78.
+- « Aperçu » and the number of the merge request are on [its page](#merge-request). « Préparer la fusion » comes with #78.
 - So the second bar of the board has nothing left to hold. The base branch is beside the branch: « → main ».
 - « Brief », the filters, the link and the arrows of the menus are left out: nothing is behind them yet.
 - The title is that of the session, as there is no merge request yet.
@@ -358,7 +358,7 @@ The board is on the left, the window on the right. Sizes live in `Theme.Changes`
 The pictures above were taken before this bar. What differs from the board, besides the list above:
 
 - The texts of the bar are in the font of the app, a little wider than on the board, so the main button is 164 wide and not 160.
-- « Pipeline réussi », over the bar, comes with #77. « Continuer avec Codex » is [below](#notes).
+- « Pipeline réussi », over the bar, came with [#77](#merge-request). « Continuer avec Codex » is [below](#notes).
 
 ![After a restart, after a commit that changed one file, all read, all the files, nine files, the smallest window](review-progress-states.png)
 
@@ -390,7 +390,7 @@ The board is on the left, the window on the right. A script plays Codex. What di
 The board is on the left, the window on the right. A script plays Codex. What differs, besides the lists above:
 
 - « Notes » is beside « Tous les fichiers », as the second bar of the board is not there yet.
-- The bar of « Continuer avec Codex » has its left side empty until the pipeline (#77).
+- The left side of the bar of « Continuer avec Codex » is empty. The [pipeline](#merge-request) came with #77.
 - The icon of the ticket is that of an open one: the made-up project gives no meaning to its labels here.
 
 ![A note being written, the list, while sending, after sending, a note on another file, the smallest window](notes-states.png)
@@ -399,6 +399,26 @@ The board is on the left, the window on the right. A script plays Codex. What di
 - A line that does not change shows its « + » under the mouse only.
 - « Continuer avec Codex » says how many notes it will send. Without any, it goes to the terminal.
 - The card covers the lines under its own, or over it when there is no room. It stays in sight when the diff scrolls.
+
+## Merge request
+
+![Board 14 and the window, with the same merge request](merge-request.png)
+
+The board is on the left, the window on the right. Sizes live in `Theme.Request`. What differs:
+
+- « Préparer la fusion » comes with #78, and the inbox with #82. « Brief » has no feature yet.
+- « Closes #1842 » is in the description: it is how GitLab links the ticket. What follows is lower by one line.
+- People have their whole name, as on the page of a ticket.
+- The header is 52 high, as macOS makes it, and not 44. It has the arrow that goes back. The two buttons of a ticket, which open and
+  copy, stand for the link of the board.
+- The branch has no arrow: it opens no menu.
+- The texts are in Geist, so their lines end elsewhere. The checks are centered in their rows.
+
+![A pipeline that runs, one that failed, all the jobs, the diff, the list, GitLab that does not answer, the changes of a session, the smallest window](merge-request-states.png)
+
+- No board shows these, except the pipeline over the bar of the changes, which is on board 13.
+- The first three jobs are those that say the most: failed, then running, then waiting.
+- In a narrow window, what is beside the text goes under the title, and the title bar loses its count of lines.
 
 ## GitLab connection
 

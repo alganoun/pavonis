@@ -191,11 +191,16 @@ struct ContinueBar: View {
 
     var body: some View {
         HStack(spacing: Theme.Space.x4) {
+            if let request = model.request(of: item.address), let space = model.space(of: item.address) {
+                RequestLink(
+                    request: request, reading: model.tickets.entries[space.id]?.requests[request.iid]
+                ) { model.show(.request(request.iid), in: space) }
+            }
             Spacer(minLength: 0)
             status
             if item.takesMessages {
                 button
-            } else {
+            } else if !review.notes.isEmpty {
                 note("Ouvre les modifications d’un agent pour lui envoyer tes notes.")
             }
         }

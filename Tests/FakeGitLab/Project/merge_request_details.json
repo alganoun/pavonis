@@ -1,0 +1,876 @@
+{
+ "328": {
+  "more": {
+   "head_pipeline": {
+    "id": 8421,
+    "iid": 421,
+    "project_id": 42,
+    "status": "success",
+    "source": "merge_request_event",
+    "duration": 736,
+    "started_at": "2026-12-01T14:48:00.000Z",
+    "web_url": "https://gitlab.example/atelier/web/-/pipelines/8421",
+    "when": {
+     "running": {
+      "status": "running",
+      "duration": null
+     },
+     "failed": {
+      "status": "failed",
+      "duration": 214
+     }
+    }
+   },
+   "diff_refs": {
+    "base_sha": "0000000000000000000000000000000000032800",
+    "head_sha": "0000000000000000000000000000000000032801",
+    "start_sha": "0000000000000000000000000000000000032800"
+   }
+  },
+  "approvals": {
+   "approved": false,
+   "approvals_required": 1,
+   "approvals_left": 1,
+   "approved_by": []
+  },
+  "jobs": [
+   {
+    "id": 910001,
+    "name": "unit:payments",
+    "stage": "test",
+    "status": "success",
+    "duration": 44.2,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910001"
+   },
+   {
+    "id": 910002,
+    "name": "integration:refund",
+    "stage": "test",
+    "status": "success",
+    "duration": 61.4,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910002",
+    "when": {
+     "running": {
+      "status": "running",
+      "duration": 21.7
+     },
+     "failed": {
+      "status": "failed",
+      "duration": 38.6
+     }
+    }
+   },
+   {
+    "id": 910003,
+    "name": "e2e:checkout",
+    "stage": "test",
+    "status": "success",
+    "duration": 78.1,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910003",
+    "when": {
+     "running": {
+      "status": "pending",
+      "duration": null
+     }
+    }
+   },
+   {
+    "id": 910004,
+    "name": "unit:accounts",
+    "stage": "test",
+    "status": "success",
+    "duration": 20.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910004"
+   },
+   {
+    "id": 910005,
+    "name": "unit:api",
+    "stage": "test",
+    "status": "success",
+    "duration": 27.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910005"
+   },
+   {
+    "id": 910006,
+    "name": "unit:auth",
+    "stage": "test",
+    "status": "success",
+    "duration": 34.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910006"
+   },
+   {
+    "id": 910007,
+    "name": "unit:basket",
+    "stage": "test",
+    "status": "success",
+    "duration": 41.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910007"
+   },
+   {
+    "id": 910008,
+    "name": "unit:billing",
+    "stage": "test",
+    "status": "success",
+    "duration": 48.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910008"
+   },
+   {
+    "id": 910009,
+    "name": "unit:booking",
+    "stage": "test",
+    "status": "success",
+    "duration": 55.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910009"
+   },
+   {
+    "id": 910010,
+    "name": "unit:calendar",
+    "stage": "test",
+    "status": "success",
+    "duration": 62.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910010"
+   },
+   {
+    "id": 910011,
+    "name": "unit:cards",
+    "stage": "test",
+    "status": "success",
+    "duration": 69.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910011"
+   },
+   {
+    "id": 910012,
+    "name": "unit:catalog",
+    "stage": "test",
+    "status": "success",
+    "duration": 26.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910012"
+   },
+   {
+    "id": 910013,
+    "name": "unit:dates",
+    "stage": "test",
+    "status": "success",
+    "duration": 33.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910013"
+   },
+   {
+    "id": 910014,
+    "name": "unit:emails",
+    "stage": "test",
+    "status": "success",
+    "duration": 40.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910014"
+   },
+   {
+    "id": 910015,
+    "name": "unit:exports",
+    "stage": "test",
+    "status": "success",
+    "duration": 47.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910015"
+   },
+   {
+    "id": 910016,
+    "name": "unit:filters",
+    "stage": "test",
+    "status": "success",
+    "duration": 54.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910016"
+   },
+   {
+    "id": 910017,
+    "name": "unit:forms",
+    "stage": "test",
+    "status": "success",
+    "duration": 61.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910017"
+   },
+   {
+    "id": 910018,
+    "name": "unit:history",
+    "stage": "test",
+    "status": "success",
+    "duration": 68.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910018"
+   },
+   {
+    "id": 910019,
+    "name": "unit:invoices",
+    "stage": "test",
+    "status": "success",
+    "duration": 25.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910019"
+   },
+   {
+    "id": 910020,
+    "name": "unit:labels",
+    "stage": "test",
+    "status": "success",
+    "duration": 32.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910020"
+   },
+   {
+    "id": 910021,
+    "name": "unit:login",
+    "stage": "test",
+    "status": "success",
+    "duration": 39.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910021"
+   },
+   {
+    "id": 910022,
+    "name": "unit:mobile",
+    "stage": "test",
+    "status": "success",
+    "duration": 46.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910022"
+   },
+   {
+    "id": 910023,
+    "name": "unit:money",
+    "stage": "test",
+    "status": "success",
+    "duration": 53.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910023"
+   },
+   {
+    "id": 910024,
+    "name": "unit:orders",
+    "stage": "test",
+    "status": "success",
+    "duration": 60.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910024"
+   },
+   {
+    "id": 910025,
+    "name": "unit:pages",
+    "stage": "test",
+    "status": "success",
+    "duration": 67.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910025"
+   },
+   {
+    "id": 910026,
+    "name": "unit:prices",
+    "stage": "test",
+    "status": "success",
+    "duration": 24.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910026"
+   },
+   {
+    "id": 910027,
+    "name": "unit:profile",
+    "stage": "test",
+    "status": "success",
+    "duration": 31.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910027"
+   },
+   {
+    "id": 910028,
+    "name": "unit:receipts",
+    "stage": "test",
+    "status": "success",
+    "duration": 38.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910028",
+    "when": {
+     "running": {
+      "status": "created",
+      "duration": null
+     }
+    }
+   },
+   {
+    "id": 910029,
+    "name": "unit:reports",
+    "stage": "test",
+    "status": "success",
+    "duration": 45.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910029",
+    "when": {
+     "running": {
+      "status": "created",
+      "duration": null
+     }
+    }
+   },
+   {
+    "id": 910030,
+    "name": "unit:rooms",
+    "stage": "test",
+    "status": "success",
+    "duration": 52.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910030",
+    "when": {
+     "running": {
+      "status": "created",
+      "duration": null
+     }
+    }
+   },
+   {
+    "id": 910031,
+    "name": "unit:search",
+    "stage": "test",
+    "status": "success",
+    "duration": 59.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910031",
+    "when": {
+     "running": {
+      "status": "created",
+      "duration": null
+     }
+    }
+   },
+   {
+    "id": 910032,
+    "name": "unit:sessions",
+    "stage": "test",
+    "status": "success",
+    "duration": 66.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910032",
+    "when": {
+     "running": {
+      "status": "created",
+      "duration": null
+     }
+    }
+   },
+   {
+    "id": 910033,
+    "name": "unit:stock",
+    "stage": "test",
+    "status": "success",
+    "duration": 23.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910033",
+    "when": {
+     "running": {
+      "status": "created",
+      "duration": null
+     }
+    }
+   },
+   {
+    "id": 910034,
+    "name": "unit:taxes",
+    "stage": "test",
+    "status": "success",
+    "duration": 30.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910034",
+    "when": {
+     "running": {
+      "status": "created",
+      "duration": null
+     }
+    }
+   },
+   {
+    "id": 910035,
+    "name": "unit:users",
+    "stage": "test",
+    "status": "success",
+    "duration": 37.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910035",
+    "when": {
+     "running": {
+      "status": "created",
+      "duration": null
+     }
+    }
+   },
+   {
+    "id": 910036,
+    "name": "build:app",
+    "stage": "build",
+    "status": "success",
+    "duration": 30.0,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910036",
+    "when": {
+     "running": {
+      "status": "created",
+      "duration": null
+     },
+     "failed": {
+      "status": "skipped",
+      "duration": null
+     }
+    }
+   },
+   {
+    "id": 910037,
+    "name": "build:assets",
+    "stage": "build",
+    "status": "success",
+    "duration": 39.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910037",
+    "when": {
+     "running": {
+      "status": "created",
+      "duration": null
+     },
+     "failed": {
+      "status": "skipped",
+      "duration": null
+     }
+    }
+   },
+   {
+    "id": 910038,
+    "name": "build:docs",
+    "stage": "build",
+    "status": "success",
+    "duration": 49.0,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910038",
+    "when": {
+     "running": {
+      "status": "created",
+      "duration": null
+     },
+     "failed": {
+      "status": "skipped",
+      "duration": null
+     }
+    }
+   },
+   {
+    "id": 910039,
+    "name": "build:image",
+    "stage": "build",
+    "status": "success",
+    "duration": 58.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910039",
+    "when": {
+     "running": {
+      "status": "created",
+      "duration": null
+     },
+     "failed": {
+      "status": "skipped",
+      "duration": null
+     }
+    }
+   },
+   {
+    "id": 910040,
+    "name": "build:mails",
+    "stage": "build",
+    "status": "success",
+    "duration": 68.0,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910040",
+    "when": {
+     "running": {
+      "status": "created",
+      "duration": null
+     },
+     "failed": {
+      "status": "skipped",
+      "duration": null
+     }
+    }
+   },
+   {
+    "id": 910041,
+    "name": "build:sdk",
+    "stage": "build",
+    "status": "success",
+    "duration": 77.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910041",
+    "when": {
+     "running": {
+      "status": "created",
+      "duration": null
+     },
+     "failed": {
+      "status": "skipped",
+      "duration": null
+     }
+    }
+   },
+   {
+    "id": 910042,
+    "name": "build:worker",
+    "stage": "build",
+    "status": "success",
+    "duration": 87.0,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910042",
+    "when": {
+     "running": {
+      "status": "created",
+      "duration": null
+     },
+     "failed": {
+      "status": "skipped",
+      "duration": null
+     }
+    }
+   },
+   {
+    "id": 910043,
+    "name": "build:types",
+    "stage": "build",
+    "status": "success",
+    "duration": 96.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910043",
+    "when": {
+     "running": {
+      "status": "created",
+      "duration": null
+     },
+     "failed": {
+      "status": "skipped",
+      "duration": null
+     }
+    }
+   },
+   {
+    "id": 910044,
+    "name": "build:storybook",
+    "stage": "build",
+    "status": "success",
+    "duration": 106.0,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910044",
+    "when": {
+     "running": {
+      "status": "created",
+      "duration": null
+     },
+     "failed": {
+      "status": "skipped",
+      "duration": null
+     }
+    }
+   },
+   {
+    "id": 910045,
+    "name": "build:sitemap",
+    "stage": "build",
+    "status": "success",
+    "duration": 115.5,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910045",
+    "when": {
+     "running": {
+      "status": "created",
+      "duration": null
+     },
+     "failed": {
+      "status": "skipped",
+      "duration": null
+     }
+    }
+   },
+   {
+    "id": 910046,
+    "name": "pages:docs",
+    "stage": "deploy",
+    "status": "skipped",
+    "duration": null,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910046"
+   },
+   {
+    "id": 910047,
+    "name": "pages:sitemap",
+    "stage": "deploy",
+    "status": "skipped",
+    "duration": null,
+    "allow_failure": false,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910047"
+   },
+   {
+    "id": 910048,
+    "name": "deploy:preview",
+    "stage": "deploy",
+    "status": "manual",
+    "duration": null,
+    "allow_failure": true,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910048",
+    "when": {
+     "running": {
+      "status": "created",
+      "duration": null
+     },
+     "failed": {
+      "status": "skipped",
+      "duration": null
+     }
+    }
+   },
+   {
+    "id": 910049,
+    "name": "deploy:staging",
+    "stage": "deploy",
+    "status": "manual",
+    "duration": null,
+    "allow_failure": true,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910049",
+    "when": {
+     "running": {
+      "status": "created",
+      "duration": null
+     },
+     "failed": {
+      "status": "skipped",
+      "duration": null
+     }
+    }
+   },
+   {
+    "id": 910050,
+    "name": "deploy:canary",
+    "stage": "deploy",
+    "status": "manual",
+    "duration": null,
+    "allow_failure": true,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910050",
+    "when": {
+     "running": {
+      "status": "created",
+      "duration": null
+     },
+     "failed": {
+      "status": "skipped",
+      "duration": null
+     }
+    }
+   },
+   {
+    "id": 910051,
+    "name": "deploy:production",
+    "stage": "deploy",
+    "status": "manual",
+    "duration": null,
+    "allow_failure": true,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910051",
+    "when": {
+     "running": {
+      "status": "created",
+      "duration": null
+     },
+     "failed": {
+      "status": "skipped",
+      "duration": null
+     }
+    }
+   },
+   {
+    "id": 910052,
+    "name": "deploy:rollback",
+    "stage": "deploy",
+    "status": "manual",
+    "duration": null,
+    "allow_failure": true,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910052",
+    "when": {
+     "running": {
+      "status": "created",
+      "duration": null
+     },
+     "failed": {
+      "status": "skipped",
+      "duration": null
+     }
+    }
+   },
+   {
+    "id": 910053,
+    "name": "deploy:seed",
+    "stage": "deploy",
+    "status": "manual",
+    "duration": null,
+    "allow_failure": true,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910053",
+    "when": {
+     "running": {
+      "status": "created",
+      "duration": null
+     },
+     "failed": {
+      "status": "skipped",
+      "duration": null
+     }
+    }
+   },
+   {
+    "id": 910054,
+    "name": "deploy:purge",
+    "stage": "deploy",
+    "status": "manual",
+    "duration": null,
+    "allow_failure": true,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910054",
+    "when": {
+     "running": {
+      "status": "created",
+      "duration": null
+     },
+     "failed": {
+      "status": "skipped",
+      "duration": null
+     }
+    }
+   },
+   {
+    "id": 910055,
+    "name": "deploy:notify",
+    "stage": "deploy",
+    "status": "manual",
+    "duration": null,
+    "allow_failure": true,
+    "web_url": "https://gitlab.example/atelier/web/-/jobs/910055",
+    "when": {
+     "running": {
+      "status": "created",
+      "duration": null
+     },
+     "failed": {
+      "status": "skipped",
+      "duration": null
+     }
+    }
+   }
+  ],
+  "diffs": [
+   {
+    "old_path": "src/payments/refund.ts",
+    "new_path": "src/payments/refund.ts",
+    "a_mode": "100644",
+    "b_mode": "100644",
+    "new_file": false,
+    "renamed_file": false,
+    "deleted_file": false,
+    "generated_file": false,
+    "collapsed": false,
+    "too_large": false,
+    "diff": "@@ -1,16 +1,17 @@\n import { Payment } from \"./types\";\n \n export function refundableAmount(\n   payment: Payment,\n   refunded: number,\n   fee: number,\n ): number {\n-  return payment.total - refunded;\n+  const net = payment.total - fee;\n+  return Math.max(0, net - refunded);\n }\n \n export function canRefund(\n   amount: number,\n   available: number,\n ): boolean {\n-  return amount <= available;\n+  return amount > 0 && amount <= available;\n }\n"
+   },
+   {
+    "old_path": "tests/refund.spec.ts",
+    "new_path": "tests/refund.spec.ts",
+    "a_mode": "100644",
+    "b_mode": "100644",
+    "new_file": false,
+    "renamed_file": false,
+    "deleted_file": false,
+    "generated_file": false,
+    "collapsed": false,
+    "too_large": false,
+    "diff": "@@ -1,9 +1,16 @@\n-import { refundableAmount } from \"../src/payments/refund\";\n+import { canRefund, refundableAmount } from \"../src/payments/refund\";\n \n const payment = { id: \"p1\", total: 240 };\n \n describe(\"refund\", () => {\n-  it(\"subtracts what was refunded\", () => {\n+  it(\"subtracts what was refunded and the fee\", () => {\n+    expect(refundableAmount(payment, 60, 12)).toBe(168);\n+  });\n+  it(\"never goes under zero\", () => {\n     expect(refundableAmount(payment, 240, 0)).toBe(0);\n   });\n+\n+  it(\"refuses a negative amount\", () => {\n+    expect(canRefund(-1, 168)).toBe(false);\n+  });\n });\n"
+   }
+  ]
+ },
+ "319": {
+  "more": {
+   "head_pipeline": null,
+   "diff_refs": {
+    "base_sha": "0000000000000000000000000000000000031900",
+    "head_sha": "0000000000000000000000000000000000031901",
+    "start_sha": "0000000000000000000000000000000000031900"
+   }
+  },
+  "approvals": {
+   "approved": true,
+   "approvals_required": 1,
+   "approvals_left": 0,
+   "approved_by": [
+    {
+     "user": {
+      "id": 12,
+      "username": "jules",
+      "name": "Jules Dorval",
+      "state": "active",
+      "avatar_url": null,
+      "web_url": "https://gitlab.example/jules"
+     },
+     "approved_at": "2026-12-09T08:00:00.000Z"
+    }
+   ]
+  },
+  "jobs": [],
+  "diffs": [
+   {
+    "old_path": "src/payments/log.ts",
+    "new_path": "src/payments/log.ts",
+    "a_mode": "0",
+    "b_mode": "100644",
+    "new_file": true,
+    "renamed_file": false,
+    "deleted_file": false,
+    "generated_file": false,
+    "collapsed": false,
+    "too_large": false,
+    "diff": "@@ -0,0 +1,3 @@\n+export function log(id: string, amount: number) {\n+  console.info(\"refund\", id, amount);\n+}\n"
+   },
+   {
+    "old_path": "src/payments/past.ts",
+    "new_path": "src/payments/history.ts",
+    "a_mode": "100644",
+    "b_mode": "100644",
+    "new_file": false,
+    "renamed_file": true,
+    "deleted_file": false,
+    "generated_file": false,
+    "collapsed": false,
+    "too_large": false,
+    "diff": ""
+   },
+   {
+    "old_path": "fixtures/payments.json",
+    "new_path": "fixtures/payments.json",
+    "a_mode": "100644",
+    "b_mode": "100644",
+    "new_file": false,
+    "renamed_file": false,
+    "deleted_file": false,
+    "generated_file": false,
+    "collapsed": false,
+    "too_large": true,
+    "diff": ""
+   }
+  ]
+ }
+}

@@ -5,6 +5,8 @@ import Foundation
 struct FakeStore {
     /// Made-up issues come again until there are that many.
     let tickets: Int?
+    /// What the pipeline of !328 is.
+    var pipeline = "success"
     /// The lists that were written to, by the name of their file, as JSON.
     private var written: [String: Data] = [:]
     private var changes = 0
@@ -147,7 +149,7 @@ struct FakeStore {
         }
     }
 
-    private static func object(of file: String) -> [String: Any]? {
+    static func object(of file: String) -> [String: Any]? {
         data(of: file).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
     }
 

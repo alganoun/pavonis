@@ -124,6 +124,8 @@ public struct TicketList: Equatable, Sendable {
     public let rows: [Row]
     /// All epics, or all milestones.
     public let goals: [GoalProgress]
+    /// The open ones then the merged ones, the last updated first. Nil when the project does not show them.
+    public let requests: [MergeRequest]?
     private let me: Person?
     /// Also those of the goals that are closed.
     private let goalTitles: [String: String]
@@ -151,6 +153,9 @@ public struct TicketList: Equatable, Sendable {
                 mergeRequests: requests[issue.iid] ?? [])
         }.sorted(by: Self.isBefore)
         self.rows = rows
+        self.requests = tickets.mergeRequests?.sorted {
+            ($0.state == "opened" ? 1 : 0, $0.updatedAt, $0.iid) > ($1.state == "opened" ? 1 : 0, $1.updatedAt, $1.iid)
+        }
         me = tickets.me
         goalTitles = Dictionary(
             tickets.issues.flatMap(\.goals).map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
@@ -186,6 +191,25 @@ public struct TicketList: Equatable, Sendable {
     }
 
     public func row(_ iid: Int) -> Row? { rows.first { $0.issue.iid == iid } }
+
+    /// The web address of the project, which only its tickets and its merge requests tell.
+    public var projectPage: URL? { rows.first?.issue.projectPage ?? requests?.first?.projectPage }
+
+    public func request(_ iid: Int) -> MergeRequest? { requests?.first { $0.iid == iid } }
+
+    /// The tickets that a merge request says it closes, else the one that its branch names.
+    public func tickets(of request: MergeRequest) -> [Row] {
+        let closed = rows.filter { $0.mergeRequests.contains { $0.iid == request.iid } }
+        guard closed.isEmpty else { return closed }
+        return TicketChoice.number(inBranch: request.sourceBranch).flatMap(row).map { [$0] } ?? []
+    }
+
+    /// The newest open merge request of a branch of the project. A fork can have a branch of the same name.
+    public func request(ofBranch branch: String) -> MergeRequest? {
+        requests?.filter {
+            $0.state == "opened" && $0.sourceBranch == branch && $0.sourceProjectId == $0.targetProjectId
+        }.max { $0.iid < $1.iid }
+    }
 
     /// For a number, with or without `#`, the tickets whose number starts with it, the exact one first. Else those whose
     /// title holds the text, whatever its case and accents. All of them when nothing is typed.
