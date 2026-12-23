@@ -32,11 +32,11 @@ final class HiddenWindow: NSWindow {
     func withModel(
         of core: TestCore, own: OwnCore? = nil, shell: LoginShell = LoginShell(), lastFile: URL? = nil,
         tickets: SpaceTickets = SpaceTickets(), marks: ReadingMarks = ReadingMarks(),
-        _ body: (AppModel) async throws -> Void
+        guides: ReviewGuides = ReviewGuides(), _ body: (AppModel) async throws -> Void
     ) async throws {
         let model = AppModel(
             endpoint: core.endpoint, core: own, shell: shell, lastFile: lastFile, tickets: tickets, marks: marks,
-            metal: false)
+            guides: guides, metal: false)
         model.host.container.setFrameSize(CGSize(width: 1200, height: 800))
         let running = Task { await model.run() }
         let result: Result<Void, any Error>

@@ -426,6 +426,27 @@ Decided on 23 December 2026.
 - **« Relu et suivant » goes to what is left**, then round from the top. J and K go to the neighbours and stop at both ends.
 - **A mark made by mistake is taken back** with a click on the check of the file in the list.
 
+## The guide of a changed file
+
+Decided on 23 December 2026, on Claude Code 2.1.357 and Codex 0.179.0.
+
+- **A guide is written only when the user asks**, as it uses their quota. Opening the page or its « Guide » tab starts nothing.
+- **It is about one version of a file's diff**, known by the same fingerprint as [what is read](#what-is-read-in-a-review), and only
+  shown beside that version. One that comes after the file changed again is kept for the version it was asked for.
+- **The agent gets the text, not the folder**: the diff of the branch, the subjects of its commits and the ticket. With the folder, it
+  could speak of code that changes under it. The price is that it does not know the code around the diff.
+- **It has nothing to change the code with.** It runs once, without a session, in an empty folder. Claude Code has no tool and runs in
+  its safe mode, without hooks, plugins or MCP servers. Codex runs in its read-only sandbox, without its shell, apps, plugins and
+  hooks, and Pavonis turns off each MCP server of the user by its name. OpenCode and Copilot are left out until they can be held
+  the same way.
+- **The sign-in, the model and the settings are those of the user**, and none is changed.
+- **A point keeps its place only on a line of the diff.** Each line is given to the agent with its name, L9 or A8 for a removed one.
+  Points on any other line are not shown, and the guide says how many.
+- **The comparison with the ticket is about the whole change.** When another file or the ticket changes, it gives way to a
+  sentence that says so, and the rest of the guide stays.
+- **Not above 200 KB of diff for the file.** The other files share 200 KB, and the agent is told the names of those left out.
+- **Guides stay on this Mac**, one small file for each folder under Application Support, beside what is read.
+
 ## Changes of tickets
 
 Decided on 22 December 2026, on a fake server.

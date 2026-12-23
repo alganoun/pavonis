@@ -337,8 +337,7 @@ The board is on the left, the window on the right. Sizes live in `Theme.Files`. 
 
 The board is on the left, the window on the right. Sizes live in `Theme.Changes`. What differs:
 
-- The guide is on the board, and comes with #75, as do its marks « L9 » and « L16 » in the diff. The list of the files is in its
-  place, and no board shows that list.
+- The picture was taken before the guide (#75), which is [below](#guide). No board shows the list of the files.
 - The notes, the « + » beside a line and « Continuer avec » come with #76.
 - « Aperçu », the number of the merge request and its pipeline come with #77, and « Préparer la fusion » with #78.
 - So the second bar of the board has nothing left to hold. The base branch is beside the branch: « → main ».
@@ -367,6 +366,22 @@ The pictures above were taken before this bar. What differs from the board, besi
 - « Relu et suivant » says « Relu » when no other file is left, and is dimmed when all of them are read.
 - The segments take 177 at most. When they would be too narrow, there is one for each state.
 - « Précédent » and « Suivant » keep only their keys and arrows when the window is narrow.
+
+### Guide
+
+![Board 13 and the window, with the same guide](guide.png)
+
+The board is on the left, the window on the right. A script plays Codex. What differs, besides the lists above:
+
+- The board shows the whole file. The diff of git starts three lines above a change, so lines 1 to 4 are not there.
+- The texts are in Geist, so their lines end elsewhere.
+- « Régénérer » opens a menu when this Mac has two agents that can write a guide.
+
+![No guide, a point that was clicked, two agents, an agent that fails, a file that changed since, a point on a removed line, another file that changed, the smallest window](guide-states.png)
+
+- No board shows these. « Guide » is chosen first only when the first file has one, else « Fichiers » is.
+- A removed line is « -8 », with the sign it has in the diff.
+- The tabs lose their icons where they would cut their words.
 
 ## GitLab connection
 
