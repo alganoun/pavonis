@@ -34,7 +34,9 @@ struct DiffView: NSViewRepresentable {
 final class DiffContainer: NSView {
     let text = CodeTextView.reading()
     fileprivate let scroll = NSScrollView()
-    private let backdrop = DiffBackdrop()
+    private let backdrop = DiffRows(isOver: false)
+    /// Over the text: a selection without the keys is not seen through, and would hide them.
+    private let headings = DiffRows(isOver: true)
     private(set) var diff: BranchReview.Diff?
     /// The top of each row, then the bottom of the last one: their heights are fixed, so no question to TextKit.
     private(set) var tops: [CGFloat] = [0]
@@ -55,10 +57,10 @@ final class DiffContainer: NSView {
             .backgroundColor: NSColor.selectedTextBackgroundColor.withAlphaComponent(Theme.Changes.selection)
         ]
         scroll.hold(text)
-        backdrop.owner = self
-        backdrop.clipsToBounds = true
         addSubview(backdrop)
         addSubview(scroll)
+        addSubview(headings)
+        for rows in [backdrop, headings] { (rows.owner, rows.clipsToBounds) = (self, true) }
         scroll.contentView.postsBoundsChangedNotifications = true
         NotificationCenter.default.addObserver(
             self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: scroll.contentView)
@@ -72,11 +74,13 @@ final class DiffContainer: NSView {
         scroll.frame = CGRect(x: x, y: 0, width: max(bounds.width - x, 0), height: bounds.height)
         scroll.fit(text)
         backdrop.frame = CGRect(x: 0, y: 0, width: bounds.width, height: scroll.contentSize.height)
+        // Not over the bar at the right.
+        headings.frame = CGRect(x: 0, y: 0, width: x + scroll.contentSize.width, height: scroll.contentSize.height)
         if let pending, bounds.height > 0 {
             self.pending = nil
             restore(pending)
         }
-        backdrop.needsDisplay = true
+        redraw()
     }
 
     /// What each column of numbers takes over its usual room.
@@ -188,7 +192,7 @@ final class DiffContainer: NSView {
             forCharacterRange: NSRange(location: 0, length: text.textStorage?.length ?? 0))
         text.sizeToFit()
         needsLayout = true
-        backdrop.needsDisplay = true
+        redraw()
     }
 
     /// Sets the font and the height of these rows.
@@ -222,7 +226,9 @@ final class DiffContainer: NSView {
         }
     }
 
-    @objc private func scrolled() { backdrop.needsDisplay = true }
+    @objc private func scrolled() { redraw() }
+
+    private func redraw() { (backdrop.needsDisplay, headings.needsDisplay) = (true, true) }
 
     private static func label(_ shown: BranchReview.Shown) -> String {
         switch shown {
@@ -238,7 +244,7 @@ extension String {
     var shortHash: String { String(prefix(7)) }
 }
 
-/// What a row looks like in the text. The names of the files and the headings of the hunks are drawn under it, in a
+/// What a row looks like in the text. The names of the files and the headings of the hunks are drawn over it, in a
 /// place that does not scroll sideways, so their own letters are clear.
 private enum Look {
     case file, hunk, code, note
@@ -282,10 +288,22 @@ private enum Look {
 }
 
 /// The backgrounds of the rows in sight, over the whole width, with what stays at the left of the text.
-private final class DiffBackdrop: NSView {
+private final class DiffRows: NSView {
     weak var owner: DiffContainer?
+    /// Draws only the headings, over the text. Else all the rest, under it.
+    private let isOver: Bool
 
     override var isFlipped: Bool { true }
+
+    init(isOver: Bool) {
+        self.isOver = isOver
+        super.init(frame: .zero)
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { nil }
+
+    /// The mouse goes to the text under the headings.
+    override func hitTest(_ point: NSPoint) -> NSView? { isOver ? nil : super.hitTest(point) }
 
     /// Over the numbers too, the wheel scrolls the diff.
     override func scrollWheel(with event: NSEvent) { owner?.scroll.scrollWheel(with: event) }
@@ -326,20 +344,23 @@ private final class DiffBackdrop: NSView {
                 draw(sign, at: Theme.Changes.signCentre + 2 * shift, ink, code, anchor: 0.5)
             }
             switch row.kind {
-            case .file(let file):
+            case .file(let file) where isOver:
+                draw(file.path, at: Theme.Changes.headingX + 2 * shift, Theme.text, code)
+            case .hunk where isOver:
+                let start = diff.starts[index]
+                let heading = (diff.string as NSString).substring(
+                    with: NSRange(location: start, length: diff.starts[index + 1] - start - 1))
+                draw(heading, at: Theme.Changes.headingX + 2 * shift, Theme.Changes.hunkInk, small)
+            case _ where isOver: break
+            case .file:
                 fill(Theme.rail, frame)
                 fill(Theme.border, CGRect(x: 0, y: y, width: bounds.width, height: Theme.Bar.line))
                 fill(
                     Theme.border,
                     CGRect(x: 0, y: frame.maxY - Theme.Bar.line, width: bounds.width, height: Theme.Bar.line))
-                draw(file.path, at: Theme.Changes.headingX + 2 * shift, Theme.text, code)
             case .hunk:
                 fill(Theme.Changes.hunkFill, frame)
                 draw("···", at: Theme.Changes.dotsCentre + 2 * shift, Theme.Changes.hunkInk, small, anchor: 0.5)
-                let start = diff.starts[index]
-                let heading = (diff.string as NSString).substring(
-                    with: NSRange(location: start, length: diff.starts[index + 1] - start - 1))
-                draw(heading, at: Theme.Changes.headingX + 2 * shift, Theme.Changes.hunkInk, small)
             case .added:
                 change(
                     Theme.Changes.addedFill, Theme.Changes.addedBar, Theme.Changes.addedNumber, "+", Theme.working)

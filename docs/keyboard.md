@@ -34,6 +34,7 @@ All need Command or the globe key, so no shell shortcut is lost. Those of the fi
 | ⇧⌘S | Open or close the [space selector](#space-selector) |
 | ⇧⌘T | Go to the [tickets](#tickets) of the space, or back to the agents |
 | ⇧⌘E | Show the [files](#files) of the shown session, or go back to its terminal |
+| ⇧⌘D | Show the [changes](#changes) of the shown session, or go back to its terminal |
 | ⇧⌘R | Show the next agent that waits for an answer, in any space, to watch it |
 | ⌥⌘↑, ⌥⌘↓ | Show the previous or next session of the space, to watch it. They go round at both ends |
 | ⌥⌘→ | Type in the shown session |
@@ -136,6 +137,19 @@ The tree has the keys as soon as the page is on screen, and no key goes to the s
 In the search, ↑ and ↓ move the choice, ↵ shows the file in the tree, and Esc closes the search.
 
 A click in the text of the file gives it the keys, to select and copy.
+
+## Changes
+
+The list has the keys as soon as the page is on screen, and no key goes to the session until its terminal is shown again.
+
+| Key | Action |
+|---|---|
+| ↑, ↓ | Show the previous or next file, or commit |
+| ←, → | Go to the files, or to the commits |
+| Page Up, Page Down, Home, End | Move by a screen, or to the first or last row |
+| Esc | Go back to the terminal |
+
+A click in the diff gives it the keys, to select and copy the code.
 
 ## Without a session
 
