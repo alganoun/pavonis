@@ -5,12 +5,21 @@ import Foundation
 package func output(
     of program: String, _ arguments: [String], _ environment: [String: String], folder: String, timeout: Duration
 ) async throws -> (status: Int32, output: String, errors: String) {
+    let answer = try await bytes(of: program, arguments, environment, folder: folder, timeout: timeout)
+    return (answer.status, String(decoding: answer.output, as: UTF8.self), answer.errors)
+}
+
+/// The same, with what the program says as it said it, mapped from its file and not copied: it can be long.
+package func bytes(
+    of program: String, _ arguments: [String], _ environment: [String: String], folder: String, timeout: Duration
+) async throws -> (status: Int32, output: Data, errors: String) {
     func temporary() throws -> (url: URL, handle: FileHandle) {
         let url = FileManager.default.temporaryDirectory.appending(path: "pavonis-\(UUID().uuidString)")
         try Data().write(to: url)
         return (url, try FileHandle(forWritingTo: url))
     }
-    func read(_ url: URL) throws -> String { String(decoding: try Data(contentsOf: url), as: UTF8.self) }
+    // The mapping stays good after the file is removed.
+    func read(_ url: URL) throws -> Data { try Data(contentsOf: url, options: .alwaysMapped) }
     let (output, errors) = (try temporary(), try temporary())
     defer {
         for file in [output.url, errors.url] { try? FileManager.default.removeItem(at: file) }
@@ -35,5 +44,6 @@ package func output(
     // Not in this task, whose cancellation would end the wait before the process.
     await Task { for await _ in ended.stream {} }.value
     limit.cancel()
-    return (process.terminationStatus, try read(output.url), try read(errors.url))
+    let said = String(decoding: try read(errors.url), as: UTF8.self)
+    return (process.terminationStatus, try read(output.url), said)
 }

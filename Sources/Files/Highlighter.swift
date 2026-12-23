@@ -5,6 +5,8 @@ public struct Token: Equatable, Sendable {
     /// In UTF-16 units.
     public let range: Range<Int>
     public let kind: TokenKind
+
+    public init(range: Range<Int>, kind: TokenKind) { (self.range, self.kind) = (range, kind) }
 }
 
 extension Language {
