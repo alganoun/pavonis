@@ -59,11 +59,47 @@ work that is not committed.
 Open the session and choose **Modifications**. Click the **+** beside a line to write a note, which stays on this Mac.
 **Continuer avec…** sends all the notes to the agent of the session, as one message. Nothing is sent before that.
 
+## List your cloud agents
+
+This is for a GitLab project where a bot starts an agent when a label is added to an issue. The window does not show these
+agents yet, and does not set them up either: that is a file for now.
+
+1. Connect the project in Pavonis, [as above](#connect-a-gitlab-project). This puts its token in the Keychain.
+2. Write `~/Library/Application Support/Pavonis/Cloud agents/pavonis.json`, with one entry for each project:
+
+   ```json
+   [
+     {
+       "host": "gitlab.example", "project": "atelier/web",
+       "triggerLabel": "agent::start",
+       "followLabel": "cloud-agent",
+       "statuses": {
+         "agent::queued": "queued", "agent::working": "running", "agent::needs_input": "needsInput",
+         "agent::done": "finished", "agent::failure": "error"
+       },
+       "botMarker": "atelier-bot"
+     }
+   ]
+   ```
+
+3. Run `swift run pavonis-probe --cloud`. macOS may ask whether it can read the token that Pavonis saved.
+
+It lists the issues where you added the trigger label yourself, with their status, their merge request and the last comment of
+the bot. It only reads.
+
+| Key | Holds |
+|---|---|
+| `triggerLabel` | The label that starts an agent |
+| `followLabel` | Optional. A label that the issue of every agent keeps. Without it, an agent whose issue has neither the trigger label nor a label of `statuses` is not found |
+| `statuses` | What each label means: `queued`, `running`, `finished`, `needsInput`, `error`, `cancelled` |
+| `botMarker` | The username of the bot, or a text that it writes in each of its comments |
+
 ## Run from the code
 
 ```sh
 scripts/bundle.sh && open build/Pavonis.app   # the app, with its core
 swift run pavonis-probe                       # what the core says, as text
+swift run pavonis-probe --cloud               # your cloud agents, as text
 ```
 
 `HC_SESSION=<name>` selects another core, as with `hc`: `default` is the one of Herdr. Pavonis connects to it but never
@@ -105,13 +141,13 @@ command and never touch the core you use. GitHub Actions runs all of this on eve
 | `Sources/HerdrCore` | Connection, frames, events, spaces, and the core that the app starts. No UI. |
 | `Sources/Git` | The branch of a folder, what git says of its files, what its branch changes, and the worktrees of the agents. No UI. |
 | `Sources/Files` | Folders, files, their changes on disk and the colors of the code. No UI. |
-| `Sources/CloudAgents` | Cloud agents, their statuses, and what a provider of them does. No UI, not used by the app yet. |
+| `Sources/CloudAgents` | Cloud agents, their statuses, what a provider of them does, and the one for GitLab labels. No UI, not used by the app yet. |
 | `Sources/Pavonis/Terminal` | SwiftTerm, its input and its style, and the view that hosts it |
 | `Sources/Pavonis/Model`, `UI` | Sessions, sidebar, window |
 | `Sources/pavonis-probe` | Read-only diagnostic |
 | `Tests/HerdrCoreTests` | Protocol, events and connection, against a scripted fake core |
 | `Tests/FilesTests` | Folders, files and colors, on temporary folders |
-| `Tests/CloudAgentsTests` | Two fake providers on a fake HTTP server |
+| `Tests/CloudAgentsTests` | The GitLab provider on the made-up project, and two fake providers on a fake HTTP server |
 | `Tests/FakeServer`, `Tests/FakeGitLab` | The fake HTTP server, and a made-up GitLab project on it |
 | `Tests/PavonisTests` | Titles, font size, terminal view, keyboard, launch options |
 | `Tests/IntegrationTests` | The connection and the app's model on a real core |
