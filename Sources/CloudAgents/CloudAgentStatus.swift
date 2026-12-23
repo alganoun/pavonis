@@ -21,6 +21,8 @@ public struct StatusMap: Equatable, Decodable, Sendable, ExpressibleByDictionary
         self.init(try decoder.singleValueContainer().decode([String: CloudAgentStatus].self))
     }
 
+    var words: [String] { statuses.keys.sorted() }
+
     func knows(_ word: String) -> Bool { statuses[word] != nil }
 
     /// Words that are not in the map are ignored. Unknown when none is left, or when they contradict each other.

@@ -5,19 +5,34 @@ import Foundation
 struct FakeStore {
     /// Made-up issues come again until there are that many.
     let tickets: Int?
+    /// Whether cloud agents work on some issues, as `agents.json` says.
+    let agents: Bool
     /// What the pipeline of !328 is.
     var pipeline = "success"
     /// The lists that were written to, by the name of their file, as JSON.
     private var written: [String: Data] = [:]
     private var changes = 0
 
-    init(tickets: Int?) { self.tickets = tickets }
+    init(tickets: Int?, agents: Bool) { (self.tickets, self.agents) = (tickets, agents) }
 
     func list(_ file: String) -> [[String: Any]]? {
         let data = written[file] ?? Self.data(of: file)
         let items = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [[String: Any]] }
-        guard file == "issues", written[file] == nil, let tickets else { return items }
-        return items.map { Self.repeated($0, tickets) }
+        guard file == "issues", written[file] == nil else { return items }
+        let all = tickets.flatMap { count in items.map { Self.repeated($0, count) } } ?? items
+        return agents ? all?.map(labelled) : all
+    }
+
+    /// What cloud agents add to one issue: "labels", "label_events", "notes" and "related_merge_requests".
+    func agent(_ iid: Int) -> [String: Any] {
+        agents ? Self.object(of: "agents")?[String(iid)] as? [String: Any] ?? [:] : [:]
+    }
+
+    private func labelled(_ issue: [String: Any]) -> [String: Any] {
+        var issue = issue
+        let added = (issue["iid"] as? Int).flatMap { agent($0)["labels"] as? [String] } ?? []
+        issue["labels"] = (issue["labels"] as? [String] ?? []) + added
+        return issue
     }
 
     /// Changes a ticket as anyone would: it is updated later than before.

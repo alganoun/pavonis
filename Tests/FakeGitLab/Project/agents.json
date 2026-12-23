@@ -1,0 +1,556 @@
+{
+ "1812": {
+  "labels": [
+   "agent::needs_input",
+   "cloud-agent"
+  ],
+  "label_events": [
+   {
+    "id": 3001,
+    "user": {
+     "id": 11,
+     "username": "alex",
+     "name": "Alex Laurent"
+    },
+    "created_at": "2026-12-02T09:00:00.000Z",
+    "resource_type": "Issue",
+    "label": {
+     "id": 201,
+     "name": "agent::start"
+    },
+    "action": "add"
+   },
+   {
+    "id": 3002,
+    "user": {
+     "id": 11,
+     "username": "alex",
+     "name": "Alex Laurent"
+    },
+    "created_at": "2026-12-02T09:00:00.000Z",
+    "resource_type": "Issue",
+    "label": {
+     "id": 202,
+     "name": "cloud-agent"
+    },
+    "action": "add"
+   },
+   {
+    "id": 3003,
+    "user": {
+     "id": 99,
+     "username": "atelier-bot",
+     "name": "Bot GitLab"
+    },
+    "created_at": "2026-12-02T09:01:00.000Z",
+    "resource_type": "Issue",
+    "label": {
+     "id": 201,
+     "name": "agent::start"
+    },
+    "action": "remove"
+   },
+   {
+    "id": 3004,
+    "user": {
+     "id": 99,
+     "username": "atelier-bot",
+     "name": "Bot GitLab"
+    },
+    "created_at": "2026-12-02T09:01:00.000Z",
+    "resource_type": "Issue",
+    "label": {
+     "id": 203,
+     "name": "agent::queued"
+    },
+    "action": "add"
+   },
+   {
+    "id": 3005,
+    "user": {
+     "id": 99,
+     "username": "atelier-bot",
+     "name": "Bot GitLab"
+    },
+    "created_at": "2026-12-02T09:05:00.000Z",
+    "resource_type": "Issue",
+    "label": {
+     "id": 203,
+     "name": "agent::queued"
+    },
+    "action": "remove"
+   },
+   {
+    "id": 3006,
+    "user": {
+     "id": 99,
+     "username": "atelier-bot",
+     "name": "Bot GitLab"
+    },
+    "created_at": "2026-12-02T09:05:00.000Z",
+    "resource_type": "Issue",
+    "label": {
+     "id": 204,
+     "name": "agent::working"
+    },
+    "action": "add"
+   },
+   {
+    "id": 3007,
+    "user": {
+     "id": 99,
+     "username": "atelier-bot",
+     "name": "Bot GitLab"
+    },
+    "created_at": "2026-12-04T10:00:00.000Z",
+    "resource_type": "Issue",
+    "label": {
+     "id": 204,
+     "name": "agent::working"
+    },
+    "action": "remove"
+   },
+   {
+    "id": 3008,
+    "user": {
+     "id": 99,
+     "username": "atelier-bot",
+     "name": "Bot GitLab"
+    },
+    "created_at": "2026-12-04T10:00:00.000Z",
+    "resource_type": "Issue",
+    "label": {
+     "id": 206,
+     "name": "agent::needs_input"
+    },
+    "action": "add"
+   }
+  ],
+  "notes": [
+   {
+    "id": 9001,
+    "body": "Je commence par le récapitulatif mobile.",
+    "author": {
+     "id": 99,
+     "username": "atelier-bot",
+     "name": "Bot GitLab"
+    },
+    "created_at": "2026-12-02T09:05:00.000Z",
+    "system": false
+   },
+   {
+    "id": 9002,
+    "body": "Sur mobile, le récapitulatif dépasse sur deux lignes. Je garde le prix visible en permanence ou je le place sous les dates ?",
+    "author": {
+     "id": 99,
+     "username": "atelier-bot",
+     "name": "Bot GitLab"
+    },
+    "created_at": "2026-12-04T10:00:00.000Z",
+    "system": false
+   },
+   {
+    "id": 9003,
+    "body": "@atelier-bot Le prix doit rester visible.",
+    "author": {
+     "id": 12,
+     "username": "jules",
+     "name": "Jules Dorval"
+    },
+    "created_at": "2026-12-04T14:00:00.000Z",
+    "system": false
+   },
+   {
+    "id": 9004,
+    "body": "added ~\"agent::needs_input\" label",
+    "author": {
+     "id": 99,
+     "username": "atelier-bot",
+     "name": "Bot GitLab"
+    },
+    "created_at": "2026-12-04T14:01:00.000Z",
+    "system": true
+   }
+  ],
+  "related_merge_requests": [
+   {
+    "id": 70297,
+    "iid": 297,
+    "title": "Revoir le récapitulatif de réservation",
+    "description": null,
+    "state": "opened",
+    "draft": false,
+    "source_branch": "feat/summary",
+    "target_branch": "main",
+    "author": {
+     "id": 12,
+     "username": "jules",
+     "name": "Jules Dorval"
+    },
+    "created_at": "2026-11-05T10:00:00.000Z",
+    "updated_at": "2026-12-03T08:00:00.000Z",
+    "web_url": "https://gitlab.example/atelier/web/-/merge_requests/297"
+   },
+   {
+    "id": 70314,
+    "iid": 314,
+    "title": "Aligner le récapitulatif mobile",
+    "description": null,
+    "state": "opened",
+    "draft": false,
+    "source_branch": "1812-ticket",
+    "target_branch": "main",
+    "author": {
+     "id": 99,
+     "username": "atelier-bot",
+     "name": "Bot GitLab"
+    },
+    "created_at": "2026-12-03T11:00:00.000Z",
+    "updated_at": "2026-12-04T09:55:00.000Z",
+    "web_url": "https://gitlab.example/atelier/web/-/merge_requests/314"
+   }
+  ]
+ },
+ "1830": {
+  "labels": [
+   "agent::start",
+   "cloud-agent"
+  ],
+  "label_events": [
+   {
+    "id": 3009,
+    "user": {
+     "id": 11,
+     "username": "alex",
+     "name": "Alex Laurent"
+    },
+    "created_at": "2026-12-06T14:00:00.000Z",
+    "resource_type": "Issue",
+    "label": {
+     "id": 201,
+     "name": "agent::start"
+    },
+    "action": "add"
+   },
+   {
+    "id": 3010,
+    "user": {
+     "id": 11,
+     "username": "alex",
+     "name": "Alex Laurent"
+    },
+    "created_at": "2026-12-06T14:00:00.000Z",
+    "resource_type": "Issue",
+    "label": {
+     "id": 202,
+     "name": "cloud-agent"
+    },
+    "action": "add"
+   }
+  ],
+  "notes": [],
+  "related_merge_requests": []
+ },
+ "1829": {
+  "labels": [
+   "agent::done",
+   "cloud-agent"
+  ],
+  "label_events": [
+   {
+    "id": 3011,
+    "user": {
+     "id": 11,
+     "username": "alex",
+     "name": "Alex Laurent"
+    },
+    "created_at": "2026-12-07T09:00:00.000Z",
+    "resource_type": "Issue",
+    "label": {
+     "id": 201,
+     "name": "agent::start"
+    },
+    "action": "add"
+   },
+   {
+    "id": 3012,
+    "user": {
+     "id": 11,
+     "username": "alex",
+     "name": "Alex Laurent"
+    },
+    "created_at": "2026-12-07T09:00:00.000Z",
+    "resource_type": "Issue",
+    "label": {
+     "id": 202,
+     "name": "cloud-agent"
+    },
+    "action": "add"
+   },
+   {
+    "id": 3013,
+    "user": {
+     "id": 99,
+     "username": "atelier-bot",
+     "name": "Bot GitLab"
+    },
+    "created_at": "2026-12-07T09:01:00.000Z",
+    "resource_type": "Issue",
+    "label": {
+     "id": 201,
+     "name": "agent::start"
+    },
+    "action": "remove"
+   },
+   {
+    "id": 3014,
+    "user": {
+     "id": 99,
+     "username": "atelier-bot",
+     "name": "Bot GitLab"
+    },
+    "created_at": "2026-12-07T09:01:00.000Z",
+    "resource_type": "Issue",
+    "label": {
+     "id": 204,
+     "name": "agent::working"
+    },
+    "action": "add"
+   },
+   {
+    "id": 3015,
+    "user": {
+     "id": 99,
+     "username": "atelier-bot",
+     "name": "Bot GitLab"
+    },
+    "created_at": "2026-12-09T09:00:00.000Z",
+    "resource_type": "Issue",
+    "label": {
+     "id": 204,
+     "name": "agent::working"
+    },
+    "action": "remove"
+   },
+   {
+    "id": 3016,
+    "user": {
+     "id": 99,
+     "username": "atelier-bot",
+     "name": "Bot GitLab"
+    },
+    "created_at": "2026-12-09T09:00:00.000Z",
+    "resource_type": "Issue",
+    "label": {
+     "id": 205,
+     "name": "agent::done"
+    },
+    "action": "add"
+   }
+  ],
+  "notes": [
+   {
+    "id": 9005,
+    "body": "La trace des remboursements est prête à relire.",
+    "author": {
+     "id": 99,
+     "username": "atelier-bot",
+     "name": "Bot GitLab"
+    },
+    "created_at": "2026-12-09T09:00:00.000Z",
+    "system": false
+   }
+  ],
+  "related_merge_requests": [
+   {
+    "id": 70319,
+    "iid": 319,
+    "title": "Journal des remboursements",
+    "description": null,
+    "state": "merged",
+    "draft": false,
+    "source_branch": "feat/1829-log",
+    "target_branch": "main",
+    "author": {
+     "id": 11,
+     "username": "alex",
+     "name": "Alex Laurent"
+    },
+    "created_at": "2026-12-08T16:00:00.000Z",
+    "updated_at": "2026-12-09T09:40:00+01:00",
+    "web_url": "https://gitlab.example/atelier/web/-/merge_requests/319"
+   }
+  ]
+ },
+ "1844": {
+  "labels": [
+   "agent::working",
+   "cloud-agent"
+  ],
+  "label_events": [
+   {
+    "id": 3017,
+    "user": {
+     "id": 12,
+     "username": "jules",
+     "name": "Jules Dorval"
+    },
+    "created_at": "2026-12-02T10:00:00.000Z",
+    "resource_type": "Issue",
+    "label": {
+     "id": 201,
+     "name": "agent::start"
+    },
+    "action": "add"
+   },
+   {
+    "id": 3018,
+    "user": {
+     "id": 12,
+     "username": "jules",
+     "name": "Jules Dorval"
+    },
+    "created_at": "2026-12-02T10:00:00.000Z",
+    "resource_type": "Issue",
+    "label": {
+     "id": 202,
+     "name": "cloud-agent"
+    },
+    "action": "add"
+   },
+   {
+    "id": 3019,
+    "user": {
+     "id": 99,
+     "username": "atelier-bot",
+     "name": "Bot GitLab"
+    },
+    "created_at": "2026-12-02T10:01:00.000Z",
+    "resource_type": "Issue",
+    "label": {
+     "id": 204,
+     "name": "agent::working"
+    },
+    "action": "add"
+   },
+   {
+    "id": 3020,
+    "user": {
+     "id": 11,
+     "username": "alex",
+     "name": "Alex Laurent"
+    },
+    "created_at": "2026-12-03T09:00:00.000Z",
+    "resource_type": "Issue",
+    "label": {
+     "id": 201,
+     "name": "agent::start"
+    },
+    "action": "remove"
+   }
+  ],
+  "notes": [
+   {
+    "id": 9006,
+    "body": "Je bloque les montants négatifs.",
+    "author": {
+     "id": 99,
+     "username": "atelier-bot",
+     "name": "Bot GitLab"
+    },
+    "created_at": "2026-12-02T10:01:00.000Z",
+    "system": false
+   }
+  ],
+  "related_merge_requests": [
+   {
+    "id": 70315,
+    "iid": 315,
+    "title": "Bloquer les montants négatifs",
+    "description": null,
+    "state": "opened",
+    "draft": false,
+    "source_branch": "1844-ticket",
+    "target_branch": "main",
+    "author": {
+     "id": 99,
+     "username": "atelier-bot",
+     "name": "Bot GitLab"
+    },
+    "created_at": "2026-12-02T11:00:00.000Z",
+    "updated_at": "2026-12-03T09:00:00.000Z",
+    "web_url": "https://gitlab.example/atelier/web/-/merge_requests/315"
+   }
+  ]
+ },
+ "1843": {
+  "labels": [
+   "agent::queued",
+   "cloud-agent"
+  ],
+  "label_events": [
+   {
+    "id": 3021,
+    "user": {
+     "id": 13,
+     "username": "camille",
+     "name": "Camille Marin"
+    },
+    "created_at": "2026-12-02T11:00:00.000Z",
+    "resource_type": "Issue",
+    "label": {
+     "id": 201,
+     "name": "agent::start"
+    },
+    "action": "add"
+   },
+   {
+    "id": 3022,
+    "user": {
+     "id": 99,
+     "username": "atelier-bot",
+     "name": "Bot GitLab"
+    },
+    "created_at": "2026-12-02T11:01:00.000Z",
+    "resource_type": "Issue",
+    "label": {
+     "id": 201,
+     "name": "agent::start"
+    },
+    "action": "remove"
+   },
+   {
+    "id": 3023,
+    "user": {
+     "id": 99,
+     "username": "atelier-bot",
+     "name": "Bot GitLab"
+    },
+    "created_at": "2026-12-02T11:01:00.000Z",
+    "resource_type": "Issue",
+    "label": {
+     "id": 203,
+     "name": "agent::queued"
+    },
+    "action": "add"
+   },
+   {
+    "id": 3024,
+    "user": {
+     "id": 11,
+     "username": "alex",
+     "name": "Alex Laurent"
+    },
+    "created_at": "2026-12-02T12:00:00.000Z",
+    "resource_type": "Issue",
+    "label": {
+     "id": 202,
+     "name": "cloud-agent"
+    },
+    "action": "add"
+   }
+  ],
+  "notes": [],
+  "related_merge_requests": []
+ }
+}

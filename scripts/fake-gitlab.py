@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """The made-up project of the tests as a GitLab server on this Mac, to try the real window.
 
-usage: fake-gitlab.py [port] [--tickets N] [--no-epics] [--writes]
+usage: fake-gitlab.py [port] [--tickets N] [--no-epics] [--writes] [--agents]
 The port is 8929 by default. In Pavonis: 127.0.0.1:8929, atelier/web, any token but "refused".
 With --tickets, the project is a big one: the made-up issues come again until there are N.
 With --no-epics, it has the free plan of GitLab: Pavonis shows its milestones.
 With --writes, it takes the changes that Pavonis sends and keeps them in memory, never in the JSON files. Without it,
 they get a 403. FakeGitLab does the same.
+With --agents, cloud agents work on some issues, as agents.json says. FakeGitLab does the same.
 A number on the standard input, such as 429, is the status of every answer from then on. An empty line ends that.
 "running", "failed" or "success" there is what the pipeline of the merge request !328 becomes.
 "ready" there makes !328 open, approved, no draft and mergeable, "draft" puts it back, and "push" gives it a new commit.
@@ -71,6 +72,11 @@ def repeated(issues, count):
         yield issue
 
 
+def agent(iid):
+    """What cloud agents add to one issue. FakeGitLab does the same."""
+    return one_of("agents").get(str(iid), {}) if arguments.agents else {}
+
+
 def in_pipeline(item):
     """What it is while the pipeline is as asked: "when" holds what differs. FakeGitLab does the same."""
     item = dict(item)
@@ -94,6 +100,9 @@ class GitLab(BaseHTTPRequestHandler):
             return [{**item, **changed.get(item["iid"], {})} for item in items]
         if name == "issues" and arguments.tickets is not None:
             items = list(repeated(items, arguments.tickets))
+        if name == "issues":
+            for item in items:
+                item["labels"] = item["labels"] + agent(item["iid"]).get("labels", [])
         if arguments.no_epics:
             for item in items:
                 item.pop("epic", None)
@@ -136,8 +145,13 @@ class GitLab(BaseHTTPRequestHandler):
         piped = re.fullmatch(r"projects/42/pipelines/(\d+)/(jobs|bridges)", path)
         if request or piped:
             return self.merge_request(request, piped, query)
+        more = re.fullmatch(r"projects/atelier%2Fweb/issues/(\d+)/(resource_label_events|related_merge_requests)", path)
+        if more and arguments.agents:
+            iid, key = int(more[1]), "label_events" if more[2] == "resource_label_events" else more[2]
+            return self.paged(agent(iid).get(key, []), query) if self.issue(iid) else self.not_found()
         noted = re.fullmatch(r"projects/atelier%2Fweb/issues/(\d+)/notes", path)
-        name = "comments" if noted else lists.get(path)
+        of_agents = arguments.agents and path == "projects/atelier%2Fweb/issues"
+        name = "comments" if noted else "issues" if of_agents else lists.get(path)
         if name is None or (name == "epics" and arguments.no_epics):
             return self.reply(404, {"message": "404 Not Found"})
         items = self.items(name)
@@ -146,7 +160,12 @@ class GitLab(BaseHTTPRequestHandler):
             if all(issue["iid"] != iid for issue in self.items("issues")):
                 return self.reply(404, {"message": "404 Not Found"})
             items = [item for item in items if item["noteable_iid"] == iid]
-        self.paged([item for item in items if query.get("state") in (None, item.get("state"))], query)
+            if arguments.agents:
+                items += agent(iid).get("notes", [])
+                items.sort(key=lambda item: item["created_at"], reverse=query.get("sort") == "desc")
+        labels = set(filter(None, query.get("labels", "").split(",")))
+        kept = [item for item in items if query.get("state") in (None, item.get("state"))]
+        self.paged([item for item in kept if labels <= set(item.get("labels", []))], query)
 
     def one_request(self, iid):
         """As GitLab gives it alone. What was changed wins over the file of the details. FakeGitLab does the same."""
@@ -316,6 +335,7 @@ parser.add_argument("port", nargs="?", type=int, default=8929)
 parser.add_argument("--tickets", type=int)
 parser.add_argument("--no-epics", action="store_true")
 parser.add_argument("--writes", action="store_true")
+parser.add_argument("--agents", action="store_true")
 arguments = parser.parse_args()
 server = ThreadingHTTPServer(("127.0.0.1", arguments.port), GitLab)
 threading.Thread(target=server.serve_forever, daemon=True).start()
