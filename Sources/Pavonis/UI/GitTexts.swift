@@ -35,6 +35,7 @@ extension TicketAgentProblem: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .noProject: "Cet espace n’a plus de projet GitLab. Rien n’a été lancé."
+        case .notConfirmed: "Confirme d’abord le premier agent cloud de ce projet. Rien n’a été lancé."
         case .noCommand: "Donne la commande de l’agent. Rien n’a été lancé."
         case .unanswered(let folder, let branch):
             "Herdr Core n’a pas répondu : l’agent a peut-être démarré. Le dossier « \(shown(folder)) » et la branche "

@@ -236,6 +236,7 @@ final class AppModel {
     ) {
         (self.tickets, self.marks, self.guides, self.notes) = (tickets, marks, guides, notes)
         self.cloud = cloud
+        cloud.tickets = tickets
         self.endpoint = endpoint
         self.lastFile = lastFile
         let last = LastShown(file: lastFile)
@@ -807,6 +808,26 @@ final class AppModel {
         } catch {
             throw TicketAgentProblem.unanswered(folder: worktree.folder, branch: worktree.branch)
         }
+    }
+
+    /// Where a ticket of this space can be sent to a cloud agent. Nil when its project has none in the settings file, or
+    /// allows no change.
+    func cloudSource(for space: Space) -> CloudFollowing.Source? {
+        guard let settings = tickets.entries[space.id]?.settings, settings.allowsWriting else { return nil }
+        return cloud.sources.first {
+            (try? GitLabProject(host: $0.repository.host, path: $0.repository.project)) == settings.project
+        }
+    }
+
+    /// Starts a cloud agent on a ticket, then shows its page. The first one of a project needs `isConfirmed`.
+    func startCloudAgent(on iid: Int, in space: Space, isConfirmed: Bool) async throws {
+        guard let source = cloudSource(for: space) else { throw TicketAgentProblem.noProject }
+        guard isConfirmed || tickets.entries[space.id]?.settings.startsCloudAgents == true else {
+            throw TicketAgentProblem.notConfirmed
+        }
+        let agent = try await cloud.start(on: iid, in: source.repository)
+        tickets.confirmCloudAgents(in: space.id)
+        page = .cloud(agent)
     }
 
     /// What becomes of the folder that Pavonis made for a session, if it is closed now. Nil without one, and when it
