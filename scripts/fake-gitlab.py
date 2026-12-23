@@ -9,7 +9,7 @@ With --writes, it takes the changes that Pavonis sends and keeps them in memory,
 they get a 403. FakeGitLab does the same.
 A number on the standard input, such as 429, is the status of every answer from then on. An empty line ends that.
 "running", "failed" or "success" there is what the pipeline of the merge request !328 becomes.
-"ready" there makes !328 open, no draft and mergeable, "draft" puts it back, and "push" gives it a new commit.
+"ready" there makes !328 open, approved, no draft and mergeable, "draft" puts it back, and "push" gives it a new commit.
 With --writes, it can then be merged.
 """
 
@@ -75,6 +75,11 @@ def in_pipeline(item):
     """What it is while the pipeline is as asked: "when" holds what differs. FakeGitLab does the same."""
     item = dict(item)
     return {**item, **item.pop("when", {}).get(pipeline, {})}
+
+
+def approved(people):
+    """Once it is no draft, its reviewers have approved it. FakeGitLab does the same."""
+    return dict(approved=True, approvals_required=1, approvals_left=0, approved_by=[{"user": one} for one in people])
 
 
 class GitLab(BaseHTTPRequestHandler):
@@ -180,7 +185,7 @@ class GitLab(BaseHTTPRequestHandler):
         if request[2] == "diffs":
             return self.paged(more["diffs"], query)
         if request[2]:
-            return self.reply(200, more["approvals"])
+            return self.reply(200, more["approvals"] if found["draft"] else approved(found["reviewers"]))
         self.reply(200, found)
 
     def paged(self, items, query):
