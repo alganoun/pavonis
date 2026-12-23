@@ -21,7 +21,8 @@ struct PavonisApp: App {
             core: OwnCore(for: .current()), lastFile: LastShown.file(for: .current()),
             tickets: SpaceTickets(files: GitLabFiles(folder: SpaceTickets.folder(for: .current()))),
             marks: ReadingMarks(folder: ReadingMarks.folder(for: .current())),
-            guides: ReviewGuides(folder: ReviewGuides.folder(for: .current())))
+            guides: ReviewGuides(folder: ReviewGuides.folder(for: .current())),
+            notes: ReviewNotes(folder: ReviewNotes.folder(for: .current())))
         _model = State(initialValue: model)
         _sidebar = State(initialValue: SidebarState(model: model))
         // Needed when the program runs outside its .app bundle (`swift run`).

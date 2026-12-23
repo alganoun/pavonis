@@ -149,10 +149,13 @@ The list has the keys as soon as the page is on screen, and no key goes to the s
 | Page Up, Page Down, Home, End | Move by a screen, or to the first or last row |
 | J, K | Show the next or previous file |
 | V | Mark the file on screen as read, and show the next one that is left |
-| Esc | Go back to the terminal |
+| N | In the diff, write a note on the line of the cursor, else on the first changed line in sight |
+| Esc | Close the list of the notes, else go back to the terminal |
 
 A click in the diff gives it the keys, to select and copy the code. J, K, V and Esc work from there too. They are the keys that
 type these letters, on any layout. A held V marks one file only.
+
+In a note, every key types. Esc and ⌘↩ close it and give the keys back to the diff. The text is kept.
 
 ## Without a session
 

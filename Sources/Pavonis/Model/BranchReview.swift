@@ -2,6 +2,7 @@ import Files
 import Foundation
 import Git
 import GitLab
+import HerdrCore
 import Observation
 
 /// What the page of the changes shows for one session, and what the user had chosen there. It reads and watches only
@@ -34,7 +35,34 @@ final class BranchReview {
         let text: DiffText
         /// For the diff of a single file, the version that is on screen: the one that gets marked, never a newer one
         /// that the user has not seen.
-        var file: ChangedFile?
+        let file: ChangedFile?
+
+        /// The rows of each file. None for a commit, which is not the folder as it is.
+        let parts: [Part]
+
+        struct Part: Equatable, Sendable {
+            let file: ChangedFile
+            let rows: Range<Int>
+        }
+
+        init(shown: Shown, text: DiffText, file: ChangedFile? = nil) {
+            (self.shown, self.text, self.file) = (shown, text, file)
+            switch shown {
+            case .commit: parts = []
+            case .file: parts = file.map { [Part(file: $0, rows: text.rows.indices)] } ?? []
+            case .all:
+                let starts = text.rows.indices.compactMap { row in
+                    if case .file(let file) = text.rows[row].kind { (file: file, row: row) } else { nil }
+                }
+                let ends = starts.dropFirst().map(\.row) + [text.rows.count]
+                parts = zip(starts, ends).map { Part(file: $0.file, rows: $0.row..<$1) }
+            }
+        }
+    }
+
+    /// What became of the last notes that were given to the agent.
+    enum Sending: Equatable {
+        case none, running(Int), sent(Int), failed(CoreError)
     }
 
     /// How far the review of the files is.
@@ -53,13 +81,21 @@ final class BranchReview {
 
     private(set) var changes: BranchChanges?
     private(set) var problem: Problem?
-    private(set) var shown: Shown?
+    private(set) var shown: Shown? {
+        didSet { if shown != oldValue { opened = nil } }
+    }
     private(set) var diff: Diff?
     private(set) var tab = Tab.files
     var isListHidden = false
     /// Counts the times the list takes the keys.
     private(set) var listFocus = 0
     private(set) var jump: Jump?
+    /// The note that was opened. Once it has a text, `ReviewNotes` has the true one.
+    private var opened: ReviewNote?
+    /// Counts the times a note was opened, to bring its line in sight again.
+    private(set) var openings = 0
+    var isNotesListOpen = false
+    private(set) var sending = Sending.none
 
     var text: DiffText? { diff?.text }
 
@@ -69,6 +105,7 @@ final class BranchReview {
 
     private let marks: ReadingMarks
     private let guides: ReviewGuides
+    private let kept: ReviewNotes
     @ObservationIgnored private var root: String?
     @ObservationIgnored private var environment: @Sendable () async -> [String: String] = { [:] }
     /// The file to go back to when all of them are no longer shown.
@@ -79,8 +116,10 @@ final class BranchReview {
     @ObservationIgnored private var builds = 0
     @ObservationIgnored private var built = 0
 
-    init(marks: ReadingMarks = ReadingMarks(), guides: ReviewGuides = ReviewGuides()) {
-        (self.marks, self.guides) = (marks, guides)
+    init(
+        marks: ReadingMarks = ReadingMarks(), guides: ReviewGuides = ReviewGuides(), notes: ReviewNotes = ReviewNotes()
+    ) {
+        (self.marks, self.guides, kept) = (marks, guides, notes)
     }
 
     /// Reads the changes of the folder, then again after each change on disk that counts, until cancelled.
@@ -110,8 +149,9 @@ final class BranchReview {
         self.root = root
         marks.load(root)
         guides.load(root)
+        kept.load(root)
         (changes, problem, shown, diff, place, lastFile) = (nil, nil, nil, nil, nil, nil)
-        (tab, commits) = (.files, [:])
+        (tab, commits, isNotesListOpen, sending) = (.files, [:], false, .none)
         built = builds
     }
 
@@ -288,6 +328,111 @@ final class BranchReview {
 
     func go(to line: ReviewGuide.Line) { jump = Jump(line: line, count: (jump?.count ?? 0) + 1) }
 
+    // MARK: The notes
+
+    /// All those of the folder, in the order of the files, then of their lines.
+    var notes: [ReviewNote] {
+        let order = Dictionary((changes?.files ?? []).enumerated().map { ($1.path, $0) }) { first, _ in first }
+        // A removed line before the one that takes its number.
+        func place(_ note: ReviewNote) -> (Int, String, Int, Int) {
+            (order[note.path] ?? .max, note.path, note.line.number, note.line.isRemoved ? 0 : 1)
+        }
+        return (root.map(kept.notes) ?? []).sorted { place($0) < place($1) }
+    }
+
+    /// Those whose file is in the changes, as the others can be about another branch, and that no session is sending.
+    var notesToSend: [ReviewNote] {
+        let paths = Set((changes?.files ?? []).map(\.path))
+        return notes.filter { paths.contains($0.path) && !kept.outgoing.contains($0.id) }
+    }
+
+    /// The note that is open to be written, which is kept as it is typed. Nil once it was sent or removed, also by
+    /// another session of the folder.
+    var writing: ReviewNote? {
+        guard let opened, let root, !opened.isEmpty else { return opened }
+        return kept.notes(in: root).first { $0.id == opened.id }
+    }
+
+    /// The file of a note as it is now. Nil when the folder no longer changes it.
+    func file(of note: ReviewNote) -> ChangedFile? { changes?.files.first { $0.path == note.path } }
+
+    /// The notes on the diff that is on screen, by their row.
+    var noteRows: [Int: ReviewNote] {
+        guard let diff else { return [:] }
+        let notes = Dictionary(grouping: notes, by: \.path)
+        guard !notes.isEmpty else { return [:] }
+        var found: [Int: ReviewNote] = [:]
+        for part in diff.parts {
+            for note in notes[part.file.path] ?? [] {
+                if let row = note.row(in: diff.text, part.rows, of: part.file), found[row] == nil { found[row] = note }
+            }
+        }
+        return found
+    }
+
+    /// The row of the open note. `isThere` is false while its file is not on screen.
+    var writingPlace: (isThere: Bool, row: Int?) {
+        guard let writing, let diff, diff.shown == shown,
+            let part = diff.parts.first(where: { $0.file.path == writing.path })
+        else { return (false, nil) }
+        return (true, writing.row(in: diff.text, part.rows, of: part.file))
+    }
+
+    /// Opens the note of a row of the diff on screen, or a new one. Nothing for a row without code.
+    func openNote(at row: Int) {
+        guard let diff, diff.shown == shown, diff.text.rows.indices.contains(row),
+            let line = diff.text.rows[row].line, let file = diff.parts.first(where: { $0.rows.contains(row) })?.file
+        else { return }
+        (isNotesListOpen, openings) = (false, openings + 1)
+        opened =
+            noteRows[row]
+            ?? ReviewNote(
+                id: UUID(), path: file.path, line: line, version: file.fingerprint, code: diff.text.line(at: row),
+                text: "")
+    }
+
+    /// Opens a note of the list, on its file.
+    func open(_ note: ReviewNote) {
+        guard file(of: note) != nil else { return }
+        choose(.file(note.path))
+        (opened, isNotesListOpen, openings) = (note, false, openings + 1)
+    }
+
+    func type(_ text: String) {
+        guard let root, var note = writing else { return }
+        note.text = text
+        opened = note
+        kept.keep(note, in: root)
+        if case .running = sending {} else { sending = .none }
+    }
+
+    func closeNote() { opened = nil }
+
+    func remove(_ note: ReviewNote) {
+        if let root { kept.remove([note], in: root) }
+    }
+
+    /// Gives the notes to `send` as one message, once. They are kept until it says that they arrived.
+    func sendNotes(_ send: (String) async throws -> Void) async {
+        let sent = notesToSend
+        if case .running = sending { return }
+        guard let root, let files = changes?.files, !sent.isEmpty else { return }
+        (opened, isNotesListOpen, sending) = (nil, false, .running(sent.count))
+        let ids = Set(sent.map(\.id))
+        kept.outgoing.formUnion(ids)
+        defer { kept.outgoing.subtract(ids) }
+        let result: Sending
+        do {
+            try await send(ReviewNote.message(sent, on: files))
+            kept.remove(sent, in: root)
+            result = .sent(sent.count)
+        } catch {
+            result = .failed(error as? CoreError ?? .unsupported(error.localizedDescription))
+        }
+        // Not said of another folder, where the session can be by now.
+        if self.root == root { sending = result }
+    }
+
     // MARK: The review
 
     func reading(of file: ChangedFile) -> ReadingMarks.Reading {
@@ -419,8 +564,8 @@ private enum ReviewDisk {
     @concurrent static func diff(
         of files: [ChangedFile], _ shown: BranchReview.Shown, headers: Bool, onScreen: BranchReview.Diff?
     ) async -> BranchReview.Diff? {
-        var new = BranchReview.Diff(shown: shown, text: DiffText(files, headers: headers))
-        if case .file = shown { new.file = files.first }
+        let file: ChangedFile? = if case .file = shown { files.first } else { nil }
+        let new = BranchReview.Diff(shown: shown, text: DiffText(files, headers: headers), file: file)
         return new == onScreen ? nil : new
     }
 

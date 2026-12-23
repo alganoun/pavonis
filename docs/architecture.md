@@ -36,6 +36,9 @@ headings over it, so they are never copied. `ReadingMarks` keeps which version o
 and reads its answer. `ReviewGuides` keeps the guides and knows which are being written, for all the sessions. Tests use scripts in
 place of the agents: a real one uses the user's quota.
 
+`ReviewNotes` keeps the notes on the lines, for all the sessions. `BranchReview` places them on the diff and makes one message of them,
+and `AppModel.continueReview` gives it to the core. `TerminalRecord.takesMessages` says whether an agent is there to read it.
+
 `Goal` is an epic or a milestone. `TicketList` gives the ones to show, with their tickets.
 `Markdown` turns a description or a comment into blocks, which `MarkdownView` draws. Foundation parses the syntax. Tests use the made-up project in `Tests/FakeGitLab`. For a window check, run
 `scripts/fake-gitlab.py 0` and use the local address it prints, the path `atelier/web` and a made-up value

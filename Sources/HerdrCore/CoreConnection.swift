@@ -241,6 +241,16 @@ public final class CoreConnection: Sendable {
         _ = try await call("terminal.label", Params(terminal: terminal, labels: labels), as: Ignored.self)
     }
 
+    /// Pastes a text in one piece, then presses Enter. Core first waits for the end of what a person types there, and
+    /// refuses a program that waits for an answer, with the kind `blocked`.
+    public func send(_ text: String, to terminal: String) async throws {
+        struct Params: Encodable {
+            var terminal: String
+            var text: String
+        }
+        _ = try await call("terminal.send", Params(terminal: terminal, text: text), as: Ignored.self)
+    }
+
     private struct Address: Encodable { var terminal: String }
     private struct Ignored: Decodable {}
 
