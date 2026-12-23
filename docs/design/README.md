@@ -61,7 +61,7 @@ in [`StatusIcon.swift`](../../Sources/Pavonis/UI/StatusIcon.swift) on a 16 x 16 
 The board is on the left, the window on the right. What still differs:
 
 - Other tickets bring what is not there: the « Tickets » tab (milestone 2), the search (#83) at the top, the
-  cloud agents (milestone 4), and the settings, the activity and the quotas at the bottom (milestone 5).
+  [cloud agents](#cloud-agents-in-the-sidebar) (milestone 4), and the settings, the activity and the quotas at the bottom (milestone 5).
 - The boards name Geist but were drawn with the font of macOS: their « l » has no tail, and their texts are up to 5 %
   wider. The window has the real Geist.
 - The button that hides the sidebar is the one of macOS.
@@ -143,6 +143,7 @@ plainly allows a bare logo in another app**, so ask them before sharing Pavonis,
 | Claude Code | The name in plain text is fine. Any other use of names and logos [needs written permission](https://code.claude.com/docs/en/legal-and-compliance). |
 | Codex | Only under [OpenAI's terms](https://openai.com/brand/) or with its permission, and never to imply an endorsement. |
 | Copilot | [GitHub](https://brand.github.com/foundations/logo) lets a permitted logo show an integration, but not in another color. Ours is in another color. |
+| GitLab | Drawn from the board, for the provider of cloud agents. Its terms are still to be read. |
 | OpenCode | [Badges](https://opencode.ai/brand) are for a README, docs or a website. An icon in an app is not mentioned. |
 
 ## What the app does beyond the mockup
@@ -251,8 +252,8 @@ added the icon beside `#1842` and « Ticket + terminal ». What still differs:
 The board is on the left, the window on the right. Sizes live in `Theme.Panel`. What differs in the
 [header and the footer](#header-and-footer-of-a-session) differs here too, and:
 
-- The picture was taken before « Lancer un agent », which is [below](#an-agent-started-from-a-ticket). The cloud agents of
-  the sidebar come with milestone 4.
+- The picture was taken before « Lancer un agent », which is [below](#an-agent-started-from-a-ticket). The [cloud
+  agents](#cloud-agents-in-the-sidebar) of the sidebar came later.
 - The status of the session stays in the header. A terminal cannot show the cards of the board.
 - The description is whole. The board shows its first paragraph.
 - « API » is a label of the ticket that the board leaves out.
@@ -439,8 +440,36 @@ The board is on the left, the window on the right. What differs, besides the lis
 
 ![Running, then finished by itself, then a server that asks to wait, then a lost connection](cloud-updates.png)
 
-No board shows the last line. Board 17 says « Suivi GitLab · périodique » on the page of an agent, which comes with #29. So do the
-provider beside the project, the search and the click on a row. The section is there once the settings file is.
+This picture is older than the rows below. No board shows the last line, which says when GitLab was last heard. The section is
+there once the settings file is.
+
+![Board 04 and the window, with the same rows](cloud-rows.png)
+
+The board is on the left, the window on the right. What differs:
+
+- The search and its ⇧C are not there: no ticket brings them yet.
+- The section follows « Sessions », as on board 17. Board 04 puts it at the bottom.
+- A row is as high as that of a local agent. The two boards do not agree on that height.
+- The ticket and the hourglass are the symbols of macOS, and the texts have the real Geist.
+- VoiceOver says « Réponse attendue » where the row says « Répondre ».
+
+### The page of a cloud agent
+
+![Board 17 and the window, with the same content](cloud-agent.png)
+
+The board is on the left, the window on the right. Sizes live in `Theme.Cloud`. What differs, besides the list above:
+
+- « Répondre sur GitLab » comes with #30, and the gears with #79.
+- The header, the space and the local agents are those of the rest of the app, with the full screen button.
+- The number beside the space counts local agents only, so it says 1 and not 2.
+- Times are written « 14 h 06 », as on boards 03 and 09.
+- « Ticket » and « Suivant » at the bottom of the sidebar are not there. The status of GitLab has their place.
+- The bar « Simulation » belongs to the mockup.
+- Every label of the ticket shows. The board has a ticket with two.
+
+![An agent that ended while GitLab does not answer, and the smallest window](cloud-agent-states.png)
+
+- No board shows these. In a narrow window, the last comment comes before the links, the history and the labels.
 
 ## GitLab connection
 
