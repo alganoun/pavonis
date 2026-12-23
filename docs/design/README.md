@@ -339,7 +339,8 @@ The board is on the left, the window on the right. Sizes live in `Theme.Changes`
 
 - The picture was taken before the guide (#75), which is [below](#guide). No board shows the list of the files.
 - The notes, the « + » beside a line and « Continuer avec » came with #76. They are [below](#notes).
-- « Aperçu » and the number of the merge request are on [its page](#merge-request). « Préparer la fusion » comes with #78.
+- « Aperçu » and the number of the merge request are on [its page](#merge-request), and so is
+  [« Préparer la fusion »](#merge): what is on this page may not be pushed yet, so it is not what GitLab would merge.
 - So the second bar of the board has nothing left to hold. The base branch is beside the branch: « → main ».
 - « Brief », the filters, the link and the arrows of the menus are left out: nothing is behind them yet.
 - The title is that of the session, as there is no merge request yet.
@@ -406,7 +407,7 @@ The board is on the left, the window on the right. A script plays Codex. What di
 
 The board is on the left, the window on the right. Sizes live in `Theme.Request`. What differs:
 
-- « Préparer la fusion » comes with #78, and the inbox with #82. « Brief » has no feature yet.
+- « Préparer la fusion » came with #78 and is [below](#merge). The inbox comes with #82. « Brief » has no feature yet.
 - « Closes #1842 » is in the description: it is how GitLab links the ticket. What follows is lower by one line.
 - People have their whole name, as on the page of a ticket.
 - The header is 52 high, as macOS makes it, and not 44. It has the arrow that goes back. The two buttons of a ticket, which open and
@@ -419,6 +420,20 @@ The board is on the left, the window on the right. Sizes live in `Theme.Request`
 - No board shows these, except the pipeline over the bar of the changes, which is on board 13.
 - The first three jobs are those that say the most: failed, then running, then waiting.
 - In a narrow window, what is beside the text goes under the title, and the title bar loses its count of lines.
+
+### Merge
+
+![Board 14 and the window, with « Préparer la fusion »](merge.png)
+
+The board is on the left, the window on the right. What differs, besides the list above:
+
+- The button is at the end of its bar, as « Brief » has no feature yet.
+- It is there only for an open merge request, in a project where changes are allowed.
+
+![What is missing, the options, the confirmation, new commits, a refusal, the merged page](merge-states.png)
+
+- No board shows these. Sizes live in `Theme.Merge`. The sheet is the same in the smallest window, and what is long scrolls.
+- « Fusionner » is not where « Continuer » was, so a double click cannot reach it.
 
 ## GitLab connection
 
