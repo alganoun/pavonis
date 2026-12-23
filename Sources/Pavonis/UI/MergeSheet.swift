@@ -114,6 +114,18 @@ struct MergeSheet: View {
 
     @ViewBuilder private func fields(_ draft: MergeDraft) -> some View {
         let request = draft.base.request
+        // Before the messages, so that a warning does not push them out of sight.
+        VStack(alignment: .leading, spacing: Theme.Space.x1) {
+            Toggle("Regrouper les commits en un seul", isOn: binding(\.squashes, draft.squashes))
+                .disabled(draft.rules.squash != .free)
+            if draft.rules.squash != .free {
+                let words = draft.rules.squash == .always ? "l’impose" : "ne le permet pas"
+                paragraph("Le projet \(words).", Theme.muted)
+            }
+            Toggle(isOn: binding(\.removesSource, draft.removesSource)) {
+                line("Supprimer la branche \(request.sourceBranch) après la fusion")
+            }
+        }
         if draft.rules.makesMergeCommit {
             editor(
                 "Message du commit de fusion", binding(\.message, draft.message), .message,
@@ -125,17 +137,6 @@ struct MergeSheet: View {
             editor(
                 "Message du commit regroupé", binding(\.squashMessage, draft.squashMessage), .squashMessage,
                 height: Theme.Merge.squashMessage, isModelled: draft.rules.hasSquashTemplate)
-        }
-        VStack(alignment: .leading, spacing: Theme.Space.x1) {
-            Toggle("Regrouper les commits en un seul", isOn: binding(\.squashes, draft.squashes))
-                .disabled(draft.rules.squash != .free)
-            if draft.rules.squash != .free {
-                let words = draft.rules.squash == .always ? "l’impose" : "ne le permet pas"
-                paragraph("Le projet \(words).", Theme.muted)
-            }
-            Toggle(isOn: binding(\.removesSource, draft.removesSource)) {
-                line("Supprimer la branche \(request.sourceBranch) après la fusion")
-            }
         }
     }
 

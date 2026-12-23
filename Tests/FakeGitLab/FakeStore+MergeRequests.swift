@@ -46,7 +46,12 @@ extension FakeStore {
         }
         switch match.2 {
         case "diffs": return Self.page(of: one["diffs"] as? [[String: Any]] ?? [], for: request)
-        case "approvals": return Self.reply(200, one["approvals"] ?? [:])
+        case "approvals":
+            guard found["draft"] as? Bool == false else { return Self.reply(200, one["approvals"] ?? [:]) }
+            // Once it is no draft, its reviewers have approved it.
+            let people = found["reviewers"] as? [[String: Any]] ?? []
+            return Self.reply(
+                200, ["approvals_required": 1, "approvals_left": 0, "approved_by": people.map { ["user": $0] }])
         default: return Self.reply(200, found)
         }
     }
