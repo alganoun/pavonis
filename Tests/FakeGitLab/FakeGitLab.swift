@@ -108,6 +108,19 @@ public final class FakeGitLab: Sendable {
         #expect(changed, "no ticket #\(iid)")
     }
 
+    /// What the bot of the cloud agents does on an issue: it says something, then puts its status label, in place of the
+    /// others of its scope.
+    public func bot(on iid: Int, puts label: String, saying body: String? = nil) {
+        let bot: [String: any Sendable] = ["id": 99, "username": "atelier-bot", "name": "Bot GitLab"]
+        let changed = answering.state.withLock { state in
+            if let body { _ = state.store.comment(body, on: iid, by: bot) }
+            return state.store.relabel(iid, by: bot) { issue in
+                issue["labels"] = (issue["labels"] as? [String] ?? []) + [label]
+            } != nil
+        }
+        #expect(changed, "no ticket #\(iid)")
+    }
+
     /// Changes a merge request as another person would, between two requests. The fields are those of GitLab.
     public func change(request iid: Int, to fields: [String: any Sendable]) {
         let changed = answering.state.withLock { state in
@@ -216,8 +229,9 @@ public final class FakeGitLab: Sendable {
         guard store.list("issues")?.contains(where: { $0["iid"] as? Int == iid }) == true else {
             return FakeStore.notFound
         }
-        let key = match.2 == "resource_label_events" ? "label_events" : String(match.2)
-        return FakeStore.page(of: store.agent(iid)[key] as? [[String: Any]] ?? [], for: request)
+        let isAboutLabels = match.2 == "resource_label_events"
+        let requests = store.agent(iid)["related_merge_requests"] as? [[String: Any]] ?? []
+        return FakeStore.page(of: isAboutLabels ? store.labelEvents(of: iid) : requests, for: request)
     }
 }
 

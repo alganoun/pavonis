@@ -108,6 +108,9 @@ private func kind(of error: CloudAgentError) -> String {
     case .unreachable: "unreachable"
     case .tooManyRequests: "tooManyRequests"
     case .badAnswer: "badAnswer"
+    case .busy: "busy"
+    case .changed: "changed"
+    case .onlyPublished: "onlyPublished"
     }
 }
 
@@ -333,20 +336,6 @@ private func kind(of error: CloudAgentError) -> String {
             await #expect(throws: CloudAgentError.notFound) {
                 try await provider.get(.init(provider: provider.name, key: key))
             }
-        }
-    }
-
-    @Test func neitherStartsNorAnswersAnAgentYet() async throws {
-        try await FakeGitLab.with(agents: true) { server in
-            let provider = try provider(server)
-            let repository = Repository(host: server.host, project: "atelier/web")
-            await #expect(throws: CloudAgentError.unsupported("starting an agent")) {
-                try await provider.launch(.init(repository: repository, work: .issue(1830)))
-            }
-            await #expect(throws: CloudAgentError.unsupported("answering an agent")) {
-                try await provider.followUp(.init(provider: provider.name, key: "1812"), message: "Oui")
-            }
-            #expect(server.requests.isEmpty)
         }
     }
 
