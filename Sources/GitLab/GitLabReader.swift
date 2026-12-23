@@ -131,20 +131,34 @@ public struct GitLabReader: Sendable {
 
     /// One merge request, as it is now. Its files are those of `last` while its commits are the same.
     public func details(of iid: Int, after last: MergeRequestDetails? = nil) async throws -> MergeRequestDetails {
-        struct More: Decodable {
-            let headPipeline: Pipeline?
-            let diffRefs: MergeRequestDetails.Versions?
-        }
         let path = "\(connection.projectPath)/merge_requests/\(iid)"
-        let data = try await answer(path).data
-        let (request, more): (MergeRequest, More) = try (decode(data), decode(data))
-        async let jobs = jobs(of: more.headPipeline)
+        let (sight, versions) = try await one(iid)
+        async let jobs = jobs(of: sight.pipeline)
         async let approvals: Approvals? = ifAny { try await decode(answer(path + "/approvals").data) }
-        let known = more.diffRefs != nil && more.diffRefs == last?.versions ? last?.files : nil
+        let known = versions != nil && versions == last?.versions ? last?.files : nil
         async let files = known == nil ? ifAny { try await all(path + "/diffs", as: RequestFile.self) } : known
         return try await MergeRequestDetails(
-            request: request, pipeline: more.headPipeline, jobs: jobs, approvals: approvals, files: files,
-            versions: more.diffRefs)
+            request: sight.request, pipeline: sight.pipeline, jobs: jobs, approvals: approvals, files: files,
+            versions: versions, canMerge: sight.canMerge)
+    }
+
+    /// One merge request as a person sees it before merging it, with one request.
+    public func sight(of iid: Int) async throws -> MergeSight { try await one(iid).sight }
+
+    /// What the project says of how its merge requests are merged.
+    public func mergeRules() async throws -> MergeRules { try await decode(answer(connection.projectPath).data) }
+
+    private func one(_ iid: Int) async throws -> (sight: MergeSight, versions: MergeRequestDetails.Versions?) {
+        struct More: Decodable {
+            struct User: Decodable { let canMerge: Bool? }
+            let headPipeline: Pipeline?
+            let diffRefs: MergeRequestDetails.Versions?
+            let user: User?
+        }
+        let data = try await answer("\(connection.projectPath)/merge_requests/\(iid)").data
+        let (request, more): (MergeRequest, More) = try (decode(data), decode(data))
+        let sight = MergeSight(request: request, pipeline: more.headPipeline, canMerge: more.user?.canMerge)
+        return (sight, more.diffRefs)
     }
 
     /// Those that start another pipeline are in a list of their own. A job that was tried again counts once.

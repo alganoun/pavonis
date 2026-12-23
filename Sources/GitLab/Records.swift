@@ -123,6 +123,13 @@ public struct MergeRequest: Codable, Equatable, Sendable, Identifiable {
     public var reviewers: [Person]?
     /// In the words of GitLab. `readiness` says what they mean.
     var detailedMergeStatus: String?
+    /// The last commit of the source branch. Nil, as the next four, when GitLab does not say.
+    var sha: String?
+    var squash: Bool?
+    /// Whether it would be squashed, the rule of the project counted. Only newer servers say it.
+    var squashOnMerge: Bool?
+    var forceRemoveSourceBranch: Bool?
+    var shouldRemoveSourceBranch: Bool?
     public var updatedAt: Date
     public var webUrl: URL
 
