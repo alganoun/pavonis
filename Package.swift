@@ -70,7 +70,7 @@ let package = Package(
         .testTarget(
             name: "IntegrationTests",
             dependencies: [
-                "FakeGitLab", "Files", "Git", "GitLab", "HerdrCore", "Pavonis", "Programs",
+                "CloudAgents", "FakeGitLab", "Files", "Git", "GitLab", "HerdrCore", "Pavonis", "Programs",
                 .product(name: "SwiftTerm", package: "SwiftTerm"),
             ],
             swiftSettings: checked

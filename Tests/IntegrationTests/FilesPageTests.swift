@@ -328,8 +328,8 @@ extension AppModelTests {
             model.listed = nil
             #expect(model.page == .files && model.selection == files.address)
             // A click on the row of the shown session.
-            model.listed = files.address
-            #expect(model.page == .agents && model.listed == files.address)
+            model.listed = .session(files.address)
+            #expect(model.page == .agents && model.listed == .session(files.address))
             try await files.expect("no page") { files.tree == nil }
 
             try await files.open(5)

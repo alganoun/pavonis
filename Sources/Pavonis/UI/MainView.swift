@@ -27,7 +27,7 @@ struct MainView: View {
             switch model.page {
             case .files: Theme.Files.besideTitle
             case .changes: Theme.Changes.besideTitle
-            case .agents, .tickets: Theme.Bar.besideTitle
+            case .agents, .tickets, .cloud: Theme.Bar.besideTitle
             }
         let others =
             beside
@@ -123,7 +123,7 @@ private struct Sidebar: View {
                 .onChange(of: model.selection) { _, address in
                     // A row in sight stays where it is, and so does the next one, which the arrow keys scroll to.
                     guard let address, !isNearSight(address) else { return }
-                    scroller.scrollTo(address, anchor: .center)
+                    scroller.scrollTo(SidebarRow.session(address), anchor: .center)
                 }
         }
     }
@@ -152,14 +152,18 @@ private struct Sidebar: View {
                 .padding(.horizontal, Theme.Row.margin)
                 .padding(.top, Theme.Tickets.lineTop)
             switch model.page {
-            case .agents, .files, .changes:
+            case .agents, .files, .changes, .cloud:
                 list
                     .safeAreaPadding(.top, Theme.Tickets.listTop)
                     .overlay(alignment: .top) { hint(.top, scroller) }
                     .overlay(alignment: .bottom) { hint(.bottom, scroller) }
                     .background { if sidebar.wantsSessionList { ListFocus { sidebar.wantsSessionList = false } } }
                     // Coming back from the tickets, the list is a new one, at its top.
-                    .onAppear { if let address = model.selection { scroller.scrollTo(address, anchor: .center) } }
+                    .onAppear {
+                        if let address = model.selection {
+                            scroller.scrollTo(SidebarRow.session(address), anchor: .center)
+                        }
+                    }
             case .tickets:
                 TicketViews(model: model)
             }
@@ -207,8 +211,10 @@ private struct Sidebar: View {
 
     /// Drawn over the list, at its top or its bottom edge.
     private func hint(_ edge: VerticalEdge, _ scroller: ScrollViewProxy) -> some View {
-        WaitingHint(edge: edge, model: model, visible: visible) { scroller.scrollTo($0, anchor: .center) }
-            .frame(height: Theme.Row.hintHeight + 2 * Theme.Row.margin)
+        WaitingHint(edge: edge, model: model, visible: visible) {
+            scroller.scrollTo(SidebarRow.session($0), anchor: .center)
+        }
+        .frame(height: Theme.Row.hintHeight + 2 * Theme.Row.margin)
     }
 
     private func rows(
@@ -216,9 +222,9 @@ private struct Sidebar: View {
         @ViewBuilder row: @escaping (SessionItem, Bool) -> some View
     ) -> some View {
         Section {
-            ForEach(addresses, id: \.self) { address in
-                if let item = model.items[address] {
-                    row(item, address == model.listed)
+            ForEach(addresses.map(SidebarRow.session), id: \.self) { entry in
+                if case .session(let address) = entry, let item = model.items[address] {
+                    row(item, entry == model.listed)
                         .contextMenu { SessionActions(item: item, model: model, dialogs: dialogs) }
                         .sidebarRow()
                 }

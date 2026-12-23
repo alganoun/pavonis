@@ -37,12 +37,12 @@ final class SidebarState {
     }
 
     /// Sends the keys to the list of the sessions. The session on screen stays as it is, also when it is open to type
-    /// in.
+    /// in, and so does the page of a cloud agent, whose row is in the list.
     func takeKeyboard() {
         columns = .all
         // From the tickets, the list is not there yet: it takes the keys when it comes.
         wantsSessionList = model.page == .tickets
-        model.page = .agents
+        if model.page.cloudAgent == nil { model.page = .agents }
         guard !wantsSessionList else { return }
         // A hidden sidebar is not back yet.
         DispatchQueue.main.async { [self] in

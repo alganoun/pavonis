@@ -705,6 +705,8 @@ struct TicketActions: View {
 struct PageColumn<Content: View>: View {
     let top: CGFloat
     let takesKeys: Bool
+    /// The list of the sidebar keeps the keys and its arrows when it has them: see `PageKeys`.
+    var leavesList = false
     let back: () -> Void
     @ViewBuilder let content: Content
     @State private var scroll = PageScroll()
@@ -729,7 +731,7 @@ struct PageColumn<Content: View>: View {
         }
         .background {
             if takesKeys {
-                PageKeys { key in
+                PageKeys(leavesList: leavesList) { key in
                     if key == .back { back() } else { scroll.press(key) }
                 }
             }
@@ -805,11 +807,16 @@ final class PageScroll {
 /// keeps its keys to itself, so Esc and the scrolling are watched for in the whole window. A text that is being
 /// written keeps them all, and Esc leaves it for the page.
 struct PageKeys: NSViewRepresentable {
+    /// For a page beside the list of the sidebar, when its rows open pages: the list keeps the keys if it has them, and
+    /// ↑ and ↓ go from row to row. The other keys are still for the page.
+    var leavesList = false
     let press: (PageKey) -> Void
 
     final class Catcher: NSView {
         var press: (PageKey) -> Void = { _ in }
+        var leavesList = false
         private var monitor: Any?
+        private var isListTaken: Bool { leavesList && window?.firstResponder is NSTableView }
 
         override var acceptsFirstResponder: Bool { true }
 
@@ -827,7 +834,7 @@ struct PageKeys: NSViewRepresentable {
             }
             // SwiftUI is still putting the window together.
             DispatchQueue.main.async { [weak self] in
-                guard let self, let window else { return }
+                guard let self, let window, !isListTaken else { return }
                 window.makeFirstResponder(self)
             }
         }
@@ -843,7 +850,9 @@ struct PageKeys: NSViewRepresentable {
                 window?.makeFirstResponder(self)
                 return true
             }
-            guard let key = PageKey(event) else { return false }
+            guard let key = PageKey(event), !(isListTaken && (key == .lineUp || key == .lineDown)) else {
+                return false
+            }
             press(key)
             return true
         }
@@ -855,5 +864,5 @@ struct PageKeys: NSViewRepresentable {
         return view
     }
 
-    func updateNSView(_ view: Catcher, context: Context) { view.press = press }
+    func updateNSView(_ view: Catcher, context: Context) { (view.press, view.leavesList) = (press, leavesList) }
 }

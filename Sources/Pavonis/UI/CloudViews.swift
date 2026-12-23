@@ -9,7 +9,7 @@ struct CloudSection: View {
         Section {
             if cloud.hasUnreadableSettings { CloudLine(text: "Réglages des agents cloud illisibles") }
             ForEach(cloud.sources) { source in
-                ForEach(source.agents) { CloudRow(agent: $0).sidebarRow().selectionDisabled() }
+                ForEach(source.ordered, id: \.row) { CloudRow(agent: $0).sidebarRow().selectionDisabled() }
                 CloudLine(text: source.line, help: source.help)
             }
         } header: {
@@ -116,6 +116,8 @@ extension CloudAgentStatus {
 }
 
 extension CloudAgent {
+    var row: SidebarRow { .cloud(id) }
+
     /// What VoiceOver reads for its row.
     var spoken: String { "#\(id.key), \(name), \(status.words)" }
 }

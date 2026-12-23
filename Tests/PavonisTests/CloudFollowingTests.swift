@@ -199,6 +199,51 @@ import Testing
         }
     }
 
+    @Test func thoseThatWaitForAnAnswerComeFirst() async throws {
+        try await FakeGitLab.with(agents: true) { server in
+            try await following(server, settings(server.host)) { cloud in
+                // These settings do not know the label of a question, so that one says so itself.
+                server.change(1812, to: labels("working"))
+                try await eventually("read") { status(cloud) != nil }
+                var source = try #require(cloud.sources.first)
+                #expect(source.ordered.map(\.id.key) == source.agents.map(\.id.key))
+                source.agents[2].status = .needsInput
+                #expect(source.ordered.map(\.id.key) == ["1812", "1830", "1829"])
+            }
+        }
+    }
+
+    /// The page of an agent reads it again: an edited comment does not mark its issue as updated.
+    @Test func readsOneAgentAgainAndKeepsWhatItRead() async throws {
+        try await FakeGitLab.with(agents: true) { server in
+            try await following(server, settings(server.host)) { cloud in
+                try await eventually("read") { status(cloud) != nil }
+                let id = try #require(cloud.sources.first?.agents.first { $0.id.key == "1812" }?.id)
+                #expect(cloud.source(of: id)?.repository.project == "atelier/web")
+                let read = cloud.agent(id)?.lastMessage?.text
+
+                server.answers { $0.path.hasSuffix("/issues/1812") ? .status(500) : .project }
+                await cloud.refresh(id)
+                #expect(cloud.agent(id)?.lastMessage?.text == read && cloud.sources.first?.problem == nil)
+
+                let bot = #""author":{"id":99,"username":"atelier-bot","name":"Bot GitLab"},"system":false"#
+                let note = #"[{"id":9002,"body":"Corrigé.","created_at":"2026-12-04T10:00:00Z",\#(bot)}]"#
+                server.answers { $0.path.hasSuffix("/1812/notes") ? .status(200, body: note) : .project }
+                await cloud.refresh(id)
+                #expect(cloud.agent(id)?.lastMessage?.text == "Corrigé.")
+                #expect(cloud.sources.first?.agents.count == 3)
+
+                // The next poll does not bring the older one back.
+                let mark = server.requests.count
+                try await clock.sleeping { $0 == [.seconds(60)] }
+                clock.advance(by: .seconds(60))
+                try await eventually("polled") { cloud.sources.first?.answeredAt == Self.date(.seconds(60)) }
+                #expect(server.requests.count > mark)
+                #expect(cloud.agent(id)?.lastMessage?.text == "Corrigé.")
+            }
+        }
+    }
+
     @Test func theSectionSaysHowRecentItsAgentsAre() throws {
         let time = try #require(Calendar.current.date(bySettingHour: 14, minute: 6, second: 0, of: .now))
         var source = CloudFollowing.Source(repository: Repository(host: "gitlab.example", project: "atelier/web"))
