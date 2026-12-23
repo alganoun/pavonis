@@ -5,7 +5,12 @@ import SwiftUI
 @MainActor
 @Observable
 final class SidebarState {
-    var columns = NavigationSplitViewVisibility.all
+    var columns = NavigationSplitViewVisibility.all {
+        // Whoever changes it, the page of the changes no longer has to give it back.
+        didSet { if columns != oldValue { restores = false } }
+    }
+    /// The page of the changes hid the sidebar, which comes back when it closes.
+    @ObservationIgnored private var restores = false
     /// The keys go to the list of the sessions as soon as it is there.
     var wantsSessionList = false
     let selector: SpaceSelector
@@ -14,6 +19,16 @@ final class SidebarState {
     init(model: AppModel) {
         self.model = model
         selector = SpaceSelector(model: model)
+    }
+
+    /// The page of the changes has the whole window.
+    func follow(_ page: Page) {
+        if page != .changes {
+            if restores { columns = .all }
+        } else if columns != .detailOnly {
+            columns = .detailOnly
+            restores = true
+        }
     }
 
     func toggleSelector() {
@@ -91,6 +106,8 @@ struct NavigationCommands: Commands {
                 .keyboardShortcut("t", modifiers: [.command, .shift])
                 Button(model.page == .files ? "Terminal" : "Fichiers") { go { model.toggleFiles() } }
                     .keyboardShortcut("e", modifiers: [.command, .shift])
+                Button(model.page == .changes ? "Terminal" : "Modifications") { go { model.toggleChanges() } }
+                    .keyboardShortcut("d", modifiers: [.command, .shift])
                 Button("Prochaine réponse attendue") { go { model.showNextWaiting() } }
                     .keyboardShortcut("r", modifiers: [.command, .shift])
                 Divider()

@@ -1,0 +1,295 @@
+import Files
+import Foundation
+import Git
+import Observation
+
+/// What the page of the changes shows for one session, and what the user had chosen there. It reads and watches only
+/// while `follow` runs.
+@MainActor
+@Observable
+final class BranchReview {
+    enum Shown: Hashable, Sendable {
+        case file(String), all
+        case commit(String)
+
+        /// Names it for the place of the reader.
+        var key: String {
+            switch self {
+            case .file(let path): "file \(path)"
+            case .all: "all"
+            case .commit(let hash): "commit \(hash)"
+            }
+        }
+    }
+
+    enum Tab { case files, commits }
+
+    enum Problem: Equatable, Sendable { case notARepository, noGit, refused(String) }
+
+    /// A diff that is on screen, with what it is the diff of, which can be behind the choice.
+    struct Diff: Equatable, Sendable {
+        let shown: Shown
+        let text: DiffText
+    }
+
+    private(set) var changes: BranchChanges?
+    private(set) var problem: Problem?
+    private(set) var shown: Shown?
+    private(set) var diff: Diff?
+    private(set) var tab = Tab.files
+    var isListHidden = false
+    /// Counts the times the list takes the keys.
+    private(set) var listFocus = 0
+
+    var text: DiffText? { diff?.text }
+
+    @ObservationIgnored var place: TextPlace?
+    /// How many times git was asked for the changes.
+    @ObservationIgnored private(set) var reads = 0
+
+    @ObservationIgnored private var root: String?
+    @ObservationIgnored private var environment: @Sendable () async -> [String: String] = { [:] }
+    /// The file to go back to when all of them are no longer shown.
+    @ObservationIgnored private var lastFile: String?
+    /// What each commit changes, once it has been chosen: a commit never changes.
+    @ObservationIgnored private var commits: [String: [ChangedFile]] = [:]
+    /// Each text that is made has a number, and an older one never replaces a newer one.
+    @ObservationIgnored private var builds = 0
+    @ObservationIgnored private var built = 0
+
+    /// Reads the changes of the folder, then again after each change on disk that counts, until cancelled.
+    func follow(folder: String, environment: @escaping @Sendable () async -> [String: String]) async {
+        self.environment = environment
+        let place = await ReviewDisk.place(of: folder)
+        guard !Task.isCancelled else { return }
+        if place.root != root { reset(to: place.root) }
+        var watched = [place.root]
+        if let git = place.gitDirectory, !git.hasPrefix(place.root + "/") { watched.append(git) }
+        // Before the first read, so that nothing is lost in between.
+        let events = FolderEvents.changes(under: watched)
+        let (wake, ask) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+        ask.yield()
+        async let reading: Void = readAfterEach(wake, place.root)
+        for await paths in events {
+            let new = FileChanges(
+                paths, root: place.root, gitDirectory: place.gitDirectory, statuses: changes?.statuses, open: [],
+                file: nil)
+            if new.git { ask.yield() }
+        }
+        ask.finish()
+        await reading
+    }
+
+    private func reset(to root: String) {
+        self.root = root
+        (changes, problem, shown, diff, place, lastFile) = (nil, nil, nil, nil, nil, nil)
+        (tab, commits) = (.files, [:])
+        built = builds
+    }
+
+    /// One read after the changes that came during the one before, then a wait as long as it took: an agent that
+    /// writes without a pause must not keep git busy all the time.
+    private func readAfterEach(_ wake: AsyncStream<Void>, _ folder: String) async {
+        var isFirst = true
+        for await _ in wake {
+            guard !Task.isCancelled else { return }
+            let start = SuspendingClock.now
+            await read(folder, isFirst: isFirst)
+            isFirst = false
+            let took = SuspendingClock.now - start
+            try? await Task.sleep(for: min(took, .seconds(5)), clock: .suspending)
+        }
+    }
+
+    private func read(_ folder: String, isFirst: Bool) async {
+        reads += 1
+        let found = await ReviewDisk.read(folder, environment: await environment(), shown: changes)
+        guard folder == root, !Task.isCancelled else { return }
+        switch found {
+        case .failure(let failure):
+            if problem != failure.problem { problem = failure.problem }
+        case .success(let new):
+            if problem != nil { problem = nil }
+            // Nil when nothing changed. The first read of a visit still looks at the choice, which can be new, and so
+            // does a read after which the text on screen is not the one of the choice.
+            guard new != nil || isFirst || diff?.shown != shown else { return }
+            let old = changes
+            if let new { changes = new }
+            settle(after: old)
+            await build()
+        }
+    }
+
+    /// Keeps the choice among the changes. The first time, the first file. When what was chosen is gone, the one that
+    /// is now at its place in the list, else nothing.
+    private func settle(after old: BranchChanges?) {
+        guard let changes else { return }
+        let files = changes.files.map(\.path)
+        func now(at place: Int?, in list: [String]) -> String? {
+            guard let place else { return list.first }
+            return list.indices.contains(place) ? list[place] : nil
+        }
+        switch shown {
+        case .file(let path) where !files.contains(path):
+            shown = now(at: old?.files.firstIndex { $0.path == path }, in: files).map(Shown.file)
+        case .commit(let hash) where !changes.commits.contains(where: { $0.id == hash }):
+            shown = now(at: old?.commits.firstIndex { $0.id == hash }, in: changes.commits.map(\.id)).map(Shown.commit)
+        case nil where old?.files.isEmpty ?? true:
+            shown = files.first.map(Shown.file)
+        default: break
+        }
+        if case .file(let path) = shown { lastFile = path }
+    }
+
+    // MARK: The choice
+
+    func choose(_ new: Shown) {
+        if case .file(let path) = new {
+            (lastFile, tab) = (path, .files)
+        }
+        guard new != shown else { return }
+        shown = new
+        // What git said against a commit does not hold for another choice.
+        if changes != nil, problem != nil { problem = nil }
+        Task { await build() }
+    }
+
+    /// A click in the list, which takes the keys.
+    func click(_ new: Shown) {
+        listFocus += 1
+        choose(new)
+    }
+
+    func open(_ new: Tab) {
+        listFocus += 1
+        tab = new
+    }
+
+    /// All of the files, or the one from before.
+    func toggleAll() {
+        guard shown == .all else { return choose(.all) }
+        let files = changes?.files.map(\.path) ?? []
+        if let path = lastFile.flatMap({ files.contains($0) ? $0 : nil }) ?? files.first { choose(.file(path)) }
+    }
+
+    /// `page` is how many rows are in sight. Esc is not one of the list's.
+    func press(_ key: TreeKey, page: Int) {
+        let list: [Shown] =
+            switch tab {
+            case .files: (changes?.files ?? []).map { .file($0.path) }
+            case .commits: (changes?.commits ?? []).map { .commit($0.id) }
+            }
+        let index = shown.flatMap(list.firstIndex)
+        func go(_ to: Int) {
+            if !list.isEmpty { choose(list[min(max(to, 0), list.count - 1)]) }
+        }
+        switch key {
+        case .left: tab = .files
+        case .right: tab = .commits
+        case .up: go(index.map { $0 - 1 } ?? 0)
+        case .down: go(index.map { $0 + 1 } ?? 0)
+        case .pageUp: go((index ?? 0) - max(page - 1, 1))
+        case .pageDown: go((index ?? 0) + max(page - 1, 1))
+        case .home: go(0)
+        case .end: go(list.count - 1)
+        case .enter, .escape: break
+        }
+    }
+
+    // MARK: The text
+
+    /// Makes the text of what is chosen. The one before stays on screen until this one is ready.
+    private func build() async {
+        builds += 1
+        let number = builds
+        guard let shown, let changes else {
+            (diff, built) = (nil, number)
+            return
+        }
+        let files: [ChangedFile]
+        switch shown {
+        case .file(let path):
+            // Not among them until the next read, when it was asked for from outside.
+            guard let file = changes.files.first(where: { $0.path == path }) else { return }
+            files = [file]
+        case .all:
+            files = changes.files
+        case .commit(let hash):
+            if let kept = commits[hash] {
+                files = kept
+            } else {
+                let found = await ReviewDisk.files(of: hash, in: changes.statuses.top, environment: await environment())
+                switch found {
+                case .success(let new): (commits[hash], files) = (new, new)
+                case .failure(let failure):
+                    if shown == self.shown { problem = failure.problem }
+                    return
+                }
+            }
+        }
+        // A file that is chosen says its own name above the text.
+        let headers = if case .file = shown { false } else { true }
+        let new = await ReviewDisk.diff(of: files, shown, headers: headers, onScreen: diff)
+        // A late answer never replaces a later choice, nor a newer text.
+        guard number > built, shown == self.shown else { return }
+        built = number
+        if let new { diff = new }
+    }
+}
+
+/// What the review reads and makes, away from the main thread.
+private enum ReviewDisk {
+    struct Failure: Error { let problem: BranchReview.Problem }
+
+    @concurrent static func place(of folder: String) async -> (root: String, gitDirectory: String?) {
+        let folder = FolderEvents.realPath(folder)
+        guard FileManager.default.fileExists(atPath: folder), let found = GitBranch.worktree(holding: folder) else {
+            return (folder, nil)
+        }
+        return (FolderEvents.realPath(found.top), FolderEvents.realPath(found.gitDirectory))
+    }
+
+    /// Nil when nothing changed since `shown`.
+    @concurrent static func read(
+        _ folder: String, environment: [String: String], shown: BranchChanges?
+    ) async -> Result<BranchChanges?, Failure> {
+        do {
+            if let found = try await BranchChanges.read(in: folder, environment: environment) {
+                return .success(found == shown ? nil : found)
+            }
+            // Git said nothing: without a repository, without git, or because it will not read this one.
+            if GitBranch.worktree(holding: folder) != nil {
+                _ = try await Repository(containing: folder, environment: environment)
+            }
+            return .failure(Failure(problem: .notARepository))
+        } catch {
+            return .failure(Failure(problem: problem(error)))
+        }
+    }
+
+    @concurrent static func files(
+        of commit: String, in top: String, environment: [String: String]
+    ) async -> Result<[ChangedFile], Failure> {
+        do {
+            return .success(try await BranchChanges.files(of: commit, in: top, environment: environment))
+        } catch {
+            return .failure(Failure(problem: problem(error)))
+        }
+    }
+
+    /// Nil when it is the one that is on screen.
+    @concurrent static func diff(
+        of files: [ChangedFile], _ shown: BranchReview.Shown, headers: Bool, onScreen: BranchReview.Diff?
+    ) async -> BranchReview.Diff? {
+        let new = BranchReview.Diff(shown: shown, text: DiffText(files, headers: headers))
+        return new == onScreen ? nil : new
+    }
+
+    private static func problem(_ error: any Error) -> BranchReview.Problem {
+        switch error {
+        case GitProblem.noGit: .noGit
+        case GitProblem.refused(let words): .refused(words)
+        default: .refused(error.localizedDescription)
+        }
+    }
+}
