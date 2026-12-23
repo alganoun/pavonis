@@ -53,8 +53,27 @@ public struct GitLabWriter: Sendable {
         let known = Set(knowing.items.map(\.id))
         let unseen = try await reader.comments(of: issue).items.filter { !$0.system && !known.contains($0.id) }
         guard unseen.isEmpty else { return .changed(unseen) }
-        let answer = try await write("POST", "/issues/\(issue.iid)/notes", json(["body": text]))
-        return .sent(try connection.decode(answer))
+        return .sent(try await publish(text, on: issue.iid))
+    }
+
+    /// Adds a comment, whatever others wrote: the caller has looked.
+    public func publish(_ text: String, on iid: Int) async throws -> Comment {
+        try connection.decode(try await write("POST", "/issues/\(iid)/notes", json(["body": text])))
+    }
+
+    /// Adds a label so that GitLab says it was added now. It says nothing of a label that is there already, so that one
+    /// is taken off first. The other labels are only there to stay.
+    public func addAgain(_ label: String, with others: [String] = [], to issue: Issue) async throws -> Issue {
+        let path = "/issues/\(issue.iid)"
+        if issue.labels.contains(label) {
+            _ = try await write("PUT", path, json(TicketDraft.Update(removeLabels: label)))
+        }
+        let answer: Issue = try connection.decode(
+            try await write(
+                "PUT", path, json(TicketDraft.Update(addLabels: ([label] + others).joined(separator: ",")))))
+        // GitLab answers 200 and ignores what the user may not change.
+        guard answer.labels.contains(label) else { throw GitLabProblem.notAllowed }
+        return answer
     }
 
     /// Merges only what the user saw, which is read again first. GitLab also refuses when the last commit is not the
