@@ -179,7 +179,7 @@ enum Theme {
 
         /// What « Ticket lié » and the full screen button take of the title bar, and the room a title needs to show the
         /// forge too.
-        static let besideTitle: CGFloat = 224
+        static let besideTitle: CGFloat = 224 + Changes.itemGap
         static let chippedTitle: CGFloat = 230
     }
 
