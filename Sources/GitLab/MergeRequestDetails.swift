@@ -99,7 +99,7 @@ public struct RequestFile: Decodable, Equatable, Sendable, Identifiable {
 
 public struct MergeRequestDetails: Equatable, Sendable {
     /// As it is now, which can be newer than the list.
-    public let request: MergeRequest
+    public var request: MergeRequest
     /// The one of its last commit. Nil without any, and when this account cannot see it.
     public let pipeline: Pipeline?
     /// In the order of the pipeline. Nil, here and below, for what the project does not have or does not show.
@@ -108,6 +108,11 @@ public struct MergeRequestDetails: Equatable, Sendable {
     public let files: [RequestFile]?
     /// What the files are the difference of.
     let versions: Versions?
+    /// Whether this account may merge it. Nil when GitLab does not say.
+    let canMerge: Bool?
+
+    /// What of it counts to merge it.
+    public var sight: MergeSight { MergeSight(request: request, pipeline: pipeline, canMerge: canMerge) }
 
     struct Versions: Decodable, Equatable, Sendable {
         let baseSha: String?

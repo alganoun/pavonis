@@ -57,6 +57,32 @@ public struct GitLabWriter: Sendable {
         return .sent(try connection.decode(answer))
     }
 
+    /// Merges only what the user saw, which is read again first. GitLab also refuses when the last commit is not the
+    /// one that is sent. It never asks to merge later.
+    public func merge(_ draft: MergeDraft) async throws -> Outcome<MergeSight, MergeRequest> {
+        let iid = draft.base.request.iid
+        let current = try await reader.sight(of: iid)
+        guard current.isMergeable, MergeDifference.between(draft.base, current).isEmpty,
+            let acceptance = draft.acceptance
+        else { return .changed(current) }
+        let answer: Data
+        do {
+            answer = try await write("PUT", "/merge_requests/\(iid)/merge", json(acceptance))
+        } catch GitLabProblem.tokenRefused {
+            // The read just before worked with the same token: it is this account that may not merge.
+            throw GitLabProblem.notAllowed
+        } catch GitLabProblem.serverFailed(let status) where [405, 409, 422].contains(status) {
+            // Something may have changed between the read and the write.
+            guard let newer = try? await reader.sight(of: iid),
+                !MergeDifference.between(draft.base, newer).isEmpty
+            else { throw GitLabProblem.serverFailed(status: status) }
+            return .changed(newer)
+        }
+        let merged: MergeRequest = try connection.decode(answer)
+        guard merged.state == "merged" else { throw GitLabProblem.notUnderstood }
+        return .sent(merged)
+    }
+
     public func delete(_ comment: Comment, of issue: Issue) async throws {
         _ = try await write("DELETE", "/issues/\(issue.iid)/notes/\(comment.id)")
     }

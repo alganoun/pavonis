@@ -30,6 +30,16 @@ struct FakeStore {
         return issues[index]
     }
 
+    /// Changes a merge request as anyone would: it is updated later than before. False when there is no such one.
+    mutating func change(request iid: Int, _ edit: (inout [String: Any]) -> Void) -> Bool {
+        var requests = list("merge_requests") ?? []
+        guard let index = requests.firstIndex(where: { $0["iid"] as? Int == iid }) else { return false }
+        edit(&requests[index])
+        requests[index]["updated_at"] = time()
+        keep("merge_requests", requests)
+        return true
+    }
+
     /// A new comment of this person. Nil when there is no such ticket.
     mutating func comment(_ body: String, on iid: Int, by author: [String: Any]) -> [String: Any]? {
         guard change(iid, { $0["user_notes_count"] = ($0["user_notes_count"] as? Int ?? 0) + 1 }) != nil else {
@@ -52,6 +62,10 @@ struct FakeStore {
         let fields = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any] ?? [:]
         guard request.body.isEmpty || request.headers["Content-Type"] == "application/json" else {
             return .reply(status: 415)
+        }
+        let merging = /\/api\/v4\/projects\/atelier%2Fweb\/merge_requests\/([0-9]+)\/merge/
+        if request.method == "PUT", let iid = request.path.wholeMatch(of: merging).flatMap({ Int($0.1) }) {
+            return merge(iid, fields)
         }
         let path = /\/api\/v4\/projects\/atelier%2Fweb\/issues(?:\/([0-9]+)(\/notes(?:\/([0-9]+))?)?)?/
         guard let match = request.path.wholeMatch(of: path) else { return Self.notFound }
