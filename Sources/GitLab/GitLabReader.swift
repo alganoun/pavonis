@@ -46,7 +46,7 @@ public struct GitLabReader: Sendable {
     /// Every open ticket, the ones closed lately and all those of an open goal, with what goes with them.
     public func tickets(now: Date = .now) async throws -> Tickets {
         let facts = try await facts()
-        let limit = now.addingTimeInterval(-Double(Self.closedFor) * 86400).ISO8601Format()
+        let limit = Self.closedLimit(now)
         let recent = ["updated_after": limit]
         async let open = all("/projects/\(facts.id)/issues", ["state": "opened"], as: Issue.self)
         async let closed = all("/projects/\(facts.id)/issues", recent + ["state": "closed"], as: Issue.self)
@@ -59,7 +59,7 @@ public struct GitLabReader: Sendable {
         async let merged = ifAny {
             try await all("/projects/\(facts.id)/merge_requests", recent + ["state": "merged"], as: MergeRequest.self)
         }
-        async let me = ifAny { () async throws -> Person in try await decode(answer("/user").data) }
+        async let me = ifAny { try await user() }
         // One that is closed while it is read is in both lists: the closed one is newer.
         let issues = try await Self.latest(open + closed)
         let requests: [MergeRequest]? =
@@ -78,6 +78,11 @@ public struct GitLabReader: Sendable {
             tickets.issues = Self.latest(
                 tickets.issues + (try await oldTickets(of: goals, before: limit, in: facts.id)))
         }
+    }
+
+    /// Closed tickets that were updated before this are not read.
+    static func closedLimit(_ now: Date) -> String {
+        now.addingTimeInterval(-Double(closedFor) * 86400).ISO8601Format()
     }
 
     /// The tickets of these goals that were closed too long ago for the others. Without them, a goal would seem to go
@@ -116,7 +121,7 @@ public struct GitLabReader: Sendable {
     }
 
     /// One entry that cannot be read must not lose the others.
-    private struct Entry: Decodable, Identifiable {
+    struct Entry: Decodable, Identifiable {
         private struct Number: Decodable { var id: Int }
 
         /// Of its own when it has no number, so that two of them are two.
@@ -189,6 +194,8 @@ public struct GitLabReader: Sendable {
         return try connection.checked((data, response)).data
     }
 
+    var projectPath: String { connection.projectPath }
+
     private func facts() async throws -> Facts { try await decode(answer(connection.projectPath).data) }
 
     private func labels(_ id: Int) async throws -> [Label] { try await all("/projects/\(id)/labels", as: Label.self) }
@@ -205,11 +212,11 @@ public struct GitLabReader: Sendable {
     }
 
     /// Nil for what a project does not have, or does not show: GitLab answers both with 403 or 404.
-    private func ifAny<V>(_ read: () async throws -> V) async throws -> V? {
+    func ifAny<V>(_ read: () async throws -> V) async throws -> V? {
         do { return try await read() } catch GitLabProblem.notAllowed, GitLabProblem.projectNotFound { return nil }
     }
 
-    private static func latest<V: Identifiable>(_ items: [V]) -> [V] {
+    static func latest<V: Identifiable>(_ items: [V]) -> [V] {
         var places: [V.ID: Int] = [:]
         return items.reduce(into: []) { kept, item in
             if let place = places[item.id] {
@@ -224,7 +231,7 @@ public struct GitLabReader: Sendable {
     // MARK: Requests
 
     /// A list that changes while it is read can give the same item on two pages.
-    private func all<V: Decodable & Identifiable>(
+    func all<V: Decodable & Identifiable>(
         _ path: String, _ query: [String: String] = [:], as type: V.Type
     ) async throws -> [V] {
         var items: [V] = []
@@ -238,16 +245,16 @@ public struct GitLabReader: Sendable {
         return Self.latest(items)
     }
 
-    private func page<V: Decodable>(
+    func page<V: Decodable>(
         _ number: Int, of path: String, _ query: [String: String], as type: V.Type
     ) async throws -> (items: [V], next: Int?) {
         let (data, response) = try await answer(path, query + ["page": "\(number)", "per_page": "\(pageSize)"])
         return (try decode(data), response.value(forHTTPHeaderField: "X-Next-Page").flatMap(Int.init))
     }
 
-    private func decode<V: Decodable>(_ data: Data) throws -> V { try connection.decode(data) }
+    func decode<V: Decodable>(_ data: Data) throws -> V { try connection.decode(data) }
 
-    private func answer(_ path: String, _ query: [String: String] = [:]) async throws -> GitLabConnection.Answer {
+    func answer(_ path: String, _ query: [String: String] = [:]) async throws -> GitLabConnection.Answer {
         try await connection.checked(ask(connection.request(path, query)))
     }
 
