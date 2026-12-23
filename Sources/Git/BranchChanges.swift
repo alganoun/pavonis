@@ -15,6 +15,8 @@ public struct ChangedFile: Equatable, Sendable, Identifiable {
     /// Git's own bytes for this file, read only when its lines are asked for.
     let patch: Data
 
+    /// How long its diff is.
+    public var patchSize: Int { patch.count }
     /// The lines of the first `limit` bytes of its diff.
     public func patch(limit: Int) -> Patch { Patch(parsing: patch, limit: limit) }
 }
@@ -101,8 +103,7 @@ public struct BranchChanges: Equatable, Sendable {
         try manager.createDirectory(atPath: objects, withIntermediateDirectories: true)
         defer { try? manager.removeItem(atPath: scratch) }
         let index = URL(filePath: statuses.gitDirectory + "/index").resolvingSymlinksInPath().path
-        // The copy keeps the date of the file, by which git knows which files it has to read again.
-        if manager.fileExists(atPath: index) { try manager.copyItem(atPath: index, toPath: scratch + "/index") }
+        if manager.fileExists(atPath: index) { try copy(index, to: scratch + "/index") }
         let variables = ["GIT_INDEX_FILE": scratch + "/index"]
 
         // `git diff` leaves out what is untracked, and stops at what is in conflict.
@@ -144,6 +145,18 @@ public struct BranchChanges: Equatable, Sendable {
             ] + flags + [commit, "--"],
             adding: variables)
         return try files(in: diff)
+    }
+
+    /// The bytes of a file, with the exact date of its last change, by which git knows which files it has to read
+    /// again. Not `copyItem`, which clones: macOS then says that the file changed, and whoever watches it would read
+    /// the changes again, without end.
+    private static func copy(_ path: String, to copy: String) throws {
+        var info = stat()
+        // Before the bytes: an index that is written meanwhile must not get a later date than its own.
+        let found = stat(path, &info) == 0
+        try Data(contentsOf: URL(filePath: path)).write(to: URL(filePath: copy))
+        let times = [info.st_atimespec, info.st_mtimespec]
+        if found { _ = utimensat(AT_FDCWD, copy, times, 0) }
     }
 
     /// Whether this is a file or a link that git can add. A folder that git calls untracked holds another repository;

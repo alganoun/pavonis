@@ -1,0 +1,351 @@
+import AppKit
+import Files
+import SwiftUI
+
+/// A diff, to read, select and copy: an AppKit view.
+struct DiffView: NSViewRepresentable {
+    let diff: BranchReview.Diff
+    let place: TextPlace?
+    /// Told where the reader is when the diff leaves the screen.
+    let keep: (TextPlace) -> Void
+    let copy: (String) -> Void
+    /// Esc.
+    let leave: () -> Void
+
+    func makeNSView(context: Context) -> DiffContainer {
+        let view = DiffContainer()
+        view.pending = place?.path == diff.shown.key ? place : nil
+        updateNSView(view, context: context)
+        return view
+    }
+
+    func updateNSView(_ view: DiffContainer, context: Context) {
+        (view.keep, view.text.copyText, view.text.leave) = (keep, copy, leave)
+        view.show(diff)
+    }
+
+    static func dismantleNSView(_ view: DiffContainer, coordinator: ()) {
+        if let place = view.place { view.keep(place) }
+    }
+}
+
+/// The text scrolls over the backgrounds of its rows. Their numbers and signs are left of it, so that they stay when
+/// it scrolls sideways.
+final class DiffContainer: NSView {
+    let text = CodeTextView.reading()
+    fileprivate let scroll = NSScrollView()
+    private let backdrop = DiffBackdrop()
+    private(set) var diff: BranchReview.Diff?
+    /// The top of each row, then the bottom of the last one: their heights are fixed, so no question to TextKit.
+    private(set) var tops: [CGFloat] = [0]
+    var keep: (TextPlace) -> Void = { _ in }
+    /// Put back once the view has a size.
+    var pending: TextPlace?
+
+    override var isFlipped: Bool { true }
+
+    init() {
+        super.init(frame: .zero)
+        text.textContainerInset = .zero
+        // Else a font with leading would make a row higher than it is counted.
+        text.layoutManager?.usesFontLeading = false
+        text.copied = { [weak self] in self?.diff?.text.code(in: $0) ?? "" }
+        scroll.hold(text)
+        backdrop.owner = self
+        backdrop.clipsToBounds = true
+        addSubview(backdrop)
+        addSubview(scroll)
+        scroll.contentView.postsBoundsChangedNotifications = true
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: scroll.contentView)
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { nil }
+
+    override func layout() {
+        super.layout()
+        let x = Theme.Changes.codeX + 2 * shift
+        scroll.frame = CGRect(x: x, y: 0, width: max(bounds.width - x, 0), height: bounds.height)
+        scroll.fit(text)
+        backdrop.frame = CGRect(x: 0, y: 0, width: bounds.width, height: scroll.contentSize.height)
+        if let pending, bounds.height > 0 {
+            self.pending = nil
+            restore(pending)
+        }
+        backdrop.needsDisplay = true
+    }
+
+    /// What each column of numbers takes over its usual room.
+    fileprivate var shift: CGFloat {
+        CGFloat(max((diff?.text.digits ?? 0) - Theme.Changes.digits, 0)) * LineNumbers.digit
+    }
+
+    var place: TextPlace? {
+        diff.map {
+            TextPlace(path: $0.shown.key, origin: scroll.contentView.bounds.origin, selection: text.selectedRange())
+        }
+    }
+
+    private func restore(_ place: TextPlace) {
+        if NSMaxRange(place.selection) <= (diff?.text.starts.last ?? 0) { text.setSelectedRange(place.selection) }
+        scrollTo(place.origin)
+    }
+
+    private func scrollTo(_ origin: CGPoint) {
+        scroll.contentView.scroll(to: origin)
+        scroll.reflectScrolledClipView(scroll.contentView)
+    }
+
+    /// The row at this height of the text.
+    private func row(atHeight y: CGFloat) -> Int {
+        var (low, high) = (0, max(tops.count - 2, 0))
+        while low < high {
+            let middle = (low + high + 1) / 2
+            if tops[middle] <= y { low = middle } else { high = middle - 1 }
+        }
+        return low
+    }
+
+    /// The row at the top of what is in sight, and how far it is scrolled past.
+    var topRow: (row: Int, past: CGFloat) {
+        let y = scroll.contentView.bounds.minY
+        let found = row(atHeight: y)
+        return (found, y - tops[found])
+    }
+
+    /// The rows in sight, each with its place in this view.
+    func rowsInSight() -> [(row: Int, y: CGFloat, height: CGFloat)] {
+        let origin = scroll.contentView.bounds.minY
+        var found: [(row: Int, y: CGFloat, height: CGFloat)] = []
+        var row = row(atHeight: origin)
+        while row < tops.count - 1, tops[row] - origin < backdrop.bounds.height {
+            found.append((row, tops[row] - origin, tops[row + 1] - tops[row]))
+            row += 1
+        }
+        return found
+    }
+
+    func show(_ new: BranchReview.Diff) {
+        guard let storage = text.textStorage, new != diff else { return }
+        let old = diff
+        diff = new
+        text.setAccessibilityLabel(Self.label(new.shown))
+        var tops: [CGFloat] = [0]
+        tops.reserveCapacity(new.text.rows.count + 1)
+        for row in new.text.rows { tops.append(tops[tops.count - 1] + Look(row.kind).height) }
+
+        // The reader keeps their line only when they look at the same thing.
+        guard let old, old.shown == new.shown else {
+            self.tops = tops
+            // At the top before the text comes: else TextKit lays it out down to where the one before was.
+            text.setSelectedRange(NSRange(location: 0, length: 0))
+            scroll.contentView.scroll(to: .zero)
+            storage.beginEditing()
+            storage.setAttributedString(NSAttributedString(string: new.text.string))
+            style(0..<new.text.rows.count, of: new.text, in: storage)
+            paint(NSRange(location: 0, length: storage.length), new.text.tokens[...], of: new.text, in: storage)
+            storage.endEditing()
+            layOut()
+            return
+        }
+        let change = TextChange(from: old.text.string, to: new.text.string)
+        let top = topRow
+        let x = scroll.contentView.bounds.minX
+        let selection = change.selection(text.selectedRange())
+        self.tops = tops
+        storage.beginEditing()
+        storage.replaceCharacters(
+            in: change.oldRange, with: (new.text.string as NSString).substring(with: change.newRange))
+        let colors = change.colors(from: old.text.tokens, to: new.text.tokens)
+        paint(colors.range, colors.tokens, of: new.text, in: storage)
+        let (before, after) = (old.text.rows, new.text.rows)
+        style(change.lead..<max(after.count - change.trail, change.lead), of: new.text, in: storage)
+        // A line that reads the same can be a row of another kind, such as the name of a file in a list of files.
+        let kept =
+            (0..<change.lead).map { ($0, $0) }
+            + (0..<change.trail).map { (before.count - 1 - $0, after.count - 1 - $0) }
+        for (one, other) in kept
+        where one >= 0 && other >= 0 && Look(before[one].kind) != Look(after[other].kind) {
+            style(other..<other + 1, of: new.text, in: storage)
+            let line = NSRange(
+                location: new.text.starts[other], length: new.text.starts[other + 1] - new.text.starts[other])
+            paint(line, new.text.tokens.filter { line.contains($0.range.lowerBound) }[...], of: new.text, in: storage)
+        }
+        storage.endEditing()
+        layOut()
+        text.setSelectedRange(selection ?? NSRange(location: min(change.newRange.location, storage.length), length: 0))
+        let row = min(max(change.line(top.row), 0), tops.count - 1)
+        scrollTo(CGPoint(x: x, y: max(tops[row] + top.past, 0)))
+    }
+
+    /// All of the text, by characters, as soon as it changes, as `CodeContainer` does.
+    private func layOut() {
+        text.layoutManager?.ensureLayout(
+            forCharacterRange: NSRange(location: 0, length: text.textStorage?.length ?? 0))
+        text.sizeToFit()
+        needsLayout = true
+        backdrop.needsDisplay = true
+    }
+
+    /// Sets the font and the height of these rows.
+    private func style(_ rows: Range<Int>, of diff: DiffText, in storage: NSTextStorage) {
+        var first = rows.lowerBound
+        while first < rows.upperBound {
+            let look = Look(diff.rows[first].kind)
+            var end = first + 1
+            while end < rows.upperBound, Look(diff.rows[end].kind) == look { end += 1 }
+            storage.addAttributes(
+                look.attributes,
+                range: NSRange(location: diff.starts[first], length: diff.starts[end] - diff.starts[first]))
+            first = end
+        }
+    }
+
+    /// The colors of a part of the text: those of its rows, then those of the code.
+    private func paint(_ range: NSRange, _ tokens: ArraySlice<Token>, of diff: DiffText, in storage: NSTextStorage) {
+        guard range.length > 0, !diff.rows.isEmpty else { return }
+        var row = diff.row(at: range.location)
+        while row < diff.rows.count, diff.starts[row] < NSMaxRange(range) {
+            let line = NSRange(location: diff.starts[row], length: diff.starts[row + 1] - diff.starts[row])
+            storage.addAttribute(
+                .foregroundColor, value: Look(diff.rows[row].kind).ink, range: NSIntersectionRange(line, range))
+            row += 1
+        }
+        for token in tokens {
+            storage.addAttribute(
+                .foregroundColor, value: NSColor(Theme.Files.ink(token.kind)),
+                range: NSRange(location: token.range.lowerBound, length: token.range.count))
+        }
+    }
+
+    @objc private func scrolled() { backdrop.needsDisplay = true }
+
+    private static func label(_ shown: BranchReview.Shown) -> String {
+        switch shown {
+        case .file(let path): "Diff de \((path as NSString).lastPathComponent)"
+        case .all: "Diff de tous les fichiers"
+        case .commit(let hash): "Diff du commit \(hash.shortHash)"
+        }
+    }
+}
+
+extension String {
+    /// The start of the hash of a commit, as git shows it.
+    var shortHash: String { String(prefix(7)) }
+}
+
+/// What a row looks like in the text. The names of the files and the headings of the hunks are drawn under it, in a
+/// place that does not scroll sideways, so their own letters are clear.
+private enum Look {
+    case file, hunk, code, note
+
+    init(_ kind: DiffText.Kind) {
+        self =
+            switch kind {
+            case .file: .file
+            case .hunk: .hunk
+            case .context, .added, .removed: .code
+            case .note: .note
+            }
+    }
+
+    var height: CGFloat {
+        switch self {
+        case .file: Theme.Changes.file
+        case .hunk: Theme.Changes.hunk
+        case .code: Theme.Changes.code
+        case .note: Theme.Changes.note
+        }
+    }
+
+    var ink: NSColor {
+        switch self {
+        case .file, .hunk: .clear
+        case .code: NSColor(Theme.text)
+        case .note: NSColor(Theme.muted)
+        }
+    }
+
+    var attributes: [NSAttributedString.Key: Any] {
+        let font = Typeface.nsCode(Theme.TextSize.body)
+        let style = NSMutableParagraphStyle()
+        style.minimumLineHeight = height
+        style.maximumLineHeight = height
+        style.lineBreakMode = .byClipping
+        let natural = NSLayoutManager().defaultLineHeight(for: font)
+        return [.font: font, .paragraphStyle: style, .baselineOffset: (height - natural) / 2]
+    }
+}
+
+/// The backgrounds of the rows in sight, over the whole width, with what stays at the left of the text.
+private final class DiffBackdrop: NSView {
+    weak var owner: DiffContainer?
+
+    override var isFlipped: Bool { true }
+
+    /// Over the numbers too, the wheel scrolls the diff.
+    override func scrollWheel(with event: NSEvent) { owner?.scroll.scrollWheel(with: event) }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard let owner, let diff = owner.diff?.text else { return }
+        let shift = owner.shift
+        let code = Typeface.nsCode(Theme.TextSize.body)
+        let small = Typeface.nsCode(Theme.TextSize.secondary)
+        for (index, y, height) in owner.rowsInSight() {
+            let row = diff.rows[index]
+            let frame = CGRect(x: 0, y: y, width: bounds.width, height: height)
+            guard frame.intersects(dirtyRect) else { continue }
+            func fill(_ color: Color, _ rect: CGRect) {
+                NSColor(color).setFill()
+                rect.fill()
+            }
+            /// Draws a text in the middle of the row. `at` is its left side, or what `anchor` says of its width.
+            func draw(_ text: String, at x: CGFloat, _ color: Color, _ font: NSFont, anchor: CGFloat = 0) {
+                let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor(color)]
+                let size = (text as NSString).size(withAttributes: attributes)
+                (text as NSString).draw(
+                    at: CGPoint(x: x - anchor * size.width, y: y + (height - size.height) / 2),
+                    withAttributes: attributes)
+            }
+            func numbers(_ color: Color) {
+                if let old = row.old {
+                    draw("\(old)", at: Theme.Changes.oldRight + shift, color, LineNumbers.font, anchor: 1)
+                }
+                if let new = row.new {
+                    draw("\(new)", at: Theme.Changes.newRight + 2 * shift, color, LineNumbers.font, anchor: 1)
+                }
+            }
+            func change(_ back: Color, _ bar: Color, _ number: Color, _ sign: String, _ ink: Color) {
+                fill(back, frame)
+                fill(bar, CGRect(x: 0, y: y, width: Theme.Changes.changeBar, height: height))
+                numbers(number)
+                draw(sign, at: Theme.Changes.signCentre + 2 * shift, ink, code, anchor: 0.5)
+            }
+            switch row.kind {
+            case .file(let file):
+                fill(Theme.rail, frame)
+                fill(Theme.border, CGRect(x: 0, y: y, width: bounds.width, height: Theme.Bar.line))
+                fill(
+                    Theme.border,
+                    CGRect(x: 0, y: frame.maxY - Theme.Bar.line, width: bounds.width, height: Theme.Bar.line))
+                draw(file.path, at: Theme.Changes.headingX + 2 * shift, Theme.text, code)
+            case .hunk:
+                fill(Theme.Changes.hunkFill, frame)
+                draw("···", at: Theme.Changes.dotsCentre + 2 * shift, Theme.Changes.hunkInk, small, anchor: 0.5)
+                let start = diff.starts[index]
+                let heading = (diff.string as NSString).substring(
+                    with: NSRange(location: start, length: diff.starts[index + 1] - start - 1))
+                draw(heading, at: Theme.Changes.headingX + 2 * shift, Theme.Changes.hunkInk, small)
+            case .added:
+                change(
+                    Theme.Changes.addedFill, Theme.Changes.addedBar, Theme.Changes.addedNumber, "+", Theme.working)
+            case .removed:
+                change(
+                    Theme.Changes.removedFill, Theme.Changes.removedBar, Theme.Changes.removedNumber, "-",
+                    Theme.error)
+            case .context: numbers(Theme.Files.number)
+            case .note: break
+            }
+        }
+    }
+}

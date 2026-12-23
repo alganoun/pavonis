@@ -23,8 +23,14 @@ struct MainView: View {
 
     /// The buttons of the window and of the sidebar are beside the title when the sidebar is hidden.
     private var titleWidth: CGFloat {
+        let beside =
+            switch model.page {
+            case .files: Theme.Files.besideTitle
+            case .changes: Theme.Changes.besideTitle
+            case .agents, .tickets: Theme.Bar.besideTitle
+            }
         let others =
-            (model.page == .files ? Theme.Files.besideTitle : Theme.Bar.besideTitle)
+            beside
             + (columns == .detailOnly ? Theme.Bar.windowButtons : 0)
             + (model.page == .agents && model.ticketBeside != nil ? Theme.Panel.hideButton : 0)
         return max(0, room - others)
@@ -53,6 +59,11 @@ struct MainView: View {
                         model: model, browser: model.files(of: item.address), item: item, selector: selector, copy: copy
                     )
                     .id(item.address)
+                } else if model.page == .changes, let item = shown {
+                    ChangesScreen(
+                        model: model, review: model.review(of: item.address), item: item, selector: selector, copy: copy
+                    )
+                    .id(item.address)
                 }
             }
             .navigationTitle(shown?.title ?? "Pavonis")
@@ -78,6 +89,10 @@ struct MainView: View {
         // Wider than the sidebar, so over all of the window.
         .overlay { if selector.isOpen { SpacePanel(selector: selector, model: model, dialogs: dialogs) } }
         .onChange(of: columns) { if columns == .detailOnly { selector.close() } }
+        // At once: macOS keeps in its menu an item of the title bar that did not fit for one moment.
+        .onChange(of: model.page) {
+            withTransaction(\.disablesAnimations, true) { sidebar.follow(model.page) }
+        }
         .onChange(of: dialogs.sheet != nil) { _, isOpen in if isOpen { selector.close() } }
         .dialogs(dialogs, model: model)
         .font(Typeface.text(Theme.TextSize.body))
@@ -130,7 +145,7 @@ private struct Sidebar: View {
                 .padding(.horizontal, Theme.Row.margin)
                 .padding(.top, Theme.Tickets.lineTop)
             switch model.page {
-            case .agents, .files:
+            case .agents, .files, .changes:
                 list
                     .safeAreaPadding(.top, Theme.Tickets.listTop)
                     .overlay(alignment: .top) { hint(.top, scroller) }
@@ -508,7 +523,7 @@ struct TerminalScreen: View {
 }
 
 /// Shows its content only once it has been there for half a second, so that a normal launch does not flash it.
-private struct AfterAWhile<Content: View>: View {
+struct AfterAWhile<Content: View>: View {
     @ViewBuilder let content: Content
     @State private var isLate = false
 
