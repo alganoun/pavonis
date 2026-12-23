@@ -33,6 +33,9 @@ struct RequestReading: Equatable {
 
     var isMoving: Bool { problem == nil && details?.isMoving == true }
 
+    /// The merge request as GitLab just answered to a change, before the page is read again.
+    mutating func take(_ request: MergeRequest) { details?.request = request }
+
     /// The lines that all the files gain and lose. Nil when one of them is not known.
     var counts: (added: Int, removed: Int)? {
         guard let files, !files.isEmpty, leftOut.isEmpty else { return nil }
