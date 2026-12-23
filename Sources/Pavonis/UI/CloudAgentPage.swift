@@ -97,8 +97,8 @@ struct CloudAgentPage: View {
             .lineLimit(1)
             .frame(height: Theme.Cloud.line)
             .padding(.top, Theme.Cloud.numberTop)
-            if isNarrow { panel(agent).padding(.top, Theme.Page.sectionTop) }
             card(agent).padding(.top, Theme.Cloud.cardTop)
+            if isNarrow { panel(agent).padding(.top, Theme.Page.sectionTop) }
         }
     }
 
@@ -273,7 +273,8 @@ struct CloudAgentPage: View {
                 .padding(.leading, Theme.Cloud.textX - Theme.Cloud.icon)
             Spacer(minLength: Theme.Space.x2)
             Text(step.date.clockTime)
-                .font(Typeface.code(Theme.TextSize.label))
+                .font(Typeface.text(Theme.TextSize.label))
+                .monospacedDigit()
                 .foregroundStyle(Theme.muted)
                 .help(step.date.longDayAndTime)
         }
