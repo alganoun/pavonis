@@ -20,6 +20,18 @@ SwiftTerm 1.99.6, libghostty-spm 2.2.2026121401.
 A switch is timed until the engine has taken the first screen, not until the pixels are shown.
 #20 and #21 measure the rest, with three runs of each scenario.
 
+## Following cloud agents
+
+23 December 2026, MacBook Pro M5 Pro, release build, one run of each, one repository with three agents on a fake GitLab, no
+session open. The processor time is the one of `ps`, before and after.
+
+| Window | Time | Polls | Processor time | CPU |
+|---|---|---|---|---|
+| Minimized | 390 s | 1, of 7 requests | 0.04 s | 0.01 % |
+| Seen | 420 s | 6, of 4 requests | 0.10 s | 0.02 % |
+
+The target is 0.5 %. macOS may delay a poll by a tenth of its interval to group it with other work, and did.
+
 ## From a key to its echo, beside a ticket
 
 22 December 2026, MacBook with an M5 Pro, macOS 27.3, release build, SwiftTerm Metal, on a core and a fake GitLab of its own.

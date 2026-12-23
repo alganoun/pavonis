@@ -18,14 +18,13 @@ struct FakeLabelProvider: CloudAgentProvider {
     let name: String
     let config: LabelConfig
     let server: FakeServer
-    /// Between two polls.
-    let interval: Duration
+    let pace: PollingPace
 
     private var fetch: Fetch { Fetch(server: server) }
     private var issues: String { "/projects/\(config.repository.project)/issues" }
 
-    init(name: String = "fake-labels", config: LabelConfig, server: FakeServer, interval: Duration) {
-        (self.name, self.config, self.server, self.interval) = (name, config, server, interval)
+    init(name: String = "fake-labels", config: LabelConfig, server: FakeServer, pace: PollingPace) {
+        (self.name, self.config, self.server, self.pace) = (name, config, server, pace)
     }
 
     func list() async throws(CloudAgentError) -> [CloudAgent] {
@@ -46,7 +45,7 @@ struct FakeLabelProvider: CloudAgentProvider {
         _ = try await addTriggerLabel(to: id.key)
     }
 
-    func events() -> AsyncStream<CloudAgentEvent> { polled(every: interval) }
+    func events() -> AsyncStream<CloudAgentEvent> { polled(at: pace) }
 
     private func addTriggerLabel(to key: String) async throws(CloudAgentError) -> CloudAgent {
         let body = ["label": config.triggerLabel]

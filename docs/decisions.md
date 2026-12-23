@@ -251,8 +251,13 @@ provider reads (#27).
 - **Needs input is shown only when the provider says it.** Time alone never changes a status.
 - **The trigger label alone means queued**, however long the bot stays silent. Labels that contradict each other, or that say
   nothing known, mean unknown: Pavonis does not guess.
-- **A provider sends its whole list at each change**, not what changed. A failure is an event of its own, which leaves the
-  last list as it was, so a lost connection never passes for the end of an agent.
+- **A provider sends its whole list, not what changed**, and a forge sends it at each poll: the answer says when it was last
+  heard. A failure is an event of its own, which leaves the last list as it was, so a lost connection never passes for the
+  end of an agent.
+- **A forge is asked every minute, and every five while no window is seen** (#28). A window that is seen again asks at once if
+  the last answer is more than a minute old. A server that asks to wait is waited for, one hour at most.
+- **A poll where nothing changed costs only the searches.** An issue is read again when GitLab lists it differently. So
+  an edited comment, or a merge request that only names the issue, may show late if GitLab does not mark the issue as updated.
 - **Tokens and keys are in the macOS Keychain.**
 - **Later, behind the same protocol:** GitHub labels, GitLab Duo, Claude Code, Codex.
 

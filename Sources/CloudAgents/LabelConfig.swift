@@ -46,6 +46,11 @@ public struct LabelConfig: Equatable, Decodable, Sendable {
         }
     }
 
+    /// Where the settings file of a session of Herdr Core is, under the home folder.
+    public static func file(session: String, home: String) -> URL {
+        URL(filePath: home).appending(path: "Library/Application Support/Pavonis/Cloud agents/\(session).json")
+    }
+
     /// The settings file: a list, with one entry for each repository.
     public static func read(_ file: URL) throws -> [LabelConfig] {
         try JSONDecoder().decode([LabelConfig].self, from: Data(contentsOf: file))
