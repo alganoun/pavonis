@@ -21,7 +21,8 @@ its terminal (#19), an agent started from a ticket in a git worktree of its own 
 asks (#71). These were tried on a fake server only.
 
 The files of a session's folder, with their colors and what git says of them (#72), and what its branch changes, file by file,
-commit by commit or all at once (#73), with what is read and what is left (#74).
+commit by commit or all at once (#73), with what is read and what is left (#74), and a guide of each file
+written by an agent when the user asks (#75). No real agent has written one yet: they were tried on a fake model.
 
 The model of cloud agents and the protocol of their providers (#26), not used by the app yet.
 
@@ -53,7 +54,7 @@ All tickets are done. The user has yet to try it, on a test project for the chan
 
 ## 3 · Code review
 
-#75 guide → #76 notes to the agent → #77 merge requests → #78 merge.
+#76 notes to the agent → #77 merge requests → #78 merge.
 
 ## 4 · Cloud agents
 

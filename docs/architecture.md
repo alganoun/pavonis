@@ -32,6 +32,10 @@ reads and watches the disk only while the page is on screen. `CodeView` draws th
 git into one text and its rows. `DiffView` draws them: the code is an `NSTextView`, with the numbers and signs under it and the
 headings over it, so they are never copied. `ReadingMarks` keeps which version of each file was read, for all the sessions.
 
+`ReviewGuide` is what an agent wrote of one version of a file, and `GuideRequest` all that it was given. `GuideWriter` runs the agent
+and reads its answer. `ReviewGuides` keeps the guides and knows which are being written, for all the sessions. Tests use scripts in
+place of the agents: a real one uses the user's quota.
+
 `Goal` is an epic or a milestone. `TicketList` gives the ones to show, with their tickets.
 `Markdown` turns a description or a comment into blocks, which `MarkdownView` draws. Foundation parses the syntax. Tests use the made-up project in `Tests/FakeGitLab`. For a window check, run
 `scripts/fake-gitlab.py 0` and use the local address it prints, the path `atelier/web` and a made-up value
