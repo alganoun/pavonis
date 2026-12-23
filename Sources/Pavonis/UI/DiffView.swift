@@ -33,6 +33,7 @@ struct DiffView: NSViewRepresentable {
         // One from before is not made again.
         view.jump = jump
         updateNSView(view, context: context)
+        if cardContent != nil { view.offerNotes() }
         if let place { view.pending = place.path == diff.shown.key ? place : nil } else { view.start(at: start) }
         return view
     }
@@ -127,6 +128,10 @@ final class DiffContainer: NSView {
             NSTrackingArea(
                 rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
                 owner: self))
+    }
+
+    /// For a diff that can have notes.
+    func offerNotes() {
         text.setAccessibilityCustomActions([
             NSAccessibilityCustomAction(name: "Écrire une note sur la ligne du curseur") { [weak self] in
                 self?.noteAtCursor()

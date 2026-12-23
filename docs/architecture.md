@@ -21,8 +21,8 @@ Pavonis.app ── HerdrCore (Swift) ── socket ── Herdr Core, session "p
 `Sources/GitLab` reads and changes a project without UI. `GitLabReader` can only send a GET. `GitLabWriter` is the only
 type that sends anything else, and there is none while `ProjectSettings.allowsWriting` is off. `TicketDraft` is a change
 that is not sent yet. `TicketList` sorts and links its tickets once for each reading, then only
-filters them. `SpaceTickets` keeps the last snapshot, the state of the current read, the filters, the open tickets and the comments
-read in each space. The page of a ticket and the panel beside a terminal show the same comments.
+filters them. `SpaceTickets` keeps the last snapshot, the state of the current read, the filters, the open pages and the comments
+read in each space. `MergeRequestDetails` is all that is read of one merge request, and `RequestReading` makes its diff. The page of a ticket and the panel beside a terminal show the same comments.
 `TicketChoice` says which ticket a session is on.
 
 `FileBrowser` holds the files page of one session: the open folders, the chosen file, the search and the place of the reader. It
@@ -42,7 +42,7 @@ and `AppModel.continueReview` gives it to the core. `TerminalRecord.takesMessage
 `Goal` is an epic or a milestone. `TicketList` gives the ones to show, with their tickets.
 `Markdown` turns a description or a comment into blocks, which `MarkdownView` draws. Foundation parses the syntax. Tests use the made-up project in `Tests/FakeGitLab`. For a window check, run
 `scripts/fake-gitlab.py 0` and use the local address it prints, the path `atelier/web` and a made-up value
-in the secure field. Add `--tickets 1000` for a big project, or `--no-epics` for one that shows milestones. Enter 429 in the server terminal to simulate a rate limit, then a blank line to clear it. Add `--writes` to take changes, in memory only.
+in the secure field. Add `--tickets 1000` for a big project, or `--no-epics` for one that shows milestones. Enter 429 in the server terminal to simulate a rate limit, then a blank line to clear it, or `running`, `failed` or `success` to change the pipeline of !328. Add `--writes` to take changes, in memory only.
 
 `Tests/FakeServer` is the HTTP server of the tests, for GitLab and for cloud agents. It answers in the process, through
 `URLProtocol`, and nothing reaches the network.

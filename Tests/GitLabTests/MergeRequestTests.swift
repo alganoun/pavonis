@@ -96,6 +96,34 @@ import Testing
         }
     }
 
+    @Test func anOlderGitLabDoesNotSayThatAFileIsTooBig() async throws {
+        try await withReader { server, reader in
+            func file(_ path: String, isRenamed: Bool) -> String {
+                #"{"old_path":"a","new_path":"\#(path)","a_mode":"100644","b_mode":"100644","new_file":false,"#
+                    + #""renamed_file":\#(isRenamed),"deleted_file":false,"diff":""}"#
+            }
+            let body = "[\(file("big.json", isRenamed: false)),\(file("moved.ts", isRenamed: true))]"
+            server.answers { $0.path.hasSuffix("/diffs") ? .status(200, body: body) : .project }
+            let files = try await reader.details(of: 328).files
+            #expect(files?.map(\.isLeftOut) == [true, false])
+        }
+    }
+
+    @Test func aForkWithABranchOfTheSameNameIsNotTheOneOfASession() async throws {
+        try await withReader { server, reader in
+            func request(_ iid: Int, from project: Int) -> String {
+                #"{"id":\#(iid),"iid":\#(iid),"title":"a","state":"opened","source_branch":"main","#
+                    + #""target_branch":"main","source_project_id":\#(project),"target_project_id":42,"#
+                    + #""updated_at":"2026-12-01T15:02:00.000Z","#
+                    + #""web_url":"https://gitlab.example/atelier/web/-/merge_requests/\#(iid)"}"#
+            }
+            let body = "[\(request(340, from: 42)),\(request(341, from: 99))]"
+            server.answers { $0.path.hasSuffix("/42/merge_requests") ? .status(200, body: body) : .project }
+            let list = TicketList(try await reader.tickets(now: FakeGitLab.now), rules: FakeGitLab.rules)
+            #expect(list.request(ofBranch: "main")?.iid == 340)
+        }
+    }
+
     @Test(arguments: [
         ("mergeable", MergeRequest.Readiness.ready), ("not_approved", .approval), ("ci_must_pass", .pipelineNeeded),
         ("conflict", .conflict), ("unchecked", .checking), ("a_new_rule", .blocked),

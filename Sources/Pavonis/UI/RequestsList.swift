@@ -12,10 +12,11 @@ struct RequestsList: View {
     @State private var selection: Int?
 
     var body: some View {
-        if let requests, !requests.isEmpty {
+        // One that was closed while its page was open is still among them.
+        if let requests = requests?.filter({ $0.state != "closed" }), !requests.isEmpty {
             List(selection: $selection) {
                 section("Ouvertes", requests.filter { $0.state == "opened" })
-                section("Fusionnées depuis \(GitLabReader.closedFor) jours", requests.filter { $0.state == "merged" })
+                section("Fusionnées", requests.filter { $0.state == "merged" })
             }
             .listStyle(.plain)
             .environment(\.defaultMinListRowHeight, 0)
@@ -33,7 +34,7 @@ struct RequestsList: View {
             FileMessage(
                 text: requests == nil
                     ? "GitLab ne montre pas les merge requests de ce projet à ton compte."
-                    : "Aucune merge request ouverte, ni fusionnée depuis \(GitLabReader.closedFor) jours.")
+                    : "Aucune merge request ouverte, ni fusionnée récemment.")
         }
     }
 

@@ -204,9 +204,11 @@ public struct TicketList: Equatable, Sendable {
         return TicketChoice.number(inBranch: request.sourceBranch).flatMap(row).map { [$0] } ?? []
     }
 
-    /// The newest open merge request of a branch.
+    /// The newest open merge request of a branch of the project. A fork can have a branch of the same name.
     public func request(ofBranch branch: String) -> MergeRequest? {
-        requests?.filter { $0.state == "opened" && $0.sourceBranch == branch }.max { $0.iid < $1.iid }
+        requests?.filter {
+            $0.state == "opened" && $0.sourceBranch == branch && $0.sourceProjectId == $0.targetProjectId
+        }.max { $0.iid < $1.iid }
     }
 
     /// For a number, with or without `#`, the tickets whose number starts with it, the exact one first. Else those whose

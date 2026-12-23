@@ -193,7 +193,7 @@ struct ContinueBar: View {
         HStack(spacing: Theme.Space.x4) {
             if let request = model.request(of: item.address), let space = model.space(of: item.address) {
                 RequestLink(
-                    request: request, details: model.tickets.entries[space.id]?.requests[request.iid]?.details
+                    request: request, reading: model.tickets.entries[space.id]?.requests[request.iid]
                 ) { model.show(.request(request.iid), in: space) }
             }
             Spacer(minLength: 0)

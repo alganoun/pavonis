@@ -196,13 +196,13 @@ struct PipelineIcon: View {
 /// Under the changes of a session: the merge request of its branch and its pipeline. A click opens its page.
 struct RequestLink: View {
     let request: MergeRequest
-    let details: MergeRequestDetails?
+    let reading: RequestReading?
     let open: () -> Void
 
     var body: some View {
         Button(action: open) {
             HStack(spacing: Theme.Page.valueGap) {
-                if let pipeline = details?.pipeline {
+                if reading?.problem == nil, let pipeline = reading?.details?.pipeline {
                     PipelineIcon(status: pipeline.state)
                 } else {
                     RequestIcon(state: request.state)
@@ -218,8 +218,11 @@ struct RequestLink: View {
     }
 
     private var words: String {
+        // What was read before is not said as if it were true now.
+        if let problem = reading?.problem { return "!\(request.iid) · GitLab · \(problem.title)" }
+        let details = reading?.details
         let jobs = details?.jobs.map { $0.count == 1 ? "1 job" : "\($0.count) jobs" }
-        let pipeline = details.map { $0.pipeline?.state.pipelineTitle ?? "Aucun pipeline" }
+        let pipeline = details.map { $0.pipeline?.state.pipelineTitle ?? "Aucun pipeline visible" }
         return ["!\(request.iid)", pipeline, details?.pipeline == nil ? nil : jobs].compactMap(\.self)
             .joined(separator: " · ")
     }

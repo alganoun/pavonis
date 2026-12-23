@@ -105,6 +105,9 @@ On the page of a ticket:
 | Space, ⇧Space, Page Down, Page Up | Scroll by a screen |
 | Home, End | Go to the top or the bottom |
 
+The list of the merge requests and the page of each have the same keys. The « Diff » of that page has the keys as soon as it is on screen,
+and Esc goes from it to « Aperçu ».
+
 When the project allows changes:
 
 | Key | Action |

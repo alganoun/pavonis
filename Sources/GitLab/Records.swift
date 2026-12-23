@@ -114,6 +114,9 @@ public struct MergeRequest: Codable, Equatable, Sendable, Identifiable {
     public var draft: Bool?
     public var sourceBranch: String
     public var targetBranch: String
+    /// Another project than the target for one that comes from a fork.
+    var sourceProjectId: Int?
+    var targetProjectId: Int?
     public var author: Person?
     public var assignees: [Person]?
     /// Nil, as the next one, in what was kept before Pavonis read it.
