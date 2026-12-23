@@ -393,7 +393,7 @@ The board is on the left, the window on the right. A script plays Codex. What di
 - The bar of « Continuer avec Codex » has its left side empty until the pipeline (#77).
 - The icon of the ticket is that of an open one: the made-up project gives no meaning to its labels here.
 
-![A note being written, the list, an agent that waits for an answer, after sending, a note on another file, the smallest window](notes-states.png)
+![A note being written, the list, while sending, after sending, a note on another file, the smallest window](notes-states.png)
 
 - No board shows these. A line with a note has a blue bubble in place of its « + ».
 - A line that does not change shows its « + » under the mouse only.
