@@ -18,6 +18,9 @@ func configJSON(_ overrides: [String: String] = [:]) throws -> Data {
 
 func sampleConfig() throws -> LabelConfig { try JSONDecoder().decode(LabelConfig.self, from: configJSON()) }
 
+/// For the tests that do not mind the time between two polls.
+func quickPace() -> PollingPace { PollingPace(visible: .milliseconds(5), hidden: .milliseconds(5)) }
+
 func url(_ text: String) throws -> URL { try #require(URL(string: text)) }
 
 let atelier = Repository(host: "forge.test", project: "atelier/web")

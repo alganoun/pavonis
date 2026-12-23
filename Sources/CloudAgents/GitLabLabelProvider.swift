@@ -1,29 +1,45 @@
 import Foundation
 import GitLab
+import Synchronization
 
 /// The agents that the user started on the issues of a GitLab project, followed through their labels. It only reads.
 public struct GitLabLabelProvider: CloudAgentProvider {
     public let name: String
     private let config: LabelConfig
     private let reader: GitLabReader
-    private let interval: Duration
+    private let pace: PollingPace
     private let now: @Sendable () -> Date
+    private let kept = Kept()
+
+    /// What was read and holds until an issue changes, so that a poll where nothing did costs its searches only.
+    private final class Kept: Sendable {
+        struct State {
+            var me: Person?
+            /// By the number of the issue: how it was listed, and its agent. Without one, it is not of the user.
+            var read: [Int: (issue: Issue, agent: CloudAgent?)] = [:]
+        }
+
+        let state = Mutex(State())
+    }
 
     public init(
         config: LabelConfig, token: GitLabToken, session: URLSession = GitLabReader.session,
-        interval: Duration = .seconds(60), now: @escaping @Sendable () -> Date = { .now }
+        pace: PollingPace = PollingPace(), now: @escaping @Sendable () -> Date = { .now }
     ) throws(GitLabProject.Mistake) {
         let project = try GitLabProject(host: config.repository.host, path: config.repository.project)
         name = "gitlab \(project.host)/\(project.path)"
         reader = GitLabReader(project: project, token: token, session: session)
-        (self.config, self.interval, self.now) = (config, interval, now)
+        (self.config, self.pace, self.now) = (config, pace, now)
     }
 
     public func list() async throws(CloudAgentError) -> [CloudAgent] {
         do {
-            let me = try await reader.user()
+            let me = try await me()
             let issues = try await issues().sorted { $0.iid > $1.iid }
-            return try await Self.fewAtOnce(issues) { try await agent(on: $0, startedBy: me) }.compactMap { $0 }
+            let listed = Set(issues.map(\.iid))
+            kept.state.withLock { $0.read = $0.read.filter { listed.contains($0.key) } }
+            return try await Self.fewAtOnce(issues) { try await unchangedAgent(on: $0, startedBy: me) }
+                .compactMap { $0 }
         } catch {
             throw CloudAgentError(reading: error)
         }
@@ -50,7 +66,23 @@ public struct GitLabLabelProvider: CloudAgentProvider {
         throw .unsupported("answering an agent")
     }
 
-    public func events() -> AsyncStream<CloudAgentEvent> { polled(every: interval) }
+    public func events() -> AsyncStream<CloudAgentEvent> { polled(at: pace) }
+
+    private func me() async throws -> Person {
+        if let me = kept.state.withLock({ $0.me }) { return me }
+        let me = try await reader.user()
+        kept.state.withLock { $0.me = me }
+        return me
+    }
+
+    /// Without a request for an issue that is listed as it was. Each one is kept as soon as it is read, so that a list
+    /// that fails halfway does not start over.
+    private func unchangedAgent(on issue: Issue, startedBy me: Person) async throws -> CloudAgent? {
+        if let last = kept.state.withLock({ $0.read[issue.iid] }), last.issue == issue { return last.agent }
+        let agent = try await agent(on: issue, startedBy: me)
+        kept.state.withLock { $0.read[issue.iid] = (issue, agent) }
+        return agent
+    }
 
     /// The issues that have an agent, whoever started it.
     private func issues() async throws -> [Issue] {
@@ -134,7 +166,7 @@ extension CloudAgentError {
             case .noNetwork: .unreachable("no network")
             case .unreachable: .unreachable("the server does not answer")
             case .notTrusted: .unreachable("the certificate of the server is not trusted")
-            case .tooManyRequests: .badAnswer("too many requests")
+            case .tooManyRequests(let until): .tooManyRequests(until: until)
             case .serverFailed(let status): .badAnswer("HTTP \(status)")
             case .moved: .badAnswer("the server sends to another address")
             case .notUnderstood: .badAnswer("not what a GitLab answers")

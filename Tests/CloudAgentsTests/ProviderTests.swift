@@ -14,7 +14,7 @@ import Testing
             switch self {
             case .labels:
                 FakeLabelProvider(
-                    name: name ?? "fake-labels", config: try sampleConfig(), server: server, interval: .milliseconds(5))
+                    name: name ?? "fake-labels", config: try sampleConfig(), server: server, pace: quickPace())
             case .vendor:
                 FakeVendorProvider(name: name ?? "fake-vendor", server: server, retry: .milliseconds(5))
             }

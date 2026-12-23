@@ -2,11 +2,10 @@ import CloudAgents
 import FakeGitLab
 import Foundation
 import GitLab
-import Synchronization
 import Testing
 
 /// The statuses of the made-up agents of `agents.json`.
-private func config(host: String, followLabel: String?) throws -> LabelConfig {
+func agentsConfig(host: String, followLabel: String? = "cloud-agent") throws -> LabelConfig {
     var object: [String: Any] = [
         "host": host, "project": "atelier/web", "triggerLabel": "agent::start", "botMarker": "atelier-bot",
         "statuses": [
@@ -22,8 +21,8 @@ private func provider(
     _ server: FakeGitLab, followLabel: String? = "cloud-agent", now: Date = FakeGitLab.now
 ) throws -> GitLabLabelProvider {
     try GitLabLabelProvider(
-        config: config(host: server.host, followLabel: followLabel), token: server.token, session: server.session,
-        interval: .milliseconds(5), now: { now })
+        config: agentsConfig(host: server.host, followLabel: followLabel), token: server.token,
+        session: server.session, pace: quickPace(), now: { now })
 }
 
 private func date(_ text: String) throws -> Date {
@@ -84,18 +83,8 @@ private func kind(of error: CloudAgentError) -> String {
     case .notFound: "notFound"
     case .unsupported: "unsupported"
     case .unreachable: "unreachable"
+    case .tooManyRequests: "tooManyRequests"
     case .badAnswer: "badAnswer"
-    }
-}
-
-private final class Count: Sendable {
-    private let value = Mutex(0)
-
-    func next() -> Int {
-        value.withLock {
-            $0 += 1
-            return $0
-        }
     }
 }
 
@@ -256,7 +245,7 @@ private final class Count: Sendable {
         arguments: [
             (.status(401), "notAllowed"), (.status(403), "notAllowed"), (.status(404), "notFound"),
             (.failure(.notConnectedToInternet), "unreachable"), (.failure(.cannotConnectToHost), "unreachable"),
-            (.failure(.serverCertificateUntrusted), "unreachable"), (.status(429), "badAnswer"),
+            (.failure(.serverCertificateUntrusted), "unreachable"), (.status(429), "tooManyRequests"),
             (.status(500), "badAnswer"), (.status(302), "badAnswer"), (.status(200, body: "<html>"), "badAnswer"),
         ] as [(FakeGitLab.Answer, String)])
     func saysWhyGitLabCouldNotBeRead(answer: FakeGitLab.Answer, expected: String) async throws {
@@ -314,19 +303,10 @@ private final class Count: Sendable {
             let running = try #require(await events.next()?.agents)
             #expect(running.first { $0.id.key == "1812" }?.status == .running)
             server.change(1812, to: ["labels": ["agent::done", "cloud-agent"]])
-            let finished = try #require(await events.next()?.agents)
-            #expect(finished.first { $0.id.key == "1812" }?.status == .finished)
-        }
-    }
-
-    @Test func aLostConnectionIsOneFailureAndNeverAFinishedAgent() async throws {
-        try await FakeGitLab.with(agents: true) { server in
-            var events = try provider(server).events().makeAsyncIterator()
-            let before = try #require(await events.next()?.agents)
-            let count = Count()
-            server.answers { _ in count.next() <= 3 ? .failure(.networkConnectionLost) : .project }
-            #expect(try #require(await events.next()?.failure).isUnreachable)
-            #expect(try #require(await events.next()?.agents) == before)
+            // The polls made before the change still give it as running.
+            var agents = running
+            while agents == running { agents = try #require(await events.next()?.agents) }
+            #expect(agents.first { $0.id.key == "1812" }?.status == .finished)
         }
     }
 
