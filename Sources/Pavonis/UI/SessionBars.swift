@@ -168,6 +168,7 @@ struct SessionHeader: ToolbarContent {
         if let changes {
             ToolbarItem(placement: .primaryAction) {
                 ChangesBranch(branch: changes.branch, base: changes.base, width: changes.room)
+                    .padding(.trailing, Theme.Changes.itemGap)
             }
             .withoutGlass()
         }
@@ -182,6 +183,7 @@ struct SessionHeader: ToolbarContent {
                     }
                     .help("Modifications (⇧⌘D)")
                     .accessibilityLabel("Modifications")
+                    .padding(.trailing, Theme.Changes.itemGap)
                 }
                 .withoutGlass()
             }

@@ -620,14 +620,16 @@ enum Theme {
 
         /// « Modifications » in the header of a session, with its words and with its icon alone, and what the title
         /// keeps beside the words.
-        static let button: CGFloat = 132
-        static let shortButton: CGFloat = 48
+        static let button: CGFloat = 132 + itemGap
+        static let shortButton: CGFloat = 48 + itemGap
         static let title: CGFloat = 200
+        /// Between an item of the title bar and the next one.
+        static let itemGap: CGFloat = 8
         /// « Voir le diff » in the title bar of the files page.
         static let diffButton: CGFloat = 122
 
         /// The title bar of the page: what the full screen button and the space around the items take.
-        static let besideTitle: CGFloat = 110
+        static let besideTitle: CGFloat = 110 + itemGap
         static let branchGap: CGFloat = 9
     }
 
