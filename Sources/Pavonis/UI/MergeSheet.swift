@@ -87,10 +87,10 @@ struct MergeSheet: View {
 
     @ViewBuilder private func warning(_ sight: MergeSight, _ step: PendingMerge.Step) -> some View {
         switch step {
-        // Once it is no longer open, it may be that Pavonis merged it: nothing is said of what was sent.
+        // Once it is no longer open, it may be that Pavonis merged it: nothing is said of that here.
         case .changed(let since) where sight.request.state == "opened":
             VStack(alignment: .leading, spacing: Theme.Space.x1) {
-                paragraph("La merge request a changé. Rien n’a été envoyé.", Theme.waiting)
+                paragraph("La merge request a changé. Rien n’a été fusionné.", Theme.waiting)
                 ForEach(MergeDifference.between(since, sight), id: \.self) { difference in
                     paragraph("• \(difference.line(sight))", Theme.waiting)
                 }
