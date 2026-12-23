@@ -258,6 +258,14 @@ provider reads (#27).
   the last answer is more than a minute old. A server that asks to wait is waited for, one hour at most.
 - **A poll where nothing changed costs only the searches.** An issue is read again when GitLab lists it differently. So
   an edited comment, or a merge request that only names the issue, may show late if GitLab does not mark the issue as updated.
+- **Opening the page of an agent reads that agent again** (#29), so an edited comment or a new merge request shows then. A poll
+  makes no more requests than before.
+- **The history is the label events played again.** Labels of one instant count together, and a scoped label replaces the
+  others of its scope, as on GitLab. A moment between two known statuses whose labels say nothing is left out.
+- **Agents that wait for an answer come first in « Cloud ».** The number beside the space and ⇧⌘R still count local agents only,
+  because Pavonis cannot answer a cloud agent before #30.
+- **« Ticket lié » opens the ticket in Pavonis when the space has that project**, else in the browser. The links of the page
+  always open the browser.
 - **Tokens and keys are in the macOS Keychain.**
 - **Later, behind the same protocol:** GitHub labels, GitLab Duo, Claude Code, Codex.
 
