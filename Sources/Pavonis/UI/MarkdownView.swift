@@ -302,8 +302,13 @@ private struct UploadImage: View {
             }
         }
         .task {
-            guard image == nil, let uploads else { return }
-            do { image = NSImage(data: try await uploads.read(upload)) } catch is CancellationError { return } catch {}
+            guard image == nil else { return }
+            // Without a project to read from, it cannot come: it must not spin for ever.
+            if let uploads {
+                do { image = NSImage(data: try await uploads.read(upload)) } catch is CancellationError {
+                    return
+                } catch {}
+            }
             hasFailed = image == nil
         }
     }

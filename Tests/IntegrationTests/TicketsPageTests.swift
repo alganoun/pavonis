@@ -1,4 +1,5 @@
 import AppKit
+import CloudAgents
 import Carbon.HIToolbox
 import FakeGitLab
 import GitLab
@@ -658,6 +659,19 @@ extension AppModelTests {
                 return path == [] && tickets.table?.numberOfRows == 4
             }
             #expect(tickets.opened.pages == [], "nothing goes to the browser")
+        }
+    }
+
+    @Test func theLinkedTicketOfACloudAgentOpensHereWhenTheSpaceListsIt() async throws {
+        try await withTickets { tickets in
+            let (model, space) = (tickets.model, tickets.space.id)
+            let project = try #require(model.tickets.entries[space]?.list?.projectPage)
+            let address = project.appending(path: "-/issues/1842")
+            let agent = CloudAgent(
+                id: .init(provider: "p", key: "1842"), name: "Ticket", status: .running,
+                repository: .init(host: "gitlab.example", project: "atelier/web"), webURL: address, updatedAt: .now)
+            LinkedTicketButton(model: model, agent: agent) { tickets.opened.pages.append($0) }.follow()
+            #expect(model.page == .tickets && tickets.path == [1842] && tickets.opened.pages.isEmpty)
         }
     }
 
