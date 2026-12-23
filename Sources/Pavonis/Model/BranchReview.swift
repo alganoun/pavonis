@@ -1,6 +1,7 @@
 import Files
 import Foundation
 import Git
+import GitLab
 import Observation
 
 /// What the page of the changes shows for one session, and what the user had chosen there. It reads and watches only
@@ -22,7 +23,8 @@ final class BranchReview {
         }
     }
 
-    enum Tab { case files, commits }
+    /// In the order of the page.
+    enum Tab: CaseIterable { case guide, files, commits }
 
     enum Problem: Equatable, Sendable { case notARepository, noGit, refused(String) }
 
@@ -42,6 +44,13 @@ final class BranchReview {
         let total: Int
     }
 
+    /// A line of the diff to bring in sight.
+    struct Jump: Equatable {
+        let line: ReviewGuide.Line
+        /// A new number asks again for the same line.
+        let count: Int
+    }
+
     private(set) var changes: BranchChanges?
     private(set) var problem: Problem?
     private(set) var shown: Shown?
@@ -50,6 +59,7 @@ final class BranchReview {
     var isListHidden = false
     /// Counts the times the list takes the keys.
     private(set) var listFocus = 0
+    private(set) var jump: Jump?
 
     var text: DiffText? { diff?.text }
 
@@ -58,6 +68,7 @@ final class BranchReview {
     @ObservationIgnored private(set) var reads = 0
 
     private let marks: ReadingMarks
+    private let guides: ReviewGuides
     @ObservationIgnored private var root: String?
     @ObservationIgnored private var environment: @Sendable () async -> [String: String] = { [:] }
     /// The file to go back to when all of them are no longer shown.
@@ -68,8 +79,8 @@ final class BranchReview {
     @ObservationIgnored private var builds = 0
     @ObservationIgnored private var built = 0
 
-    init(marks: ReadingMarks = ReadingMarks()) {
-        self.marks = marks
+    init(marks: ReadingMarks = ReadingMarks(), guides: ReviewGuides = ReviewGuides()) {
+        (self.marks, self.guides) = (marks, guides)
     }
 
     /// Reads the changes of the folder, then again after each change on disk that counts, until cancelled.
@@ -98,6 +109,7 @@ final class BranchReview {
     private func reset(to root: String) {
         self.root = root
         marks.load(root)
+        guides.load(root)
         (changes, problem, shown, diff, place, lastFile) = (nil, nil, nil, nil, nil, nil)
         (tab, commits) = (.files, [:])
         built = builds
@@ -152,7 +164,10 @@ final class BranchReview {
             shown = now(at: old?.commits.firstIndex { $0.id == hash }, in: changes.commits.map(\.id)).map(Shown.commit)
         case nil where old?.files.isEmpty ?? true:
             let left = changes.files.first { reading(of: $0) != .read }
-            shown = (left?.path ?? files.first).map(Shown.file)
+            let first = left ?? changes.files.first
+            shown = first.map { .file($0.path) }
+            // Before the list only when there is something to read there.
+            if let first, let root, guides.guide(of: first, in: root) != nil { tab = .guide }
         default: break
         }
         if case .file(let path) = shown { lastFile = path }
@@ -162,7 +177,8 @@ final class BranchReview {
 
     func choose(_ new: Shown) {
         if case .file(let path) = new {
-            (lastFile, tab) = (path, .files)
+            lastFile = path
+            if tab == .commits { tab = .files }
         }
         guard new != shown else { return }
         shown = new
@@ -179,6 +195,12 @@ final class BranchReview {
 
     func open(_ new: Tab) {
         listFocus += 1
+        turn(to: new)
+    }
+
+    /// A guide is about one file, so its tab goes back to one.
+    private func turn(to new: Tab) {
+        if new == .guide, position == nil, let path = fileToReturnTo { choose(.file(path)) }
         tab = new
     }
 
@@ -198,7 +220,7 @@ final class BranchReview {
     func press(_ key: TreeKey, page: Int) {
         let list: [Shown] =
             switch tab {
-            case .files: (changes?.files ?? []).map { .file($0.path) }
+            case .guide, .files: (changes?.files ?? []).map { .file($0.path) }
             case .commits: (changes?.commits ?? []).map { .commit($0.id) }
             }
         let index = shown.flatMap(list.firstIndex)
@@ -206,8 +228,8 @@ final class BranchReview {
             if !list.isEmpty { choose(list[min(max(to, 0), list.count - 1)]) }
         }
         switch key {
-        case .left: tab = .files
-        case .right: tab = .commits
+        case .left: turn(by: -1)
+        case .right: turn(by: 1)
         case .up: go(index.map { $0 - 1 } ?? 0)
         case .down: go(index.map { $0 + 1 } ?? 0)
         case .pageUp: go((index ?? 0) - max(page - 1, 1))
@@ -217,6 +239,54 @@ final class BranchReview {
         case .enter, .escape: break
         }
     }
+
+    private func turn(by step: Int) {
+        let tabs = Tab.allCases
+        guard let index = tabs.firstIndex(of: tab), tabs.indices.contains(index + step) else { return }
+        turn(to: tabs[index + step])
+    }
+
+    // MARK: The guide
+
+    /// The chosen file in the version that is on screen. Nil until its diff is there.
+    var fileOnScreen: ChangedFile? { diff.flatMap { $0.shown == shown ? $0.file : nil } }
+
+    /// The guide of the version on screen, never of another one.
+    var guide: ReviewGuide? {
+        guard let root, let file = diff?.file else { return nil }
+        return guides.guide(of: file, in: root)
+    }
+
+    var hasGuideOfOtherVersion: Bool {
+        guard let root, let file = fileOnScreen else { return false }
+        return guides.hasOther(than: file, in: root)
+    }
+
+    var guideWriter: AgentProgram? {
+        guard let root, let file = fileOnScreen else { return nil }
+        return guides.writer(of: file, in: root)
+    }
+
+    var guideProblem: GuideProblem? {
+        guard let root, let file = fileOnScreen else { return nil }
+        return guides.problem(of: file, in: root)
+    }
+
+    /// What a guide of the version on screen is written from. Nil while the list is of another version.
+    func guideRequest(for ticket: Issue?) -> GuideRequest? {
+        guard let file = fileOnScreen, let changes, changes.files.contains(file) else { return nil }
+        return GuideRequest(
+            file: file, files: changes.files, commits: changes.commits.map(\.subject),
+            ticket: ticket.map { .init(iid: $0.iid, title: $0.title, description: $0.description ?? "") })
+    }
+
+    /// Starts an agent, which uses the quota of the user: only when they ask.
+    func writeGuide(with agent: AgentProgram, for ticket: Issue?) {
+        guard let root, let request = guideRequest(for: ticket) else { return }
+        guides.write(request, with: agent, in: root, environment: environment)
+    }
+
+    func go(to line: ReviewGuide.Line) { jump = Jump(line: line, count: (jump?.count ?? 0) + 1) }
 
     // MARK: The review
 

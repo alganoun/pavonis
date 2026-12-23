@@ -5,6 +5,9 @@ import SwiftUI
 /// A diff, to read, select and copy: an AppKit view.
 struct DiffView: NSViewRepresentable {
     let diff: BranchReview.Diff
+    /// The lines that the guide points at.
+    let pointed: Set<ReviewGuide.Line>
+    let jump: BranchReview.Jump?
     let place: TextPlace?
     /// Told where the reader is when the diff leaves the screen.
     let keep: (TextPlace) -> Void
@@ -16,6 +19,8 @@ struct DiffView: NSViewRepresentable {
     func makeNSView(context: Context) -> DiffContainer {
         let view = DiffContainer()
         view.pending = place?.path == diff.shown.key ? place : nil
+        // One from before is not made again.
+        view.jump = jump
         updateNSView(view, context: context)
         return view
     }
@@ -23,6 +28,11 @@ struct DiffView: NSViewRepresentable {
     func updateNSView(_ view: DiffContainer, context: Context) {
         (view.keep, view.text.copyText, view.text.leave, view.text.review) = (keep, copy, leave, review)
         view.show(diff)
+        view.pointed = pointed
+        if let jump, jump != view.jump {
+            view.jump = jump
+            view.go(to: jump.line)
+        }
     }
 
     static func dismantleNSView(_ view: DiffContainer, coordinator: ()) {
@@ -42,6 +52,11 @@ final class DiffContainer: NSView {
     /// The top of each row, then the bottom of the last one: their heights are fixed, so no question to TextKit.
     private(set) var tops: [CGFloat] = [0]
     var keep: (TextPlace) -> Void = { _ in }
+    var pointed: Set<ReviewGuide.Line> = [] {
+        didSet { if pointed != oldValue { redraw() } }
+    }
+    /// The last one that was made.
+    var jump: BranchReview.Jump?
     /// Put back once the view has a size.
     var pending: TextPlace?
 
@@ -103,6 +118,16 @@ final class DiffContainer: NSView {
     private func scrollTo(_ origin: CGPoint) {
         scroll.contentView.scroll(to: origin)
         scroll.reflectScrolledClipView(scroll.contentView)
+    }
+
+    /// Selects a line and puts it in the middle of what is in sight.
+    func go(to line: ReviewGuide.Line) {
+        guard let diff, let row = diff.text.rows.firstIndex(where: { $0.line == line }) else { return }
+        let start = diff.text.starts[row]
+        text.setSelectedRange(NSRange(location: start, length: diff.text.starts[row + 1] - start - 1))
+        let height = scroll.contentView.bounds.height
+        let y = (tops[row] + tops[row + 1] - height) / 2
+        scrollTo(CGPoint(x: 0, y: max(min(y, tops[tops.count - 1] - height), 0)))
     }
 
     /// The row at this height of the text.
@@ -352,7 +377,20 @@ private final class DiffRows: NSView {
                 let heading = (diff.string as NSString).substring(
                     with: NSRange(location: start, length: diff.starts[index + 1] - start - 1))
                 draw(heading, at: Theme.Changes.headingX + 2 * shift, Theme.Changes.hunkInk, small)
-            case _ where isOver: break
+            case _ where isOver:
+                guard let line = row.line, owner.pointed.contains(line) else { break }
+                let (dot, right) = (Theme.Changes.pointDot, bounds.width - Theme.Changes.pointTrailing)
+                let name = line.shown
+                let width = (name as NSString).size(withAttributes: [.font: small]).width
+                let x = right - width - Theme.Changes.pointGap - dot
+                // A long line does not go through it.
+                fill(
+                    row.kind == .added
+                        ? Theme.Changes.addedFill : row.kind == .removed ? Theme.Changes.removedFill : Theme.surface,
+                    CGRect(x: x - Theme.Space.x2, y: y, width: bounds.width - x + Theme.Space.x2, height: height))
+                NSColor(Theme.Changes.point).setFill()
+                NSBezierPath(ovalIn: CGRect(x: x, y: y + (height - dot) / 2, width: dot, height: dot)).fill()
+                draw(name, at: right, Theme.Changes.point, small, anchor: 1)
             case .file:
                 fill(Theme.rail, frame)
                 fill(Theme.border, CGRect(x: 0, y: y, width: bounds.width, height: Theme.Bar.line))
