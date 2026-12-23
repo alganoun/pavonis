@@ -52,6 +52,17 @@ public struct TerminalRecord: Codable, Equatable, Sendable, Identifiable {
         return reported == true && !isShell
     }
 
+    /// An agent is there to read a message. In a shell, such as the one that comes in place of a lost agent, each line
+    /// of the message would run as a command.
+    public var takesMessages: Bool {
+        guard isLive, isAgent else { return false }
+        if status != nil || records?.isEmpty == false { return true }
+        guard let program = foreground?.name ?? argv.first.map({ ($0 as NSString).lastPathComponent }) else {
+            return false
+        }
+        return !Self.shells.contains(program)
+    }
+
     /// A shell to type in, not one that runs a command or a script.
     private var isShell: Bool {
         guard let program = argv.first else { return true }
