@@ -147,9 +147,12 @@ The list has the keys as soon as the page is on screen, and no key goes to the s
 | ↑, ↓ | Show the previous or next file, or commit |
 | ←, → | Go to the files, or to the commits |
 | Page Up, Page Down, Home, End | Move by a screen, or to the first or last row |
+| J, K | Show the next or previous file |
+| V | Mark the file on screen as read, and show the next one that is left |
 | Esc | Go back to the terminal |
 
-A click in the diff gives it the keys, to select and copy the code.
+A click in the diff gives it the keys, to select and copy the code. J, K, V and Esc work from there too. They are the keys that
+type these letters, on any layout. A held V marks one file only.
 
 ## Without a session
 
