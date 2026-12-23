@@ -40,6 +40,8 @@ struct NoteCard: View {
                     }
                 }
                 .accessibilityLabel("Note sur la ligne \(note.line.number)")
+                // AppKit puts the text a little to the right of its view.
+                .padding(.leading, -Theme.Page.editorInset)
             HStack(spacing: Theme.Space.x2) {
                 Text("Gardée sur ce Mac").font(Typeface.text(Theme.TextSize.label)).foregroundStyle(Theme.muted)
                     .lineLimit(1)
