@@ -112,7 +112,7 @@ struct GuideRequest: Equatable, Sendable {
         }
         if !commits.isEmpty { parts.append("# Commits\n\n" + commits.map { "- \($0)" }.joined(separator: "\n")) }
         parts.append(
-            "# Fichier à expliquer : \(Self.name(file))\n\n" + Self.lines(of: DiffText([file], coloredLimit: 0)))
+            "# Fichier à expliquer : \(Self.name(file))\n\n" + Self.lines(of: file, named: true))
 
         let others = files.filter { $0.path != file.path }
         var left = Self.othersLimit
@@ -123,7 +123,7 @@ struct GuideRequest: Equatable, Sendable {
                 continue
             }
             left -= other.patchSize
-            given.append("## \(Self.name(other))\n\n" + Self.lines(of: DiffText([other], coloredLimit: 0)))
+            given.append("## \(Self.name(other))\n\n" + Self.lines(of: other, named: false))
         }
         if !given.isEmpty {
             parts.append(
@@ -147,14 +147,16 @@ struct GuideRequest: Equatable, Sendable {
         return file.shownPath + status
     }
 
-    /// Each line of code after its name and its sign.
-    private static func lines(of diff: DiffText) -> String {
+    /// Each line of code after its sign, and after its name in the file to explain: a point must not take a line of
+    /// another one.
+    private static func lines(of file: ChangedFile, named: Bool) -> String {
+        let diff = DiffText([file], coloredLimit: 0)
         let text = diff.string as NSString
         return diff.rows.enumerated().map { index, row in
             let start = diff.starts[index]
             let line = text.substring(with: NSRange(location: start, length: diff.starts[index + 1] - start - 1))
             let sign = row.kind == .added ? "+" : row.kind == .removed ? "-" : " "
-            return row.line.map { "\($0.written) \(sign) \(line)" } ?? line
+            return row.line.map { (named ? "\($0.written) " : "") + "\(sign) \(line)" } ?? line
         }
         .joined(separator: "\n")
     }

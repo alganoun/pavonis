@@ -48,7 +48,9 @@ package func bytes(
     let pid = process.processIdentifier
     let limit = Task {
         try await Task.sleep(for: timeout)
-        // An interactive shell ignores SIGTERM.
+        // First what lets it stop the programs it started. An interactive shell ignores it.
+        kill(pid, SIGTERM)
+        try await Task.sleep(for: .seconds(1))
         kill(pid, SIGKILL)
     }
     // Not in this task, whose cancellation would end the wait before the process.
