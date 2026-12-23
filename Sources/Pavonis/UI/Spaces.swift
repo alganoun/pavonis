@@ -71,6 +71,8 @@ final class Dialogs {
         case launch(TicketList.Row, in: Space)
         /// With what its header or its goal chooses for it.
         case newTicket(in: Space, status: TicketStatus = .backlog, goal: String? = nil)
+        /// The merge that the model of the space prepares.
+        case merge(in: Space)
 
         var id: String {
             switch self {
@@ -82,6 +84,7 @@ final class Dialogs {
             case .ticket(let item): "ticket " + item.address
             case .launch(let row, let space): "launch \(space.id) \(row.issue.iid)"
             case .newTicket(let space, _, _): "new ticket " + space.id
+            case .merge(let space): "merge " + space.id
             }
         }
     }
@@ -163,6 +166,7 @@ private struct DialogsModifier: ViewModifier {
                 case .launch(let row, let space): LaunchAgentSheet(row: row, space: space, model: model)
                 case .newTicket(let space, let status, let goal):
                     NewTicketSheet(space: space, status: status, goal: goal, tickets: model.tickets)
+                case .merge(let space): MergeSheet(space: space, tickets: model.tickets)
                 }
             }
             .alert(

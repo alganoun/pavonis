@@ -8,5 +8,9 @@
   "kind": "group",
   "full_path": "atelier"
  },
- "web_url": "https://gitlab.example/atelier/web"
+ "web_url": "https://gitlab.example/atelier/web",
+ "merge_method": "merge",
+ "squash_option": "default_off",
+ "merge_commit_template": null,
+ "squash_commit_template": null
 }

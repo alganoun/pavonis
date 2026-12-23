@@ -9,6 +9,8 @@ With --writes, it takes the changes that Pavonis sends and keeps them in memory,
 they get a 403. FakeGitLab does the same.
 A number on the standard input, such as 429, is the status of every answer from then on. An empty line ends that.
 "running", "failed" or "success" there is what the pipeline of the merge request !328 becomes.
+"ready" there makes !328 open, approved, no draft and mergeable, "draft" puts it back, and "push" gives it a new commit.
+With --writes, it can then be merged.
 """
 
 import argparse
@@ -18,6 +20,7 @@ import pathlib
 import re
 import sys
 import threading
+import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -34,6 +37,12 @@ error = None
 pipeline = "success"
 # With --writes, the lists by their name, as they were first read and then written to.
 kept = {}
+# What became of the merge requests since the files, by their number.
+changed = {}
+words = {
+    "ready": dict(state="opened", draft=False, detailed_merge_status="mergeable"),
+    "draft": dict(state="opened", draft=True, detailed_merge_status="draft_status"),
+}
 lock = threading.Lock()
 
 
@@ -68,6 +77,11 @@ def in_pipeline(item):
     return {**item, **item.pop("when", {}).get(pipeline, {})}
 
 
+def approved(people):
+    """Once it is no draft, its reviewers have approved it. FakeGitLab does the same."""
+    return dict(approved=True, approvals_required=1, approvals_left=0, approved_by=[{"user": one} for one in people])
+
+
 class GitLab(BaseHTTPRequestHandler):
     def reply(self, status, value, **headers):
         self.send(status, json.dumps(value).encode(), **headers)
@@ -76,6 +90,8 @@ class GitLab(BaseHTTPRequestHandler):
         if name in kept:
             return kept[name]
         items = one_of(name)
+        if name == "merge_requests":
+            return [{**item, **changed.get(item["iid"], {})} for item in items]
         if name == "issues" and arguments.tickets is not None:
             items = list(repeated(items, arguments.tickets))
         if arguments.no_epics:
@@ -132,6 +148,28 @@ class GitLab(BaseHTTPRequestHandler):
             items = [item for item in items if item["noteable_iid"] == iid]
         self.paged([item for item in items if query.get("state") in (None, item.get("state"))], query)
 
+    def one_request(self, iid):
+        """As GitLab gives it alone. What was changed wins over the file of the details. FakeGitLab does the same."""
+        found = next((one for one in self.items("merge_requests") if one["iid"] == iid), None)
+        if not found:
+            return None
+        more = one_of("merge_request_details")[str(iid)]["more"]
+        found = {**more, **found}
+        head = found["head_pipeline"]
+        return {**found, "head_pipeline": head and in_pipeline(head)}
+
+    def merge(self, iid, fields):
+        """Only the commit that is named, and only what can be merged."""
+        found = self.one_request(iid)
+        if not found:
+            return self.not_found()
+        if fields.get("sha") != found["sha"]:
+            return self.reply(409, {"message": "SHA does not match HEAD of source branch"})
+        if (found["state"], found["detailed_merge_status"], found["draft"]) != ("opened", "mergeable", False):
+            return self.reply(405, {"message": "405 Method Not Allowed"})
+        change_request(iid, state="merged", detailed_merge_status="not_open")
+        self.reply(200, self.one_request(iid))
+
     def merge_request(self, request, piped, query):
         details = one_of("merge_request_details")
         if piped:
@@ -140,16 +178,15 @@ class GitLab(BaseHTTPRequestHandler):
                 return self.not_found()
             jobs = list(details.values())[pipelines.index(int(piped[1]))]["jobs"] if piped[2] == "jobs" else []
             return self.paged([in_pipeline(job) for job in jobs], query)
-        found = next((one for one in self.items("merge_requests") if one["iid"] == int(request[1])), None)
+        found = self.one_request(int(request[1]))
         if not found:
             return self.not_found()
         more = details[request[1]]
         if request[2] == "diffs":
             return self.paged(more["diffs"], query)
         if request[2]:
-            return self.reply(200, more["approvals"])
-        head = more["more"]["head_pipeline"]
-        self.reply(200, {**found, **more["more"], "head_pipeline": head and in_pipeline(head)})
+            return self.reply(200, more["approvals"] if found["draft"] else approved(found["reviewers"]))
+        self.reply(200, found)
 
     def paged(self, items, query):
         page, size = int(query.get("page", 1)), int(query.get("per_page", 20))
@@ -171,6 +208,10 @@ class GitLab(BaseHTTPRequestHandler):
         except ValueError:
             return self.reply(400, {"message": "400 Bad request"})
         path = urllib.parse.urlsplit(self.path).path.removeprefix("/api/v4/")
+        merging = re.fullmatch(r"projects/atelier%2Fweb/merge_requests/(\d+)/merge", path)
+        if merging and self.command == "PUT":
+            with lock:
+                return self.merge(int(merging[1]), fields)
         match = re.fullmatch(r"projects/atelier%2Fweb/issues(?:/(\d+)(/notes(?:/(\d+))?)?)?", path)
         if not match:
             return self.not_found()
@@ -259,6 +300,17 @@ class GitLab(BaseHTTPRequestHandler):
         self.end_headers()
 
 
+def change_request(iid, **fields):
+    changed[iid] = {**changed.get(iid, {}), **fields, "updated_at": now()}
+
+
+def push():
+    """A commit that nobody has seen."""
+    sha = f"{time.time_ns():040x}"
+    refs = one_of("merge_request_details")["328"]["more"]["diff_refs"]
+    change_request(328, sha=sha, diff_refs={**refs, "head_sha": sha})
+
+
 parser = argparse.ArgumentParser()
 parser.add_argument("port", nargs="?", type=int, default=8929)
 parser.add_argument("--tickets", type=int)
@@ -271,5 +323,9 @@ print(f"http://127.0.0.1:{server.server_port}/atelier/web", flush=True)
 for line in sys.stdin:
     if line.strip() in ("running", "failed", "success"):
         pipeline = line.strip()
+    elif line.strip() in words:
+        change_request(328, **words[line.strip()])
+    elif line.strip() == "push":
+        push()
     else:
         error = int(line) if line.strip() else None

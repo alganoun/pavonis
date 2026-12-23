@@ -8,6 +8,9 @@
   "draft": true,
   "source_branch": "feat/1842-refund",
   "target_branch": "main",
+  "sha": "0000000000000000000000000000000000032801",
+  "squash": false,
+  "force_remove_source_branch": true,
   "author": {
    "id": 11,
    "username": "alex",
@@ -49,6 +52,9 @@
   "draft": false,
   "source_branch": "feat/1829-log",
   "target_branch": "main",
+  "sha": "0000000000000000000000000000000000031901",
+  "squash": false,
+  "force_remove_source_branch": true,
   "author": {
    "id": 11,
    "username": "alex",
