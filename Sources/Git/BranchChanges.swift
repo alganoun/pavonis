@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// A file that a diff changes.
@@ -14,6 +15,14 @@ public struct ChangedFile: Equatable, Sendable, Identifiable {
     public let removed: Int?
     /// Git's own bytes for this file, read only when its lines are asked for.
     let patch: Data
+    /// Names what the two sides of the patch hold, so it stays the same when this content is committed.
+    public let fingerprint: String
+
+    init(path: String, oldPath: String?, status: FileStatuses.Status, added: Int?, removed: Int?, patch: Data) {
+        (self.path, self.oldPath, self.status) = (path, oldPath, status)
+        (self.added, self.removed, self.patch) = (added, removed, patch)
+        fingerprint = Data(SHA256.hash(data: patch)).base64EncodedString()
+    }
 
     /// How long its diff is.
     public var patchSize: Int { patch.count }
@@ -88,9 +97,9 @@ public struct BranchChanges: Equatable, Sendable {
     /// One answer of git gives the files, their counts and their patches, so that they agree. The settings of the user
     /// that would change its shape are overruled.
     private static let flags = [
-        "--raw", "--numstat", "--patch", "-z", "--no-abbrev", "--no-color", "--no-ext-diff", "--no-textconv",
-        "--src-prefix=a/", "--dst-prefix=b/", "--find-renames", "--unified=3", "--inter-hunk-context=0",
-        "--submodule=short", "--ignore-submodules=dirty", "-O/dev/null",
+        "--raw", "--numstat", "--patch", "-z", "--no-abbrev", "--full-index", "--no-color", "--no-ext-diff",
+        "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/", "--find-renames", "--unified=3",
+        "--inter-hunk-context=0", "--submodule=short", "--ignore-submodules=dirty", "-O/dev/null",
     ]
 
     /// `git diff` from a commit to the files of the worktree, on a copy of the index. It has to be a copy: `git diff`

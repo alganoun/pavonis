@@ -410,6 +410,22 @@ Decided on 23 December 2026.
 - **When the disk changes, the reader keeps their line.** A new read waits for as long as the last one took, 5 s at most, so a
   big repository does not keep the Mac busy.
 
+## What is read in a review
+
+Decided on 23 December 2026.
+
+- **What is read is a version of a file's diff**, known by a fingerprint of git's answer. Any change to the file makes it « à
+  relire », and so does a new base of it. A commit of what was already read changes nothing.
+- **The version on screen is the one marked.** When an agent writes the file just before V, the new version is still to be read.
+- **Every version read is kept**, so going to another branch and back, or undoing a change, asks for nothing again.
+- **It belongs to the folder**, not to the branch or the session: two sessions in one folder share it, and an agent that makes a
+  branch from work already read loses nothing. So a file read on one branch says « à relire » on another one of the same folder,
+  when it is not the same there.
+- **It stays on this Mac**, in one small file for each folder under Application Support, separate for each core. Nothing removes
+  it when the folder is deleted.
+- **« Relu et suivant » goes to what is left**, then round from the top. J and K go to the neighbours and stop at both ends.
+- **A mark made by mistake is taken back** with a click on the check of the file in the list.
+
 ## Changes of tickets
 
 Decided on 22 December 2026, on a fake server.
