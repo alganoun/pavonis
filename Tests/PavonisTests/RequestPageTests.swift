@@ -67,8 +67,9 @@ import Testing
             let read = try #require(found)
             #expect(read.files?.map(\.added) == [3, 9] && read.files?.map(\.removed) == [2, 2])
             #expect(read.counts?.added == 12 && read.counts?.removed == 4)
-            let row = try #require(read.row(of: "tests/refund.spec.ts"))
+            let row = read.row(of: "tests/refund.spec.ts")
             #expect(row > 0 && read.diff?.text.rows[row + 1].kind == .hunk)
+            #expect(read.row(of: "cut.ts") == (read.diff?.text.rows.count ?? 0) - 1, "where it says that it was cut")
             #expect(read.diff?.parts == [], "no note can be written there")
 
             await tickets.readRequest(319, in: "one")?.value
@@ -76,7 +77,7 @@ import Testing
             let other = try #require(second)
             #expect(other.counts == nil, "one of the files is not counted")
             #expect(other.files?.map(\.status) == [.added, .renamed, .modified])
-            #expect(other.diff?.text.string.contains("Trop grand : GitLab ne donne pas son diff") == true)
+            #expect(other.diff?.text.string.contains("GitLab ne donne pas son diff") == true)
             #expect(other.diff?.text.string.contains("Renommé, contenu identique") == true)
         }
     }

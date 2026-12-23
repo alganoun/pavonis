@@ -41,6 +41,9 @@ It is off for each project until then. Pavonis shows what it will send, and send
 
 The Keychain holds one token per host. **Retirer** removes it for all spaces on that host.
 
+**Merge requests**, in the sidebar, lists the open ones and those merged lately. The page of each says whether it can be merged:
+its pipeline, its approvals and its files. Pavonis only reads them.
+
 ## Start an agent from a ticket
 
 Open a ticket and choose **Lancer un agent**. Pavonis makes a git worktree beside the repository of the space, on a new

@@ -285,8 +285,8 @@ Decided on 22 December 2026.
   says so rather than show nothing.
 - **The list stays under the page of a ticket**, so that going back finds the same place. A link to another ticket opens over the
   first one, and each step back closes one.
-- **A link opens in Pavonis when it leads to a ticket of the list.** Any other page of the web opens in the browser: merge requests
-  until #77, and tickets closed too long ago to be read.
+- **A link opens in Pavonis when it leads to a ticket or a merge request of the list.** Any other page of the web opens in the
+  browser, such as a ticket closed too long ago to be read.
 - **The page shows the comments that people wrote**, not the changes that GitLab notes by itself.
 - **Every merge request that closes the ticket is on its page**, also the merged ones. The branch is the one of the newest open one.
 - **Only images of the project are downloaded.** Another server would learn who reads the ticket, so its image is a link.
@@ -470,6 +470,25 @@ Decided on 23 December 2026, on core 0.1.23.
   always the code.
 - **A note on a file that is no longer changed is not sent.** It can be about another branch of the folder. The list says so.
 - **Control characters are taken out of the message.** One in the code could end the paste, and what follows would be typed as keys.
+
+## Merge requests
+
+Decided on 23 December 2026, on a fake server.
+
+- **The list has the open ones, then the merged ones that were updated in the last 90 days**, the last updated first. Those are
+  the ones Pavonis reads.
+- **What is missing is what GitLab says**, from `detailed_merge_status`. Pavonis does not guess it from the jobs or the approvals. A word
+  that it does not know reads as a rule of the project.
+- **The page is read when it opens, then every 15 seconds while the pipeline moves** or GitLab checks the merge. It stops when the
+  page closes, when the pipeline ends or when a reading fails, which shows « Réessayer ».
+- **The files are read again only after new commits**, as they are the longest part.
+- **A merge request from a fork is not the one of a session**, even when its branch has the same name.
+- **What the project does not show is said**, such as jobs hidden from this account. The rest of the page stays.
+- **A job that may fail is not a failure**: it has its own icon and its own count. The jobs that failed come first.
+- **A job opens in GitLab.** Its log is there, and Pavonis starts and stops none.
+- **The ticket of a merge request is the one that it says it closes**, else the one that its branch names.
+- **The diff is the one of GitLab, without notes.** The local changes of a session have them, and an agent to read them.
+- **« Reprendre » shows the terminal of the agent that is on the ticket**, and is not there without one.
 
 ## Changes of tickets
 

@@ -161,7 +161,7 @@ struct RequestPage: View {
                     .padding(.top, Theme.Request.cardTop)
             }
             VStack(alignment: .leading, spacing: Theme.Request.checkGap) {
-                if details.pipeline == nil, request.state == "opened" { check("Aucun pipeline", isDone: false) }
+                if details.pipeline == nil, request.state == "opened" { check("Aucun pipeline visible", isDone: false) }
                 if let approvals = details.approvals, let words = approvals.words {
                     let isDone = approvals.left == 0
                     let approved = Set(approvals.people.map(\.id))
@@ -209,7 +209,7 @@ struct RequestPage: View {
             LazyVStack(spacing: 0) {
                 ForEach(files) { file in
                     RequestFileRow(file: file, isLeftOut: reading.leftOut.contains(file.path)) {
-                        tab = .diff(from: reading.row(of: file.path) ?? 0)
+                        tab = .diff(from: reading.row(of: file.path))
                     }
                 }
             }
@@ -310,7 +310,7 @@ private struct RequestFileRow: View {
                     .help(file.shownPath)
                 Spacer(minLength: Theme.Space.x3)
                 if isLeftOut {
-                    Text("trop grand").font(Typeface.text(Theme.TextSize.label)).foregroundStyle(Theme.muted)
+                    Text("diff absent").font(Typeface.text(Theme.TextSize.label)).foregroundStyle(Theme.muted)
                 } else {
                     LineCounts(added: file.added, removed: file.removed)
                 }

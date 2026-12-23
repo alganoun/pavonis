@@ -83,8 +83,13 @@ public struct RequestFile: Decodable, Equatable, Sendable, Identifiable {
     let tooLarge: Bool?
 
     public var id: String { "\(oldPath)\n\(newPath)" }
-    /// GitLab does not give the diff of a file that is too big.
-    public var isLeftOut: Bool { diff.isEmpty && (collapsed == true || tooLarge == true) }
+    /// GitLab does not give the diff of a file that is too big. Before 18.4 it does not say so: only a new name or a new
+    /// mode then explains that there is none.
+    public var isLeftOut: Bool {
+        guard diff.isEmpty else { return false }
+        guard collapsed != nil || tooLarge != nil else { return !renamedFile && modes == nil }
+        return collapsed == true || tooLarge == true
+    }
     /// The mode before and after, when it changes.
     public var modes: (old: String, new: String)? {
         guard let aMode, let bMode, aMode != bMode, !newFile, !deletedFile else { return nil }
@@ -95,7 +100,7 @@ public struct RequestFile: Decodable, Equatable, Sendable, Identifiable {
 public struct MergeRequestDetails: Equatable, Sendable {
     /// As it is now, which can be newer than the list.
     public let request: MergeRequest
-    /// The one of its last commit. Nil without any.
+    /// The one of its last commit. Nil without any, and when this account cannot see it.
     public let pipeline: Pipeline?
     /// In the order of the pipeline. Nil, here and below, for what the project does not have or does not show.
     public let jobs: [Job]?

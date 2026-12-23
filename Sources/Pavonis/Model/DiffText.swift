@@ -51,7 +51,7 @@ struct DiffText: Equatable, Sendable {
             if headers { add(.file(file), file.path) }
             if let modes = patch.modes { add(.note, "Droits : \(modes.old) → \(modes.new)") }
             if leftOut.contains(file.path) {
-                add(.note, "Trop grand : GitLab ne donne pas son diff")
+                add(.note, "GitLab ne donne pas son diff")
             } else if patch.isBinary {
                 add(.note, "Fichier binaire")
             } else if patch.hunks.isEmpty, patch.isWhole {

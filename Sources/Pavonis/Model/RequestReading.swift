@@ -39,9 +39,11 @@ struct RequestReading: Equatable {
         return (files.reduce(0) { $0 + ($1.added ?? 0) }, files.reduce(0) { $0 + ($1.removed ?? 0) })
     }
 
-    /// The row of the diff where a file starts. Nil when the diff was cut before it.
-    func row(of path: String) -> Int? {
-        diff?.text.rows.firstIndex { if case .file(let file) = $0.kind { file.path == path } else { false } }
+    /// The row of the diff where a file starts, or the last one, which says that the diff was cut before it.
+    func row(of path: String) -> Int {
+        guard let rows = diff?.text.rows else { return 0 }
+        return rows.firstIndex { if case .file(let file) = $0.kind { file.path == path } else { false } }
+            ?? max(rows.count - 1, 0)
     }
 }
 
