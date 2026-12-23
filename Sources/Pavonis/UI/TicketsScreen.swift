@@ -408,7 +408,12 @@ struct TicketsScreen: View {
             tickets: (entry.list?.tickets(of: request) ?? []).map { ($0, model.agents(on: $0.issue.iid)) },
             project: request.projectPage ?? request.webUrl, takesKeys: !selector.isOpen, openPage: openPage, copy: copy,
             openTicket: { model.tickets.open($0, in: space.id) }, show: { model.show(session: $0) },
-            retry: { model.tickets.readRequest(iid, in: space.id) }, back: { model.tickets.goBack(space.id) }
+            retry: { model.tickets.readRequest(iid, in: space.id) }, back: { model.tickets.goBack(space.id) },
+            prepareMerge: entry.settings.allowsWriting && request.state == "opened"
+                ? {
+                    model.tickets.prepareMerge(iid, in: space.id)
+                    dialogs.sheet = .merge(in: space)
+                } : nil
         )
         .modifier(PageLinks(tickets: model.tickets, space: space.id, openPage: openPage))
         .task(id: reading.isMoving) { await model.tickets.followRequest(iid, in: space.id) }
