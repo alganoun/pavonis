@@ -40,6 +40,8 @@ struct CodeView: NSViewRepresentable {
 final class CodeTextView: NSTextView {
     var copyText: (String) -> Void = { _ in }
     var leave: () -> Void = {}
+    /// The keys of a review, for the diff.
+    var review: ((ReviewKey) -> Void)?
     /// What a copy of a selection holds, when it is not all of it.
     var copied: ((NSRange) -> String)?
 
@@ -62,7 +64,11 @@ final class CodeTextView: NSTextView {
     }
 
     override func keyDown(with event: NSEvent) {
-        if event.charactersIgnoringModifiers == "\u{1b}" { leave() } else { super.keyDown(with: event) }
+        if event.charactersIgnoringModifiers == "\u{1b}" {
+            leave()
+        } else if !ReviewKey.take(event, for: review) {
+            super.keyDown(with: event)
+        }
     }
 }
 

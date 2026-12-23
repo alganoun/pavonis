@@ -87,6 +87,10 @@ import Testing
         Dictionary(uniqueKeysWithValues: changes.files.map { ($0.path, $0.status) })
     }
 
+    private func fingerprints(_ it: Made) async throws -> [String: String] {
+        Dictionary(uniqueKeysWithValues: try await it.changes().files.map { ($0.path, $0.fingerprint) })
+    }
+
     /// The hunks of a patch, written as git writes them.
     private func written(_ patch: Patch) -> [String] {
         patch.hunks.flatMap { hunk in
@@ -237,6 +241,49 @@ import Testing
             #expect(files[link]?.patch(limit: .max).modes == Patch.Modes(old: "100644", new: "120000"))
             #expect(files["modified"]?.patch(limit: .max).modes == nil)
             #expect(files["latin"]?.patch(limit: .max).hunks.last?.lines.last?.text == "à")
+        }
+    }
+
+    /// What was read is not to be read again because its content was staged or committed.
+    @Test(.timeLimit(.minutes(1))) func theFingerprintOfAFileStaysThroughItsCommit() async throws {
+        try await withRepository { it in
+            try it.write("one\n", to: "modified")
+            try it.write(Data([0, 1]), to: "binary")
+            try await it.commit("Files")
+            try await it.git("switch", "-q", "-c", "feature")
+            try it.write("two\n", to: "modified")
+            try it.write(Data([0, 2]), to: "binary")
+            try it.write("new\n", to: "new")
+            try it.write("", to: "empty")
+            let before = try await fingerprints(it)
+            #expect(before.count == 4 && Set(before.values).count == 4)
+            try await it.git("add", "-A")
+            #expect(try await fingerprints(it) == before)
+            try await it.git("commit", "-q", "-m", "All")
+            #expect(try await fingerprints(it) == before)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1))) func theFingerprintChangesOnlyWithTheContentOfItsFile() async throws {
+        try await withRepository { it in
+            try it.write("one\n", to: "text")
+            try it.write(Data([0, 1]), to: "binary")
+            try await it.commit("Files")
+            try await it.git("switch", "-q", "-c", "feature")
+            try it.write("two\n", to: "text")
+            try it.write(Data([0, 2]), to: "binary")
+            let first = try await fingerprints(it)
+
+            try it.write("three\n", to: "text")
+            let edited = try await fingerprints(it)
+            #expect(edited["text"] != first["text"] && edited["binary"] == first["binary"])
+            // Git says the same words and the same counts for it.
+            try it.write(Data([0, 3]), to: "binary")
+            let other = try await fingerprints(it)
+            #expect(other["binary"] != edited["binary"] && other["text"] == edited["text"])
+
+            try await it.git("commit", "-q", "-m", "Text", "text")
+            #expect(try await fingerprints(it) == other)
         }
     }
 

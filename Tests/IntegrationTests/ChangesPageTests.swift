@@ -1,7 +1,9 @@
 import AppKit
+import Carbon.HIToolbox
 import Files
 import Git
 import HerdrCore
+import SwiftUI
 import Testing
 
 @testable import Pavonis
@@ -11,6 +13,13 @@ extension AppModelTests.FilesWindow {
     var diff: DiffContainer? { find(DiffContainer.self) }
     var diffText: String? { diff?.text.string }
     var chosen: BranchReview.Shown? { review.shown }
+
+    /// Waits until this file is chosen and its diff is on screen.
+    func expectShown(_ path: String) async throws {
+        try await expect("\(path), not \(String(describing: chosen))") {
+            chosen == .file(path) && review.diff?.shown == .file(path) && diff?.diff == review.diff
+        }
+    }
 
     /// The paths of the list of the files.
     var changed: [String] { review.changes?.files.map(\.path) ?? [] }
@@ -241,10 +250,13 @@ extension AppModelTests {
             try await files.openChanges()
             #expect(model.host.access == .watching && !model.host.takesKeys)
             try files.type("lost")
+            // The keys of the review are those of the page too.
+            try files.type("jkv")
             try files.enter()
             // A click in the diff takes the keys, and Esc leaves from there too.
             files.window.makeFirstResponder(files.diff?.text)
             try files.type("gone")
+            try files.type("jkv")
             try files.escape()
             try await files.expect("back") {
                 model.page == .agents && files.diff == nil && files.sidebar.columns == .all
@@ -257,6 +269,7 @@ extension AppModelTests {
             try files.enter()
             try await eventually("the answer, in \(files.screen)") { files.screen.contains("got ok") }
             #expect(!files.screen.contains("lost") && !files.screen.contains("gone"))
+            #expect(!files.screen.contains("jkv"))
 
             // Esc from the list, then another session closes the page.
             try await files.openChanges()
@@ -336,6 +349,176 @@ extension AppModelTests {
         try await eventually("\(problem), not \(String(describing: review.problem))") { review.problem == problem }
         following.cancel()
         await following.value
+    }
+
+    /// Three changed files: one that is not committed, a new one and a committed one.
+    private static func review(_ folder: Folder) async throws {
+        try await branch(folder)
+        try folder.write("new\n", to: "new.txt")
+    }
+
+    private static func progress(_ read: Int, _ again: Int = 0) -> BranchReview.Progress {
+        BranchReview.Progress(read: read, again: again, total: 3)
+    }
+
+    @Test func jAndKGoThroughTheFilesAndVMarksThenGoesOnToWhatIsLeft() async throws {
+        try await withFiles(Self.shop, prepare: Self.review) { files in
+            try await files.openChanges()
+            try await files.expectShown("README.md")
+            #expect(files.review.progress == Self.progress(0))
+            // Nothing before the first one, and nothing after the last one.
+            try files.type("k")
+            #expect(files.chosen == .file("README.md"))
+            try files.type("j")
+            try await files.expectShown("new.txt")
+            try files.type("JJ")
+            try await files.expectShown("src/refund.ts")
+            try files.type("K")
+            try await files.expectShown("new.txt")
+
+            // Not with ⌘, and not while V is held down.
+            try files.press(kVK_ANSI_V, Int(("v" as UnicodeScalar).value), .command)
+            try files.press(kVK_ANSI_V, Int(("v" as UnicodeScalar).value), isARepeat: true)
+            #expect(files.review.progress == Self.progress(0) && files.chosen == .file("new.txt"))
+            try files.type("v")
+            #expect(files.review.progress == Self.progress(1))
+            // Not yet on screen: it must not be marked unseen.
+            try files.type("v")
+            #expect(files.review.progress == Self.progress(1) && files.chosen == .file("src/refund.ts"))
+            try await files.expectShown("src/refund.ts")
+            try files.type("v")
+            // Round to the one that was left behind.
+            try await files.expectShown("README.md")
+            try files.type("v")
+            #expect(files.review.progress == Self.progress(3) && files.chosen == .file("README.md"))
+            try files.type("v")
+            #expect(files.chosen == .file("README.md"))
+
+            // A file that is read is only gone past.
+            try files.type("j")
+            try await files.expectShown("new.txt")
+            files.review.unmark("src/refund.ts")
+            try files.type("v")
+            try await files.expectShown("src/refund.ts")
+
+            // All the files are not one that can be marked, and J goes back to the last one that was shown.
+            files.review.toggleAll()
+            try await files.expect("all") { files.review.diff?.shown == .all }
+            try files.type("v")
+            #expect(files.review.progress == Self.progress(2) && files.chosen == .all)
+            try files.type("j")
+            try await files.expectShown("src/refund.ts")
+
+            // From the commits, the keys go back to the files.
+            try files.right()
+            try files.down()
+            try await files.expect("a commit") {
+                if case .commit = files.review.diff?.shown { true } else { false }
+            }
+            try files.type("v")
+            #expect(files.review.progress == Self.progress(2))
+            try files.type("k")
+            #expect(files.review.tab == .files)
+            try await files.expectShown("src/refund.ts")
+
+            // The files page has none of these keys.
+            #expect(files.model.toggleChanges())
+            #expect(files.model.toggleFiles())
+            try await files.expect("the tree") { files.tree != nil && files.row("README.md") != nil }
+            try files.type("kv")
+            #expect(files.browser.selection == nil && files.chosen == .file("src/refund.ts"))
+            #expect(files.review.progress == Self.progress(2))
+        }
+    }
+
+    @Test func theKeysOfTheReviewWorkFromTheTextOfTheDiff() async throws {
+        try await withFiles(Self.shop, prepare: Self.review) { files in
+            try await files.openChanges()
+            try await files.expectShown("README.md")
+            let text = try #require(files.diff?.text)
+            files.window.makeFirstResponder(text)
+            try files.type("j")
+            try await files.expectShown("new.txt")
+            try files.type("k")
+            try await files.expectShown("README.md")
+            try files.type("v")
+            try await files.expectShown("new.txt")
+            #expect(files.review.progress == Self.progress(1) && files.window.firstResponder === files.diff?.text)
+        }
+    }
+
+    @Test func aReviewIsFoundAgainAfterARestartAndACommitOnlyMarksWhatItChanged() async throws {
+        let kept = FileManager.default.temporaryDirectory.appending(path: "pavonis-reviews-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: kept) }
+        try await withFiles(Self.shop, marks: ReadingMarks(folder: kept), prepare: Self.review) { files in
+            try await files.openChanges()
+            try await files.expectShown("README.md")
+            try files.type("v")
+            try await files.expectShown("new.txt")
+            try files.type("v")
+            try await files.expectShown("src/refund.ts")
+            #expect(files.review.readings == [.read, .read, .toRead])
+
+            try await Self.expectAfterARestart(files, kept, "on the first file left to read") {
+                $0.shown == .file("src/refund.ts") && $0.progress == Self.progress(2)
+            }
+
+            // A commit of what was read asks nothing, and one that changes a file asks for that one only.
+            try await files.folder.commit()
+            try await Self.expectAfterARestart(files, kept, "the same after a commit") {
+                $0.progress == Self.progress(2)
+            }
+            try files.folder.write("# Atelier\n\nClosed.\n", to: "README.md")
+            try await files.folder.commit()
+            try await files.expect("one to read again, not \(files.review.readings)") {
+                files.review.readings == [.toReadAgain, .read, .toRead]
+            }
+            try await Self.expectAfterARestart(files, kept, "on the file that changed") {
+                $0.shown == .file("README.md") && $0.progress == Self.progress(1, 1)
+            }
+        }
+    }
+
+    /// What a new run of the app finds of the review.
+    private static func expectAfterARestart(
+        _ files: FilesWindow, _ kept: URL, _ what: Testing.Comment, _ check: (BranchReview) -> Bool
+    ) async throws {
+        let review = BranchReview(marks: ReadingMarks(folder: kept))
+        let (folder, environment) = (files.folder.path, files.folder.environment)
+        let following = Task { await review.follow(folder: folder) { environment } }
+        try await eventually(what) { review.diff != nil }
+        #expect(check(review), what)
+        following.cancel()
+        await following.value
+    }
+
+    @Test func aFileThatChangesWhileItIsShownIsMarkedAsItWasOnScreen() async throws {
+        try await withFiles(Self.shop, prepare: Self.review) { files in
+            try await files.openChanges()
+            try await files.expectShown("README.md")
+            // No wait in between: what is on screen is still the version from before.
+            try files.folder.write("# Atelier\n\nClosed.\n", to: "README.md")
+            try files.type("v")
+            try await files.expect("to read again, not \(files.review.readings)") {
+                files.review.readings.first == .toReadAgain
+            }
+            // It is the one from before that was marked.
+            try files.folder.write("# Atelier\n\nOpen.\n", to: "README.md")
+            try await files.expect("read, not \(files.review.readings)") { files.review.readings.first == .read }
+        }
+    }
+
+    @Test func theBarOfTheReviewHoldsInTheSmallestWindow() async throws {
+        try await withFiles(Self.shop, prepare: Self.review) { files in
+            try await files.openChanges()
+            try await files.expectShown("README.md")
+            try files.type("v")
+            try files.folder.write("# Atelier\n\nClosed.\n", to: "README.md")
+            try await files.expect("to read again") { files.review.progress.again == 1 }
+            let bar = NSHostingController(rootView: ReviewBar(review: files.review))
+            let size = bar.sizeThatFits(in: CGSize(width: 760, height: 500))
+            #expect(size.width <= 760 && size.height == Theme.Changes.reviewBar)
+        }
     }
 
     @Test func voirLeDiffIsThereForAChangedFileAndOpensIt() async throws {
