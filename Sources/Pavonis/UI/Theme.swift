@@ -611,6 +611,8 @@ enum Theme {
         /// Longer numbers push everything to the right.
         static let digits = 4
         static let changeBar: CGFloat = 2
+        /// How much of the color of a selection is over the rows.
+        static let selection: CGFloat = 0.6
         static let addedFill = color(0x152D20)
         static let addedBar = color(0x2C6F45)
         static let addedNumber = color(0x70AB75)
