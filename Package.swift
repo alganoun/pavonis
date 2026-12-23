@@ -22,7 +22,7 @@ let package = Package(
         // Reads the tickets of a GitLab project, keeps them on this Mac and changes them when asked. No UI.
         .target(name: "GitLab", swiftSettings: checked),
         // Talks to cloud agents, through labels on a forge or the API of a vendor. No UI.
-        .target(name: "CloudAgents", swiftSettings: checked),
+        .target(name: "CloudAgents", dependencies: ["GitLab"], swiftSettings: checked),
         .executableTarget(
             name: "Pavonis",
             dependencies: [
@@ -39,7 +39,8 @@ let package = Package(
                 + ["claude", "codex", "opencode", "copilot"].map { .embedInCode("Logos/\($0).svg") },
             swiftSettings: checked
         ),
-        .executableTarget(name: "pavonis-probe", dependencies: ["HerdrCore"], swiftSettings: checked),
+        .executableTarget(
+            name: "pavonis-probe", dependencies: ["CloudAgents", "GitLab", "HerdrCore"], swiftSettings: checked),
 
         // Unit tests: no Herdr Core needed.
         .testTarget(name: "HerdrCoreTests", dependencies: ["HerdrCore"], swiftSettings: checked),
@@ -53,7 +54,9 @@ let package = Package(
             resources: [.copy("Project")],
             swiftSettings: checked),
         .testTarget(name: "GitLabTests", dependencies: ["FakeGitLab", "GitLab"], swiftSettings: checked),
-        .testTarget(name: "CloudAgentsTests", dependencies: ["CloudAgents", "FakeServer"], swiftSettings: checked),
+        .testTarget(
+            name: "CloudAgentsTests", dependencies: ["CloudAgents", "FakeGitLab", "FakeServer", "GitLab"],
+            swiftSettings: checked),
         .testTarget(
             name: "PavonisTests",
             dependencies: [

@@ -46,28 +46,7 @@ struct FakeLabelProvider: CloudAgentProvider {
         _ = try await addTriggerLabel(to: id.key)
     }
 
-    func events() -> AsyncStream<CloudAgentEvent> {
-        AsyncStream { continuation in
-            let task = Task {
-                var last: [CloudAgent]?
-                var failing = false
-                while !Task.isCancelled {
-                    do throws(CloudAgentError) {
-                        let agents = try await list()
-                        if agents != last { continuation.yield(.agents(agents)) }
-                        (last, failing) = (agents, false)
-                    } catch {
-                        if !failing { continuation.yield(.failed(error)) }
-                        // The list after an outage is given again, even if it did not change: it says the outage is over.
-                        (last, failing) = (nil, true)
-                    }
-                    try? await Task.sleep(for: interval)
-                }
-                continuation.finish()
-            }
-            continuation.onTermination = { _ in task.cancel() }
-        }
-    }
+    func events() -> AsyncStream<CloudAgentEvent> { polled(every: interval) }
 
     private func addTriggerLabel(to key: String) async throws(CloudAgentError) -> CloudAgent {
         let body = ["label": config.triggerLabel]

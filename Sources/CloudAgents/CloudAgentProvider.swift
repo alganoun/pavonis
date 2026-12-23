@@ -15,6 +15,33 @@ public protocol CloudAgentProvider: Sendable {
     func events() -> AsyncStream<CloudAgentEvent>
 }
 
+extension CloudAgentProvider {
+    /// The `events` of a provider that can only be asked again and again.
+    public func polled(every interval: Duration) -> AsyncStream<CloudAgentEvent> {
+        AsyncStream { continuation in
+            let task = Task {
+                var last: [CloudAgent]?
+                var failing = false
+                while !Task.isCancelled {
+                    do throws(CloudAgentError) {
+                        let agents = try await list()
+                        if agents != last { continuation.yield(.agents(agents)) }
+                        (last, failing) = (agents, false)
+                    } catch {
+                        // A poll that was stopped says nothing of the provider.
+                        if !failing && !Task.isCancelled { continuation.yield(.failed(error)) }
+                        // The list after an outage is given again, even if it did not change: it says the outage is over.
+                        (last, failing) = (nil, true)
+                    }
+                    try? await Task.sleep(for: interval)
+                }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+}
+
 public enum CloudAgentEvent: Equatable, Sendable {
     /// Every agent of the provider, in place of those before.
     case agents([CloudAgent])
@@ -52,7 +79,7 @@ public enum CloudAgentError: Error, Equatable, LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .notAllowed: "The provider refused the token"
-        case .notFound: "The provider does not know this agent"
+        case .notFound: "The provider does not know this agent or this project"
         case .unsupported(let what): "This provider does not support \(what)"
         case .unreachable(let reason): "Cannot reach the provider: \(reason)"
         case .badAnswer(let reason): "The provider gave an unexpected answer: \(reason)"
