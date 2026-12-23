@@ -12,8 +12,8 @@ Pavonis.app ── HerdrCore (Swift) ── socket ── Herdr Core, session "p
   parts of the code to color. No UI.
 - **`Sources/Programs`** runs a program and gives what it printed.
 - **`Sources/CloudAgents`** says what a cloud agent is and what a provider of them does. `GitLabLabelProvider` finds those that
-  labels started, through `GitLabReader`. `PollingPace` says how often forges are asked. No UI. In the app, `CloudFollowing`
-  follows the repositories of the settings file, and reads one agent again when its page opens.
+  labels started, through `GitLabReader`, and starts or answers one through `GitLabWriter`, which it asks for before each change. `PollingPace` says how often forges are asked. No UI. In the app, `CloudFollowing`
+  follows the repositories of the settings file, reads one agent again when its page opens, and keeps the `AnswerDraft` of each.
 - **`Sources/Pavonis/Model`** holds what the window shows, for the main thread. `AppModel` is the only source of truth.
 - **`Sources/Pavonis/Terminal`** draws one session with SwiftTerm. The bytes go straight from the connection to it, never
   through the model.
@@ -46,7 +46,7 @@ and `AppModel.continueReview` gives it to the core. `TerminalRecord.takesMessage
 `Markdown` turns a description or a comment into blocks, which `MarkdownView` draws. Foundation parses the syntax. Tests use the made-up project in `Tests/FakeGitLab`. For a window check, run
 `scripts/fake-gitlab.py 0` and use the local address it prints, the path `atelier/web` and a made-up value
 in the secure field. Add `--tickets 1000` for a big project, or `--no-epics` for one that shows milestones. Enter 429 in the server terminal to simulate a rate limit, then a blank line to clear it, or `running`, `failed` or `success` to change the pipeline of !328, `ready` or `draft` to say whether it can be merged, and `push` for a new commit. Add `--writes` to take changes, in memory only,
-and `--agents` for tickets where several people started cloud agents, then `agent 1830 agent::working` to move one.
+and `--agents` for tickets where several people started cloud agents, then `agent 1830 agent::working` to move one, with a text after the label for a comment of the bot.
 
 `Tests/FakeServer` is the HTTP server of the tests, for GitLab and for cloud agents. It answers in the process, through
 `URLProtocol`, and nothing reaches the network.
