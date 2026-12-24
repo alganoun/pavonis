@@ -177,6 +177,14 @@ enum Theme {
         static let label: CGFloat = 23
         static let labelGap: CGFloat = 5
 
+        /// « Répondre sur GitLab »: the room above it, the field, and the two steps under it.
+        static let replyTop: CGFloat = 24
+        static let answerTop: CGFloat = 11.5
+        static let answer: CGFloat = 129.5
+        static let answerInset: CGFloat = 13
+        static let answerTextTop: CGFloat = 18
+        static let stepsTextTop: CGFloat = 12
+
         /// What « Ticket lié » and the full screen button take of the title bar, and the room a title needs to show the
         /// forge too.
         static let besideTitle: CGFloat = 224 + Changes.itemGap
@@ -523,6 +531,8 @@ enum Theme {
     enum LaunchAgent {
         static let width: CGFloat = 520
         static let message: CGFloat = 150
+        /// The choice between this Mac and the cloud.
+        static let places: CGFloat = 260
         static let fieldRadius: CGFloat = 5
         static let icon: CGFloat = 14
         static let iconGap: CGFloat = 7

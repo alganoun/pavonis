@@ -9,7 +9,7 @@ With --writes, it takes the changes that Pavonis sends and keeps them in memory,
 they get a 403. FakeGitLab does the same.
 With --agents, cloud agents work on some issues, as agents.json says. FakeGitLab does the same.
 "agent 1830 agent::working" on the standard input then replaces the "agent::" labels of that issue with this one, as a
-bot does: its label events say so.
+bot does: its label events say so. What follows the label, if anything, is a comment that the bot writes.
 A number on the standard input, such as 429, is the status of every answer from then on. An empty line ends that.
 "running", "failed" or "success" there is what the pipeline of the merge request !328 becomes.
 "ready" there makes !328 open, approved, no draft and mergeable, "draft" puts it back, and "push" gives it a new commit.
@@ -38,14 +38,16 @@ lists = {
 image = "projects/atelier%2Fweb/uploads/0123456789abcdef0123456789abcdef/remboursement.png"
 error = None
 pipeline = "success"
-# With --writes, the lists by their name, as they were first read and then written to.
+# With --writes, and with --agents for the issues, the lists by their name, as they were first read and then written to.
 kept = {}
 # What became of the merge requests since the files, by their number.
 changed = {}
-# The label that the standard input gave to an issue, and when, by its number.
+# What the standard input has the bot do on an issue, by its number: the label, the comment or None, and when.
 relabelled = {}
-# The label events that the standard input added to an issue, by its number.
+# The label events since the files, by the number of their issue.
 moved = {}
+# The comments of the bot since the files.
+said = []
 bot = {"id": 99, "username": "atelier-bot", "name": "Bot GitLab"}
 words = {
     "ready": dict(state="opened", draft=False, detailed_merge_status="mergeable"),
@@ -84,25 +86,28 @@ def agent(iid):
     return one_of("agents").get(str(iid), {}) if arguments.agents else {}
 
 
-def move(iid, label, date):
-    """The bot takes off the "agent::" label of the issue and puts this one."""
-    events = moved.setdefault(iid, [])
-    held = [events[-1]["label"]["name"]] if events else agent(iid).get("labels", [])
-    changes = [(name, "remove") for name in held if name.startswith("agent::")] + [(label, "add")]
+def move(iid, before, after, date, user):
+    """What the label events say once the labels of the issue went from `before` to `after`."""
+    changes = [(name, "remove") for name in before if name not in after]
+    changes += [(name, "add") for name in after if name not in before]
     for name, action in changes:
         number = 100000 + sum(map(len, moved.values()))
-        event = dict(id=number, user=bot, created_at=date, resource_type="Issue", action=action)
-        events.append({**event, "label": {"id": number, "name": name}})
+        event = dict(id=number, user=user, created_at=date, resource_type="Issue", action=action)
+        moved.setdefault(iid, []).append({**event, "label": {"id": number, "name": name}})
 
 
 def relabel(issues):
-    """As "agent" on the standard input asked. With --writes the issues are kept, so a change is made once."""
+    """As "agent" on the standard input asked. The issues are kept, so a change is made once."""
     for issue in issues:
-        change = relabelled.pop(issue["iid"], None) if arguments.writes else relabelled.get(issue["iid"])
+        change = relabelled.pop(issue["iid"], None)
         if change:
-            label, date = change
-            others = [one for one in issue["labels"] if not one.startswith("agent::")]
-            issue.update(labels=others + [label], updated_at=date)
+            label, text, date = change
+            labels = [one for one in issue["labels"] if not one.startswith("agent::")] + [label]
+            move(issue["iid"], issue["labels"], labels, date, bot)
+            if text:
+                note = dict(id=200000 + len(said), body=text, author=bot, created_at=date, system=False)
+                said.append({**note, "noteable_iid": issue["iid"]})
+            issue.update(labels=labels, updated_at=date)
     return issues
 
 
@@ -136,7 +141,7 @@ class GitLab(BaseHTTPRequestHandler):
         if arguments.no_epics:
             for item in items:
                 item.pop("epic", None)
-        if arguments.writes:
+        if arguments.writes or (arguments.agents and name == "issues"):
             kept[name] = items
         return items
 
@@ -178,8 +183,10 @@ class GitLab(BaseHTTPRequestHandler):
         more = re.fullmatch(r"projects/atelier%2Fweb/issues/(\d+)/(resource_label_events|related_merge_requests)", path)
         if more and arguments.agents:
             iid, key = int(more[1]), "label_events" if more[2] == "resource_label_events" else more[2]
+            if not self.issue(iid):
+                return self.not_found()
             found = agent(iid).get(key, []) + (moved.get(iid, []) if key == "label_events" else [])
-            return self.paged(found, query) if self.issue(iid) else self.not_found()
+            return self.paged(found, query)
         noted = re.fullmatch(r"projects/atelier%2Fweb/issues/(\d+)/notes", path)
         of_agents = arguments.agents and path == "projects/atelier%2Fweb/issues"
         name = "comments" if noted else "issues" if of_agents else lists.get(path)
@@ -192,7 +199,7 @@ class GitLab(BaseHTTPRequestHandler):
                 return self.reply(404, {"message": "404 Not Found"})
             items = [item for item in items if item["noteable_iid"] == iid]
             if arguments.agents:
-                items += agent(iid).get("notes", [])
+                items = items + agent(iid).get("notes", []) + [note for note in said if note["noteable_iid"] == iid]
                 items.sort(key=lambda item: item["created_at"], reverse=query.get("sort") == "desc")
         labels = set(filter(None, query.get("labels", "").split(",")))
         kept = [item for item in items if query.get("state") in (None, item.get("state"))]
@@ -283,12 +290,17 @@ class GitLab(BaseHTTPRequestHandler):
     do_POST = do_DELETE = do_PUT
 
     def apply(self, issue, fields):
-        """Scoped labels are left as they are."""
+        """With --agents, of the labels of one scope the last one stays, and the label events say what changed."""
         issue.update({key: fields[key] for key in ("title", "description") if key in fields})
         removed = fields.get("remove_labels", "").split(",")
         labels = [label for label in issue["labels"] if label not in removed]
         added = fields.get("add_labels", fields.get("labels", ""))
-        issue["labels"] = labels + [label for label in added.split(",") if label and label not in labels]
+        added = [label for label in added.split(",") if label and label not in labels]
+        if arguments.agents:
+            scopes = {label.rpartition("::")[0] for label in added} - {""}
+            labels = [label for label in labels if label.rpartition("::")[0] not in scopes]
+            move(issue["iid"], issue["labels"], labels + added, issue["updated_at"], one_of("user"))
+        issue["labels"] = labels + added
         if "assignee_ids" in fields:
             members = {member["id"]: member for member in self.items("members")}
             # Zero is nobody.
@@ -379,8 +391,7 @@ for line in sys.stdin:
     elif line.strip() == "push":
         push()
     elif line.startswith("agent "):
-        _, iid, label = line.split()
-        relabelled[int(iid)] = (label, now())
-        move(int(iid), label, relabelled[int(iid)][1])
+        _, iid, label, *text = line.strip().split(maxsplit=3)
+        relabelled[int(iid)] = (label, text[0] if text else None, now())
     else:
         error = int(line) if line.strip() else None

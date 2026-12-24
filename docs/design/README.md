@@ -459,7 +459,8 @@ The board is on the left, the window on the right. What differs:
 
 The board is on the left, the window on the right. Sizes live in `Theme.Cloud`. What differs, besides the list above:
 
-- « Répondre sur GitLab » comes with #30, and the gears with #79.
+- The gears come with #79.
+- The two steps under the field name the label of the settings, and the button is off while the field is empty.
 - The header, the space and the local agents are those of the rest of the app, with the full screen button.
 - The number beside the space counts local agents only, so it says 1 and not 2.
 - Times are written « 14 h 06 », as on boards 03 and 09.
@@ -470,6 +471,17 @@ The board is on the left, the window on the right. Sizes live in `Theme.Cloud`. 
 ![An agent that ended while GitLab does not answer, and the smallest window](cloud-agent-states.png)
 
 - No board shows these. In a narrow window, the last comment comes before the links, the history and the labels.
+
+![An answer that GitLab refuses, and the smallest window](cloud-answer-states.png)
+
+- No board shows these. The text stays after a failure.
+
+### A cloud agent started from a ticket
+
+![The steps before they are sent, then the confirmation of the first agent of a project](cloud-start.png)
+
+- The choice « Sur ce Mac » or « Via GitLab » is from board 19. It is there only when the settings file has the project of the space.
+- No board shows the confirmation. Its button is not where « Démarrer » was, so a double click cannot reach it.
 
 ## GitLab connection
 

@@ -2,11 +2,14 @@ import Foundation
 import GitLab
 import Synchronization
 
-/// The agents that the user started on the issues of a GitLab project, followed through their labels. It only reads.
+/// The agents that the user started on the issues of a GitLab project, followed through their labels. It changes
+/// an issue only in `launch` and `followUp`, with the writer that it is given then.
 public struct GitLabLabelProvider: CloudAgentProvider {
     public let name: String
     private let config: LabelConfig
     private let reader: GitLabReader
+    /// Asked before each change, as the user may have turned the changes off since. Nil while they are.
+    private let writer: @Sendable () async throws -> GitLabWriter?
     private let pace: PollingPace
     private let now: @Sendable () -> Date
     private let kept = Kept()
@@ -17,6 +20,8 @@ public struct GitLabLabelProvider: CloudAgentProvider {
             var me: Person?
             /// By the number of the issue: how it was listed, and its agent. Without one, it is not of the user.
             var read: [Int: (issue: Issue, agent: CloudAgent?)] = [:]
+            /// The issues that were changed from here since the current list was asked for: it may hold older ones.
+            var written: Set<Int> = []
         }
 
         let state = Mutex(State())
@@ -24,22 +29,32 @@ public struct GitLabLabelProvider: CloudAgentProvider {
 
     public init(
         config: LabelConfig, token: GitLabToken, session: URLSession = GitLabReader.session,
-        pace: PollingPace = PollingPace(), now: @escaping @Sendable () -> Date = { .now }
+        pace: PollingPace = PollingPace(), now: @escaping @Sendable () -> Date = { .now },
+        writer: @escaping @Sendable () async throws -> GitLabWriter? = { nil }
     ) throws(GitLabProject.Mistake) {
         let project = try GitLabProject(host: config.repository.host, path: config.repository.project)
         name = "gitlab \(project.host)/\(project.path)"
         reader = GitLabReader(project: project, token: token, session: session)
-        (self.config, self.pace, self.now) = (config, pace, now)
+        (self.config, self.pace, self.now, self.writer) = (config, pace, now, writer)
     }
 
     public func list() async throws(CloudAgentError) -> [CloudAgent] {
         do {
             let me = try await me()
+            kept.state.withLock { $0.written = [] }
             let issues = try await issues().sorted { $0.iid > $1.iid }
             let listed = Set(issues.map(\.iid))
             kept.state.withLock { $0.read = $0.read.filter { listed.contains($0.key) } }
-            return try await Self.fewAtOnce(issues) { try await unchangedAgent(on: $0, startedBy: me) }
+            var agents = try await Self.fewAtOnce(issues) { try await unchangedAgent(on: $0, startedBy: me) }
                 .compactMap { $0 }
+            let written = kept.state.withLock { $0.written }
+            guard !written.isEmpty else { return agents }
+            for iid in written {
+                let agent = try await readAgent(on: reader.issue(iid), startedBy: me)
+                agents.removeAll { $0.id.key == String(iid) }
+                if let agent { agents.append(agent) }
+            }
+            return agents.sorted { (Int($0.id.key) ?? 0) > (Int($1.id.key) ?? 0) }
         } catch {
             throw CloudAgentError(reading: error)
         }
@@ -60,11 +75,69 @@ public struct GitLabLabelProvider: CloudAgentProvider {
     }
 
     public func launch(_ launch: CloudAgentLaunch) async throws(CloudAgentError) -> CloudAgent {
-        throw .unsupported("starting an agent")
+        guard case .issue(let iid) = launch.work, launch.repository == config.repository else {
+            throw .unsupported("an agent without an issue of its project")
+        }
+        do {
+            let issue = try await reader.issue(iid)
+            if [.queued, .running, .needsInput].contains(config.status(of: issue.labels)) {
+                // Also the one that a first try started, when its answer was lost.
+                guard let mine = try await readAgent(on: issue, startedBy: me()) else { throw CloudAgentError.busy }
+                return mine
+            }
+            // Else the agent is lost from sight once the trigger label is gone.
+            let missing = [config.followLabel].compactMap(\.self).filter { !issue.labels.contains($0) }
+            let started = try await trigger(on: issue, with: missing)
+            return CloudAgent(
+                id: .init(provider: name, key: String(iid)), name: started.title,
+                status: config.status(of: started.labels), repository: config.repository, webURL: started.webUrl,
+                updatedAt: started.updatedAt, labels: started.labels, startedAt: started.updatedAt)
+        } catch {
+            throw CloudAgentError(reading: error)
+        }
     }
 
     public func followUp(_ id: CloudAgent.ID, message: String) async throws(CloudAgentError) {
-        throw .unsupported("answering an agent")
+        guard let iid = Int(id.key) else { throw .notFound }
+        let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        var isPublished = false
+        do {
+            let (me, marker) = try await (me(), config.botMarker)
+            let given = kept.state.withLock { $0.read[iid]?.agent }
+            let issue = try await reader.issue(iid)
+            guard let agent = try await readAgent(on: issue, startedBy: me) else { throw CloudAgentError.notFound }
+            // What an earlier try did is known by what it left: the same text after the last words of the agent, then
+            // the label after that text.
+            func isAnswer(_ comment: Comment) -> Bool { comment.author.id == me.id && comment.body == text }
+            let last = try await reader.lastComment(of: iid) { isAnswer($0) || Self.isBot($0, marker) }
+            if let last, isAnswer(last) {
+                isPublished = true
+                if let start = agent.startedAt, start >= last.createdAt { return }
+            }
+            guard agent.status == given?.status, agent.lastMessage == given?.lastMessage else {
+                throw CloudAgentError.changed
+            }
+            if !isPublished {
+                _ = try await allowedWriter().publish(text, on: iid)
+                isPublished = true
+            }
+            _ = try await trigger(on: issue)
+        } catch {
+            let problem = CloudAgentError(reading: error)
+            throw isPublished && problem != .changed ? .onlyPublished(problem) : problem
+        }
+    }
+
+    private func allowedWriter() async throws -> GitLabWriter {
+        guard let writer = try await writer() else { throw CloudAgentError.unsupported("changes while they are off") }
+        return writer
+    }
+
+    /// Adds the trigger label, which is what starts an agent or has it go on.
+    private func trigger(on issue: Issue, with others: [String] = []) async throws -> Issue {
+        let changed = try await allowedWriter().addAgain(config.triggerLabel, with: others, to: issue)
+        kept.state.withLock { _ = $0.written.insert(issue.iid) }
+        return changed
     }
 
     public func events() -> AsyncStream<CloudAgentEvent> { polled(at: pace) }
@@ -158,8 +231,12 @@ public struct GitLabLabelProvider: CloudAgentProvider {
 }
 
 extension CloudAgentError {
-    /// What it means that GitLab could not be read.
+    /// What it means that GitLab could not be read or changed.
     fileprivate init(reading error: any Error) {
+        if let known = error as? CloudAgentError {
+            self = known
+            return
+        }
         guard let problem = error as? GitLabProblem else {
             self =
                 error is CancellationError ? .unreachable("cancelled") : .badAnswer(error.localizedDescription)

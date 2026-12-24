@@ -8,7 +8,9 @@ public protocol CloudAgentProvider: Sendable {
 
     func list() async throws(CloudAgentError) -> [CloudAgent]
     func get(_ id: CloudAgent.ID) async throws(CloudAgentError) -> CloudAgent
+    /// Once more after a failure starts no second agent.
     func launch(_ launch: CloudAgentLaunch) async throws(CloudAgentError) -> CloudAgent
+    /// Gives a message to an agent and has it go on. Once more after a failure, it does only what is missing.
     func followUp(_ id: CloudAgent.ID, message: String) async throws(CloudAgentError)
 
     /// Starts with the current agents, gives them again each time the provider answers, changed or not, and goes on
@@ -83,6 +85,12 @@ public enum CloudAgentError: Error, Equatable, LocalizedError {
     case tooManyRequests(until: Date?)
     /// An answer that we cannot use.
     case badAnswer(String)
+    /// Someone else's agent is at work there: nothing was sent.
+    case busy
+    /// The agent is no longer as it was last given: nothing was sent.
+    case changed
+    /// The message is there, but the agent was not started again.
+    indirect case onlyPublished(CloudAgentError)
 
     public var errorDescription: String? {
         switch self {
@@ -92,6 +100,9 @@ public enum CloudAgentError: Error, Equatable, LocalizedError {
         case .unreachable(let reason): "Cannot reach the provider: \(reason)"
         case .tooManyRequests: "The provider asks to wait"
         case .badAnswer(let reason): "The provider gave an unexpected answer: \(reason)"
+        case .busy: "Another agent is at work there"
+        case .changed: "The agent has changed since"
+        case .onlyPublished(let reason): "The message is there, but the agent did not start again: \(reason)"
         }
     }
 }
