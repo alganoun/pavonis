@@ -119,9 +119,16 @@ public struct CursorProvider: CloudAgentProvider {
             var unconfirmed: [CloudAgentLaunch: String] = [:]
             /// The messages that were not confirmed, by their agent.
             var unanswered: [String: Sent] = [:]
+            /// One for each reader of the events.
+            var live: [ObjectIdentifier: LiveRuns] = [:]
         }
 
         let state = Mutex(State())
+
+        /// Has the next poll come now, which follows the runs that go on: one was just started from here.
+        func pollNow() {
+            for live in state.withLock({ Array($0.live.values) }) { live.wake() }
+        }
     }
 
     /// `server` is another one than Cursor's only to try this without it.
@@ -301,6 +308,7 @@ public struct CursorProvider: CloudAgentProvider {
                 state.unconfirmed[launch] = nil
                 state.launched.append(id)
             }
+            kept.pollNow()
             return agent
         } catch {
             let problem = CloudAgentError(asking: error)
@@ -335,6 +343,7 @@ public struct CursorProvider: CloudAgentProvider {
             remember(Sent(text: text, after: run.id, date: now()))
             _ = try await ask("POST", "/v1/agents/\(escaped(id.key))/runs", body: NewRun(prompt: Prompt(text: text)))
             remember(nil)
+            kept.pollNow()
         } catch let refusal as Refusal where refusal.error.code == "agent_busy" {
             // It went on since it was read, maybe with this very message, from the try before.
             remember(last)
@@ -354,7 +363,11 @@ public struct CursorProvider: CloudAgentProvider {
         AsyncStream { continuation in
             let task = Task {
                 let live = LiveRuns()
-                defer { live.stop() }
+                kept.state.withLock { $0.live[ObjectIdentifier(live)] = live }
+                defer {
+                    kept.state.withLock { $0.live[ObjectIdentifier(live)] = nil }
+                    live.stop()
+                }
                 let polls = polled(at: pace) {
                     let runs = kept.state.withLock { $0.read.values.compactMap(\.lastRun) }.filter { !$0.isOver }
                     await live.rest(at: pace, following: runs) { await listen(to: $0, $1) }
@@ -512,9 +525,15 @@ private final class LiveRuns: Sendable {
 
     private func hear(_ word: String, of run: String) {
         state.withLock { state in
-            guard state.runs[run]?.heard.insert(word).inserted == true else { return }
-            if let rest = state.rest { rest.cancel() } else { state.hasNews = true }
+            if state.runs[run]?.heard.insert(word).inserted == true { Self.wake(&state) }
         }
+    }
+
+    /// Ends the rest, or has the next one skipped when a poll goes on, as that one may have missed the news.
+    func wake() { state.withLock { Self.wake(&$0) } }
+
+    private static func wake(_ state: inout State) {
+        if let rest = state.rest { rest.cancel() } else { state.hasNews = true }
     }
 
     func stop() {
