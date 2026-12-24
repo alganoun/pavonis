@@ -61,8 +61,11 @@ Open the session and choose **Modifications**. Click the **+** beside a line to 
 
 ## Use cloud agents
 
-This is for a GitLab project where a bot starts an agent when a label is added to an issue. The window shows these agents, starts
-them and answers them. It does not set them up yet: that is a file for now.
+Two kinds of agents are followed: those that a bot starts when a label is added to a GitLab issue, and those of
+[Cursor](#with-cursor), with your own key. The window shows them, starts them and answers them. It does not set them up yet: that
+is a file for now.
+
+### With GitLab labels
 
 1. Connect the project in Pavonis, [as above](#connect-a-gitlab-project). This puts its token in the Keychain.
 2. Write `~/Library/Application Support/Pavonis/Cloud agents/pavonis.json`, with one entry for each project:
@@ -102,6 +105,38 @@ Pavonis saved.
 | `followLabel` | Optional. A label that the issue of every agent keeps. Without it, an agent whose issue has neither the trigger label nor a label of `statuses` is not found |
 | `statuses` | What each label means: `queued`, `running`, `finished`, `needsInput`, `error`, `cancelled` |
 | `botMarker` | The username of the bot, or a text that it writes in each of its comments |
+
+### With Cursor
+
+1. Make an API key in the dashboard of Cursor, then put it in the Keychain. The command asks for the key, twice:
+
+   ```sh
+   security add-generic-password -U -s dev.pavonis.cursor -a api.cursor.com -l "Pavonis · Cursor" -w
+   ```
+
+2. In the same file as above, give the repository a `cursor`. An entry can have it alone, or beside the keys for GitLab labels:
+
+   ```json
+   [
+     {
+       "host": "gitlab.example", "project": "atelier/web",
+       "cursor": { "startingBranch": "main", "opensMergeRequest": true }
+     }
+   ]
+   ```
+
+3. Open Pavonis again. macOS asks whether it can read the key: choose **Toujours autoriser**. « Cloud » lists your agents on these
+   repositories, also those started elsewhere, and not those of your other repositories.
+
+**To start an agent**, open a ticket, press **Lancer un agent**, then **Via Cursor**. The message has the text of the ticket and can be
+changed. Cursor gets it, works with your key, and may bill you for it. The first agent of a project asks for a confirmation.
+
+**To go on with an agent** that ended, open its page, write, and press **Envoyer et relancer** or ⌘↩.
+
+| Key | Holds |
+|---|---|
+| `startingBranch` | Optional. Where an agent starts from. Without it, Cursor takes the default branch |
+| `opensMergeRequest` | Optional. Whether Cursor opens a merge request at the end. `true` without it |
 
 ## Run from the code
 
@@ -150,14 +185,14 @@ command and never touch the core you use. GitHub Actions runs all of this on eve
 | `Sources/HerdrCore` | Connection, frames, events, spaces, and the core that the app starts. No UI. |
 | `Sources/Git` | The branch of a folder, what git says of its files, what its branch changes, and the worktrees of the agents. No UI. |
 | `Sources/Files` | Folders, files, their changes on disk and the colors of the code. No UI. |
-| `Sources/CloudAgents` | Cloud agents, their statuses, what a provider of them does, and the one for GitLab labels. No UI. |
+| `Sources/CloudAgents` | Cloud agents, their statuses, what a provider of them does, and those for GitLab labels and Cursor. No UI. |
 | `Sources/Pavonis/Terminal` | SwiftTerm, its input and its style, and the view that hosts it |
 | `Sources/Pavonis/Model`, `UI` | Sessions, sidebar, window |
 | `Sources/pavonis-probe` | Read-only diagnostic |
 | `Tests/HerdrCoreTests` | Protocol, events and connection, against a scripted fake core |
 | `Tests/FilesTests` | Folders, files and colors, on temporary folders |
-| `Tests/CloudAgentsTests` | The GitLab provider on the made-up project, and two fake providers on a fake HTTP server |
-| `Tests/FakeServer`, `Tests/FakeGitLab` | The fake HTTP server, and a made-up GitLab project on it |
+| `Tests/CloudAgentsTests` | The providers of GitLab and Cursor on made-up servers, and two fake providers on a fake HTTP server |
+| `Tests/FakeServer`, `Tests/FakeGitLab` | The fake HTTP server with a made-up Cursor, and a made-up GitLab project on it |
 | `Tests/PavonisTests` | Titles, font size, terminal view, keyboard, launch options |
 | `Tests/IntegrationTests` | The connection and the app's model on a real core |
 
