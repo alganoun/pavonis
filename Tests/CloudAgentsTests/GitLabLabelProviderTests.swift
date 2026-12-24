@@ -108,6 +108,7 @@ private func kind(of error: CloudAgentError) -> String {
     case .unreachable: "unreachable"
     case .tooManyRequests: "tooManyRequests"
     case .badAnswer: "badAnswer"
+    case .refused: "refused"
     case .busy: "busy"
     case .changed: "changed"
     case .onlyPublished: "onlyPublished"

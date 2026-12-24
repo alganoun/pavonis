@@ -15,17 +15,36 @@ final class CloudFollowing {
     }
 
     struct Source: Identifiable, Equatable {
+        /// How its agents are started.
+        enum Start: Equatable {
+            /// The label that a bot waits for, and the one that stays on the issue of every agent when the settings have it.
+            case labels(trigger: String, follow: String?)
+            case cursor(CursorConfig)
+        }
+
         let repository: Repository
-        /// What starts an agent on an issue.
-        var triggerLabel: String
-        /// What stays on the issue of every agent, when the settings have it.
-        var followLabel: String?
+        var start: Start
         /// The last known ones, also when the forge could not be asked since.
         var agents: [CloudAgent] = []
         var answeredAt: Date?
         var problem: Problem?
 
-        var id: String { "\(repository.host)/\(repository.project)" }
+        /// A repository can have both.
+        struct ID: Hashable {
+            let repository: Repository
+            let service: CloudService
+        }
+
+        var service: CloudService { if case .cursor = start { .cursor } else { .gitLab } }
+        var id: ID { ID(repository: repository, service: service) }
+
+        /// Cursor says of no agent that it waits, but takes a message as soon as its work is over.
+        func takesMessage(_ agent: CloudAgent) -> Bool {
+            switch service {
+            case .gitLab: agent.status == .needsInput
+            case .cursor: [.finished, .error, .cancelled].contains(agent.status)
+            }
+        }
 
         /// Those that wait for an answer first, else as the provider gives them.
         var ordered: [CloudAgent] {
@@ -38,47 +57,64 @@ final class CloudFollowing {
     private(set) var answers: [CloudAgent.ID: AnswerDraft] = [:]
     /// Its projects say whether the agents can be started and answered. Without it, they cannot.
     @ObservationIgnored weak var tickets: SpaceTickets?
-    /// What follows each repository now.
-    @ObservationIgnored private var providers: [Repository: GitLabLabelProvider] = [:]
+    /// What follows each source now. All those of Cursor have the same one.
+    @ObservationIgnored private var providers: [Source.ID: any CloudAgentProvider] = [:]
     private(set) var hasUnreadableSettings = false
     /// Nil to follow nothing.
     private let file: URL?
     private let tokens: any TokenStore
+    /// Where the key of Cursor is, by the name of its server.
+    private let keys: any TokenStore
+    /// Another server than Cursor's, to try this without it.
+    private let cursor: URL?
     private let session: URLSession
     private let pace: PollingPace
     private let now: @Sendable () -> Date
 
     init(
-        file: URL? = nil, tokens: any TokenStore = KeychainTokens(), session: URLSession = GitLabReader.session,
-        pace: PollingPace = PollingPace(), now: @escaping @Sendable () -> Date = { .now }
+        file: URL? = nil, tokens: any TokenStore = KeychainTokens(),
+        keys: any TokenStore = KeychainTokens(service: CursorProvider.service), cursor: URL? = nil,
+        session: URLSession = GitLabReader.session, pace: PollingPace = PollingPace(),
+        now: @escaping @Sendable () -> Date = { .now }
     ) {
-        (self.file, self.tokens, self.session, self.pace, self.now) = (file, tokens, session, pace, now)
+        (self.file, self.tokens, self.keys, self.cursor) = (file, tokens, keys, cursor)
+        (self.session, self.pace, self.now) = (session, pace, now)
     }
 
     /// Follows until the task is cancelled. Without a settings file, it returns at once.
     func follow() async {
         guard let file else { return }
-        var configs: [LabelConfig] = []
+        var settings: [CloudSettings] = []
         do {
-            configs = try await SpaceTickets.away { try LabelConfig.read(file) }
+            settings = try await SpaceTickets.away { try CloudSettings.read(file) }
             hasUnreadableSettings = false
         } catch CocoaError.fileReadNoSuchFile {
         } catch {
             hasUnreadableSettings = true
         }
         var named: Set<Repository> = []
-        configs = configs.filter { named.insert($0.repository).inserted }
-        sources = configs.map { config in
-            var source = Source(repository: config.repository, triggerLabel: config.triggerLabel)
-            if let known = sources.first(where: { $0.repository == config.repository }) {
-                source = known
-                source.triggerLabel = config.triggerLabel
+        settings = settings.filter { named.insert($0.repository).inserted }
+        sources = settings.flatMap { entry in
+            let starts: [Source.Start?] = [
+                entry.labels.map { .labels(trigger: $0.triggerLabel, follow: $0.followLabel) },
+                entry.cursor.map { .cursor($0) },
+            ]
+            return starts.compactMap(\.self).map { start in
+                var source = Source(repository: entry.repository, start: start)
+                if let known = sources.first(where: { $0.id == source.id }) {
+                    source = known
+                    source.start = start
+                }
+                return source
             }
-            source.followLabel = config.followLabel
-            return source
         }
+        let withCursor = settings.compactMap { entry in entry.cursor.map { (entry.repository, $0) } }
         await withTaskGroup(of: Void.self) { group in
-            for config in configs { group.addTask { await self.follow(config) } }
+            for config in settings.compactMap(\.labels) { group.addTask { await self.follow(config) } }
+            if !withCursor.isEmpty {
+                let repositories = Dictionary(uniqueKeysWithValues: withCursor)
+                group.addTask { await self.followCursor(on: repositories) }
+            }
         }
     }
 
@@ -90,32 +126,40 @@ final class CloudFollowing {
     /// Reads one agent again, as when its page opens: an edited comment does not mark its issue as updated, so the polls
     /// would not see it. A failure changes nothing: the polls say what is wrong.
     func refresh(_ id: CloudAgent.ID) async {
-        guard let repository = source(of: id)?.repository, let provider = providers[repository],
+        guard let source = source(of: id)?.id, let provider = providers[source],
             let agent = try? await provider.get(id)
         else { return }
-        update(repository) { source in
+        update(source) { source in
             if let index = source.agents.firstIndex(where: { $0.id == id }) { source.agents[index] = agent }
         }
     }
 
     // MARK: Starting and answering. Only a button calls these.
 
-    /// Whether the switch of the project is on in one of the spaces.
-    func canWrite(to repository: Repository) -> Bool {
+    /// For GitLab, whether the switch of the project is on in one of the spaces. What goes to Cursor changes nothing in
+    /// GitLab.
+    func canWrite(to source: Source) -> Bool {
+        guard source.service == .gitLab else { return true }
+        let repository = source.repository
         guard let project = try? GitLabProject(host: repository.host, path: repository.project) else { return false }
         return tickets?.settings(allowingToWrite: project) != nil
     }
 
-    /// Starts an agent on an issue, or gives the one of the user that is already at work there.
-    func start(on iid: Int, in repository: Repository) async throws(CloudAgentError) -> CloudAgent.ID {
+    /// Starts an agent, or gives the one of the user that is already at work on this issue.
+    func start(
+        _ work: CloudAgentLaunch.Work, named name: String? = nil, in source: Source.ID
+    ) async throws(CloudAgentError) -> CloudAgent.ID {
         // Without a provider, there is no token to use.
-        guard let provider = providers[repository] else { throw .notAllowed }
-        let agent = try await provider.launch(.init(repository: repository, work: .issue(iid)))
-        update(repository) { source in
+        guard let provider = providers[source] else { throw .notAllowed }
+        let agent = try await provider.launch(.init(repository: source.repository, work: work, name: name))
+        update(source) { source in
             source.agents.removeAll { $0.id == agent.id }
-            // The provider gives the newest issue first.
-            let place = source.agents.firstIndex { (Int($0.id.key) ?? 0) < iid }
-            source.agents.insert(agent, at: place ?? source.agents.count)
+            // As the provider gives them: the newest issue first, or the newest agent.
+            var place = 0
+            if case .issue(let iid) = work {
+                place = source.agents.firstIndex { (Int($0.id.key) ?? 0) < iid } ?? source.agents.count
+            }
+            source.agents.insert(agent, at: place)
         }
         return agent.id
     }
@@ -131,10 +175,10 @@ final class CloudFollowing {
         answers[id] = draft
     }
 
-    /// Sends what is typed to an agent that waits for it, then reads that agent again.
+    /// Sends what is typed to an agent that takes it, then reads that agent again.
     func sendAnswer(to id: CloudAgent.ID) async {
-        guard let source = source(of: id), canWrite(to: source.repository), let provider = providers[source.repository],
-            let agent = agent(id), agent.status == .needsInput
+        guard let source = source(of: id), canWrite(to: source), let provider = providers[source.id],
+            let agent = agent(id), source.takesMessage(agent)
         else { return }
         var draft = answer(to: agent)
         guard draft.canSend else { return }
@@ -155,43 +199,74 @@ final class CloudFollowing {
 
     private func follow(_ config: LabelConfig) async {
         let (repository, tokens) = (config.repository, tokens)
+        let source = Source.ID(repository: repository, service: .gitLab)
         do {
             let project = try GitLabProject(host: repository.host, path: repository.project)
-            while !Task.isCancelled {
-                if let token = try await SpaceTickets.away({ try tokens.token(for: project.host) }) {
-                    let provider = try GitLabLabelProvider(
-                        config: config, token: token, session: session, pace: pace, now: now,
-                        writer: { [weak tickets = self.tickets] in try await tickets?.writer(to: project) })
-                    providers[repository] = provider
-                    for await event in provider.events() {
-                        take(event, of: repository)
-                        if case .failed(.notAllowed) = event { break }
-                    }
-                } else {
-                    update(repository) { $0.problem = .noToken }
-                }
-                // A token that is missing or refused may be added or replaced.
-                await pace.pause(slowly: true)
+            try await follow([source]) {
+                try tokens.token(for: project.host)
+            } provider: { token in
+                try GitLabLabelProvider(
+                    config: config, token: token, session: session, pace: pace, now: now,
+                    writer: { [weak tickets = self.tickets] in try await tickets?.writer(to: project) })
             }
         } catch is GitLabProject.Mistake {
-            update(repository) { $0.problem = .provider(.notFound) }
+            update(source) { $0.problem = .provider(.notFound) }
         } catch {
             // Only the Keychain is left. Each try can ask the user, so there is no other.
-            update(repository) { $0.problem = .keychain }
+            update(source) { $0.problem = .keychain }
         }
     }
 
-    private func take(_ event: CloudAgentEvent, of repository: Repository) {
-        update(repository) { source in
+    /// One key opens them all, and one list has all their agents.
+    private func followCursor(on repositories: [Repository: CursorConfig]) async {
+        let ids = repositories.keys.map { Source.ID(repository: $0, service: .cursor) }
+        let (keys, host) = (keys, CursorProvider.account(on: cursor))
+        do {
+            try await follow(ids) {
+                try keys.token(for: host)
+            } provider: { key in
+                CursorProvider(
+                    repositories: repositories, key: key, server: cursor, session: session, pace: pace, now: now)
+            }
+        } catch {
+            for id in ids { update(id) { $0.problem = .keychain } }
+        }
+    }
+
+    /// Follows what one token opens. Fails when the token cannot be read, or the provider cannot be made.
+    private func follow(
+        _ ids: [Source.ID], token: @escaping @Sendable () throws -> GitLabToken?,
+        provider: (GitLabToken) throws -> any CloudAgentProvider
+    ) async throws {
+        while !Task.isCancelled {
+            if let token = try await SpaceTickets.away(token) {
+                let provider = try provider(token)
+                for id in ids { providers[id] = provider }
+                for await event in provider.events() {
+                    for id in ids { take(event, of: id) }
+                    if case .failed(.notAllowed) = event { break }
+                }
+            } else {
+                for id in ids { update(id) { $0.problem = .noToken } }
+            }
+            // A token that is missing or refused may be added or replaced.
+            await pace.pause(slowly: true)
+        }
+    }
+
+    private func take(_ event: CloudAgentEvent, of id: Source.ID) {
+        update(id) { source in
             switch event {
-            case .agents(let agents): (source.agents, source.answeredAt, source.problem) = (agents, now(), nil)
+            case .agents(let agents):
+                source.agents = agents.filter { $0.repository == id.repository }
+                (source.answeredAt, source.problem) = (now(), nil)
             // The agents and their time stay: a lost connection never changes a status.
             case .failed(let error): source.problem = .provider(error)
             }
         }
     }
 
-    private func update(_ repository: Repository, _ edit: (inout Source) -> Void) {
-        if let index = sources.firstIndex(where: { $0.repository == repository }) { edit(&sources[index]) }
+    private func update(_ id: Source.ID, _ edit: (inout Source) -> Void) {
+        if let index = sources.firstIndex(where: { $0.id == id }) { edit(&sources[index]) }
     }
 }

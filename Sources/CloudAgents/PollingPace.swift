@@ -6,6 +6,7 @@ public final class PollingPace: Sendable {
     private struct State {
         var isHidden = false
         var sleeps: [UUID: Task<Void, Never>] = [:]
+        var watchers: [UUID: AsyncStream<Bool>.Continuation] = [:]
     }
 
     private let visible: Duration
@@ -32,7 +33,32 @@ public final class PollingPace: Sendable {
             state.isHidden = isHidden
             // Each pause works out its end again.
             for sleep in state.sleeps.values { sleep.cancel() }
+            for watcher in state.watchers.values { watcher.yield(isHidden) }
         }
+    }
+
+    /// Does the work while the window is seen: it is cancelled when the window is hidden, and starts over when it is seen
+    /// again. Returns once the work has ended by itself, or when the task is cancelled.
+    func whileVisible(_ work: @escaping @Sendable () async -> Void) async {
+        let id = UUID()
+        let (changes, watcher) = AsyncStream.makeStream(of: Bool.self, bufferingPolicy: .bufferingNewest(1))
+        state.withLock { state in
+            state.watchers[id] = watcher
+            watcher.yield(state.isHidden)
+        }
+        defer { state.withLock { $0.watchers[id] = nil } }
+        var working: Task<Void, Never>?
+        for await isHidden in changes {
+            working?.cancel()
+            working =
+                isHidden
+                ? nil
+                : Task {
+                    await work()
+                    if !Task.isCancelled { watcher.finish() }
+                }
+        }
+        working?.cancel()
     }
 
     /// Ends the current interval after now, or `least` after it if that is later. `slowly` takes the interval of a

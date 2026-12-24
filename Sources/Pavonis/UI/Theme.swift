@@ -133,6 +133,7 @@ enum Theme {
         static let chipText: CGFloat = 11
         static let chipIcon: CGFloat = 12
         static let chipIconLine: CGFloat = 1.2
+        static let chipSymbol: CGFloat = 10
         static let chipIconGap: CGFloat = 4
         static let projectGap: CGFloat = 8
         /// A row that waits for an answer, and the card of its comment on the page.
@@ -533,6 +534,8 @@ enum Theme {
         static let message: CGFloat = 150
         /// The choice between this Mac and the cloud.
         static let places: CGFloat = 260
+        /// With GitLab and Cursor.
+        static let allPlaces: CGFloat = 390
         static let fieldRadius: CGFloat = 5
         static let icon: CGFloat = 14
         static let iconGap: CGFloat = 7

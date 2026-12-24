@@ -10,6 +10,32 @@ public struct Repository: Hashable, Decodable, Sendable {
     public init(host: String, project: String) {
         (self.host, self.project) = (host, project)
     }
+
+    private enum CodingKeys: CodingKey { case host, project }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        host = try container.decode(String.self, forKey: .host)
+        project = try container.decode(String.self, forKey: .project)
+        func reject(_ key: CodingKeys, _ reason: String) -> DecodingError {
+            .dataCorruptedError(forKey: key, in: container, debugDescription: reason)
+        }
+        for (key, value) in [(CodingKeys.host, host), (.project, project)] where value.allSatisfy(\.isWhitespace) {
+            throw reject(key, "Must not be blank")
+        }
+        if host.contains("/") { throw reject(.host, "Must be a host name, without a scheme or a path") }
+        if project.hasPrefix("/") || project.hasSuffix("/") {
+            throw reject(.project, "Must not start or end with a slash")
+        }
+    }
+}
+
+/// Who runs an agent.
+public enum CloudService: Sendable {
+    /// A bot that labels start on a GitLab project.
+    case gitLab
+    /// Cursor, with the key of the user.
+    case cursor
 }
 
 /// An agent that runs on someone else's machine, in the same words whatever runs it.
@@ -23,6 +49,8 @@ public struct CloudAgent: Equatable, Sendable, Identifiable {
         public init(provider: String, key: String) {
             (self.provider, self.key) = (provider, key)
         }
+
+        public var service: CloudService { provider == CursorProvider.name ? .cursor : .gitLab }
     }
 
     /// What the agent wrote.
@@ -54,15 +82,15 @@ public struct CloudAgent: Equatable, Sendable, Identifiable {
     public var branch: String?
     /// The merge request or pull request.
     public var changeURL: URL?
-    /// The agent, or the issue it works on.
+    /// The agent at its provider, or the issue it works on.
     public var webURL: URL
     public var lastMessage: Message?
     public var updatedAt: Date
     /// Oldest first.
     public var history: [Step]
-    /// All those of its issue.
+    /// All those of its issue. Empty without an issue.
     public var labels: [String]
-    /// When the user last asked for it, by adding the trigger label.
+    /// When the user last asked for it, by adding the trigger label or with a message.
     public var startedAt: Date?
 
     public init(

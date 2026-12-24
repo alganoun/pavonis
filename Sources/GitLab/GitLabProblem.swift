@@ -22,7 +22,7 @@ public enum GitLabProblem: Error, Equatable, Sendable {
     /// The macOS error of the Keychain.
     case keychain(Int32)
 
-    init(_ error: URLError) {
+    public init(_ error: URLError) {
         switch error.code {
         case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed, .internationalRoamingOff:
             self = .noNetwork
@@ -35,7 +35,7 @@ public enum GitLabProblem: Error, Equatable, Sendable {
     }
 
     /// Nil for an answer to read.
-    init?(_ response: HTTPURLResponse, now: Date) {
+    public init?(_ response: HTTPURLResponse, now: Date) {
         switch response.statusCode {
         case 200..<300: return nil
         case 300..<400: self = .moved

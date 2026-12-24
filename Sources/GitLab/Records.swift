@@ -169,10 +169,10 @@ public struct Tickets: Codable, Equatable, Sendable {
 }
 
 /// The JSON of GitLab, for its answers and for the cache.
-enum GitLabJSON {
+public enum GitLabJSON {
     private static let withFractions = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
 
-    static func decoder() -> JSONDecoder {
+    public static func decoder() -> JSONDecoder {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         decoder.dateDecodingStrategy = .custom { decoder in
