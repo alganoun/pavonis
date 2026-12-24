@@ -19,6 +19,7 @@ Pavonis.app ── HerdrCore (Swift) ── socket ── Herdr Core, session "p
 - **`Sources/Pavonis/Terminal`** draws one session with SwiftTerm. The bytes go straight from the connection to it, never
   through the model.
 - **`Sources/Pavonis/UI`** is SwiftUI. Every color, size and spacing comes from `Theme.swift`.
+- **`Activity`** sorts the agents of every space for the activity page. It is made from the sections and the items each time and keeps nothing.
 - **`Sources/pavonis-probe`** prints what the core says, or the user's cloud agents with `--cloud`, without a window.
 
 `Sources/GitLab` reads and changes a project without UI. `GitLabReader` can only send a GET. `GitLabWriter` is the only
