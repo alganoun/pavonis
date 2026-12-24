@@ -5,8 +5,9 @@ import GitLab
 import HerdrCore
 import Observation
 
-/// Only this one: `CloudAgents` has a `Repository` of its own.
+/// Only these: `CloudAgents` has a `Repository` of its own.
 import struct CloudAgents.CloudAgent
+import enum CloudAgents.CloudService
 
 /// One session in the sidebar. Its fields change only when what is drawn changes, so that a
 /// program animating its title does not redraw the list.
@@ -810,25 +811,40 @@ final class AppModel {
         }
     }
 
-    /// Where a ticket of this space can be sent to a cloud agent. Nil when its project has none in the settings file, or
-    /// allows no change.
-    func cloudSource(for space: Space) -> CloudFollowing.Source? {
-        guard let settings = tickets.entries[space.id]?.settings, settings.allowsWriting else { return nil }
-        return cloud.sources.first {
-            (try? GitLabProject(host: $0.repository.host, path: $0.repository.project)) == settings.project
+    /// Where a ticket of this space can be sent to a cloud agent: the services that the settings file has for its project,
+    /// without GitLab while the project allows no change.
+    func cloudSources(for space: Space) -> [CloudFollowing.Source] {
+        guard let settings = tickets.entries[space.id]?.settings else { return [] }
+        return cloud.sources.filter {
+            (settings.allowsWriting || $0.service != .gitLab)
+                && (try? GitLabProject(host: $0.repository.host, path: $0.repository.project)) == settings.project
         }
     }
 
-    /// Starts a cloud agent on a ticket, then shows its page. The first one of a project needs `isConfirmed`.
-    func startCloudAgent(on iid: Int, in space: Space, isConfirmed: Bool) async throws {
-        guard let source = cloudSource(for: space) else { throw TicketAgentProblem.noProject }
-        guard isConfirmed || tickets.entries[space.id]?.settings.startsCloudAgents == true else {
+    /// Starts a cloud agent on a ticket, then shows its page. The first one of a service in a project needs `isConfirmed`.
+    /// `message` is for Cursor, which reads nothing of the ticket itself.
+    func startCloudAgent(
+        on issue: Issue, with service: CloudService, saying message: String, in space: Space, isConfirmed: Bool
+    ) async throws {
+        guard let source = cloudSources(for: space).first(where: { $0.service == service }) else {
+            throw TicketAgentProblem.noProject
+        }
+        guard isConfirmed || tickets.entries[space.id]?.settings.starts(service) == true else {
             throw TicketAgentProblem.notConfirmed
         }
-        let agent = try await cloud.start(on: iid, in: source.repository)
-        tickets.confirmCloudAgents(in: space.id)
+        let agent =
+            switch service {
+            case .gitLab: try await cloud.start(.issue(issue.iid), in: source.id)
+            case .cursor:
+                try await cloud.start(
+                    .prompt(message, startingRef: nil), named: Self.cloudName(of: issue), in: source.id)
+            }
+        tickets.confirmCloudAgents(of: service, in: space.id)
         page = .cloud(agent)
     }
+
+    /// What an agent of Cursor on a ticket is called, as Cursor keeps nothing else of the ticket.
+    static func cloudName(of issue: Issue) -> String { "#\(issue.iid) \(issue.title)" }
 
     /// What becomes of the folder that Pavonis made for a session, if it is closed now. Nil without one, and when it
     /// is gone.

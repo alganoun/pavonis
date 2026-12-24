@@ -17,7 +17,8 @@ struct LaunchAgentLabel: View {
     }
 }
 
-/// Starts an agent on a ticket: on this Mac, in a branch and a folder made for it, or in the cloud, with a label.
+/// Starts an agent on a ticket: on this Mac, in a branch and a folder made for it, or in the cloud, with a label or
+/// with Cursor.
 struct LaunchAgentSheet: View {
     let row: TicketList.Row
     let space: Space
@@ -34,19 +35,43 @@ struct LaunchAgentSheet: View {
     @State private var place = Place.mac
     /// The first cloud agent of a project is confirmed on a step of its own.
     @State private var isConfirming = false
-    @State private var cloudProblem: String?
+    @State private var cloudProblem: CloudFailure?
+    /// What Cursor is asked. It has the text of the ticket, as Cursor cannot read it.
+    @State private var prompt = ""
 
     private enum Field { case command, message, back }
-    private enum Place { case mac, cloud }
+    private enum Place: Hashable {
+        case mac
+        case cloud(CloudService)
+    }
 
-    /// Nil when there is no cloud agent to start for this space.
-    private var source: CloudFollowing.Source? { model.cloudSource(for: space) }
+    private struct CloudFailure {
+        let service: CloudService
+        let text: String
+    }
 
-    /// The agent of the user that is at work on the ticket.
+    /// The services that can start an agent for this space.
+    private var sources: [CloudFollowing.Source] { model.cloudSources(for: space) }
+    /// The chosen one. Nil on this Mac.
+    private var source: CloudFollowing.Source? { sources.first { place == .cloud($0.service) } }
+
+    /// The agent of the user that is at work on the ticket. Those of Cursor are not tied to a ticket.
     private var working: CloudAgent? {
-        source?.agents.first {
+        guard let source, source.service == .gitLab else { return nil }
+        return source.agents.first {
             $0.id.key == String(row.issue.iid) && [.queued, .running, .needsInput].contains($0.status)
         }
+    }
+
+    /// The agent of Cursor that may have started: the same one is asked for again, so its message stays as it was sent.
+    private var unconfirmedPrompt: String? {
+        sources.first { $0.service == .cursor }.flatMap {
+            model.cloud.unconfirmedPrompt(named: AppModel.cloudName(of: row.issue), in: $0.id)
+        }
+    }
+
+    private var canStartInCloud: Bool {
+        !isStarting && (source?.service != .cursor || !prompt.allSatisfy(\.isWhitespace))
     }
 
     private var canStart: Bool {
@@ -60,10 +85,10 @@ struct LaunchAgentSheet: View {
             } else {
                 Text("Lancer un agent").sheetTitle()
                 Text(verbatim: "#\(row.issue.iid) · \(row.issue.title)").foregroundStyle(Theme.muted).lineLimit(2)
-                if source != nil { places }
-                if let source, place == .cloud {
+                if !sources.isEmpty { places }
+                if let source {
                     cloudSteps(source)
-                    cloudButtons
+                    cloudButtons(source)
                 } else {
                     fields.disabled(isStarting)
                     if let draft { paragraph(note(draft), Theme.muted) }
@@ -77,6 +102,7 @@ struct LaunchAgentSheet: View {
         .interactiveDismissDisabled(isStarting)
         .onAppear {
             agent.command = lastCommand
+            prompt = unconfirmedPrompt ?? TicketAgent.message(for: row.issue)
             focus = .command
         }
         .task { await prepare() }
@@ -90,7 +116,7 @@ struct LaunchAgentSheet: View {
                 TextField("Dossier", text: $agent.folder)
                 TextField("Branche", text: $agent.branch)
                 TextField("À partir de", text: $agent.start)
-                LabeledContent("Message") { message }
+                LabeledContent("Message") { message($agent.message) }
             }
             .disabled(draft == nil)
         }
@@ -98,9 +124,9 @@ struct LaunchAgentSheet: View {
         .onSubmit { Task { await start() } }
     }
 
-    private var message: some View {
+    private func message(_ text: Binding<String>) -> some View {
         let shape = RoundedRectangle(cornerRadius: Theme.LaunchAgent.fieldRadius)
-        return TextEditor(text: $agent.message)
+        return TextEditor(text: text)
             .font(Typeface.text(Theme.TextSize.body))
             .scrollContentBackground(.hidden)
             .padding(.vertical, Theme.Space.x1)
@@ -134,13 +160,13 @@ struct LaunchAgentSheet: View {
 
     private var places: some View {
         SegmentedSwitch(
-            choices: [
-                .init(value: Place.mac, title: "Sur ce Mac", icon: "laptopcomputer"),
-                .init(value: .cloud, title: "Via GitLab", icon: "cloud"),
-            ],
+            choices: [.init(value: Place.mac, title: "Sur ce Mac", icon: "laptopcomputer")]
+                + sources.map {
+                    .init(value: .cloud($0.service), title: "Via \($0.service.words)", icon: "cloud")
+                },
             chosen: place, height: Theme.Tickets.switchHeight, chosenHeight: Theme.Tickets.switchChosen
         ) { place = $0 }
-        .frame(width: Theme.LaunchAgent.places)
+        .frame(width: sources.count > 1 ? Theme.LaunchAgent.allPlaces : Theme.LaunchAgent.places)
         .disabled(isStarting)
         // Else the label takes the place of those of the two buttons.
         .accessibilityElement(children: .contain)
@@ -151,10 +177,25 @@ struct LaunchAgentSheet: View {
     @ViewBuilder private func cloudSteps(_ source: CloudFollowing.Source) -> some View {
         if let working {
             paragraph("Ton agent cloud est déjà sur ce ticket : \(working.status.words.lowercased()).", Theme.text)
-        } else {
-            let verb = row.issue.labels.contains(source.triggerLabel) ? "Reposer" : "Poser"
-            let label = code(source.triggerLabel)
-            let follow = source.followLabel.flatMap { row.issue.labels.contains($0) ? nil : $0 }
+        } else if case .cursor(let config) = source.start {
+            message($prompt).disabled(
+                isStarting || unconfirmedPrompt != nil)
+            VStack(alignment: .leading, spacing: Theme.Space.x1) {
+                if let branch = config.startingBranch {
+                    Text("Cursor travaille dans \(source.repository.project), à partir de \(code(branch)).")
+                } else {
+                    Text(
+                        verbatim:
+                            "Cursor travaille dans \(source.repository.project), à partir de la branche par défaut.")
+                }
+                if config.opensMergeRequest { Text("Il ouvre une merge request quand il a terminé.") }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            paragraph("L’agent utilise ta clé et compte dans ton abonnement Cursor.", Theme.muted)
+        } else if case .labels(let trigger, let followLabel) = source.start {
+            let verb = row.issue.labels.contains(trigger) ? "Reposer" : "Poser"
+            let label = code(trigger)
+            let follow = followLabel.flatMap { row.issue.labels.contains($0) ? nil : $0 }
             VStack(alignment: .leading, spacing: Theme.Space.x1) {
                 Text("1. \(verb) le label \(label) sur #\(String(row.issue.iid)).")
                 if let follow { Text("    Avec \(code(follow)), qui sert à suivre l’agent.") }
@@ -162,43 +203,59 @@ struct LaunchAgentSheet: View {
             }
             paragraph("L’agent travaille sur GitLab, pas sur ce Mac. Sa page le suit.", Theme.muted)
         }
-        if let cloudProblem { paragraph(cloudProblem, Theme.error).textSelection(.enabled) }
+        if let cloudProblem, cloudProblem.service == source.service {
+            paragraph(cloudProblem.text, Theme.error).textSelection(.enabled)
+        }
     }
 
     private func code(_ label: String) -> Text {
         Text(verbatim: label).font(Typeface.code(Theme.TextSize.label))
     }
 
-    private var cloudButtons: some View {
+    private func cloudButtons(_ source: CloudFollowing.Source) -> some View {
         HStack {
-            if isStarting { Text("Envoi à GitLab…").foregroundStyle(Theme.muted) }
+            if isStarting { Text("Envoi à \(source.service.words)…").foregroundStyle(Theme.muted) }
             Spacer()
             if !isStarting { Button("Annuler", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction) }
             Button(working == nil ? "Démarrer" : "Voir l’agent") {
                 if let working {
                     model.page = .cloud(working.id)
                     dismiss()
-                } else if model.tickets.entries[space.id]?.settings.startsCloudAgents == true {
-                    Task { await startInCloud(isConfirmed: false) }
+                } else if model.tickets.entries[space.id]?.settings.starts(source.service) == true {
+                    Task { await startInCloud(with: source.service, isConfirmed: false) }
                 } else {
                     isConfirming = true
                 }
             }
-            .keyboardShortcut(.defaultAction)
+            // In the message, Return is a new line.
+            .keyboardShortcut(focus == .message ? nil : .defaultAction)
             .buttonStyle(PrimaryButtonStyle())
-            .disabled(isStarting)
+            .disabled(!canStartInCloud)
         }
     }
 
     /// Its button is at the other end from « Démarrer » and has no key: a double click or a second Return starts nothing.
     @ViewBuilder private func confirmation(_ source: CloudFollowing.Source) -> some View {
-        Text(verbatim: "Lancer un premier agent cloud dans \(source.repository.project) ?").sheetTitle()
-        paragraph(
-            "Le label \(source.triggerLabel) sera posé sur le ticket #\(row.issue.iid) de \(source.repository.host). Le bot de ce "
-                + "projet y travaillera en ton nom. Pavonis ne le redemandera plus pour ce projet.", Theme.text)
+        Text(
+            verbatim:
+                "Lancer un premier agent \(source.service == .cursor ? "Cursor" : "cloud") dans \(source.repository.project) ?"
+        ).sheetTitle()
+        switch source.start {
+        case .labels(let trigger, _):
+            paragraph(
+                "Le label \(trigger) sera posé sur le ticket #\(row.issue.iid) de \(source.repository.host). Le bot de ce "
+                    + "projet y travaillera en ton nom. Pavonis ne le redemandera plus pour ce projet.", Theme.text)
+        case .cursor:
+            paragraph(
+                "Le message, avec le texte du ticket #\(row.issue.iid), sera envoyé à Cursor. L’agent travaillera sur "
+                    + "\(source.repository.host) avec ta clé, et Cursor peut te le facturer. Pavonis ne le redemandera "
+                    + "plus pour ce projet.", Theme.text)
+        }
         HStack {
-            Button("Lancer dans \(source.repository.project)") { Task { await startInCloud(isConfirmed: true) } }
-                .buttonStyle(PrimaryButtonStyle())
+            Button("Lancer dans \(source.repository.project)") {
+                Task { await startInCloud(with: source.service, isConfirmed: true) }
+            }
+            .buttonStyle(PrimaryButtonStyle())
             Spacer()
             Button("Retour") { isConfirming = false }
                 .keyboardShortcut(.cancelAction)
@@ -208,15 +265,18 @@ struct LaunchAgentSheet: View {
         }
     }
 
-    private func startInCloud(isConfirmed: Bool) async {
+    private func startInCloud(with service: CloudService, isConfirmed: Bool) async {
         guard !isStarting else { return }
         (isStarting, isConfirming, cloudProblem) = (true, false, nil)
         defer { isStarting = false }
         do {
-            try await model.startCloudAgent(on: row.issue.iid, in: space, isConfirmed: isConfirmed)
+            try await model.startCloudAgent(
+                on: row.issue, with: service, saying: prompt, in: space, isConfirmed: isConfirmed)
             dismiss()
         } catch {
-            cloudProblem = (error as? CloudAgentError)?.sendingMessage ?? error.localizedDescription
+            let problem = error as? CloudAgentError
+            cloudProblem = CloudFailure(
+                service: service, text: problem?.sendingMessage(to: service) ?? error.localizedDescription)
         }
     }
 

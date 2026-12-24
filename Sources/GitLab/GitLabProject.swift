@@ -52,7 +52,7 @@ extension GitLabProject: Codable {
     }
 }
 
-/// The secret that opens a server. It cannot be encoded, and printing it shows no part of it.
+/// The secret that opens a server, a GitLab or the one of Cursor. It cannot be encoded, and printing it shows no part of it.
 public struct GitLabToken: Equatable, Sendable, CustomStringConvertible, CustomReflectable {
     let secret: String
 
@@ -61,6 +61,11 @@ public struct GitLabToken: Equatable, Sendable, CustomStringConvertible, CustomR
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, text.utf8.allSatisfy({ (0x21...0x7E).contains($0) }) else { return nil }
         secret = text
+    }
+
+    /// Puts it in a request for a server that is not GitLab.
+    public func authorize(_ request: inout URLRequest) {
+        request.setValue("Bearer \(secret)", forHTTPHeaderField: "Authorization")
     }
 
     public var description: String { "(token)" }

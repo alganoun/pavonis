@@ -143,6 +143,7 @@ plainly allows a bare logo in another app**, so ask them before sharing Pavonis,
 | Claude Code | The name in plain text is fine. Any other use of names and logos [needs written permission](https://code.claude.com/docs/en/legal-and-compliance). |
 | Codex | Only under [OpenAI's terms](https://openai.com/brand/) or with its permission, and never to imply an endorsement. |
 | Copilot | [GitHub](https://brand.github.com/foundations/logo) lets a permitted logo show an integration, but not in another color. Ours is in another color. |
+| Cursor | Not used. The cube of the boards is a symbol of macOS. |
 | GitLab | Drawn from the board, for the provider of cloud agents. Its terms are still to be read. |
 | OpenCode | [Badges](https://opencode.ai/brand) are for a README, docs or a website. An icon in an app is not mentioned. |
 
@@ -482,6 +483,18 @@ The board is on the left, the window on the right. Sizes live in `Theme.Cloud`. 
 
 - The choice « Sur ce Mac » or « Via GitLab » is from board 19. It is there only when the settings file has the project of the space.
 - No board shows the confirmation. Its button is not where « Démarrer » was, so a double click cannot reach it.
+
+### The agents of Cursor
+
+![Board 17 and the window, with an agent of Cursor that ended](cursor-agent.png)
+
+- Board 17 has an agent of GitLab. Boards 18 and 19 name Cursor, with the cube, and no board shows its page.
+- There is no ticket and no label. « Agent dans Cursor » opens its page there.
+- The field shows once the agent ended. Its button says what it does: « Envoyer et relancer ».
+
+![What Cursor will be asked, then the confirmation of the first agent of a project](cursor-start.png)
+
+- No board shows « Via Cursor ». It is there only when the settings give the project to Cursor.
 
 ## GitLab connection
 

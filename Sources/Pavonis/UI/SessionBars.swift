@@ -153,8 +153,9 @@ struct SessionHeader: ToolbarContent {
         } else if let changes, let item {
             ToolbarItem(placement: .navigation) { ChangesTitle(item: item, model: model, width: changes.title) }
                 .withoutGlass()
-        } else if model.page.cloudAgent != nil {
-            ToolbarItem(placement: .navigation) { CloudTitle(width: titleWidth) }.withoutGlass()
+        } else if let agent = model.page.cloudAgent {
+            ToolbarItem(placement: .navigation) { CloudTitle(service: agent.service, width: titleWidth) }
+                .withoutGlass()
         } else if let item {
             ToolbarItem(placement: .navigation) {
                 SessionTitle(item: item, model: model, dialogs: dialogs, width: max(0, titleWidth - changesRoom))
@@ -250,7 +251,7 @@ struct SessionHeader: ToolbarContent {
                 .withoutGlass()
             }
         }
-        if let cloudAgent {
+        if let cloudAgent, cloudAgent.number != nil {
             ToolbarItem(placement: .primaryAction) {
                 LinkedTicketButton(model: model, agent: cloudAgent, openPage: openPage)
                     .padding(.trailing, Theme.Changes.itemGap)

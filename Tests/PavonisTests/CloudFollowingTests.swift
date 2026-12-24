@@ -247,7 +247,8 @@ import Testing
     @Test func theSectionSaysHowRecentItsAgentsAre() throws {
         let time = try #require(Calendar.current.date(bySettingHour: 14, minute: 6, second: 0, of: .now))
         var source = CloudFollowing.Source(
-            repository: Repository(host: "gitlab.example", project: "atelier/web"), triggerLabel: "agent::start")
+            repository: Repository(host: "gitlab.example", project: "atelier/web"),
+            start: .labels(trigger: "agent::start", follow: nil))
         #expect(source.line == "GitLab · périodique · lecture…")
         source.answeredAt = time
         #expect(source.line == "GitLab · périodique · 14 h 06")

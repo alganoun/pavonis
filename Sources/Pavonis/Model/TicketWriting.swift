@@ -1,3 +1,4 @@
+import CloudAgents
 import Foundation
 import GitLab
 
@@ -327,9 +328,9 @@ extension SpaceTickets {
     }
 
     /// Remembers that the user confirmed that cloud agents start in the project of a space.
-    func confirmCloudAgents(in space: String) {
-        guard entries[space]?.settings.startsCloudAgents == false else { return }
-        entries[space]?.settings.startsCloudAgents = true
+    func confirmCloudAgents(of service: CloudService, in space: String) {
+        guard entries[space]?.settings.starts(service) == false else { return }
+        entries[space]?.settings[keyPath: ProjectSettings.confirmation(of: service)] = true
         // A failure only costs the question once more.
         try? files?.save(entries[space]?.settings, of: space)
     }
@@ -393,4 +394,16 @@ extension SpaceTickets {
         }
         read(space)
     }
+}
+
+extension ProjectSettings {
+    fileprivate static func confirmation(of service: CloudService) -> WritableKeyPath<ProjectSettings, Bool> {
+        switch service {
+        case .gitLab: \.startsCloudAgents
+        case .cursor: \.startsCursorAgents
+        }
+    }
+
+    /// Whether the user has confirmed that agents of this service start in the project.
+    func starts(_ service: CloudService) -> Bool { self[keyPath: Self.confirmation(of: service)] }
 }

@@ -228,7 +228,7 @@ Decided on 21 December 2026.
 ## Cloud agents
 
 Decided on 19 December 2026. The model and the protocol are built (#26), and the GitLab
-provider reads (#27), starts and answers (#30).
+provider reads (#27), starts and answers (#30). So does the one of Cursor (#31).
 
 - **Read through providers, and only the user's own agents.** One protocol for all, in a target without UI.
 - **Forges driven by labels first**, GitLab then GitHub. An agent is an issue where the user added the trigger label, which
@@ -253,7 +253,7 @@ provider reads (#27), starts and answers (#30).
 - **What is left to send is read from GitLab, not remembered.** A comment already published is not published twice, and a ticket
   where the user's agent is at work is not started again.
 - **An answer goes only to the question that was on screen.** If the agent moved or wrote meanwhile, Pavonis shows it and sends nothing.
-- **Only an agent that waits can be answered.** One that is finished is started again from its ticket.
+- **Only an agent that waits can be answered**, on GitLab. One that is finished is started again from its ticket.
 - **Cursor's API second**, for repositories where the user has a key. It has no waiting state: an idle agent is shown
   finished, with its last message.
 - **A plain token has no live events**, so forges are asked from time to time, less often when the window is hidden.
@@ -275,8 +275,33 @@ provider reads (#27), starts and answers (#30).
   Pavonis can answer the others since #30, so this can be looked at again.
 - **« Ticket lié » opens the ticket in Pavonis when the space has that project**, else in the browser. The links of the page
   always open the browser.
-- **Tokens and keys are in the macOS Keychain.**
+- **Tokens and keys are in the macOS Keychain**, with the server as the account, so that a key never goes to another one.
 - **Later, behind the same protocol:** GitHub labels, GitLab Duo, Claude Code, Codex.
+
+### With Cursor
+
+Decided on 24 December 2026 (#31), on a fake server written from the documentation of its API v1, a public beta. No real key was used.
+
+- **One provider for all the repositories**, as one key lists every agent. Those on a repository that is not in the settings are not
+  shown, and nothing more than their repository is read.
+- **The status is the one of the last run.** An expired run is an error. An agent without a run is unknown.
+- **The live events only call for the next poll.** What an agent is has one source, the list, whatever the stream said or missed.
+  The text that an agent writes while it works is not shown.
+- **At most four runs are listened to, and only while the window is seen.** Hidden, no stream is open and the list is asked every five
+  minutes. A run started from Pavonis is followed at once.
+- **An agent that ended is read again for ten minutes**, as its merge request can come after its end. Then only when the list says that
+  it changed.
+- **Pavonis chooses the id of a new agent**, so another try after a lost answer cannot start, and bill, a second one. After such a
+  failure the message cannot be changed, as it may be the one that Cursor has, also when the sheet is opened again. Quitting
+  Pavonis forgets it.
+- **A message has no such id.** One whose answer was lost is taken for received when a run started within two minutes of it. A run
+  started elsewhere at that moment would be taken for it: the text stays unsent rather than sent twice.
+- **An agent that cannot be read stays as it was last known**, and the others go on. When none can be read, the window says why.
+- **A message goes only to the run that was on screen.** If the agent went on meanwhile, nothing is sent.
+- **An agent that ended can be sent a message**, unlike on GitLab: this is how Cursor goes on.
+- **The first agent of each project is confirmed**, apart from the one of GitLab: the text of the ticket leaves for Cursor, and it can
+  cost money. The changes of the project in GitLab need not be allowed, as nothing is written there.
+- **An agent is not tied to its ticket.** Cursor keeps nothing of it but the name, which has the number.
 
 ## Why SwiftTerm
 

@@ -45,7 +45,7 @@ public struct GitLabLabelProvider: CloudAgentProvider {
             let issues = try await issues().sorted { $0.iid > $1.iid }
             let listed = Set(issues.map(\.iid))
             kept.state.withLock { $0.read = $0.read.filter { listed.contains($0.key) } }
-            var agents = try await Self.fewAtOnce(issues) { try await unchangedAgent(on: $0, startedBy: me) }
+            var agents = try await fewAtOnce(issues) { try await unchangedAgent(on: $0, startedBy: me) }
                 .compactMap { $0 }
             let written = kept.state.withLock { $0.written }
             guard !written.isEmpty else { return agents }
@@ -212,48 +212,5 @@ public struct GitLabLabelProvider: CloudAgentProvider {
             (["opened": 2, "merged": 1][request.state] ?? 0, request.createdAt ?? .distantPast)
         }
         return (ofBot.isEmpty ? later : ofBot).max { rank($0) < rank($1) }
-    }
-
-    /// The results in the order of the items. Only a few at once: a project can have hundreds of issues with an agent.
-    private static func fewAtOnce<Item: Sendable, Value: Sendable>(
-        _ items: [Item], _ work: @escaping @Sendable (Item) async throws -> Value
-    ) async throws -> [Value] {
-        try await withThrowingTaskGroup(of: (Int, Value).self) { group in
-            var values: [(Int, Value)] = []
-            for (index, item) in items.enumerated() {
-                if index >= 6, let value = try await group.next() { values.append(value) }
-                group.addTask { try await (index, work(item)) }
-            }
-            for try await value in group { values.append(value) }
-            return values.sorted { $0.0 < $1.0 }.map(\.1)
-        }
-    }
-}
-
-extension CloudAgentError {
-    /// What it means that GitLab could not be read or changed.
-    fileprivate init(reading error: any Error) {
-        if let known = error as? CloudAgentError {
-            self = known
-            return
-        }
-        guard let problem = error as? GitLabProblem else {
-            self =
-                error is CancellationError ? .unreachable("cancelled") : .badAnswer(error.localizedDescription)
-            return
-        }
-        self =
-            switch problem {
-            case .noToken, .tokenRefused, .notAllowed: .notAllowed
-            case .projectNotFound: .notFound
-            case .noNetwork: .unreachable("no network")
-            case .unreachable: .unreachable("the server does not answer")
-            case .notTrusted: .unreachable("the certificate of the server is not trusted")
-            case .tooManyRequests(let until): .tooManyRequests(until: until)
-            case .serverFailed(let status): .badAnswer("HTTP \(status)")
-            case .moved: .badAnswer("the server sends to another address")
-            case .notUnderstood: .badAnswer("not what a GitLab answers")
-            case .keychain(let status): .badAnswer("Keychain error \(status)")
-            }
     }
 }
