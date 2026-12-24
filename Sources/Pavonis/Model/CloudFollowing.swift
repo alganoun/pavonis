@@ -55,6 +55,9 @@ final class CloudFollowing {
     private(set) var sources: [Source] = []
     /// What is typed for each agent, and what became of it. Kept until Pavonis quits.
     private(set) var answers: [CloudAgent.ID: AnswerDraft] = [:]
+    /// The starts that may have gone through, by their name: another try is the same start, so that none is billed twice.
+    /// Kept until Pavonis quits.
+    private var unconfirmed: [Source.ID: [String: CloudAgentLaunch]] = [:]
     /// Its projects say whether the agents can be started and answered. Without it, they cannot.
     @ObservationIgnored weak var tickets: SpaceTickets?
     /// What follows each source now. All those of Cursor have the same one.
@@ -151,7 +154,17 @@ final class CloudFollowing {
     ) async throws(CloudAgentError) -> CloudAgent.ID {
         // Without a provider, there is no token to use.
         guard let provider = providers[source] else { throw .notAllowed }
-        let agent = try await provider.launch(.init(repository: source.repository, work: work, name: name))
+        let launch =
+            name.flatMap { unconfirmed[source]?[$0] }
+            ?? CloudAgentLaunch(repository: source.repository, work: work, name: name)
+        let agent: CloudAgent
+        do {
+            agent = try await provider.launch(launch)
+        } catch {
+            if let name, error.mayHaveArrived { unconfirmed[source, default: [:]][name] = launch }
+            throw error
+        }
+        if let name { unconfirmed[source]?[name] = nil }
         update(source) { source in
             source.agents.removeAll { $0.id == agent.id }
             // As the provider gives them: the newest issue first, or the newest agent.
@@ -162,6 +175,12 @@ final class CloudFollowing {
             source.agents.insert(agent, at: place)
         }
         return agent.id
+    }
+
+    /// What was asked of an agent that may have started. It cannot be changed any more.
+    func unconfirmedPrompt(named name: String, in source: Source.ID) -> String? {
+        guard case .prompt(let text, _) = unconfirmed[source]?[name]?.work else { return nil }
+        return text
     }
 
     /// What the page of an agent shows of the answer to it.
@@ -184,11 +203,13 @@ final class CloudFollowing {
         guard draft.canSend else { return }
         (draft.step, draft.asked) = (.running, .init(agent))
         answers[id] = draft
+        let date = now()
         do {
             try await provider.followUp(id, message: draft.text)
-            (draft.step, draft.text) = (.sent, "")
+            (draft.step, draft.text, draft.unconfirmed) = (.sent, "", [])
         } catch {
             draft.step = .failed(error)
+            if error.mayHaveArrived { draft.unconfirmed.append(date) }
         }
         answers[id] = draft
         await refresh(id)

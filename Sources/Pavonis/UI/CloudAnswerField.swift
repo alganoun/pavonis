@@ -129,7 +129,7 @@ extension CloudAgentError {
         case (.tooManyRequests(let until?), _) where until.timeIntervalSinceNow <= 86400:
             return "\(name) demande d’attendre jusqu’à \(until.clockTime)."
         case (.tooManyRequests, _): return "\(name) demande d’attendre quelques minutes."
-        case (.refused(let words), _): return "\(name) a refusé, et rien n’est parti. Il dit : \(words)"
+        case (.refused(let words), _): return "\(name) a refusé. Il dit : \(words)"
         case (.busy, _): return "L’agent cloud de quelqu’un d’autre travaille déjà sur ce ticket. Rien n’a été lancé."
         case (.changed, _): return "L’agent a changé depuis. Rien n’est parti : relis avant de renvoyer."
         case (.onlyPublished(let reason), _):

@@ -8,7 +8,7 @@ public protocol CloudAgentProvider: Sendable {
 
     func list() async throws(CloudAgentError) -> [CloudAgent]
     func get(_ id: CloudAgent.ID) async throws(CloudAgentError) -> CloudAgent
-    /// Once more after a failure starts no second agent.
+    /// The same one once more after a failure starts no second agent.
     func launch(_ launch: CloudAgentLaunch) async throws(CloudAgentError) -> CloudAgent
     /// Gives a message to an agent and has it go on. Once more after a failure, it does only what is missing.
     func followUp(_ id: CloudAgent.ID, message: String) async throws(CloudAgentError)
@@ -69,6 +69,8 @@ public struct CloudAgentLaunch: Hashable, Sendable {
         case prompt(String, startingRef: String?)
     }
 
+    /// What tells it from another one with the same words. A second try has the same.
+    public let id = UUID()
     public var repository: Repository
     public var work: Work
     /// How to call the agent, for a provider that takes a name. Nil to let it choose.

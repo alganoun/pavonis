@@ -90,7 +90,9 @@ public struct CursorProvider: CloudAgentProvider {
     private struct Known {
         var summary: Summary
         var agent: CloudAgent
-        var lastRun: Run?
+        /// The newest first.
+        var runs: [Run]
+        var lastRun: Run? { runs.first }
 
         func isSettled(at now: Date) -> Bool {
             guard let lastRun, lastRun.isOver else { return false }
@@ -105,7 +107,10 @@ public struct CursorProvider: CloudAgentProvider {
         var date: Date
 
         /// A later run can also come from elsewhere, so only one that started at about the same time is this message.
-        func isRun(_ run: Run) -> Bool { run.id != after && abs(run.createdAt.timeIntervalSince(date)) < 120 }
+        /// Also when others came after it.
+        func isAmong(_ runs: [Run]) -> Bool {
+            runs.prefix { $0.id != after }.contains { CursorProvider.isAnswer($0.createdAt, sentAt: date) }
+        }
     }
 
     private final class Kept: Sendable {
@@ -115,12 +120,22 @@ public struct CursorProvider: CloudAgentProvider {
             var read: [String: Known] = [:]
             /// Started from here since the current list was asked for: it may not have them.
             var launched: [String] = []
-            /// The ids given to the agents whose start was not confirmed, so that another try starts the same one.
-            var unconfirmed: [CloudAgentLaunch: String] = [:]
+            /// The last run of each agent as it was given to the reader. `read` can be ahead of it, when a poll goes on or
+            /// failed.
+            var shown: [String: String] = [:]
             /// The messages that were not confirmed, by their agent.
             var unanswered: [String: Sent] = [:]
             /// One for each reader of the events.
             var live: [ObjectIdentifier: LiveRuns] = [:]
+
+            /// The agent, on its way to the reader. A message that was not confirmed and that shows now is settled: the
+            /// same words later are another message.
+            mutating func show(_ known: Known) -> CloudAgent {
+                let id = known.summary.id
+                shown[id] = known.lastRun?.id
+                if unanswered[id]?.isAmong(known.runs) == true { unanswered[id] = nil }
+                return known.agent
+            }
         }
 
         let state = Mutex(State())
@@ -156,31 +171,44 @@ public struct CursorProvider: CloudAgentProvider {
         do {
             kept.state.withLock { $0.launched = [] }
             let summaries = try await summaries()
-            _ = try await fewAtOnce(summaries) { summary in
+            let failures = try await fewAtOnce(summaries) { summary -> (any Error)? in
                 do {
                     try await readIfNew(summary)
                 } catch GitLabProblem.projectNotFound {
                     // It was deleted since the list.
                     kept.state.withLock { $0.read[summary.id] = nil }
+                } catch let problem as GitLabProblem where Self.isOfOneAgent(problem) {
+                    return problem
                 }
-            }
+                return nil
+            }.compactMap(\.self)
+            // One that cannot be read stays as it was last known, and does not hold back the others.
+            if let failure = failures.first, failures.count == summaries.count { throw failure }
             // Those kept are at least as new as what this poll read: a message may have been sent meanwhile.
             return kept.state.withLock { state in
                 let listed = summaries.map(\.id)
                 let ids = state.launched.reversed().filter { !listed.contains($0) } + listed
                 let known = Set(ids)
                 state.read = state.read.filter { known.contains($0.key) }
-                return ids.compactMap { state.read[$0]?.agent }
+                return ids.compactMap { id in state.read[id].map { state.show($0) } }
             }
         } catch {
             throw CloudAgentError(asking: error)
         }
     }
 
+    /// Whether the others may well be readable.
+    private static func isOfOneAgent(_ problem: GitLabProblem) -> Bool {
+        switch problem {
+        case .notAllowed, .serverFailed, .notUnderstood: true
+        default: false
+        }
+    }
+
     public func get(_ id: CloudAgent.ID) async throws(CloudAgentError) -> CloudAgent {
         do {
             guard let known = try await read(id.key) else { throw CloudAgentError.notFound }
-            return known.agent
+            return kept.state.withLock { $0.show(known) }
         } catch {
             throw CloudAgentError(asking: error)
         }
@@ -243,7 +271,7 @@ public struct CursorProvider: CloudAgentProvider {
                 run.result.map { .init(text: $0, author: "Cursor", date: run.end) }
             },
             updatedAt: summary.updatedAt, history: runs.reversed().flatMap(steps), startedAt: last?.createdAt)
-        let known = Known(summary: summary, agent: agent, lastRun: last)
+        let known = Known(summary: summary, agent: agent, runs: runs)
         kept.state.withLock { $0.read[summary.id] = known }
         return known
     }
@@ -284,18 +312,20 @@ public struct CursorProvider: CloudAgentProvider {
 
     private struct NewRun: Encodable { var prompt: Prompt }
 
+    /// Whether a run that started then is the message that was sent at that time and never confirmed. Cursor says of no run
+    /// where it comes from.
+    public static func isAnswer(_ start: Date, sentAt date: Date) -> Bool {
+        abs(start.timeIntervalSince(date)) < 120
+    }
+
     /// The id is ours, so Cursor refuses to start twice an agent whose first answer was lost.
     public func launch(_ launch: CloudAgentLaunch) async throws(CloudAgentError) -> CloudAgent {
         guard case .prompt(let text, let ref) = launch.work else { throw .unsupported("an issue") }
         let place = launch.repository
         guard let config = repositories[place] else { throw .unsupported("a repository without settings") }
-        let id = kept.state.withLock { state in
-            let id = state.unconfirmed[launch] ?? "bc-\(UUID().uuidString.lowercased())"
-            state.unconfirmed[launch] = id
-            return id
-        }
+        let id = "bc-\(launch.id.uuidString.lowercased())"
         do {
-            let agent = try await start(
+            let known = try await start(
                 NewAgent(
                     agentId: id, name: launch.name.map { String($0.prefix(100)) }, prompt: Prompt(text: text),
                     repos: [
@@ -304,27 +334,25 @@ public struct CursorProvider: CloudAgentProvider {
                     ],
                     autoCreatePR: config.opensMergeRequest),
                 in: place)
-            kept.state.withLock { state in
-                state.unconfirmed[launch] = nil
+            let agent = kept.state.withLock { state in
                 state.launched.append(id)
+                return state.show(known)
             }
             kept.pollNow()
             return agent
         } catch {
-            let problem = CloudAgentError(asking: error)
-            if !problem.mayHaveArrived { kept.state.withLock { $0.unconfirmed[launch] = nil } }
-            throw problem
+            throw CloudAgentError(asking: error)
         }
     }
 
-    private func start(_ agent: NewAgent, in place: Repository) async throws -> CloudAgent {
+    private func start(_ agent: NewAgent, in place: Repository) async throws -> Known {
         do {
             let created: Created = try await decode(ask("POST", "/v1/agents", body: agent))
             kept.state.withLock { $0.places[agent.agentId] = .some(place) }
-            return keep(created.agent, [created.run], in: place).agent
+            return keep(created.agent, [created.run], in: place)
         } catch let refusal as Refusal where refusal.error.code == "agent_id_conflict" {
             guard let known = try await read(agent.agentId) else { throw CloudAgentError.notFound }
-            return known.agent
+            return known
         }
     }
 
@@ -332,12 +360,12 @@ public struct CursorProvider: CloudAgentProvider {
     /// arrived by the run that came right after it.
     public func followUp(_ id: CloudAgent.ID, message: String) async throws(CloudAgentError) {
         let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
-        let (given, last) = kept.state.withLock { ($0.read[id.key], $0.unanswered[id.key]) }
+        let (shown, last) = kept.state.withLock { ($0.shown[id.key], $0.unanswered[id.key]) }
         func remember(_ sent: Sent?) { kept.state.withLock { $0.unanswered[id.key] = sent } }
         do {
             guard let current = try await read(id.key) else { throw CloudAgentError.notFound }
-            if let last, last.text == text, let run = current.lastRun, last.isRun(run) { return remember(nil) }
-            guard let run = current.lastRun, run.isOver, run.id == given?.lastRun?.id else {
+            if let last, last.text == text, last.isAmong(current.runs) { return remember(nil) }
+            guard let run = current.lastRun, run.isOver, run.id == shown else {
                 throw CloudAgentError.changed
             }
             remember(Sent(text: text, after: run.id, date: now()))
@@ -436,8 +464,9 @@ public struct CursorProvider: CloudAgentProvider {
             throw error.code == .cancelled ? CancellationError() : GitLabProblem(error)
         }
         guard let response = response as? HTTPURLResponse else { throw GitLabProblem.notUnderstood }
-        // These three mean the same whatever is asked. Elsewhere the words of Cursor say more than the number.
-        if (400..<500).contains(response.statusCode), ![401, 404, 429].contains(response.statusCode),
+        // What is sent can be refused for many reasons, which the words of Cursor tell. These three mean the same anywhere.
+        if request.httpMethod == "POST", (400..<500).contains(response.statusCode),
+            ![401, 404, 429].contains(response.statusCode),
             let refusal = try? decode(data) as Refusal
         {
             throw refusal

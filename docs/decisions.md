@@ -292,9 +292,11 @@ Decided on 24 December 2026 (#31), on a fake server written from the documentati
 - **An agent that ended is read again for ten minutes**, as its merge request can come after its end. Then only when the list says that
   it changed.
 - **Pavonis chooses the id of a new agent**, so another try after a lost answer cannot start, and bill, a second one. After such a
-  failure the message cannot be changed, as it may be the one that Cursor has.
+  failure the message cannot be changed, as it may be the one that Cursor has, also when the sheet is opened again. Quitting
+  Pavonis forgets it.
 - **A message has no such id.** One whose answer was lost is taken for received when a run started within two minutes of it. A run
   started elsewhere at that moment would be taken for it: the text stays unsent rather than sent twice.
+- **An agent that cannot be read stays as it was last known**, and the others go on. When none can be read, the window says why.
 - **A message goes only to the run that was on screen.** If the agent went on meanwhile, nothing is sent.
 - **An agent that ended can be sent a message**, unlike on GitLab: this is how Cursor goes on.
 - **The first agent of each project is confirmed**, apart from the one of GitLab: the text of the ticket leaves for Cursor, and it can

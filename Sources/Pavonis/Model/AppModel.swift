@@ -837,11 +837,14 @@ final class AppModel {
             case .gitLab: try await cloud.start(.issue(issue.iid), in: source.id)
             case .cursor:
                 try await cloud.start(
-                    .prompt(message, startingRef: nil), named: "#\(issue.iid) \(issue.title)", in: source.id)
+                    .prompt(message, startingRef: nil), named: Self.cloudName(of: issue), in: source.id)
             }
         tickets.confirmCloudAgents(of: service, in: space.id)
         page = .cloud(agent)
     }
+
+    /// What an agent of Cursor on a ticket is called, as Cursor keeps nothing else of the ticket.
+    static func cloudName(of issue: Issue) -> String { "#\(issue.iid) \(issue.title)" }
 
     /// What becomes of the folder that Pavonis made for a session, if it is closed now. Nil without one, and when it
     /// is gone.

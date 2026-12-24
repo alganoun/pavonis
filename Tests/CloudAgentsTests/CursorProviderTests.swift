@@ -152,6 +152,23 @@ import Testing
         #expect(try await provider().provider.list().map(\.id.key) == ["a1"])
     }
 
+    @Test func anAgentThatCannotBeReadDoesNotHoldBackTheOthers() async throws {
+        cursor.add("a1")
+        cursor.add("broken")
+        let provider = try provider().provider
+        _ = try await provider.list()
+        cursor.move("a1", to: "FINISHED")
+        cursor.answers { $0.path == "/v1/agents/broken/runs" ? .reply(status: 500) : nil }
+        #expect(try await provider.list().map(\.status) == [.running, .finished])
+        cursor.answers { $0.path.hasSuffix("/runs") ? .reply(status: 500) : nil }
+        await #expect(throws: CloudAgentError.badAnswer("HTTP 500")) { try await provider.list() }
+    }
+
+    @Test func aKeyThatMayNotReadIsRefusedWhateverTheWords() async throws {
+        cursor.answers { _ in FakeCursor.refusal(403, "role_forbidden", "No") }
+        await #expect(throws: CloudAgentError.notAllowed) { try await provider().provider.list() }
+    }
+
     @Test func saysWhyItCannotRead() async throws {
         await #expect(throws: CloudAgentError.notAllowed) { try await provider(key: "refused").provider.list() }
         let cases: [(FakeServer.Answer, CloudAgentError)] = [
@@ -176,6 +193,15 @@ import Testing
         let other = FakeServer { _ in .reply() }
         cursor.answers { _ in .reply(status: 302, headers: ["Location": other.baseURL.absoluteString]) }
         await #expect(throws: CloudAgentError.self) { try await provider().provider.list() }
+        cursor.add("a1")
+        cursor.answers {
+            $0.path.hasSuffix("/stream")
+                ? .reply(status: 302, headers: ["Location": other.baseURL.absoluteString]) : nil
+        }
+        var events = try provider().provider.events().makeAsyncIterator()
+        _ = await events.next()
+        try await eventually("tried") { cursor.asked.last?.hasSuffix("/stream") == true }
+        try await Task.sleep(for: .milliseconds(100))
         #expect(other.requests.isEmpty)
         #expect(CursorProvider.account() == "api.cursor.com")
         #expect(CursorProvider.account(on: try url("http://127.0.0.1:8930")) == "127.0.0.1:8930")
@@ -214,12 +240,17 @@ import Testing
     @Test func aStartWhoseAnswerIsLostStartsOneAgentOnly() async throws {
         let provider = try provider().provider
         cursor.losesAnswers(true)
-        let error = try await #require(throws: CloudAgentError.self) { try await provider.launch(launch()) }
+        let wanted = launch()
+        let error = try await #require(throws: CloudAgentError.self) { try await provider.launch(wanted) }
         #expect(error.mayHaveArrived && cursor.agents.count == 1)
         cursor.losesAnswers(false)
-        let agent = try await provider.launch(launch())
+        // A try that fails for sure says nothing of the one before.
+        cursor.answers { $0.method == "POST" ? .reply(status: 429) : nil }
+        await #expect(throws: CloudAgentError.tooManyRequests(until: nil)) { try await provider.launch(wanted) }
+        cursor.answers { _ in nil }
+        let agent = try await provider.launch(wanted)
         #expect(cursor.agents.map(\.id) == [agent.id.key])
-        // Once it is known to be there, the same words are another agent.
+        // The same words in another start are another agent.
         #expect(try await provider.launch(launch()).id != agent.id)
     }
 
@@ -229,8 +260,6 @@ import Testing
         await #expect(throws: CloudAgentError.refused("Too many agents")) { try await provider.launch(launch()) }
         cursor.answers { $0.method == "POST" ? FakeCursor.refusal(403, "plan_required", "Upgrade") : nil }
         await #expect(throws: CloudAgentError.refused("Upgrade")) { try await provider.launch(launch()) }
-        let ids = try cursor.sent.map { try json($0)["agentId"] as? String }
-        #expect(ids.count == 2 && ids[0] != ids[1])
     }
 
     @Test func refusesWhatItCannotDoWithoutAskingAnything() async throws {
@@ -278,6 +307,45 @@ import Testing
         cursor.losesAnswers(false)
         try await provider.followUp(id("a1"), message: "Euros")
         #expect(cursor.sent.count == 1 && cursor.agents.first?.runs.count == 2)
+    }
+
+    @Test func theSameWordsAreSentAgainOnceTheLostOnesWereSeen() async throws {
+        cursor.add("a1", "FINISHED")
+        let provider = try provider().provider
+        cursor.losesAnswers(true)
+        await #expect(throws: CloudAgentError.self) { try await provider.followUpOnceRead(id("a1"), "Go on") }
+        cursor.losesAnswers(false)
+        cursor.move("a1", to: "FINISHED")
+        try await provider.followUpOnceRead(id("a1"), "Go on")
+        #expect(cursor.agents.first?.runs.count == 3)
+    }
+
+    @Test func aLostMessageIsFoundBehindALaterRun() async throws {
+        cursor.add("a1", "FINISHED")
+        let provider = try provider().provider
+        cursor.losesAnswers(true)
+        await #expect(throws: CloudAgentError.self) { try await provider.followUpOnceRead(id("a1"), "Euros") }
+        cursor.losesAnswers(false)
+        cursor.move("a1", to: "FINISHED")
+        cursor.now(is: FakeCursor.start.addingTimeInterval(600))
+        try await self.provider().provider.followUpOnceRead(id("a1"), "From the web")
+        cursor.move("a1", to: "FINISHED")
+        try await provider.followUp(id("a1"), message: "Euros")
+        #expect(cursor.agents.first?.runs.count == 3)
+    }
+
+    /// The provider read the new run, but the window never got it.
+    @Test func nothingIsSentAfterAPollThatFailedOnAnotherAgent() async throws {
+        cursor.add("a2")
+        cursor.add("a1", "FINISHED")
+        let provider = try provider().provider
+        _ = try await provider.list()
+        try await self.provider().provider.followUpOnceRead(id("a1"), "From the web")
+        cursor.move("a1", to: "FINISHED", result: "Next?")
+        cursor.answers { $0.path == "/v1/agents/a2/runs" ? .reply(status: 429) : nil }
+        await #expect(throws: CloudAgentError.self) { try await provider.list() }
+        await #expect(throws: CloudAgentError.changed) { try await provider.followUp(id("a1"), message: "Euros") }
+        #expect(cursor.agents.first { $0.id == "a1" }?.runs.count == 2)
     }
 
     @Test func aMessageThatNeverArrivedIsSentAgain() async throws {
@@ -419,9 +487,10 @@ import Testing
         var events = try provider().provider.events().makeAsyncIterator()
         _ = await events.next()
         try await eventually("listening") { cursor.asked.last?.hasSuffix("/stream") == true }
-        for _ in 0..<5 { cursor.say("status", ["status": "FINISHED"], to: "a1") }
+        cursor.say("status", ["status": "FINISHED"], to: "a1")
         #expect(await events.next()?.agents?.map(\.status) == [.running])
         try await clock.sleeping { $0 == [.seconds(60)] }
+        cursor.say("status", ["status": "FINISHED"], to: "a1")
         try await Task.sleep(for: .milliseconds(100))
         #expect(cursor.asked.filter { $0 == "GET /v1/agents" }.count == 2)
     }

@@ -146,6 +146,48 @@ import Testing
         }
     }
 
+    /// A run from elsewhere is not the message that could not leave.
+    @Test func aTextThatNeverLeftStaysWhenTheAgentGoesOnFromElsewhere() async throws {
+        cursor.add("a1", "FINISHED", in: "https://forge.test/atelier/search")
+        try await withModel { model, _, _ in
+            let cloud = model.cloud
+            cursor.answers { $0.method == "POST" ? .failure(URLError(.timedOut)) : nil }
+            cloud.type("Euros", to: id("a1"))
+            await cloud.sendAnswer(to: id("a1"))
+            cursor.answers { _ in nil }
+            cursor.now(is: FakeCursor.start.addingTimeInterval(3600))
+            let elsewhere = CursorProvider(
+                repositories: [Repository(host: "forge.test", project: "atelier/search"): CursorConfig()],
+                key: try #require(GitLabToken(FakeCursor.key)), server: cursor.server.baseURL,
+                session: cursor.server.session)
+            _ = try await elsewhere.get(id("a1"))
+            try await elsewhere.followUp(id("a1"), message: "From the web")
+            await cloud.refresh(id("a1"))
+            let agent = try #require(cloud.agent(id("a1")))
+            #expect(agent.status == .queued && cloud.answer(to: agent).text == "Euros")
+        }
+    }
+
+    /// The sheet can be closed after a lost answer, and opened again.
+    @Test func aStartThatMayHaveGoneThroughKeepsItsMessageAndItsAgent() async throws {
+        try await withModel { model, _, _ in
+            let ticket = try issue(1842, model)
+            let source = try #require(model.cloudSources(for: space).first)
+            @MainActor func kept() -> String? {
+                model.cloud.unconfirmedPrompt(named: AppModel.cloudName(of: ticket), in: source.id)
+            }
+            cursor.losesAnswers(true)
+            await #expect(throws: CloudAgentError.self) {
+                try await model.startCloudAgent(
+                    on: ticket, with: .cursor, saying: "Mine", in: space, isConfirmed: true)
+            }
+            #expect(kept() == "Mine")
+            cursor.losesAnswers(false)
+            try await model.startCloudAgent(on: ticket, with: .cursor, saying: "Other", in: space, isConfirmed: true)
+            #expect(cursor.agents.count == 1 && kept() == nil)
+        }
+    }
+
     @Test func thePageSaysCursorWhereItIsCursor() throws {
         let repository = Repository(host: "github.com", project: "atelier/web")
         var agent = CloudAgent(
@@ -170,7 +212,7 @@ import Testing
         #expect(taking == [.finished, .error, .cancelled])
         #expect(
             CloudAgentError.refused("Too many agents.").sendingMessage(to: .cursor)
-                == "Cursor a refusé, et rien n’est parti. Il dit : Too many agents.")
+                == "Cursor a refusé. Il dit : Too many agents.")
         for error in [CloudAgentError.notAllowed, .notFound, .unsupported(""), .unreachable("")] {
             #expect(!error.sendingMessage(to: .cursor).contains("GitLab"))
         }
