@@ -102,6 +102,9 @@ struct CloudAgentPage: View {
             .lineLimit(1)
             .frame(height: Theme.Cloud.line)
             .padding(.top, Theme.Cloud.numberTop)
+            if let advice = source.advice(for: agent) {
+                CloudAdviceView(advice: advice) { model.act(on: $0) }.padding(.top, Theme.Cloud.cardTop)
+            }
             card(agent).padding(.top, Theme.Cloud.cardTop)
             if source.takesMessage(agent) {
                 Spacer(minLength: Theme.Cloud.replyTop).frame(maxHeight: height == nil ? Theme.Cloud.replyTop : nil)

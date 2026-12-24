@@ -840,10 +840,7 @@ final class AppModel {
     /// without GitLab while the project allows no change.
     func cloudSources(for space: Space) -> [CloudFollowing.Source] {
         guard let settings = tickets.entries[space.id]?.settings else { return [] }
-        return cloud.sources.filter {
-            (settings.allowsWriting || $0.service != .gitLab)
-                && (try? GitLabProject(host: $0.repository.host, path: $0.repository.project)) == settings.project
-        }
+        return cloud.sources(of: settings.project).filter { settings.allowsWriting || $0.service != .gitLab }
     }
 
     /// Starts a cloud agent on a ticket, then shows its page. The first one of a service in a project needs `isConfirmed`.
