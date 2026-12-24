@@ -1,4 +1,4 @@
-public enum CloudAgentStatus: String, Decodable, CaseIterable, Sendable {
+public enum CloudAgentStatus: String, Codable, CaseIterable, Sendable {
     case queued, running, finished
     /// Only when the provider says so. An agent that is silent does not wait for an answer.
     case needsInput
@@ -8,7 +8,7 @@ public enum CloudAgentStatus: String, Decodable, CaseIterable, Sendable {
 }
 
 /// What the words of a provider mean: labels of a forge, or states of a vendor.
-public struct StatusMap: Equatable, Decodable, Sendable, ExpressibleByDictionaryLiteral {
+public struct StatusMap: Equatable, Codable, Sendable, ExpressibleByDictionaryLiteral {
     private let statuses: [String: CloudAgentStatus]
 
     public init(_ statuses: [String: CloudAgentStatus]) { self.statuses = statuses }
@@ -19,6 +19,16 @@ public struct StatusMap: Equatable, Decodable, Sendable, ExpressibleByDictionary
 
     public init(from decoder: any Decoder) throws {
         self.init(try decoder.singleValueContainer().decode([String: CloudAgentStatus].self))
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(statuses)
+    }
+
+    /// The words that mean this status, by name.
+    public func words(for status: CloudAgentStatus) -> [String] {
+        statuses.filter { $0.value == status }.keys.sorted()
     }
 
     var words: [String] { statuses.keys.sorted() }

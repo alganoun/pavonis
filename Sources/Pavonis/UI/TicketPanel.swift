@@ -38,7 +38,9 @@ struct TicketPanel: View {
                 if let description = issue.description, !description.isEmpty {
                     MarkdownView(text: description, page: project).padding(.top, Theme.Panel.textTop)
                 }
-                section("Agents liés")
+                section("Agents liés") {
+                    CloudSettingsButton { model.openCloudSettings(on: entry?.settings.project) }
+                }
                 VStack(spacing: Theme.Panel.sectionGap) {
                     Button(action: launch) { LaunchAgentLabel().frame(maxWidth: .infinity) }
                         .buttonStyle(PrimaryButtonStyle(height: Theme.LaunchAgent.panelButton))
@@ -138,11 +140,18 @@ struct TicketPanel: View {
         }
     }
 
-    @ViewBuilder private func section(_ title: String) -> some View {
+    @ViewBuilder private func section(
+        _ title: String, @ViewBuilder trailing: () -> some View = { EmptyView() }
+    ) -> some View {
         Theme.border.frame(height: Theme.Bar.line)
             .padding(.top, Theme.Panel.lineTop)
             .padding(.bottom, Theme.Panel.lineBottom)
-        Text(title).font(Typeface.text(Theme.TextSize.card, .semibold)).accessibilityAddTraits(.isHeader)
+        Text(title)
+            .font(Typeface.text(Theme.TextSize.card, .semibold))
+            .accessibilityAddTraits(.isHeader)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // The button is higher than the title, and moves nothing.
+            .overlay(alignment: .trailing) { trailing() }
     }
 
     private func follow(_ url: URL) -> OpenURLAction.Result {

@@ -51,17 +51,17 @@ extension AppModelTests {
             (window.toolbar?.items ?? []).filter { ($0.view?.frame.width ?? 0) > 0 }
         }
 
-        /// The buttons of the sidebar, the title, the ticket and the full screen, all in sight: macOS puts what does
-        /// not fit in a menu.
-        func expectTitleBar(_ what: Testing.Comment) async throws {
+        /// The buttons of the sidebar, the title, the ticket, the settings and the full screen, all in sight: macOS puts
+        /// what does not fit in a menu.
+        func expectTitleBar(_ what: Testing.Comment, items: Int = 6) async throws {
             try await eventually(what) {
                 draw()
-                return titleItems.count == 5
+                return titleItems.count == items
             }
             // It moves what does not fit one moment later.
             try await Task.sleep(for: .milliseconds(100))
             draw()
-            #expect(titleItems.count == 5 && titleItems.allSatisfy(\.isVisible), what)
+            #expect(titleItems.count == items && titleItems.allSatisfy(\.isVisible), what)
         }
 
         /// The text view that can be written in, which is the one of the answer.
@@ -356,6 +356,61 @@ extension AppModelTests {
             // The field took the keys away with it, and the page still hears them.
             try it.send(kVK_Escape, 27)
             #expect(model.page == .agents)
+        }
+    }
+
+    @Test func theSettingsTakeTheWholeWindowAndGoBackWhereTheyWereOpened() async throws {
+        try await withCloud { it in
+            let model = it.model
+            let save = try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+                    windowNumber: it.window.windowNumber, context: nil, characters: "s",
+                    charactersIgnoringModifiers: "s", isARepeat: false, keyCode: UInt16(kVK_ANSI_S)))
+            let agent = try it.agent(1812)
+            model.page = .cloud(agent)
+            model.openCloudSettings(on: try it.server.project)
+            #expect(model.page == .cloudSettings)
+            try await it.expect("the repositories in place of the sessions") { it.table == nil && it.keys != nil }
+            for size in [CGSize(width: 760, height: 440), CGSize(width: 1160, height: 740)] {
+                it.window.setContentSize(size)
+                // The files are of a session: their button is not there.
+                try await it.expectTitleBar("the settings at \(size)", items: 4)
+                #expect(it.window.contentView?.frame.size == size, "the page asks for no more room")
+            }
+            // What is typed is there again after the page was closed.
+            model.cloudSettings.draft.branch = "main"
+            let other = try await it.core.run("sleep 60")
+            try await eventually("the other one") { model.items[other] != nil }
+            try it.send(kVK_Escape, 27)
+            #expect(model.page == .cloud(agent) && model.cloudSettings.draft.branch == "main")
+
+            // A session that only goes away does not close them, and one that is chosen does.
+            model.selection = other
+            model.openCloudSettings()
+            try await it.core.hc("kill", other)
+            try await eventually("ended") { model.items[other]?.isLive == false }
+            try await model.close(other)
+            try await eventually("removed") { model.selection == nil }
+            #expect(model.page == .cloudSettings)
+            model.show(session: it.address)
+            #expect(model.page == .agents)
+            try await it.expect("the list again") { it.table?.numberOfRows == 8 }
+
+            model.openCloudSettings()
+            model.cloudSettings.draft.bot = "another-bot"
+            try await it.expect("⌘S saves") {
+                _ = it.window.performKeyEquivalent(with: save)
+                return !model.cloudSettings.isChanged
+            }
+            #expect(model.cloud.settings.first?.labels?.botMarker == "another-bot")
+
+            // The message about a file that cannot be read asks for no more room either.
+            try Data("{".utf8).write(to: try #require(model.cloud.file))
+            await model.cloud.follow()
+            #expect(model.cloud.hasUnreadableSettings)
+            it.draw()
+            #expect(it.split?.frame.height == it.window.contentView?.frame.height)
         }
     }
 

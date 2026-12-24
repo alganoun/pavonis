@@ -12,7 +12,7 @@ import GitLab
 ///   "botMarker": "my-agent"
 /// }
 /// ```
-public struct LabelConfig: Equatable, Decodable, Sendable {
+public struct LabelConfig: Equatable, Codable, Sendable {
     public let repository: Repository
     /// Starts an agent when it is added to an issue.
     public let triggerLabel: String
@@ -23,6 +23,13 @@ public struct LabelConfig: Equatable, Decodable, Sendable {
     public let botMarker: String
 
     private enum CodingKeys: CodingKey { case triggerLabel, followLabel, statuses, botMarker }
+
+    public init(
+        repository: Repository, triggerLabel: String, followLabel: String? = nil, statuses: StatusMap, botMarker: String
+    ) {
+        (self.repository, self.triggerLabel, self.followLabel) = (repository, triggerLabel, followLabel)
+        (self.statuses, self.botMarker) = (statuses, botMarker)
+    }
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -40,6 +47,16 @@ public struct LabelConfig: Equatable, Decodable, Sendable {
         {
             throw reject(key, "Must not be blank")
         }
+    }
+
+    /// The keys of the repository are beside the others.
+    public func encode(to encoder: any Encoder) throws {
+        try repository.encode(to: encoder)
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(triggerLabel, forKey: .triggerLabel)
+        try container.encodeIfPresent(followLabel, forKey: .followLabel)
+        try container.encode(statuses, forKey: .statuses)
+        try container.encode(botMarker, forKey: .botMarker)
     }
 
     /// Whether an entry of the settings has a key of the labels.
