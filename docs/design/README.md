@@ -481,7 +481,7 @@ The board is on the left, the window on the right. Sizes live in `Theme.Cloud`. 
 
 ![The steps before they are sent, then the confirmation of the first agent of a project](cloud-start.png)
 
-- The choice « Sur ce Mac » or « Via GitLab » is from board 19. It is there only when the settings have the project of the space.
+- The choice « Sur ce Mac » or « Via GitLab » is from board 19. It is there only when the settings have the project of the space. Else the sheet [says why](#when-something-is-wrong-with-a-cloud-agent).
 - No board shows the confirmation. Its button is not where « Démarrer » was, so a double click cannot reach it.
 
 ### The agents of Cursor
@@ -517,6 +517,23 @@ The board is on the left, the window on the right. Sizes live in `Theme.CloudSet
 ![A new repository with a typed key, a file that cannot be read, and the smallest window](cloud-settings-states.png)
 
 - No board shows these. In a narrow window, the cards are one under the other.
+
+### When something is wrong with a cloud agent
+
+![Board 19, then the window in each of its eight cases, in the same order](cloud-states.png)
+
+The board is on the left. It is a menu of the demo, which the app does not have: the window shows what each case leads to. What differs:
+
+- « Lancer depuis un ticket », both missing secrets and « Dépôt non configuré » are in the sheet that starts an agent. The last three
+  are on the page of the agent, and « Aucun agent » is in the sidebar.
+- « Dépôt non configuré » is a plain text and not a card, as an agent can still start on this Mac.
+- The sentences are longer than those of the board: they also say what to do. The board says « Bot silencieux », and the window that the bot
+  has not taken the request yet, since no delay makes it silent.
+- The keys at the bottom of the board and « Événement suivant » belong to the demo.
+
+![The seven statuses, then a missing token and a missing key in the sidebar](cloud-states-statuses.png)
+
+- A status that asks for nothing has no card. The error is in the red of the app, and not in the orange of an agent that waits.
 
 ## GitLab connection
 

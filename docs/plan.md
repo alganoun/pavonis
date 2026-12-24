@@ -30,8 +30,8 @@ has written a guide or read a note yet: they were tried on a fake model and on s
 The model of cloud agents and the protocol of their providers (#26), the agents started with GitLab labels, which
 `pavonis-probe --cloud` lists (#27), and their rows in the sidebar, updated by themselves (#28). Then these rows as
 on the boards, and the page of each agent, with its last comment, links, history and labels (#29). Then starting an agent
-from a ticket and answering it (#30), and the same for Cursor, with the user's key (#31), and the settings of all this in the
-window (#79). #27 to #31 and #79 were tried on fake servers
+from a ticket and answering it (#30), and the same for Cursor, with the user's key (#31), the settings of all this in the
+window (#79), and what to do when something is wrong (#80). #27 to #31, #79 and #80 were tried on fake servers
 only: no real GitLab, bot, agent or Cursor key.
 
 ## 1 · Workspace
@@ -66,7 +66,7 @@ All tickets are done. The user has yet to try it, on a test project for the merg
 
 ## 4 · Cloud agents
 
-#80 error cases.
+All tickets are done. The user has yet to try it, on a test project for GitLab.
 
 The user has yet to try Cursor (#31) with a real key, on a repository of their choice: it costs money.
 
