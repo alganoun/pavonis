@@ -102,8 +102,8 @@ struct ActivityPage: View {
         }
         .padding(.top, Theme.Activity.cardHeaderTop)
         .padding([.horizontal, .bottom], Theme.Activity.cardInset)
-        .background(Theme.Cloud.waitingCard, in: shape)
-        .overlay { shape.strokeBorder(Theme.Cloud.waitingCardEdge) }
+        .background(Theme.Activity.card, in: shape)
+        .overlay { shape.strokeBorder(Theme.waitingEdge) }
     }
 
     /// « Atelier / #1842 · il y a 2 min ».
