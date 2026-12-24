@@ -6,39 +6,123 @@ struct CloudSection: View {
     let cloud: CloudFollowing
     /// The row that the sidebar lights.
     let listed: SidebarRow?
-    let openSettings: () -> Void
+    /// Opens the settings, or asks again.
+    let act: (CloudAdvice.Action) -> Void
 
     var body: some View {
         Section {
-            if cloud.hasUnreadableSettings { CloudLine(text: "Réglages des agents cloud illisibles") }
             ForEach(cloud.sources) { source in
                 ForEach(source.ordered, id: \.row) { CloudRow(agent: $0, isSelected: $0.row == listed).sidebarRow() }
-                CloudLine(text: source.line, help: source.help)
+                CloudLine(text: source.line, help: source.help, advice: source.advice, act: act)
             }
+            if let advice = cloud.advice { CloudLine(advice: advice, act: act) }
         } header: {
             SectionHeader(title: "Cloud", count: cloud.sources.reduce(0) { $0 + $1.agents.count }) {
-                CloudSettingsButton(action: openSettings)
+                CloudSettingsButton { act(.settings(nil)) }
             }
         }
         .collapsible(false)
     }
 }
 
+/// A row that is not an agent: the line of a source, with what to do when something is wrong, or what the whole section
+/// says.
 private struct CloudLine: View {
-    let text: String
+    /// Nil for the advice of the section, which says what happens itself.
+    var text: String?
     var help = ""
+    let advice: CloudAdvice?
+    let act: (CloudAdvice.Action) -> Void
 
     var body: some View {
-        Text(text)
-            .font(Typeface.text(Theme.TextSize.secondary))
-            .foregroundStyle(Theme.muted)
+        VStack(alignment: .leading, spacing: Theme.Cloud.adviceTextGap) {
+            if let text { Text(text) }
+            if let advice { CloudAdviceNote(advice: advice, saysWhatHappens: text == nil, act: act) }
+        }
+        .font(Typeface.text(Theme.TextSize.secondary))
+        .foregroundStyle(Theme.muted)
+        // A sidebar list cuts a text at one line.
+        .lineLimit(nil)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, minHeight: Theme.Row.line, alignment: .leading)
+        .padding(.leading, Theme.Row.tileX)
+        .padding(.trailing, Theme.Row.trailing)
+        // So that its button is not taken for the one of what follows.
+        .padding(.bottom, advice == nil ? 0 : Theme.Space.x2)
+        .help(help)
+        .sidebarRow()
+        .selectionDisabled()
+    }
+}
+
+/// An advice in a card, on the page of an agent and in the sheet that starts one.
+struct CloudAdviceView: View {
+    let advice: CloudAdvice
+    let act: (CloudAdvice.Action) -> Void
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.row)
+        HStack(alignment: .firstTextBaseline, spacing: Theme.Cloud.adviceIconGap) {
+            Image(systemName: advice.isProblem ? "exclamationmark.triangle" : "info.circle")
+                .foregroundStyle(advice.isProblem ? Theme.error : Theme.muted)
+                .frame(width: Theme.Cloud.icon)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: Theme.Cloud.adviceButtonTop) {
+                VStack(alignment: .leading, spacing: Theme.Cloud.adviceTextGap) {
+                    Text(verbatim: advice.happens).font(Typeface.text(Theme.TextSize.body, .semibold))
+                    Text(verbatim: advice.todo).foregroundStyle(Theme.muted)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
+                if let action = advice.action {
+                    Button(action.title) { act(action) }.buttonStyle(CardButtonStyle())
+                }
+            }
+        }
+        .font(Typeface.text(Theme.TextSize.body))
+        .padding(Theme.Cloud.cardInset)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.raised, in: shape)
+        .overlay { shape.strokeBorder(Theme.border) }
+    }
+}
+
+/// An advice where there is little room: muted text, and the button as words.
+struct CloudAdviceNote: View {
+    let advice: CloudAdvice
+    /// False under a line that says it already.
+    var saysWhatHappens = true
+    let act: (CloudAdvice.Action) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Cloud.adviceTextGap) {
+            VStack(alignment: .leading, spacing: 0) {
+                if saysWhatHappens { Text(verbatim: advice.happens) }
+                Text(verbatim: advice.todo)
+            }
             .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, minHeight: Theme.Row.line, alignment: .leading)
-            .padding(.leading, Theme.Row.tileX)
-            .padding(.trailing, Theme.Row.trailing)
-            .help(help)
-            .sidebarRow()
-            .selectionDisabled()
+            .accessibilityElement(children: .combine)
+            if let action = advice.action {
+                Button {
+                    act(action)
+                } label: {
+                    Text(action.title).underline().contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Theme.text)
+            }
+        }
+        .foregroundStyle(Theme.muted)
+    }
+}
+
+extension CloudAdvice.Action {
+    /// What its button says.
+    var title: String {
+        switch self {
+        case .settings: "Ouvrir les réglages"
+        case .retry: "Réessayer"
+        }
     }
 }
 
@@ -269,10 +353,7 @@ extension CloudFollowing.Source {
 
     var help: String {
         let address = "\(repository.host)/\(repository.project)"
-        // A broken header can give a date that means nothing.
-        guard case .provider(.tooManyRequests(let until?)) = problem, until.timeIntervalSinceNow <= 86400 else {
-            return address
-        }
+        guard let until = waitsUntil else { return address }
         return "\(address)\n\(service.words) demande d’attendre jusqu’à \(until.clockTime)."
     }
 }

@@ -130,8 +130,11 @@ extension AppModelTests {
         var pages: [URL] = []
     }
 
-    /// With `writing`, a space has the project of the agents and allows its changes.
-    func withCloud(writing: Bool = false, _ body: (CloudWindow) async throws -> Void) async throws {
+    /// With `writing`, a space has the project of the agents and allows its changes. Without `configured`, the settings
+    /// have no repository.
+    func withCloud(
+        writing: Bool = false, configured: Bool = true, _ body: (CloudWindow) async throws -> Void
+    ) async throws {
         try await FakeGitLab.with(writes: writing, agents: true) { server in
             let file = FileManager.default.temporaryDirectory.appending(path: "pavonis-\(UUID().uuidString).json")
             defer { try? FileManager.default.removeItem(at: file) }
@@ -143,7 +146,7 @@ extension AppModelTests {
                     "agent::needs_input": "needsInput",
                 ],
             ]
-            try JSONSerialization.data(withJSONObject: [settings]).write(to: file)
+            try JSONSerialization.data(withJSONObject: configured ? [settings] : []).write(to: file)
             let tokens = FakeTokens([server.host: try server.token])
             let cloud = CloudFollowing(file: file, tokens: tokens, session: server.session)
             let tickets = SpaceTickets(tokens: tokens, session: server.session, now: { FakeGitLab.now })
@@ -165,7 +168,9 @@ extension AppModelTests {
                     window.setContentSize(CGSize(width: 1160, height: 740))
                     let result: Result<Void, any Error>
                     do {
-                        try await eventually("the agents") { cloud.sources.first?.agents.count == 3 }
+                        try await eventually("the agents") {
+                            configured ? cloud.sources.first?.agents.count == 3 : cloud.hasReadSettings
+                        }
                         try await body(
                             CloudWindow(
                                 model: model, core: core, address: address, sidebar: sidebar, window: window,
@@ -316,6 +321,62 @@ extension AppModelTests {
             #expect(it.pageScroll == nil)
             try it.send(kVK_Escape, 27)
             #expect(model.page == .agents)
+        }
+    }
+
+    @Test func aPageWithAnAdviceAsksForNoMoreRoom() async throws {
+        try await withCloud { it in
+            let model = it.model
+            let id = try it.agent(1830)
+            var advice: CloudAdvice? {
+                guard let source = model.cloud.source(of: id), let agent = model.cloud.agent(id) else { return nil }
+                return source.advice(for: agent)
+            }
+            var height: CGFloat { it.pageScroll?.documentView?.frame.height ?? 0 }
+            func relabel(_ labels: [String]) async {
+                it.server.change(1830, to: ["labels": labels + ["cloud-agent"]])
+                await model.cloud.refresh(id)
+            }
+            // Narrow, so that the page is longer than the window.
+            it.window.setContentSize(CGSize(width: 760, height: 440))
+            await relabel(["agent::queued"])
+            #expect(advice == nil)
+            model.page = .cloud(id)
+            try await it.expect("the page without an advice") { height > 440 }
+            let bare = height
+
+            // The same status, with the trigger label still there.
+            await relabel(["agent::start"])
+            #expect(advice != nil && advice?.action == nil)
+            try await it.expect("the advice on the page") { height > bare }
+
+            // Labels that contradict each other: the advice has a button.
+            await relabel(["agent::working", "agent::done"])
+            #expect(advice?.action != nil)
+            for size in [CGSize(width: 760, height: 440), CGSize(width: 1160, height: 740)] {
+                it.window.setContentSize(size)
+                try await it.expect("the page at \(size)") { it.pageScroll != nil }
+                try await it.expectTitleBar("at \(size)")
+                #expect(it.window.contentView?.frame.size == size, "the page asks for no more room")
+            }
+        }
+    }
+
+    @Test func theSectionWithoutARepositoryDrawsOneRowForItsAdvice() async throws {
+        try await withCloud(configured: false) { it in
+            #expect(it.model.cloud.sources == [] && it.model.cloud.advice != nil)
+            for size in [CGSize(width: 760, height: 440), CGSize(width: 1160, height: 740)] {
+                it.window.setContentSize(size)
+                // Three titles, the terminal and the advice.
+                try await it.expect("the list at \(size)") { it.table?.numberOfRows == 5 }
+                #expect(it.window.contentView?.frame.size == size, "the section asks for no more room")
+            }
+            var height: CGFloat { it.table?.rect(ofRow: 4).height ?? 0 }
+            try #require(it.split).setPosition(380, ofDividerAt: 0)
+            try await it.expect("the widest sidebar") { it.table?.bounds.width ?? 0 > 300 }
+            let wide = height
+            try #require(it.split).setPosition(200, ofDividerAt: 0)
+            try await it.expect("its words wrap in a narrow sidebar, at \(height) for \(wide)") { height > wide }
         }
     }
 

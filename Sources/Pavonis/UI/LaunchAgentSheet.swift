@@ -70,8 +70,14 @@ struct LaunchAgentSheet: View {
         }
     }
 
+    /// Nothing can be started there now. An agent that is at work can still be seen.
+    private func isBlocked(_ source: CloudFollowing.Source) -> Bool {
+        working == nil && source.problem?.blocksStarting == true
+    }
+
     private var canStartInCloud: Bool {
-        !isStarting && (source?.service != .cursor || !prompt.allSatisfy(\.isWhitespace))
+        guard !isStarting, let source, !isBlocked(source) else { return false }
+        return source.service != .cursor || !prompt.allSatisfy(\.isWhitespace)
     }
 
     private var canStart: Bool {
@@ -87,9 +93,15 @@ struct LaunchAgentSheet: View {
                 Text(verbatim: "#\(row.issue.iid) · \(row.issue.title)").foregroundStyle(Theme.muted).lineLimit(2)
                 if !sources.isEmpty { places }
                 if let source {
+                    if let advice = source.advice {
+                        CloudAdviceView(advice: advice, act: act).disabled(isStarting)
+                    }
                     cloudSteps(source)
                     cloudButtons(source)
                 } else {
+                    if let gap = model.cloudGap(for: space) {
+                        CloudAdviceNote(advice: gap, act: act).disabled(isStarting)
+                    }
                     fields.disabled(isStarting)
                     if let draft { paragraph(note(draft), Theme.muted) }
                     if let problem { paragraph(problem, Theme.error).textSelection(.enabled) }
@@ -177,6 +189,8 @@ struct LaunchAgentSheet: View {
     @ViewBuilder private func cloudSteps(_ source: CloudFollowing.Source) -> some View {
         if let working {
             paragraph("Ton agent cloud est déjà sur ce ticket : \(working.status.words.lowercased()).", Theme.text)
+        } else if isBlocked(source) {
+            // Its advice is in place of what would be sent.
         } else if case .cursor(let config) = source.start {
             message($prompt).disabled(
                 isStarting || unconfirmedPrompt != nil)
@@ -206,6 +220,12 @@ struct LaunchAgentSheet: View {
         if let cloudProblem, cloudProblem.service == source.service {
             paragraph(cloudProblem.text, Theme.error).textSelection(.enabled)
         }
+    }
+
+    /// The settings take the place of the sheet.
+    private func act(on action: CloudAdvice.Action) {
+        if case .settings = action { dismiss() }
+        model.act(on: action)
     }
 
     private func code(_ label: String) -> Text {
@@ -256,6 +276,7 @@ struct LaunchAgentSheet: View {
                 Task { await startInCloud(with: source.service, isConfirmed: true) }
             }
             .buttonStyle(PrimaryButtonStyle())
+            .disabled(!canStartInCloud)
             Spacer()
             Button("Retour") { isConfirming = false }
                 .keyboardShortcut(.cancelAction)

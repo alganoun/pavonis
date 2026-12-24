@@ -65,6 +65,8 @@ final class CloudFollowing {
     /// What the file says of each repository.
     private(set) var settings: [CloudSettings] = []
     private(set) var hasUnreadableSettings = false
+    /// False until the settings file was read once: nothing is known to be missing before that.
+    private(set) var hasReadSettings = false
     /// Another number when the settings or the Keychain changed: `follow` is then to be run again.
     private(set) var edition = 0
     /// Nil to follow nothing.
@@ -104,6 +106,7 @@ final class CloudFollowing {
         }
         // Another run took over while the file was read.
         guard !Task.isCancelled else { return }
+        hasReadSettings = true
         var named: Set<Repository> = []
         settings = settings.filter { named.insert($0.repository).inserted }
         self.settings = settings
@@ -172,6 +175,11 @@ final class CloudFollowing {
         let (store, account) = place(of: secret)
         try await SpaceTickets.away { try store.remove(for: account) }
         reload()
+    }
+
+    /// Those of a project, whatever the spaces allow.
+    func sources(of project: GitLabProject) -> [Source] {
+        sources.filter { (try? GitLabProject(host: $0.repository.host, path: $0.repository.project)) == project }
     }
 
     /// The source that has this agent.
