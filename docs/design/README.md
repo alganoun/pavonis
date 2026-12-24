@@ -545,7 +545,8 @@ The board is on the left, the window on the right. Sizes live in `Theme.Activity
 - Status icons replace the dots, also beside the title of a group and in « Activité » at the bottom of the sidebar.
 - The header is 52 high, as macOS makes it, and not 44. It has the full screen button.
 - A done agent also says when it ended. The board shows its lines only. The removed lines are red, as in the rest of the app.
-- « Audit des webhooks » has been idle for minutes in the window, and for an hour on the board.
+- « Audit des webhooks » has been idle for minutes in the window, and for an hour on the board. The latest change comes first, so the done agents are in
+  another order.
 - One agent waits in the space, so its badge says 1. The board says 2.
 - The gear, the sliders and the quotas at the bottom come with #85 and #84. The search comes with #83.
 - « Cloud » and the line of GitLab are there because the app has them. The made-up project has no token, and the line says so.
@@ -554,6 +555,7 @@ The board is on the left, the window on the right. Sizes live in `Theme.Activity
 
 - No board shows these. A waiting agent that does not say its question has « Sa question est dans son terminal. »
 - In a narrow card, the space, the ticket and the duration go under the status.
+- When the core is stopped, it takes the statuses back before it goes, so every agent is in « Sans statut ».
 
 ## GitLab connection
 
