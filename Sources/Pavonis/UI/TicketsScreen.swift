@@ -88,6 +88,12 @@ struct TicketViews: View {
         let goals = entry?.list?.goals ?? []
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Row.spacing) {
+                ViewRow(
+                    title: "Inbox", icon: Theme.Inbox.symbol, isSelected: entry?.base == .inbox,
+                    unread: entry?.unread ?? 0
+                ) {
+                    if let space { model.tickets.openInbox(in: space.id) }
+                }
                 ViewRow(title: "Mes tickets", icon: "person", isSelected: isMine && isList) {
                     choose { $0.isMine = true }
                 }
@@ -146,6 +152,8 @@ private struct ViewRow: View {
     let icon: String?
     let isSelected: Bool
     var count: Int?
+    /// Shown in a box, unless there is nothing to read.
+    var unread = 0
     let choose: () -> Void
     @State private var isHovered = false
 
@@ -175,6 +183,13 @@ private struct ViewRow: View {
                         .fixedSize()
                         .padding(.trailing, Theme.Row.shortcutTrailing)
                         .accessibilityLabel(count == 1 ? "1 ticket" : "\(count) tickets")
+                }
+                if unread > 0 {
+                    Tag(text: "\(unread)", height: Theme.Inbox.badge)
+                        .monospacedDigit()
+                        .fixedSize()
+                        .padding(.trailing, Theme.Row.shortcutTrailing)
+                        .accessibilityLabel(InboxEntry.unreadWords(unread))
                 }
             }
             .foregroundStyle(isSelected ? Theme.text : Theme.rowText)
@@ -308,7 +323,9 @@ struct TicketsScreen: View {
             ZStack {
                 // Stays under the open pages, so that going back finds its scroll and its selection.
                 VStack(spacing: 0) {
-                    if let space, let entry, entry.base == .requests, let list = entry.list {
+                    if let space, let entry, entry.base == .inbox, entry.list != nil {
+                        inbox(of: space, entry, takesKeys: takesKeys)
+                    } else if let space, let entry, entry.base == .requests, let list = entry.list {
                         RequestsList(
                             requests: list.requests, takesKeys: takesKeys,
                             open: { model.tickets.open(.request($0), in: space.id) }, openPage: openPage
@@ -356,6 +373,23 @@ struct TicketsScreen: View {
         }
         .overlay(alignment: .top) { Theme.border.frame(height: Theme.Bar.line) }
         .background(Theme.surface)
+    }
+
+    @ViewBuilder private func inbox(of space: Space, _ entry: SpaceTickets.Entry, takesKeys: Bool) -> some View {
+        if let entries = entry.list?.inbox {
+            InboxScreen(
+                model: model, space: space, entry: entry, entries: entries, takesKeys: takesKeys, openPage: openPage
+            )
+            // Each space has a list of its own, from its top.
+            .id(space.id)
+        } else if case .failed(let problem) = entry.reading {
+            Color.clear.overlay { card(.failed(problem), space) }
+        } else if entry.hasEnded {
+            FileMessage(text: "GitLab ne montre pas tes notifications à ce token.")
+        } else {
+            // What this Mac kept may be from before Pavonis read them.
+            Color.clear.overlay { card(.reading, space) }
+        }
     }
 
     private func page(of goal: GoalProgress, _ project: URL, _ space: Space, isCovered: Bool) -> some View {
@@ -481,7 +515,7 @@ struct TicketsScreen: View {
 }
 
 /// Where the links and the images of the text of a page lead.
-private struct PageLinks: ViewModifier {
+struct PageLinks: ViewModifier {
     let tickets: SpaceTickets
     let space: String
     let openPage: (URL) -> Void

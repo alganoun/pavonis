@@ -70,6 +70,7 @@ final class SpaceTickets {
         /// The page of a goal, by its id.
         case goal(String)
         case requests
+        case inbox
     }
 
     struct Entry: Equatable {
@@ -87,6 +88,10 @@ final class SpaceTickets {
         var discussions: [Int: Discussion] = [:]
         /// The same for the merge requests.
         fileprivate(set) var requests: [Int: RequestReading] = [:]
+        /// The entry of the inbox that the user chose, by its id.
+        fileprivate(set) var inboxChoice: String?
+        /// By the id of an entry of the inbox: whether the user read it. Without a mark, it is read if it is done.
+        fileprivate(set) var inboxMarks: [String: Bool]
         /// The one change of a ticket that the user prepares or has just sent.
         var change: PendingChange?
         /// What is typed under each ticket, by its number. Kept as long as the project of the space.
@@ -97,9 +102,19 @@ final class SpaceTickets {
         private(set) var list: TicketList?
         fileprivate var endedAt: Date?
 
-        init(_ settings: ProjectSettings, view: TicketView = TicketView()) {
-            (self.settings, self.view) = (settings, view)
+        init(_ settings: ProjectSettings, view: TicketView = TicketView(), inboxMarks: [String: Bool] = [:]) {
+            (self.settings, self.view, self.inboxMarks) = (settings, view, inboxMarks)
         }
+
+        /// The one chosen, else the first, which stays unread until it is chosen.
+        var shownInboxEntry: InboxEntry? { list?.inbox?.first { $0.id == inboxChoice } ?? list?.inbox?.first }
+
+        func isRead(_ item: InboxEntry) -> Bool { inboxMarks[item.id] ?? item.isDone }
+
+        var unread: Int { list?.inbox?.count { !isRead($0) } ?? 0 }
+
+        /// Whether a reading has ended since Pavonis opened, with an answer or not.
+        var hasEnded: Bool { endedAt != nil }
 
         var goal: String? { if case .goal(let id) = base { id } else { nil } }
 
@@ -170,10 +185,10 @@ final class SpaceTickets {
         now: @escaping @Sendable () -> Date = { .now }
     ) {
         (self.files, self.tokens, self.session, self.now) = (files, tokens, session, now)
-        let views = files?.views() ?? [:]
+        let (views, marks) = (files?.views() ?? [:], files?.inboxMarks() ?? [:])
         entries = Dictionary(
             uniqueKeysWithValues: (files?.settings() ?? [:]).map { space, settings in
-                (space, Entry(settings, view: views[space] ?? TicketView()))
+                (space, Entry(settings, view: views[space] ?? TicketView(), inboxMarks: marks[space] ?? [:]))
             })
     }
 
@@ -218,6 +233,7 @@ final class SpaceTickets {
             case .success(let tickets):
                 entries[space]?.tickets = tickets
                 entries[space]?.reading = .done
+                dropGoneMarks(space)
                 // The open page may have more to say.
                 dropGonePages(space)
                 readOpenPage(space)
@@ -240,6 +256,57 @@ final class SpaceTickets {
     func openRequests(in space: String) {
         closePages(space)
         entries[space]?.base = .requests
+    }
+
+    // MARK: The inbox
+
+    /// Puts the inbox on screen, in place of what is open.
+    func openInbox(in space: String) {
+        closePages(space)
+        entries[space]?.base = .inbox
+        readIfDue(space)
+    }
+
+    /// Shows an entry, which reads it.
+    func chooseInboxEntry(_ id: String, in space: String) {
+        entries[space]?.inboxChoice = id
+        markInbox([id], read: true, in: space)
+    }
+
+    /// Chooses an entry and opens what it leads to. What Pavonis does not show is given back, for the browser.
+    func openInboxEntry(_ id: String, in space: String) -> URL? {
+        guard let item = entries[space]?.list?.inbox?.first(where: { $0.id == id }) else { return nil }
+        chooseInboxEntry(id, in: space)
+        switch item.place {
+        case .ticket(let iid): open(iid, in: space)
+        case .request(let iid): open(.request(iid), in: space)
+        case .elsewhere: return item.page.flatMap { $0.isWebPage ? $0 : nil }
+        }
+        return nil
+    }
+
+    func markInbox(_ ids: [String], read: Bool, in space: String) {
+        changeMarks(space) { marks in for id in ids { marks[id] = read } }
+    }
+
+    func markAllInboxRead(in space: String) {
+        markInbox(entries[space]?.list?.inbox?.map(\.id) ?? [], read: true, in: space)
+    }
+
+    /// An entry that is gone needs no mark. Nothing says which are gone while GitLab does not show the inbox.
+    private func dropGoneMarks(_ space: String) {
+        guard let inbox = entries[space]?.list?.inbox else { return }
+        let ids = Set(inbox.map(\.id))
+        changeMarks(space) { marks in marks = marks.filter { ids.contains($0.key) } }
+    }
+
+    private func changeMarks(_ space: String, _ edit: (inout [String: Bool]) -> Void) {
+        guard var marks = entries[space]?.inboxMarks else { return }
+        edit(&marks)
+        guard marks != entries[space]?.inboxMarks else { return }
+        entries[space]?.inboxMarks = marks
+        // A failure only costs the marks after a restart.
+        try? files?.save(inboxMarks: marks.isEmpty ? nil : marks, of: space)
     }
 
     /// Opens the page of a ticket of the list, over the one that is open, and reads its comments.
@@ -396,7 +463,10 @@ final class SpaceTickets {
             if let token { try tokens.save(token, for: settings.project.host) }
             try files?.save(settings, of: space)
             // What was chosen in one project says nothing of another.
-            if !isSameProject { try files?.save(view: nil, of: space) }
+            if !isSameProject {
+                try files?.save(view: nil, of: space)
+                try files?.save(inboxMarks: nil, of: space)
+            }
         }
         // A reading that runs may use the token that was just replaced.
         await stop(space)?.value
@@ -406,6 +476,7 @@ final class SpaceTickets {
             (entry.tickets, entry.view, entry.path) = (known.tickets, known.view, known.path)
             (entry.base, entry.discussions, entry.requests) = (known.base, known.discussions, known.requests)
             (entry.change, entry.commentDrafts) = (known.change, known.commentDrafts)
+            (entry.inboxChoice, entry.inboxMarks) = (known.inboxChoice, known.inboxMarks)
         }
         entries[space] = entry
         read(space)
@@ -434,6 +505,7 @@ final class SpaceTickets {
         try await Self.away {
             try files?.save(nil, of: space)
             try files?.save(view: nil, of: space)
+            try files?.save(inboxMarks: nil, of: space)
         }
         let reading = stop(space)
         entries[space] = nil

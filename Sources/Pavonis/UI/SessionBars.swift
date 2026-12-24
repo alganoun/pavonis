@@ -35,7 +35,17 @@ struct SessionHeader: ToolbarContent {
     /// What is under the open page.
     private func behind(_ entry: SpaceTickets.Entry) -> String {
         if let page = entry.path.dropLast().last { return page.name }
-        return entry.base == .requests ? "Merge requests" : entry.openedGoal?.goal.kind.title ?? "Tickets"
+        switch entry.base {
+        case .requests: return "Merge requests"
+        case .inbox: return "Inbox"
+        case .tickets, .goal: return entry.openedGoal?.goal.kind.title ?? "Tickets"
+        }
+    }
+
+    /// The inbox, when it is what shows.
+    private var inbox: SpaceTickets.Entry? {
+        guard let entry = tickets?.entry, entry.base == .inbox, entry.path.isEmpty else { return nil }
+        return entry
     }
 
     /// The open merge request, and what its title and its branch each get of the room.
@@ -67,7 +77,8 @@ struct SessionHeader: ToolbarContent {
 
     /// What a new ticket can be added to from here: the project, or the goal that is open.
     private var adding: (space: Space, goal: Goal?)? {
-        guard let (entry, space) = tickets, entry.path.isEmpty, entry.base != .requests, entry.list != nil,
+        guard let (entry, space) = tickets, entry.path.isEmpty, entry.base != .requests, entry.base != .inbox,
+            entry.list != nil,
             TicketEditing(model.tickets, space: space) != nil, let current = model.currentSpace
         else { return nil }
         return (current, entry.openedGoal?.goal)
@@ -142,6 +153,8 @@ struct SessionHeader: ToolbarContent {
             .withoutGlass()
         } else if let goal = tickets?.entry.openedGoal?.goal {
             ToolbarItem(placement: .navigation) { GoalTitle(goal: goal, width: listWidth) }.withoutGlass()
+        } else if inbox != nil {
+            ToolbarItem(placement: .navigation) { InboxTitle(width: listWidth) }.withoutGlass()
         } else if model.page == .tickets {
             ToolbarItem(placement: .navigation) { TicketsTitle(model: model, width: listWidth) }.withoutGlass()
         } else if model.page == .files, let item {
@@ -295,6 +308,12 @@ struct SessionHeader: ToolbarContent {
         }
         if model.page == .activity {
             ToolbarItem(placement: .primaryAction) { ConnectionMark(model: model) }.withoutGlass()
+        }
+        if let unread = inbox?.unread, unread > 0 {
+            ToolbarItem(placement: .primaryAction) {
+                Tag(text: InboxEntry.unreadWords(unread)).fixedSize().padding(.trailing, Theme.Changes.itemGap)
+            }
+            .withoutGlass()
         }
         ToolbarItem(placement: .primaryAction) { FullScreenButton(window: { model.host.container.window }) }
             .withoutGlass()
