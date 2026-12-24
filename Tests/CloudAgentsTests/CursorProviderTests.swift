@@ -347,6 +347,24 @@ import Testing
         #expect(cursor.asked.filter { $0.hasSuffix("/stream") }.count == 1)
     }
 
+    /// The clock does not move: the next poll does not wait for its time, so the new run is followed at once.
+    @Test func whatIsStartedFromHereIsFollowedAtOnce() async throws {
+        cursor.add("a1", "FINISHED")
+        let provider = try provider().provider
+        var events = provider.events().makeAsyncIterator()
+        _ = await events.next()
+        try await provider.followUp(id("a1"), message: "Euros")
+        _ = try await wait(for: .queued, of: "a1", in: &events)
+        try await eventually("listening") { cursor.asked.contains("GET /v1/agents/a1/runs/run-a1-2/stream") }
+        cursor.move("a1", to: "FINISHED")
+        _ = try await wait(for: .finished, of: "a1", in: &events)
+
+        let agent = try await provider.launch(launch())
+        _ = try await wait(for: .queued, of: agent.id.key, in: &events)
+        try await eventually("listening") { cursor.asked.last?.hasSuffix("/run-\(agent.id.key)-1/stream") == true }
+        #expect(clock.now.elapsed == .zero)
+    }
+
     @Test func aHiddenWindowHasNoStreamAndAsksEveryFiveMinutes() async throws {
         cursor.add("a1")
         let (provider, pace) = try provider()
