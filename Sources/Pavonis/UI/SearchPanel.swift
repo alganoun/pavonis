@@ -20,6 +20,7 @@ struct SearchPanel: View {
         }
         // ⌘1 to ⌘9 show another session under the panel, with its own files.
         .task(id: model.selection) { await search.read() }
+        .onChange(of: search.sessions) { search.refresh() }
     }
 
     /// `room` is what is left under the field: the list gives way.
@@ -35,10 +36,11 @@ struct SearchPanel: View {
                             scroller.scrollTo(result.id)
                             announce(result.name)
                         },
-                        onChoose: { if search.takeTarget() { selector.close() } },
+                        onChoose: { if search.takeTarget() { selector.close(.chosen) } },
                         onCancel: { selector.close() },
                         // Something else took the keys, or the other panel is open: it keeps them.
-                        onLostKeyboard: { if selector.search === search { selector.close(keyboard: false) } }
+                        onLostKeyboard: { if selector.search === search { selector.close(.taken) } },
+                        takeKeyboard: { [opening = selector.opening] in selector.giveKeyboard(to: opening, take: $0) }
                     )
                 }
                 Theme.border.frame(height: Theme.Bar.line)
@@ -76,7 +78,7 @@ struct SearchPanel: View {
                         header(group).id(group.id)
                         ForEach(group.results) { result in
                             SearchRow(result: result, model: model, isPointed: result.id == target) {
-                                if search.show(result.id) { selector.close() }
+                                if search.show(result.id) { selector.close(.chosen) }
                             }
                             .onContinuousHover { if case .active = $0 { hover(result.id) } }
                         }
