@@ -295,6 +295,21 @@ Decided on 24 December 2026 (#79).
 - **The bot's account is required.** Without it, no comment can be told from a person's.
 - **⌘, opens this page** until Pavonis has other settings (#85).
 
+### When something is wrong
+
+Decided on 24 December 2026 (#80).
+
+- **Each problem says what happens, then what to do**, with a button when Pavonis can open the place or ask again. The sidebar, the page
+  of an agent and the sheet that starts one say it with the same words, from `CloudAdvice`.
+- **The problem of a provider comes before the status of its agents**, which may be an old one. The agents stay as they were last known.
+- **« Le bot n’a pas encore pris ta demande » shows as long as the trigger label is there**, from the first second. There is no delay after which a bot
+  is called silent, as time alone says nothing.
+- **An agent of Cursor that ended always says that it may have a question**, since Cursor never tells.
+- **Nothing starts without a token or a key, nor when they are refused**: « Démarrer » is off. When the server only does not answer, it stays
+  on, as another try never starts a second agent.
+- **« Réessayer » is not offered when a server asks to wait.** Pavonis asks again by itself at that time.
+- **The sheet says why the cloud is not offered**: no provider for the project, or changes that are not allowed in GitLab.
+
 ### With Cursor
 
 Decided on 24 December 2026 (#31), on a fake server written from the documentation of its API v1, a public beta. No real key was used.

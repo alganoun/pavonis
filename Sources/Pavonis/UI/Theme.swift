@@ -178,6 +178,11 @@ enum Theme {
         static let label: CGFloat = 23
         static let labelGap: CGFloat = 5
 
+        /// An advice: beside its symbol, between its sentences, and above its button.
+        static let adviceIconGap: CGFloat = 9
+        static let adviceTextGap: CGFloat = 4
+        static let adviceButtonTop: CGFloat = 10
+
         /// « Répondre sur GitLab »: the room above it, the field, and the two steps under it.
         static let replyTop: CGFloat = 24
         static let answerTop: CGFloat = 11.5

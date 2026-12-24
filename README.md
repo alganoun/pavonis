@@ -80,6 +80,12 @@ To stop following a repository, untick both services and save. Its fields are no
 The rest is in `~/Library/Application Support/Pavonis/Cloud agents/pavonis.json`. It can be edited by hand: open Pavonis again after that. The window
 never writes over a file that it cannot read.
 
+### When something is wrong
+
+« Cloud », the page of an agent and the sheet that starts one say what happens and what to do: a token or a key that is missing or refused,
+a repository without a provider, a server that does not answer, or a bot that has not taken its label. **Ouvrir les réglages** goes to the
+right repository, and **Réessayer** asks again at once. While a server does not answer, the agents stay as they were last known.
+
 ### With GitLab labels
 
 | Field | Holds |
