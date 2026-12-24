@@ -243,7 +243,7 @@ provider reads (#27), starts and answers (#30). So does the one of Cursor (#31).
   an older one.
 - **A comment is the bot's when its author or its text has the mark.** One that calls it, as `@bot`, is a person's.
 - **Everything is set per repository**: host, project, trigger label, follow label, which label means which status, mark of the
-  bot. Nothing is hard-coded. It is one file for each core, `Cloud agents/<session>.json`, until the window writes it (#79).
+  bot. Nothing is hard-coded. It is one file for each core, `Cloud agents/<session>.json`, which the [settings](#their-settings) write.
 - **To start one, add the trigger label. To answer one, comment, then add the label again.** The window says these steps before
   they are sent.
 - **Starting one also adds the follow label** when the settings have one and the ticket does not (#30). Without it, the agent
@@ -277,6 +277,23 @@ provider reads (#27), starts and answers (#30). So does the one of Cursor (#31).
   always open the browser.
 - **Tokens and keys are in the macOS Keychain**, with the server as the account, so that a key never goes to another one.
 - **Later, behind the same protocol:** GitHub labels, GitLab Duo, Claude Code, Codex.
+
+### Their settings
+
+Decided on 24 December 2026 (#79).
+
+- **The window writes the file that was written by hand.** One source, and the old files still work. Saving one repository reads the
+  file again and leaves the others as they are.
+- **A file that cannot be read is never written over.** The window says so, and shows it in the Finder.
+- **What is saved is followed at once**, without opening Pavonis again.
+- **A service that is off is not kept in the file**, and a repository without any leaves it.
+- **The projects of the spaces are in the list too**, as they are the likely next ones. Nothing is written until « Enregistrer ».
+- **A secret goes in and never comes back.** The window asks the Keychain whether an item is there, without reading it. A typed secret is
+  forgotten when the page closes, and a token also when another repository is chosen.
+- **« Retirer » acts at once**, without « Enregistrer », as on the board. The token of a server is also the one of its tickets: the page
+  says so.
+- **The bot's account is required.** Without it, no comment can be told from a person's.
+- **⌘, opens this page** until Pavonis has other settings (#85).
 
 ### With Cursor
 
