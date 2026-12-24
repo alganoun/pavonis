@@ -42,7 +42,7 @@ struct PavonisApp: App {
                 .preferredColorScheme(.dark)
                 .task { await model.run() }
                 .task(id: model.cloud.edition) { await model.cloud.follow() }
-                .task { await options.apply(to: model) }
+                .task { await options.apply(to: model, sidebar) }
         }
         .windowToolbarStyle(.unified)
         .defaultSize(width: 1180, height: 760)

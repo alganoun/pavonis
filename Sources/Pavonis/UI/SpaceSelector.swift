@@ -2,12 +2,21 @@ import AppKit
 import HerdrCore
 import SwiftUI
 
-/// Whether the panel is open, and where its button is. The window owns it: the panel is wider than the sidebar,
-/// so it is drawn over the whole window.
+/// Which panel is open over the window, the one of the spaces or the search, and where the button of the spaces is. The
+/// window owns it: both are wider than the sidebar. While one is open, no page takes the keys.
 @MainActor
 @Observable
 final class SpaceSelector {
-    private(set) var isOpen = false
+    private enum Panel {
+        case spaces
+        case search(Search)
+    }
+
+    private var panel: Panel?
+    var isOpen: Bool { panel != nil }
+    var showsSpaces: Bool { if case .spaces = panel { true } else { false } }
+    /// Nil while its panel is closed.
+    var search: Search? { if case .search(let search) = panel { search } else { nil } }
     /// The button, in the coordinates of the window.
     var anchor = CGRect.zero
     private let model: AppModel
@@ -15,14 +24,18 @@ final class SpaceSelector {
     init(model: AppModel) { self.model = model }
 
     func toggle() {
-        if isOpen { close() } else { isOpen = true }
+        if showsSpaces { close() } else { panel = .spaces }
+    }
+
+    func toggleSearch() {
+        if search != nil { close() } else { panel = .search(Search(model: model)) }
     }
 
     /// The keys go back to the terminal, unless something else in the window has just taken them. A sheet has its own,
     /// and gives them back to the terminal when it closes. On the tickets, their list takes them once this is closed.
     func close(keyboard: Bool = true) {
         guard isOpen else { return }
-        isOpen = false
+        panel = nil
         if keyboard, model.page == .agents { model.host.takeKeyboard() }
     }
 }
@@ -40,7 +53,6 @@ private enum Measure {
     static let gap: CGFloat = 5
     /// Left below the panel in the smallest window.
     static let bottomMargin: CGFloat = 10
-    static let searchHeight: CGFloat = 46
     static let groupHeight: CGFloat = 33
     static let bottomHeight: CGFloat = 46
     static let rowHeight: CGFloat = 54
@@ -114,7 +126,7 @@ struct SpaceButton: View {
 
     var body: some View {
         let activity = model.activity(of: section)
-        let isLit = isHovered || selector.isOpen
+        let isLit = isHovered || selector.showsSpaces
         Button {
             selector.toggle()
         } label: {
@@ -128,7 +140,7 @@ struct SpaceButton: View {
                 Image(systemName: "chevron.down")
                     .font(.system(size: Theme.TextSize.label, weight: .semibold))
                     .foregroundStyle(Theme.muted)
-                    .rotationEffect(selector.isOpen ? .degrees(180) : .zero)
+                    .rotationEffect(selector.showsSpaces ? .degrees(180) : .zero)
             }
             .padding(7)
             .frame(height: Measure.buttonHeight)
@@ -188,7 +200,7 @@ struct SpacePanel: View {
 
     /// `room` is what is left under the button: the list gives way first.
     private func panel(room: CGFloat) -> some View {
-        let fixed = Measure.searchHeight + Measure.groupHeight + Measure.bottomHeight + 2
+        let fixed = Theme.Search.field + Measure.groupHeight + Measure.bottomHeight + 2
         return ScrollViewReader { scroller in
             VStack(spacing: 0) {
                 searchRow(scroller)
@@ -207,22 +219,14 @@ struct SpacePanel: View {
                 line
                 newSpace
             }
-            .background(Theme.raised, in: .rect(cornerRadius: Theme.Radius.panel))
-            .overlay { RoundedRectangle(cornerRadius: Theme.Radius.panel).strokeBorder(Theme.panelEdge) }
-            .clipShape(.rect(cornerRadius: Theme.Radius.panel))
-            .shadow(color: Theme.shadow, radius: 20, y: 14)
+            .floatingPanel()
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(.isModal)
     }
 
     private var line: some View { Rectangle().fill(Theme.border).frame(height: 1) }
 
     private func searchRow(_ scroller: ScrollViewProxy) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: Theme.TextSize.body + 2))
-                .foregroundStyle(Theme.muted)
+        PanelSearchRow {
             SearchField(
                 name: "Rechercher un espace",
                 onChange: { search.search($0, in: model.sections) },
@@ -232,18 +236,10 @@ struct SpacePanel: View {
                 },
                 onCancel: { selector.close() },
                 // Someone else took the keyboard, for instance a new terminal: it stays there.
-                onLostKeyboard: { selector.close(keyboard: false) }
+                // The search is another panel, which this must not close.
+                onLostKeyboard: { if selector.showsSpaces { selector.close(keyboard: false) } }
             )
-            .frame(maxWidth: .infinity)
-            Text("Échap")
-                .font(Typeface.text(Theme.TextSize.secondary))
-                .foregroundStyle(Theme.muted)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
-                .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.border) }
         }
-        .padding(.horizontal, 14)
-        .frame(height: Measure.searchHeight)
     }
 
     @ViewBuilder private func list(room: CGFloat) -> some View {
@@ -320,12 +316,48 @@ struct SpacePanel: View {
         search.move(step, in: model.sections)
         guard let target = search.target(in: model.sections) else { return }
         scroller.scrollTo(target.id)
+        announce(SpaceSearch.name(of: target))
+    }
+}
+
+/// The first row of a panel: the magnifier, its field, and the key that closes it.
+struct PanelSearchRow<Field: View>: View {
+    @ViewBuilder let field: Field
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: Theme.TextSize.body + 2))
+                .foregroundStyle(Theme.muted)
+            field.frame(maxWidth: .infinity)
+            Text("Échap")
+                .font(Typeface.text(Theme.TextSize.secondary))
+                .foregroundStyle(Theme.muted)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.border) }
+        }
+        .padding(.horizontal, 14)
+        .frame(height: Theme.Search.field)
+    }
+}
+
+extension View {
+    /// The background, the edge and the shadow of a panel over the window.
+    func floatingPanel() -> some View {
+        background(Theme.raised, in: .rect(cornerRadius: Theme.Radius.panel))
+            .overlay { RoundedRectangle(cornerRadius: Theme.Radius.panel).strokeBorder(Theme.panelEdge) }
+            .clipShape(.rect(cornerRadius: Theme.Radius.panel))
+            .shadow(color: Theme.shadow, radius: 20, y: 14)
+            .accessibilityElement(children: .contain)
+            .accessibilityAddTraits(.isModal)
+    }
+
+    /// Has VoiceOver say what the arrows point, as the focus stays in the field.
+    func announce(_ text: String) {
         NSAccessibility.post(
             element: NSApp as Any, notification: .announcementRequested,
-            userInfo: [
-                .announcement: SpaceSearch.name(of: target),
-                .priority: NSAccessibilityPriorityLevel.high.rawValue,
-            ])
+            userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
     }
 }
 
