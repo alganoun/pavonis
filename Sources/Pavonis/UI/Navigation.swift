@@ -32,6 +32,8 @@ final class SidebarState {
     }
 
     func toggleSelector() {
+        // The settings have the place of its button.
+        model.closeCloudSettings()
         columns = .all
         selector.toggle()
     }
@@ -40,8 +42,8 @@ final class SidebarState {
     /// in, and so does the page of a cloud agent, whose row is in the list.
     func takeKeyboard() {
         columns = .all
-        // From the tickets, the list is not there yet: it takes the keys when it comes.
-        wantsSessionList = model.page == .tickets
+        // From the tickets and the settings, the list is not there yet: it takes the keys when it comes.
+        wantsSessionList = [.tickets, .cloudSettings].contains(model.page)
         if model.page.cloudAgent == nil { model.page = .agents }
         guard !wantsSessionList else { return }
         // A hidden sidebar is not back yet.
@@ -95,6 +97,14 @@ struct NavigationCommands: Commands {
     let sidebar: SidebarState
 
     var body: some Commands {
+        CommandGroup(replacing: .appSettings) {
+            Button("Réglages…") {
+                sidebar.selector.close()
+                model.openCloudSettings()
+            }
+            .keyboardShortcut(",")
+            .disabled(dialogs.isAsking)
+        }
         CommandMenu("Aller") {
             Group {
                 Button("Changer d’espace") { sidebar.toggleSelector() }

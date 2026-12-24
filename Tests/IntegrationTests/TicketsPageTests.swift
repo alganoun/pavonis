@@ -422,8 +422,8 @@ extension AppModelTests {
             model.page = .tickets
             try await tickets.expectList(of: 14, "the tickets have the keys")
             tickets.sidebar.takeKeyboard()
-            // Two headers and two terminals.
-            try await tickets.expectList(of: 4, "the sessions have the keys")
+            // Three headers and two terminals.
+            try await tickets.expectList(of: 5, "the sessions have the keys")
             #expect(model.page == .agents)
         }
     }

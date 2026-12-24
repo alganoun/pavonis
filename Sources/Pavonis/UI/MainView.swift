@@ -29,6 +29,7 @@ struct MainView: View {
             case .changes: Theme.Changes.besideTitle
             case .agents, .tickets: Theme.Bar.besideTitle
             case .cloud: Theme.Cloud.besideTitle
+            case .cloudSettings: Theme.CloudSettings.besideTitle
             }
         let others =
             beside
@@ -72,6 +73,8 @@ struct MainView: View {
                     CloudAgentPage(model: model, id: id, takesKeys: !selector.isOpen, openPage: openPage)
                         // Each agent has a page of its own, from its top.
                         .id(id)
+                } else if model.page == .cloudSettings {
+                    CloudSettingsPage(model: model)
                 }
             }
             .navigationTitle(shown?.title ?? "Pavonis")
@@ -142,7 +145,25 @@ private struct Sidebar: View {
         return (first - 1)...(last + 1) ~= index
     }
 
-    private func container(_ scroller: ScrollViewProxy) -> some View {
+    @ViewBuilder private func container(_ scroller: ScrollViewProxy) -> some View {
+        Group {
+            if model.page == .cloudSettings { CloudRepositories(model: model) } else { pages(scroller) }
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .task(id: model.currentSpace?.id) { readTickets() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            readTickets()
+        }
+        // Behind the title bar too.
+        .background(Theme.sidebar, ignoresSafeAreaEdges: .all)
+        .toolbar {
+            if model.page != .cloudSettings {
+                ToolbarItem(placement: .primaryAction) { FilesButton(model: model) }.withoutGlass()
+            }
+        }
+    }
+
+    private func pages(_ scroller: ScrollViewProxy) -> some View {
         VStack(spacing: 0) {
             if let section = model.current {
                 SpaceButton(section: section, model: model, dialogs: dialogs, selector: sidebar.selector)
@@ -171,17 +192,9 @@ private struct Sidebar: View {
                     }
             case .tickets:
                 TicketViews(model: model)
+            case .cloudSettings: EmptyView()
             }
             if let space = model.currentSpace { GitLabLine(space: space, tickets: model.tickets, dialogs: dialogs) }
-        }
-        .task(id: model.currentSpace?.id) { readTickets() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            readTickets()
-        }
-        // Behind the title bar too.
-        .background(Theme.sidebar, ignoresSafeAreaEdges: .all)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) { FilesButton(model: model) }.withoutGlass()
         }
     }
 
@@ -207,9 +220,7 @@ private struct Sidebar: View {
                         number: shortcuts.firstIndex(of: item.address).map { $0 + 1 })
                 }
             }
-            if !model.cloud.sources.isEmpty || model.cloud.hasUnreadableSettings {
-                CloudSection(cloud: model.cloud, listed: model.listed)
-            }
+            CloudSection(cloud: model.cloud, listed: model.listed) { model.openCloudSettings() }
         }
         .environment(\.defaultMinListRowHeight, 0)
         .environment(visible)

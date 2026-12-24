@@ -186,10 +186,61 @@ enum Theme {
         static let answerTextTop: CGFloat = 18
         static let stepsTextTop: CGFloat = 12
 
-        /// What « Ticket lié » and the full screen button take of the title bar, and the room a title needs to show the
+        /// What « Ticket lié », the gear and the full screen button take of the title bar, and the room a title needs to show the
         /// forge too.
-        static let besideTitle: CGFloat = 224 + Changes.itemGap
+        static let besideTitle: CGFloat = 256 + 2 * Changes.itemGap
         static let chippedTitle: CGFloat = 230
+    }
+
+    /// The settings of the cloud agents, in points, measured on board 18.
+    enum CloudSettings {
+        /// Around the page, whose first centre is 40 under the line of the header.
+        static let margin: CGFloat = 28
+        static let top: CGFloat = 25
+        static let bottom: CGFloat = 28
+        /// Between two columns, and between two cards of one column.
+        static let columnGap: CGFloat = 16
+        static let cardGap: CGFloat = 12
+        /// Between the title and what follows it.
+        static let titleBottom: CGFloat = 12
+
+        static let label: CGFloat = 19
+        static let labelGap: CGFloat = 4
+        static let field: CGFloat = 33
+        static let statusField: CGFloat = 29
+        static let fieldInset: CGFloat = 10
+        static let fieldFill = color(0x141518)
+        static let fieldEdge = color(0x4F5359)
+        static let fieldsBottom: CGFloat = 12
+
+        static let cardFill = LinearGradient(
+            colors: [color(0x2B2C2F), color(0x1C1D1F)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        static let cardEdge = color(0x393D42)
+        static let cardInset: CGFloat = 17
+        static let cardTitle: CGFloat = 20
+        /// Between the title of a card, its fields and the text under them.
+        static let sectionGap: CGFloat = 12
+        static let captionTop: CGFloat = 13
+        static let caption: CGFloat = 16
+        static let rowGap: CGFloat = 8
+        /// The field of a status takes the rest.
+        static let status: CGFloat = 150
+        static let arrow: CGFloat = 28
+        static let lineSpacing: CGFloat = 3
+
+        /// A secret: its lock, then its name and where it is.
+        static let secret: CGFloat = 38
+        static let secretGap: CGFloat = 11
+        static let lock: CGFloat = 13
+        static let lockGap: CGFloat = 9
+
+        /// In the sidebar.
+        static let listTop: CGFloat = 18
+        static let lineTop: CGFloat = 10
+        static let noteTop: CGFloat = 14
+
+        /// What « Fermer » and the full screen button take of the title bar.
+        static let besideTitle: CGFloat = 190
     }
 
     /// The card of a window without a session, in points, measured on board 03.

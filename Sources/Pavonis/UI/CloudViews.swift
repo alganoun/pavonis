@@ -6,6 +6,7 @@ struct CloudSection: View {
     let cloud: CloudFollowing
     /// The row that the sidebar lights.
     let listed: SidebarRow?
+    let openSettings: () -> Void
 
     var body: some View {
         Section {
@@ -15,7 +16,9 @@ struct CloudSection: View {
                 CloudLine(text: source.line, help: source.help)
             }
         } header: {
-            SectionHeader(title: "Cloud", count: cloud.sources.reduce(0) { $0 + $1.agents.count }) {}
+            SectionHeader(title: "Cloud", count: cloud.sources.reduce(0) { $0 + $1.agents.count }) {
+                CloudSettingsButton(action: openSettings)
+            }
         }
         .collapsible(false)
     }
@@ -114,28 +117,55 @@ private struct WaitingBackground: View {
     }
 }
 
+/// The gear that opens the settings of the cloud agents.
+struct CloudSettingsButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "gearshape")
+                .font(.system(size: Theme.iconSize, weight: .medium))
+                .foregroundStyle(Theme.muted)
+                .frame(width: Theme.Space.x6, height: Theme.Space.x6)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .help("Réglages des agents cloud")
+        .accessibilityLabel("Réglages des agents cloud")
+    }
+}
+
 /// The service of an agent.
 struct CloudServiceChip: View {
     let service: CloudService
+    var fill = Theme.raised
 
     var body: some View {
         HStack(spacing: Theme.Cloud.chipIconGap) {
-            icon.frame(width: Theme.Cloud.chipIcon, height: Theme.Cloud.chipIcon).accessibilityHidden(true)
+            CloudServiceIcon(service: service)
             Text(verbatim: service.words)
         }
         .font(Typeface.text(Theme.Cloud.chipText))
         .foregroundStyle(Theme.rowText)
         .frame(width: Theme.Cloud.chip.width, height: Theme.Cloud.chip.height)
-        .background(Theme.raised, in: .rect(cornerRadius: Theme.Cloud.chipRadius))
+        .background(fill, in: .rect(cornerRadius: Theme.Cloud.chipRadius))
     }
+}
 
-    @ViewBuilder private var icon: some View {
-        switch service {
-        case .gitLab:
-            GitLabShape()
-                .stroke(style: StrokeStyle(lineWidth: Theme.Cloud.chipIconLine, lineCap: .round, lineJoin: .round))
-        case .cursor: Image(systemName: "shippingbox").font(.system(size: Theme.Cloud.chipSymbol))
+struct CloudServiceIcon: View {
+    let service: CloudService
+
+    var body: some View {
+        Group {
+            switch service {
+            case .gitLab:
+                GitLabShape()
+                    .stroke(style: StrokeStyle(lineWidth: Theme.Cloud.chipIconLine, lineCap: .round, lineJoin: .round))
+            case .cursor: Image(systemName: "shippingbox").font(.system(size: Theme.Cloud.chipSymbol))
+            }
         }
+        .frame(width: Theme.Cloud.chipIcon, height: Theme.Cloud.chipIcon)
+        .accessibilityHidden(true)
     }
 }
 

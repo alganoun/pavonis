@@ -41,7 +41,7 @@ struct PavonisApp: App {
             MainView(model: model, dialogs: dialogs, sidebar: sidebar)
                 .preferredColorScheme(.dark)
                 .task { await model.run() }
-                .task { await model.cloud.follow() }
+                .task(id: model.cloud.edition) { await model.cloud.follow() }
                 .task { await options.apply(to: model) }
         }
         .windowToolbarStyle(.unified)

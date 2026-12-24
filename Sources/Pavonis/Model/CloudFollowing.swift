@@ -3,7 +3,7 @@ import Foundation
 import GitLab
 import Observation
 
-/// The cloud agents of the repositories of the settings file, for the main thread.
+/// The cloud agents of the repositories of the settings file, and these settings, for the main thread.
 @MainActor
 @Observable
 final class CloudFollowing {
@@ -62,9 +62,13 @@ final class CloudFollowing {
     @ObservationIgnored weak var tickets: SpaceTickets?
     /// What follows each source now. All those of Cursor have the same one.
     @ObservationIgnored private var providers: [Source.ID: any CloudAgentProvider] = [:]
+    /// What the file says of each repository.
+    private(set) var settings: [CloudSettings] = []
     private(set) var hasUnreadableSettings = false
+    /// Another number when the settings or the Keychain changed: `follow` is then to be run again.
+    private(set) var edition = 0
     /// Nil to follow nothing.
-    private let file: URL?
+    let file: URL?
     private let tokens: any TokenStore
     /// Where the key of Cursor is, by the name of its server.
     private let keys: any TokenStore
@@ -76,7 +80,7 @@ final class CloudFollowing {
 
     init(
         file: URL? = nil, tokens: any TokenStore = KeychainTokens(),
-        keys: any TokenStore = KeychainTokens(service: CursorProvider.service), cursor: URL? = nil,
+        keys: any TokenStore = KeychainTokens(service: CursorProvider.service, name: "Cursor"), cursor: URL? = nil,
         session: URLSession = GitLabReader.session, pace: PollingPace = PollingPace(),
         now: @escaping @Sendable () -> Date = { .now }
     ) {
@@ -87,16 +91,22 @@ final class CloudFollowing {
     /// Follows until the task is cancelled. Without a settings file, it returns at once.
     func follow() async {
         guard let file else { return }
+        // They have the labels and the tokens of before.
+        providers = [:]
         var settings: [CloudSettings] = []
         do {
             settings = try await SpaceTickets.away { try CloudSettings.read(file) }
             hasUnreadableSettings = false
         } catch CocoaError.fileReadNoSuchFile {
+            hasUnreadableSettings = false
         } catch {
             hasUnreadableSettings = true
         }
+        // Another run took over while the file was read.
+        guard !Task.isCancelled else { return }
         var named: Set<Repository> = []
         settings = settings.filter { named.insert($0.repository).inserted }
+        self.settings = settings
         sources = settings.flatMap { entry in
             let starts: [Source.Start?] = [
                 entry.labels.map { .labels(trigger: $0.triggerLabel, follow: $0.followLabel) },
@@ -119,6 +129,49 @@ final class CloudFollowing {
                 group.addTask { await self.followCursor(on: repositories) }
             }
         }
+    }
+
+    // MARK: Settings. Only a button calls these.
+
+    /// Has `follow` read everything again.
+    func reload() { edition += 1 }
+
+    /// Writes what is wanted of a repository in the place of the entry of `old`. Nil takes that entry out.
+    func save(_ new: CloudSettings?, replacing old: Repository?) async throws {
+        guard let file else { throw CocoaError(.fileNoSuchFile) }
+        settings = try await SpaceTickets.away { try CloudSettings.replace(old, with: new, in: file) }
+        reload()
+    }
+
+    /// What the agents need in the Keychain. Its value goes there and is never given back.
+    enum Secret: Hashable {
+        /// The one of the tickets too.
+        case gitLab(host: String)
+        case cursor
+    }
+
+    private func place(of secret: Secret) -> (store: any TokenStore, account: String) {
+        switch secret {
+        case .gitLab(let host): (tokens, host)
+        case .cursor: (keys, CursorProvider.account(on: cursor))
+        }
+    }
+
+    func has(_ secret: Secret) async -> Bool {
+        let (store, account) = place(of: secret)
+        return await SpaceTickets.away { store.hasToken(for: account) }
+    }
+
+    func save(_ token: GitLabToken, as secret: Secret) async throws {
+        let (store, account) = place(of: secret)
+        try await SpaceTickets.away { try store.save(token, for: account) }
+        reload()
+    }
+
+    func remove(_ secret: Secret) async throws {
+        let (store, account) = place(of: secret)
+        try await SpaceTickets.away { try store.remove(for: account) }
+        reload()
     }
 
     /// The source that has this agent.
@@ -233,6 +286,7 @@ final class CloudFollowing {
         } catch is GitLabProject.Mistake {
             update(source) { $0.problem = .provider(.notFound) }
         } catch {
+            guard !Task.isCancelled else { return }
             // Only the Keychain is left. Each try can ask the user, so there is no other.
             update(source) { $0.problem = .keychain }
         }
@@ -250,6 +304,7 @@ final class CloudFollowing {
                     repositories: repositories, key: key, server: cursor, session: session, pace: pace, now: now)
             }
         } catch {
+            guard !Task.isCancelled else { return }
             for id in ids { update(id) { $0.problem = .keychain } }
         }
     }
@@ -260,7 +315,10 @@ final class CloudFollowing {
         provider: (GitLabToken) throws -> any CloudAgentProvider
     ) async throws {
         while !Task.isCancelled {
-            if let token = try await SpaceTickets.away(token) {
+            let token = try await SpaceTickets.away(token)
+            // The Keychain can take its time, and the settings can change meanwhile.
+            guard !Task.isCancelled else { return }
+            if let token {
                 let provider = try provider(token)
                 for id in ids { providers[id] = provider }
                 for await event in provider.events() {

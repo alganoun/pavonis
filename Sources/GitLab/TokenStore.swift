@@ -14,8 +14,12 @@ public protocol TokenStore: Sendable {
 /// one on the main thread.
 public struct KeychainTokens: TokenStore {
     private let service: String
+    /// How the Keychain app shows its items.
+    private let name: String
 
-    public init(service: String = "dev.pavonis.gitlab") { self.service = service }
+    public init(service: String = "dev.pavonis.gitlab", name: String = "GitLab") {
+        (self.service, self.name) = (service, name)
+    }
 
     private func item(_ host: String) -> [CFString: Any] {
         [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: host]
@@ -40,7 +44,7 @@ public struct KeychainTokens: TokenStore {
         let secret = [kSecValueData: Data(token.secret.utf8)] as [CFString: Any]
         var status = SecItemUpdate(item(host) as CFDictionary, secret as CFDictionary)
         if status == errSecItemNotFound {
-            let new = item(host).merging(secret) { $1 }.merging([kSecAttrLabel: "Pavonis · GitLab · \(host)"]) { $1 }
+            let new = item(host).merging(secret) { $1 }.merging([kSecAttrLabel: "Pavonis · \(name) · \(host)"]) { $1 }
             status = SecItemAdd(new as CFDictionary, nil)
         }
         try check(status)
