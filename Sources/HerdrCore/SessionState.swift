@@ -38,8 +38,9 @@ public struct SessionState: Sendable {
             terminals[address]?.state = "finished"
             terminals[address]?.reason = reason
             terminals[address]?.foreground = nil
-        case .status(let status, let records, let reported):
+        case .status(let status, let records, let reported, let status_ms):
             terminals[address]?.status = status
+            terminals[address]?.status_ms = status_ms
             terminals[address]?.records = records
             terminals[address]?.reported = reported
         case .turn(let turn): terminals[address]?.turn = turn
