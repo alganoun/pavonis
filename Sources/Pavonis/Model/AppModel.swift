@@ -108,10 +108,15 @@ enum Page: Hashable {
     case agents, tickets, files, changes
     /// The page of one cloud agent. Nothing else says which one is open.
     case cloud(CloudAgent.ID)
+    /// The settings of the cloud agents. They have the sidebar too.
+    case cloudSettings
 
     /// In place of the terminal, under the Agents tab: the files and the changes of the shown session, and the page of a
     /// cloud agent.
     var isUnderAgents: Bool { self != .agents && self != .tickets }
+
+    /// Nothing is left of it without the shown session.
+    var isOfSession: Bool { self == .files || self == .changes }
 
     var cloudAgent: CloudAgent.ID? { if case .cloud(let id) = self { id } else { nil } }
 }
@@ -157,10 +162,10 @@ final class AppModel {
             if selection != oldValue {
                 // A shown session is always in the current section.
                 if let selection, let section = Self.section(holding: selection, in: sections) { shown = section.id }
-                // The files and the changes are those of one session. A cloud agent is of none: a session that only
-                // goes away leaves its page.
+                // The files and the changes are those of one session. The other pages are of none: a session that only
+                // goes away leaves them.
                 let isGone = oldValue.map { sessions.terminals[$0] == nil } ?? false
-                if page.isUnderAgents, !(isGone && page.cloudAgent != nil) { page = .agents }
+                if page.isUnderAgents, !isGone || page.isOfSession { page = .agents }
                 // Without a session, nothing is opened to type in: that would leave the page on screen.
                 openSelection(selection != nil && selection == typeOnSelect ? .typing : .watching)
                 followBranches()
@@ -190,6 +195,9 @@ final class AppModel {
     let host: TerminalHost
     let tickets: SpaceTickets
     let cloud: CloudFollowing
+    let cloudSettings: CloudSettingsEditor
+    /// Where closing the settings goes back to.
+    @ObservationIgnored private var behindSettings = Page.agents
     /// What was read of the changes, for every session.
     private let marks: ReadingMarks
     /// The guides of the changes, for every session.
@@ -237,6 +245,7 @@ final class AppModel {
     ) {
         (self.tickets, self.marks, self.guides, self.notes) = (tickets, marks, guides, notes)
         self.cloud = cloud
+        cloudSettings = CloudSettingsEditor(cloud: cloud, tickets: tickets)
         cloud.tickets = tickets
         self.endpoint = endpoint
         self.lastFile = lastFile
@@ -447,6 +456,22 @@ final class AppModel {
             case nil: break
             }
         }
+    }
+
+    // MARK: Settings of the cloud agents
+
+    /// On the repository of a project when it is given and known.
+    func openCloudSettings(on project: GitLabProject? = nil) {
+        if let project { cloudSettings.choose(project) }
+        guard page != .cloudSettings else { return }
+        behindSettings = page
+        page = .cloudSettings
+    }
+
+    func closeCloudSettings() {
+        guard page == .cloudSettings else { return }
+        page = behindSettings.isOfSession && selection == nil ? .agents : behindSettings
+        if page == .agents { host.takeKeyboard() }
     }
 
     // MARK: Files

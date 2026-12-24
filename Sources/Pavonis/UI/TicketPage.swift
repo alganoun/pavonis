@@ -814,11 +814,14 @@ struct PageKeys: NSViewRepresentable {
     /// For a page beside the list of the sidebar, when its rows open pages: the list keeps the keys if it has them, and
     /// ↑ and ↓ go from row to row. The other keys are still for the page.
     var leavesList = false
+    /// For a page of fields and boxes: Space, the arrows and the others are for them.
+    var takesOnlyBack = false
     let press: (PageKey) -> Void
 
     final class Catcher: NSView {
         var press: (PageKey) -> Void = { _ in }
         var leavesList = false
+        var takesOnlyBack = false
         private var monitor: Any?
         private var isListTaken: Bool { leavesList && window?.firstResponder is NSTableView }
 
@@ -854,9 +857,9 @@ struct PageKeys: NSViewRepresentable {
                 window?.makeFirstResponder(self)
                 return true
             }
-            guard let key = PageKey(event), !(isListTaken && (key == .lineUp || key == .lineDown)) else {
-                return false
-            }
+            guard let key = PageKey(event), key == .back || !takesOnlyBack,
+                !(isListTaken && (key == .lineUp || key == .lineDown))
+            else { return false }
             press(key)
             return true
         }
@@ -868,5 +871,7 @@ struct PageKeys: NSViewRepresentable {
         return view
     }
 
-    func updateNSView(_ view: Catcher, context: Context) { (view.press, view.leavesList) = (press, leavesList) }
+    func updateNSView(_ view: Catcher, context: Context) {
+        (view.press, view.leavesList, view.takesOnlyBack) = (press, leavesList, takesOnlyBack)
+    }
 }
