@@ -557,6 +557,28 @@ The board is on the left, the window on the right. Sizes live in `Theme.Activity
 - In a narrow card, the space, the ticket and the duration go under the status.
 - When the core is stopped, it takes the statuses back before it goes, so every agent is in « Sans statut ».
 
+## Inbox
+
+![Board 11 and the window, with the made-up project](inbox.png)
+
+The board is on the left, the window on the right. Sizes live in `Theme.Inbox`. What differs on the other pages of the
+[tickets](#tickets) differs here too, and:
+
+- The title of a comment is its first line. GitLab gives a comment no title, so « Une précision sur les frais » does not exist.
+- The initials are those of the person. The board has those of others beside most names.
+- The CI has an empty ring, since it is nobody.
+- The pipeline is about #1842, as the made-up project has no merge request for #1812.
+- The times are those of the picture, two minutes later than on the board.
+- The chosen row has the gradient and the border of the other chosen rows of the app.
+- The header is 52 high, as macOS makes it, and not 44. It has the full screen button. Status icons replace the dots.
+- One agent waits in the space, so its badge says 1. The board says 2.
+- The `+` of the epics, the search, the gear and the sliders have no feature yet.
+
+![A ticket opened from it, a server that fails, the smallest window, the agent once answered](inbox-states.png)
+
+- No board shows these. In a small window, the list takes half of the room and the status of the agent goes under its name.
+- When a reading fails, the last list stays and the sidebar says why.
+
 ## GitLab connection
 
 | Board | Pavonis with the fake project |

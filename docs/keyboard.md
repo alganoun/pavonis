@@ -34,6 +34,7 @@ All need Command or the globe key, so no shell shortcut is lost. Those of the fi
 | ⌘, | Open the [settings of the cloud agents](#settings-of-the-cloud-agents) |
 | ⇧⌘S | Open or close the [space selector](#space-selector) |
 | ⇧⌘T | Go to the [tickets](#tickets) of the space, or back to the agents |
+| ⇧⌘I | Show the [inbox](#inbox) of the space, or go back to the agents from it |
 | ⇧⌘A | Show the [activity](#activity) of every space, or go back to the terminal |
 | ⇧⌘E | Show the [files](#files) of the shown session, or go back to its terminal |
 | ⇧⌘D | Show the [changes](#changes) of the shown session, or go back to its terminal |
@@ -92,6 +93,16 @@ The page has the keys as soon as it is on screen, and no key goes to a session u
 Home and End scroll, as on the page of a ticket. Esc goes back to the terminal.
 
 « Répondre » and « Reprendre » open the session to type in it. The other buttons only show it.
+
+## Inbox
+
+The list has the keys as soon as it is on screen, and no key goes to a session until one is shown again.
+
+| Key | Action |
+|---|---|
+| ↑, ↓ | Go to another entry, which reads it |
+| ↵ | Open its ticket or its merge request, else its page in the browser |
+| Esc | On that page, come back to the same entry |
 
 ## Tickets
 

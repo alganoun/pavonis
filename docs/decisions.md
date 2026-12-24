@@ -410,6 +410,24 @@ Decided on 22 December 2026.
 - **« Voir la liste » replaces the filters of the list by one on the epic.**
 - **Pavonis opens on the agents**, never on the tickets: what waits for the user comes first.
 
+### Inbox
+
+Decided on 24 December 2026 (#82), on a fake server and the documentation of GitLab.
+
+- **The to-dos of GitLab come first**: mentions, reviews, assignments, failed pipelines. GitLab makes none for a plain comment or for a
+  pipeline that passed, so Pavonis reads these in the events and the pipelines of the project.
+- **A comment counts on a ticket or a merge request that the user wrote or is assigned to.** One that a to-do already names shows once.
+- **A pipeline that passed counts on a merge request that the user wrote**, the newest one only. It is read from the start: it asks nothing.
+- **Each space has the inbox of its project**, not the to-dos of other projects.
+- **What is read stays on this Mac.** Marking a to-do as done would change GitLab, which only the user may ask for. What is done in GitLab
+  is read here, and so is a comment that the user answered later.
+- **Choosing an entry reads it.** The first one, shown when the inbox opens, stays unread until then. A right click changes that, or reads all.
+- **Every pending to-do shows, whatever its age.** The rest goes back 14 days.
+- **A merge request leads to the ticket that it closes**, else to its own page. What Pavonis does not list opens in the browser.
+- **It is read with the tickets**, at the same pace, and kept with them. So a failure of these lists stops the reading, as for the others,
+  and the last one stays. A token that may not read the to-dos still shows the tickets.
+- **Pavonis sends no notification of macOS.**
+
 ## The ticket of a session
 
 Decided on 22 December 2026. The rule is `TicketChoice`.
