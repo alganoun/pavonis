@@ -42,7 +42,7 @@ struct SearchGroup: Equatable, Identifiable, Sendable {
 /// What the search looks in, as it is at one moment, so that it can be searched away from the main thread. The space on
 /// screen comes first everywhere.
 struct SearchSource: Sendable {
-    struct Session: Sendable {
+    struct Session: Equatable, Sendable {
         let address: String
         let title: String
         let program: String?
@@ -104,12 +104,15 @@ final class Search {
     /// Those of the folder of the shown session. Nil until they are read.
     @ObservationIgnored private var files: (address: String, root: String, index: FileIndex)?
     @ObservationIgnored private var searches = 0
+    /// The sessions as they were when `groups` was found.
+    @ObservationIgnored private var searched: [SearchSource.Session] = []
     var fileCount: Int { files?.index.count ?? 0 }
     private let model: AppModel
 
     init(model: AppModel) {
         self.model = model
-        groups = source.groups(for: "")
+        let source = source
+        (groups, searched) = (source.groups(for: ""), source.sessions)
     }
 
     /// The result that Return takes.
@@ -120,17 +123,24 @@ final class Search {
         return pointed.flatMap { results.contains($0) ? $0 : nil } ?? results.first
     }
 
-    private var source: SearchSource {
-        let sections = model.sections
+    private var ordered: [SpaceList.Section] {
         let current = model.current?.id
-        let ordered = sections.filter { $0.id == current } + sections.filter { $0.id != current }
+        return model.sections.filter { $0.id == current } + model.sections.filter { $0.id != current }
+    }
+
+    /// Those that can be found now.
+    var sessions: [SearchSource.Session] {
+        ordered.flatMap { section in
+            section.sessions.compactMap { model.items[$0] }.map {
+                .init(address: $0.address, title: $0.title, program: $0.program, space: SpaceSearch.name(of: section))
+            }
+        }
+    }
+
+    private var source: SearchSource {
+        let ordered = ordered
         return SearchSource(
-            sessions: ordered.flatMap { section in
-                section.sessions.compactMap { model.items[$0] }.map {
-                    .init(
-                        address: $0.address, title: $0.title, program: $0.program, space: SpaceSearch.name(of: section))
-                }
-            },
+            sessions: sessions,
             spaces: ordered,
             tickets: ordered.compactMap { section in
                 guard let space = section.space, let list = model.tickets.entries[space.id]?.list else { return nil }
@@ -170,14 +180,17 @@ final class Search {
         Task { await answer() }
     }
 
+    /// Looks again for the same text.
+    func refresh() { Task { await answer() } }
+
     private func answer() async {
         searches += 1
-        let (number, asked) = (searches, text)
+        let (number, asked, source) = (searches, text, source)
         let found = await Self.groups(for: asked, in: source)
         // A later text wins.
         guard number == searches else { return }
         if found != groups { groups = found }
-        answered = asked
+        (answered, searched) = (asked, source.sessions)
     }
 
     @concurrent private static func groups(for text: String, in source: SearchSource) async -> [SearchGroup] {
@@ -197,9 +210,13 @@ final class Search {
 
     /// Return: shows the pointed result. False when there is none.
     func takeTarget() -> Bool {
+        if answered == text, searched == sessions { return target.map(show) ?? false }
         // Return can come before the answer to the last letter.
-        let found = answered == text ? groups : source.groups(for: text)
-        return Self.target(pointed, in: found).map(show) ?? false
+        let found = source.groups(for: text)
+        guard answered == text else { return Self.target(pointed, in: found).map(show) ?? false }
+        // Or once a session ended or changed its name. What was on screen is taken, or nothing: not the next one.
+        guard let target, found.contains(where: { $0.results.contains { $0.id == target } }) else { return false }
+        return show(target)
     }
 
     /// Shows a result. A session is shown to watch it. False when it is gone since it was found.

@@ -268,7 +268,9 @@ extension AppModelTests {
             let (one, two) = (try await named("Calendrier un"), try await named("Calendrier deux"))
             let search = try await openSearch(files.sidebar, in: files.window, draw: files.draw)
             try files.type("calen")
-            @MainActor func found() -> [String] { search.groups.first { $0.id == .sessions }?.results.map(\.name) ?? [] }
+            @MainActor func found() -> [String] {
+                search.groups.first { $0.id == .sessions }?.results.map(\.name) ?? []
+            }
             try await files.expect("both") { Set(found()) == ["Calendrier un", "Calendrier deux"] }
 
             search.point(.session(one))
