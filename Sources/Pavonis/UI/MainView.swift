@@ -220,7 +220,7 @@ private struct Sidebar: View {
                         number: shortcuts.firstIndex(of: item.address).map { $0 + 1 })
                 }
             }
-            CloudSection(cloud: model.cloud, listed: model.listed) { model.openCloudSettings() }
+            CloudSection(cloud: model.cloud, listed: model.listed) { model.act(on: $0) }
         }
         .environment(\.defaultMinListRowHeight, 0)
         .environment(visible)
