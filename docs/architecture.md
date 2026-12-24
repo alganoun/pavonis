@@ -12,7 +12,8 @@ Pavonis.app ── HerdrCore (Swift) ── socket ── Herdr Core, session "p
   parts of the code to color. No UI.
 - **`Sources/Programs`** runs a program and gives what it printed.
 - **`Sources/CloudAgents`** says what a cloud agent is and what a provider of them does. `GitLabLabelProvider` finds those that
-  labels started, through `GitLabReader`, and starts or answers one through `GitLabWriter`, which it asks for before each change. `PollingPace` says how often forges are asked. No UI. In the app, `CloudFollowing`
+  labels started, through `GitLabReader`, and starts or answers one through `GitLabWriter`, which it asks for before each change. `CursorProvider` follows, starts
+  and answers the agents of Cursor for all the repositories at once, as one key lists them all. `CloudSettings` reads the settings file. `PollingPace` says how often forges are asked. No UI. In the app, `CloudFollowing`
   follows the repositories of the settings file, reads one agent again when its page opens, and keeps the `AnswerDraft` of each.
 - **`Sources/Pavonis/Model`** holds what the window shows, for the main thread. `AppModel` is the only source of truth.
 - **`Sources/Pavonis/Terminal`** draws one session with SwiftTerm. The bytes go straight from the connection to it, never
@@ -47,6 +48,9 @@ and `AppModel.continueReview` gives it to the core. `TerminalRecord.takesMessage
 `scripts/fake-gitlab.py 0` and use the local address it prints, the path `atelier/web` and a made-up value
 in the secure field. Add `--tickets 1000` for a big project, or `--no-epics` for one that shows milestones. Enter 429 in the server terminal to simulate a rate limit, then a blank line to clear it, or `running`, `failed` or `success` to change the pipeline of !328, `ready` or `draft` to say whether it can be merged, and `push` for a new commit. Add `--writes` to take changes, in memory only,
 and `--agents` for tickets where several people started cloud agents, then `agent 1830 agent::working` to move one, with a text after the label for a comment of the bot.
+`scripts/fake-cursor.py` is Cursor in the same way. Open Pavonis with `PAVONIS_CURSOR_API` set to the address that it prints. The key
+is then looked for under that address in the Keychain, so the real one is not sent there. Enter `add Some title`, then `running` or
+`finished Some text`, to have an agent live its life.
 
 `Tests/FakeServer` is the HTTP server of the tests, for GitLab and for cloud agents. It answers in the process, through
 `URLProtocol`, and nothing reaches the network.
