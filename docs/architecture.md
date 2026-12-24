@@ -20,6 +20,7 @@ Pavonis.app ── HerdrCore (Swift) ── socket ── Herdr Core, session "p
   through the model.
 - **`Sources/Pavonis/UI`** is SwiftUI. Every color, size and spacing comes from `Theme.swift`.
 - **`Activity`** sorts the agents of every space for the activity page. It is made from the sections and the items each time and keeps nothing.
+- **`Inbox`**, in `Sources/GitLab`, is what GitLab says that others expect from the user. `TicketList` makes one list of it for each reading. `SpaceTickets` keeps what is read, in `inbox.json`.
 - **`Sources/pavonis-probe`** prints what the core says, or the user's cloud agents with `--cloud`, without a window.
 
 `Sources/GitLab` reads and changes a project without UI. `GitLabReader` can only send a GET. `GitLabWriter` is the only
@@ -49,6 +50,7 @@ and `AppModel.continueReview` gives it to the core. `TerminalRecord.takesMessage
 `scripts/fake-gitlab.py 0` and use the local address it prints, the path `atelier/web` and a made-up value
 in the secure field. Add `--tickets 1000` for a big project, or `--no-epics` for one that shows milestones. Enter 429 in the server terminal to simulate a rate limit, then a blank line to clear it, or `running`, `failed` or `success` to change the pipeline of !328, `ready` or `draft` to say whether it can be merged, and `push` for a new commit. Add `--writes` to take changes, in memory only,
 and `--agents` for tickets where several people started cloud agents, then `agent 1830 agent::working` to move one, with a text after the label for a comment of the bot.
+Enter `notify Some text` for a new comment of Jules on #1842, which the inbox shows at the next reading.
 `scripts/fake-cursor.py` is Cursor in the same way. Open Pavonis with `PAVONIS_CURSOR_API` set to the address that it prints. The key
 is then looked for under that address in the Keychain, so the real one is not sent there. Enter `add Some title`, then `running` or
 `finished Some text`, to have an agent live its life.
