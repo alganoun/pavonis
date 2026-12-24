@@ -198,6 +198,20 @@ Decided on 21 December 2026.
   terminal, which sends it to a program that uses the kitty protocol, as Claude Code does.
 - **"Espace" is a menu of the menu bar too**, since the actions of a space were only behind the mouse.
 
+### Search
+
+Decided on 24 December 2026.
+
+- **It looks only in what this Mac has**: the sessions, the spaces, the last tickets read of each space, and the files of the folder of the
+  shown session. It asks nothing of GitLab, also to open.
+- **Files of the shown session only.** The files page belongs to a session, and the folders of 30 sessions would take long to list.
+- **Each kind keeps the rules of its own search**: a ticket by its number or title, a file by its name, or by its path with a `/`. A session is
+  found by its title or its program.
+- **Six results of each kind, and how many there are.** Without this, 900 tickets would hide the files. Another letter finds the rest.
+- **The space on screen comes first**, then the others in their order. A result of another space goes there.
+- **Showing a session does not open it to type.** ⌥⌘→ does, as after any other way to go to a session.
+- **⇧⌘P is from board 02**, which also names commands. The menu bar has them, and ⌘? searches it.
+
 ### Activity
 
 Decided on 24 December 2026 (#81), on core 0.1.23.

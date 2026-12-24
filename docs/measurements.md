@@ -20,6 +20,24 @@ SwiftTerm 1.99.6, libghostty-spm 2.2.2026121401.
 A switch is timed until the engine has taken the first screen, not until the pixels are shown.
 #20 and #21 measure the rest, with three runs of each scenario.
 
+## Search
+
+24 December 2026, MacBook with an M5 Pro, macOS 27.3, release build, on a core of its own: 30 sessions, 3 spaces, 1,000 tickets, a folder of
+10,004 files, no token of GitLab. `Pavonis --select <address> --search rembours` opens the search, types the word and removes it, 20 times.
+Ten runs, seven of them with the shorter `rem`.
+
+| | Median of a run | Slowest | Target |
+|---|---|---|---|
+| The first letter after each opening | 26.0 to 35.5 ms | 38.9 ms | < 50 ms |
+| The other letters | 13.5 to 19.5 ms | 37.9 ms | < 50 ms |
+| The very first letter since Pavonis opened, once for each run | 45.2 ms over the runs | **60.6 ms** | < 50 ms, **missed in 4 runs of 10** |
+
+The time goes from the key event to the moment when the window has drawn the results, not until the pixels show them.
+
+The very first letter is slower because macOS then loads parts of its text fields, about 16 ms, of which the spelling is 5. The rest of the
+difference is not explained: the time falls near 40 or near 60 ms. Loading the spelling when the panel opens did not help (3 runs of 6 over
+50 ms with it, 3 of 6 without), nor did fewer rows.
+
 ## Following cloud agents
 
 23 December 2026, MacBook Pro M5 Pro, release build, one run of each, one repository with three agents on a fake GitLab, no

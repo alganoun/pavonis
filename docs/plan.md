@@ -39,6 +39,8 @@ The activity of every space (#81), tried with scripts in place of agents: which 
 The inbox of the GitLab project of a space (#82), tried on a fake server only: which to-dos a real project gives, and how many, was not
 looked at.
 
+The search over the sessions, the spaces, the tickets and the files (#83), [measured](measurements.md#search) with made-up tickets.
+
 ## 1 · Workspace
 
 In the background window on an isolated core (b5b3d53), a fake agent echoed the full text on all 20 tries.
@@ -77,7 +79,7 @@ The user has yet to try Cursor (#31) with a real key, on a repository of their c
 
 ## 5 · Oversight
 
-#83 search, #84 quotas, #85 settings, #86 study of a conversation view.
+#84 quotas, #85 settings, #86 study of a conversation view.
 
 ## 6 · Solid and shareable
 
