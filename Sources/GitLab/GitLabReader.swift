@@ -60,6 +60,7 @@ public struct GitLabReader: Sendable {
             try await all("/projects/\(facts.id)/merge_requests", recent + ["state": "merged"], as: MergeRequest.self)
         }
         async let me = ifAny { try await user() }
+        async let expected = inbox(of: facts.id, now: now)
         // One that is closed while it is read is in both lists: the closed one is newer.
         let issues = try await Self.latest(open + closed)
         let requests: [MergeRequest]? =
@@ -69,6 +70,10 @@ public struct GitLabReader: Sendable {
         var tickets = try await Tickets(
             project: connection.project, readAt: now, issues: issues, labels: labels, members: members, epics: epics,
             mergeRequests: requests, me: me)
+        tickets.inbox = try await expected
+        if tickets.inbox != nil, let username = tickets.me?.username {
+            tickets.inbox?.pipelines = try await passedPipelines(of: facts.id, by: username, now: now)
+        }
         // Old tickets can be in an epic that no newer one names, which then shows too.
         var asked: Set<String> = []
         while true {
@@ -115,21 +120,21 @@ public struct GitLabReader: Sendable {
     public func comments(of issue: Issue) async throws -> Comments {
         let entries = try await all(
             "\(connection.projectPath)/issues/\(issue.iid)/notes", ["sort": "asc", "order_by": "created_at"],
-            as: Entry.self)
-        let items = entries.compactMap(\.comment)
+            as: Entry<Comment>.self)
+        let items = entries.compactMap(\.item)
         return Comments(items: items, unreadable: entries.count - items.count)
     }
 
     /// One entry that cannot be read must not lose the others.
-    struct Entry: Decodable, Identifiable {
+    struct Entry<Item: Decodable>: Decodable, Identifiable {
         private struct Number: Decodable { var id: Int }
 
         /// Of its own when it has no number, so that two of them are two.
         let id: String
-        let comment: Comment?
+        let item: Item?
 
         init(from decoder: any Decoder) {
-            comment = try? Comment(from: decoder)
+            item = try? Item(from: decoder)
             id = (try? Number(from: decoder)).map { "\($0.id)" } ?? UUID().uuidString
         }
     }

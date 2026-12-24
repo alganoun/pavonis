@@ -1,0 +1,14 @@
+[
+ {
+  "id": 5001,
+  "iid": 430,
+  "project_id": 42,
+  "sha": "5f0c1d2e3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d",
+  "ref": "feat/1842-refund",
+  "status": "success",
+  "source": "push",
+  "created_at": "2026-12-11T13:45:00.000Z",
+  "updated_at": "2026-12-11T13:57:00.000Z",
+  "web_url": "https://gitlab.example/atelier/web/-/pipelines/5001"
+ }
+]

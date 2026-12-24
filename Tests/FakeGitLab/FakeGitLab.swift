@@ -162,7 +162,8 @@ public final class FakeGitLab: Sendable {
         let files = [
             "/api/v4/projects/42/issues": "issues", "/api/v4/projects/42/labels": "labels",
             "/api/v4/projects/42/members/all": "members", "/api/v4/projects/42/merge_requests": "merge_requests",
-            "/api/v4/groups/atelier/epics": "epics",
+            "/api/v4/groups/atelier/epics": "epics", "/api/v4/todos": "todos",
+            "/api/v4/projects/42/events": "events", "/api/v4/projects/42/pipelines": "pipelines",
         ]
         let alone = ["/api/v4/projects/atelier%2Fweb": "project", "/api/v4/user": "user"]
         if let file = alone[request.path], let data = FakeStore.data(of: file) {
@@ -214,12 +215,28 @@ public final class FakeGitLab: Sendable {
             {
                 return false
             }
+            if !isExpected(item, by: request) { return false }
             guard let updated = item["updated_at"] as? String else { return true }
             if let after = request.query["updated_after"], updated <= after { return false }
             if let before = request.query["updated_before"], updated > before { return false }
             return true
         }
         return FakeStore.page(of: kept, for: request)
+    }
+
+    /// The filters of what the inbox asks. Every pipeline of the made-up project is one of Alex's.
+    private static func isExpected(_ item: [String: Any], by request: Request) -> Bool {
+        let query = request.query
+        if let id = query["project_id"], (item["project"] as? [String: Any])?["id"] as? Int != Int(id) {
+            return false
+        }
+        if query["action"] == "commented", item["action_name"] as? String != "commented on" { return false }
+        if query["target_type"] == "note", (item["target_type"] as? String)?.hasSuffix("Note") != true { return false }
+        // Only the days after this one.
+        if let day = query["after"], (item["created_at"] as? String ?? "").prefix(10) <= day { return false }
+        if let status = query["status"], item["status"] as? String != status { return false }
+        if let username = query["username"], username != "alex" { return false }
+        return true
     }
 
     /// The lists about one issue that only cloud agents need. Nil for a request about anything else.

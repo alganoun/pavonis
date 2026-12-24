@@ -126,6 +126,8 @@ public struct TicketList: Equatable, Sendable {
     public let goals: [GoalProgress]
     /// The open ones then the merged ones, the last updated first. Nil when the project does not show them.
     public let requests: [MergeRequest]?
+    /// The newest first. Nil when GitLab does not show the to-dos.
+    public private(set) var inbox: [InboxEntry]?
     private let me: Person?
     /// Also those of the goals that are closed.
     private let goalTitles: [String: String]
@@ -173,6 +175,7 @@ public struct TicketList: Equatable, Sendable {
                 labels.keys.filter(isProject).map { Choice(id: $0, name: LabelRules.shortName($0)) }),
             .goal: Self.sorted(goals.map { Choice(id: $0.id, name: $0.goal.title) }),
         ]
+        inbox = tickets.inbox.map { entries(of: $0, in: tickets) }
     }
 
     /// What a filter can offer, with what is chosen but no longer in the project, so that it can be unchosen.
@@ -274,8 +277,7 @@ public struct TicketList: Equatable, Sendable {
     /// By the number of the ticket, the merge requests that say they close it, the newest first. One that was closed
     /// without being merged closes nothing.
     private static func closingRequests(of tickets: Tickets) -> [Int: [MergeRequest]] {
-        let pages = Dictionary(
-            tickets.issues.map { ($0.webUrl.absoluteString, $0.iid) }, uniquingKeysWith: { first, _ in first })
+        let pages = pages(of: tickets)
         var found: [Int: [MergeRequest]] = [:]
         let requests = (tickets.mergeRequests ?? []).filter { $0.state != "closed" }.sorted { $0.iid > $1.iid }
         for request in requests {
@@ -287,8 +289,13 @@ public struct TicketList: Equatable, Sendable {
         return found
     }
 
+    /// The number of each ticket, by its web address.
+    static func pages(of tickets: Tickets) -> [String: Int] {
+        Dictionary(tickets.issues.map { ($0.webUrl.absoluteString, $0.iid) }, uniquingKeysWith: { first, _ in first })
+    }
+
     /// The tickets that a description closes, as GitLab reads it: a closing word, then references.
-    private static func closedTickets(_ text: String, project: String, pages: [String: Int]) -> [Int] {
+    static func closedTickets(_ text: String, project: String, pages: [String: Int]) -> [Int] {
         let closing =
             /\b(?:clos(?:e[sd]?|ing)|fix(?:e[sd]|ing)?|resolv(?:e[sd]?|ing)|implement(?:s|ed|ing)?):? +/.ignoresCase()
         let reference = /(?:issues? +)?(?:(https?:\/\/[^\s,]+\/issues\/[0-9]+)|([\w.\-\/]*)#([0-9]+))/

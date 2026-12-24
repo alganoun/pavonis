@@ -1,0 +1,42 @@
+[
+ {
+  "id": 7001,
+  "project_id": 42,
+  "action_name": "commented on",
+  "target_id": 902,
+  "target_iid": 902,
+  "target_type": "Note",
+  "target_title": "Autoriser le remboursement partiel",
+  "created_at": "2026-12-11T14:38:00.000Z",
+  "author_id": 12,
+  "author_username": "jules",
+  "author": {
+   "id": 12,
+   "username": "jules",
+   "name": "Jules Dorval",
+   "state": "active",
+   "avatar_url": null,
+   "web_url": "https://gitlab.example/jules"
+  },
+  "note": {
+   "id": 902,
+   "type": null,
+   "body": "Les frais doivent rester hors du montant remboursable, même en cas d’annulation tardive.",
+   "system": false,
+   "noteable_id": 90042,
+   "noteable_type": "Issue",
+   "noteable_iid": 1842,
+   "project_id": 42,
+   "author": {
+    "id": 12,
+    "username": "jules",
+    "name": "Jules Dorval",
+    "state": "active",
+    "avatar_url": null,
+    "web_url": "https://gitlab.example/jules"
+   },
+   "created_at": "2026-12-11T14:38:00.000Z",
+   "updated_at": "2026-12-11T14:38:00.000Z"
+  }
+ }
+]
