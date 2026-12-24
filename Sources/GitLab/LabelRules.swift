@@ -82,6 +82,8 @@ public struct ProjectSettings: Equatable, Codable, Sendable {
     public var allowsWriting: Bool
     /// Whether the user has already confirmed that cloud agents start in this project.
     public var startsCloudAgents = false
+    /// The same for the agents of Cursor, which the user pays for.
+    public var startsCursorAgents = false
 
     public init(project: GitLabProject, labels: LabelRules = LabelRules(), allowsWriting: Bool = false) {
         (self.project, self.labels, self.allowsWriting) = (project, labels, allowsWriting)
@@ -94,5 +96,6 @@ public struct ProjectSettings: Equatable, Codable, Sendable {
         labels = try kept.decode(LabelRules.self, forKey: .labels)
         allowsWriting = try kept.decodeIfPresent(Bool.self, forKey: .allowsWriting) ?? false
         startsCloudAgents = try kept.decodeIfPresent(Bool.self, forKey: .startsCloudAgents) ?? false
+        startsCursorAgents = try kept.decodeIfPresent(Bool.self, forKey: .startsCursorAgents) ?? false
     }
 }

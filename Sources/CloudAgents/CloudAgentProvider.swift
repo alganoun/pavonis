@@ -20,8 +20,10 @@ public protocol CloudAgentProvider: Sendable {
 
 extension CloudAgentProvider {
     /// The `events` of a provider that can only be asked again and again: the result of every poll, as an answer says
-    /// when the provider last spoke.
-    public func polled(at pace: PollingPace) -> AsyncStream<CloudAgentEvent> {
+    /// when the provider last spoke. `rest` is what comes between an answer and the next poll, in place of the pace.
+    public func polled(
+        at pace: PollingPace, rest: (@Sendable () async -> Void)? = nil
+    ) -> AsyncStream<CloudAgentEvent> {
         AsyncStream { continuation in
             let task = Task {
                 while !Task.isCancelled {
@@ -40,7 +42,8 @@ extension CloudAgentProvider {
                         let asked = until.timeIntervalSinceNow
                         await pace.pause(atLeast: .seconds(asked > 0 ? min(asked, 3600) : 0))
                     case .failed(.tooManyRequests): await pace.pause(slowly: true)
-                    default: await pace.pause()
+                    case .agents: if let rest { await rest() } else { await pace.pause() }
+                    case .failed: await pace.pause()
                     }
                 }
                 continuation.finish()
@@ -58,19 +61,21 @@ public enum CloudAgentEvent: Equatable, Sendable {
 }
 
 /// What to start. A provider refuses work that it cannot do with `unsupported`.
-public struct CloudAgentLaunch: Equatable, Sendable {
-    public enum Work: Equatable, Sendable {
+public struct CloudAgentLaunch: Hashable, Sendable {
+    public enum Work: Hashable, Sendable {
         /// The number of an issue that says what to do.
         case issue(Int)
-        /// `startingRef` is a branch, a tag or a commit. Nil for the default branch.
+        /// `startingRef` is a branch, a tag or a commit. Nil for the one of the settings, else the default branch.
         case prompt(String, startingRef: String?)
     }
 
     public var repository: Repository
     public var work: Work
+    /// How to call the agent, for a provider that takes a name. Nil to let it choose.
+    public var name: String?
 
-    public init(repository: Repository, work: Work) {
-        (self.repository, self.work) = (repository, work)
+    public init(repository: Repository, work: Work, name: String? = nil) {
+        (self.repository, self.work, self.name) = (repository, work, name)
     }
 }
 
@@ -85,12 +90,22 @@ public enum CloudAgentError: Error, Equatable, LocalizedError {
     case tooManyRequests(until: Date?)
     /// An answer that we cannot use.
     case badAnswer(String)
+    /// The provider understood what was asked and said no, in its own words: nothing was started.
+    case refused(String)
     /// Someone else's agent is at work there: nothing was sent.
     case busy
     /// The agent is no longer as it was last given: nothing was sent.
     case changed
     /// The message is there, but the agent was not started again.
     indirect case onlyPublished(CloudAgentError)
+
+    /// Whether what was sent may have been taken all the same.
+    public var mayHaveArrived: Bool {
+        switch self {
+        case .unreachable, .badAnswer: true
+        default: false
+        }
+    }
 
     public var errorDescription: String? {
         switch self {
@@ -100,6 +115,7 @@ public enum CloudAgentError: Error, Equatable, LocalizedError {
         case .unreachable(let reason): "Cannot reach the provider: \(reason)"
         case .tooManyRequests: "The provider asks to wait"
         case .badAnswer(let reason): "The provider gave an unexpected answer: \(reason)"
+        case .refused(let reason): "The provider refused: \(reason)"
         case .busy: "Another agent is at work there"
         case .changed: "The agent has changed since"
         case .onlyPublished(let reason): "The message is there, but the agent did not start again: \(reason)"

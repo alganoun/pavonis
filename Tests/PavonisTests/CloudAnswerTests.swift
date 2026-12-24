@@ -57,6 +57,11 @@ import Testing
         }
     }
 
+    private func start(_ model: AppModel, _ iid: Int, isConfirmed: Bool) async throws {
+        let issue = try #require(model.tickets.entries[space.id]?.tickets?.issues.first { $0.iid == iid })
+        try await model.startCloudAgent(on: issue, with: .gitLab, saying: "", in: space, isConfirmed: isConfirmed)
+    }
+
     private func asking(_ model: AppModel) throws -> CloudAgent {
         try #require(model.cloud.sources.first?.agents.first { $0.id.key == "1812" })
     }
@@ -68,25 +73,25 @@ import Testing
     @Test func theFirstAgentOfAProjectIsConfirmedOnce() async throws {
         try await withModel { server, model in
             await #expect(throws: TicketAgentProblem.notConfirmed) {
-                try await model.startCloudAgent(on: 1842, in: space, isConfirmed: false)
+                try await start(model, 1842, isConfirmed: false)
             }
             #expect(server.writes.isEmpty && model.page == .agents)
 
             // A start that fails confirms nothing.
             server.answers { $0.method == "PUT" ? .status(403) : .project }
             await #expect(throws: CloudAgentError.notAllowed) {
-                try await model.startCloudAgent(on: 1842, in: space, isConfirmed: true)
+                try await start(model, 1842, isConfirmed: true)
             }
             #expect(model.tickets.entries[space.id]?.settings.startsCloudAgents == false)
             server.answers { _ in .project }
 
-            try await model.startCloudAgent(on: 1842, in: space, isConfirmed: true)
+            try await start(model, 1842, isConfirmed: true)
             let agents = try #require(model.cloud.sources.first?.agents)
             #expect(agents.map(\.id.key) == ["1842", "1830", "1829", "1812"] && agents[0].status == .queued)
             #expect(model.page == .cloud(agents[0].id))
             #expect(model.tickets.files?.settings()[space.id]?.startsCloudAgents == true)
 
-            try await model.startCloudAgent(on: 1843, in: space, isConfirmed: false)
+            try await start(model, 1843, isConfirmed: false)
             #expect(bodies(server).count == 3)
         }
     }
@@ -94,9 +99,9 @@ import Testing
     @Test func nothingIsOfferedWhileTheSwitchIsOff() async throws {
         try await withModel(allowed: false) { server, model in
             let agent = try asking(model)
-            #expect(model.cloudSource(for: space) == nil && !model.cloud.canWrite(to: agent.repository))
+            #expect(model.cloudSources(for: space) == [])
             await #expect(throws: TicketAgentProblem.noProject) {
-                try await model.startCloudAgent(on: 1842, in: space, isConfirmed: true)
+                try await start(model, 1842, isConfirmed: true)
             }
             model.cloud.type("Garde-le visible.", to: agent.id)
             await model.cloud.sendAnswer(to: agent.id)
@@ -189,13 +194,14 @@ import Testing
     }
 
     @Test func eachFailureSaysWhatIsLeftToDo() {
-        #expect(CloudAgentError.unreachable("").sendingMessage.contains("rien ne sera envoyé deux fois"))
+        #expect(CloudAgentError.unreachable("").sendingMessage(to: .gitLab).contains("rien ne sera envoyé deux fois"))
         #expect(
-            CloudAgentError.onlyPublished(.notAllowed).sendingMessage
+            CloudAgentError.onlyPublished(.notAllowed).sendingMessage(to: .gitLab)
                 == "Ton commentaire est publié, mais l’agent n’est pas relancé. Accès refusé : il faut un token avec le "
                 + "droit « api », et un rôle dans le projet qui le permet.")
-        #expect(!CloudAgentError.onlyPublished(.unsupported("")).sendingMessage.contains("Rien n’est parti"))
+        #expect(
+            !CloudAgentError.onlyPublished(.unsupported("")).sendingMessage(to: .gitLab).contains("Rien n’est parti"))
         let never = CloudAgentError.tooManyRequests(until: Date(timeIntervalSince1970: 1e300))
-        #expect(never.sendingMessage == "GitLab demande d’attendre quelques minutes.")
+        #expect(never.sendingMessage(to: .gitLab) == "GitLab demande d’attendre quelques minutes.")
     }
 }

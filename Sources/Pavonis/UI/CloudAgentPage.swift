@@ -89,8 +89,10 @@ struct CloudAgentPage: View {
                 .accessibilityAddTraits(.isHeader)
                 .padding(.top, Theme.Cloud.titleTop)
             HStack(spacing: Theme.Space.x2) {
-                Image(systemName: "ticket").accessibilityHidden(true)
-                Text(verbatim: "#\(agent.id.key)").layoutPriority(1)
+                if let number = agent.number {
+                    Image(systemName: "ticket").accessibilityHidden(true)
+                    Text(verbatim: number).layoutPriority(1)
+                }
                 Text(verbatim: agent.repository.project)
                     .truncationMode(.middle)
                     .help(agent.repository.project)
@@ -101,10 +103,9 @@ struct CloudAgentPage: View {
             .frame(height: Theme.Cloud.line)
             .padding(.top, Theme.Cloud.numberTop)
             card(agent).padding(.top, Theme.Cloud.cardTop)
-            if agent.status == .needsInput {
+            if source.takesMessage(agent) {
                 Spacer(minLength: Theme.Cloud.replyTop).frame(maxHeight: height == nil ? Theme.Cloud.replyTop : nil)
-                CloudAnswerField(
-                    cloud: model.cloud, agent: agent, triggerLabel: source.triggerLabel, focus: $isAnswering)
+                CloudAnswerField(cloud: model.cloud, agent: agent, source: source, focus: $isAnswering)
             }
             if height == nil { panel(agent).padding(.top, Theme.Page.sectionTop) }
         }
@@ -139,7 +140,8 @@ struct CloudAgentPage: View {
                     .environment(\.uploads, uploads(of: agent))
                     .padding(.top, Theme.Cloud.cardTextTop)
             } else {
-                Text("L’agent n’a pas encore écrit de commentaire.").foregroundStyle(Theme.muted)
+                Text(agent.id.service == .gitLab ? "L’agent n’a pas encore écrit de commentaire." : "Aucun message.")
+                    .foregroundStyle(Theme.muted)
             }
         }
         .padding(.horizontal, Theme.Cloud.cardInset)
@@ -168,24 +170,30 @@ struct CloudAgentPage: View {
             separator
             heading("Historique")
             history(agent)
-            separator
-            heading("Labels du ticket")
-            Wrapping(spacing: Theme.Cloud.labelGap) {
-                ForEach(agent.labels, id: \.self) {
-                    Tag(text: $0, font: Typeface.code(Theme.TextSize.label), height: Theme.Cloud.label)
-                }
-            }
-            .padding(.top, Theme.Cloud.labelsTop)
-            if let line = agent.triggerLine {
-                Text(line)
-                    .font(Typeface.text(Theme.TextSize.label))
-                    .foregroundStyle(Theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, Theme.Cloud.labelsTop)
+            if agent.id.service == .gitLab {
+                separator
+                labels(agent)
             }
         }
         .font(Typeface.text(Theme.TextSize.body))
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private func labels(_ agent: CloudAgent) -> some View {
+        heading("Labels du ticket")
+        Wrapping(spacing: Theme.Cloud.labelGap) {
+            ForEach(agent.labels, id: \.self) {
+                Tag(text: $0, font: Typeface.code(Theme.TextSize.label), height: Theme.Cloud.label)
+            }
+        }
+        .padding(.top, Theme.Cloud.labelsTop)
+        if let line = agent.triggerLine {
+            Text(line)
+                .font(Typeface.text(Theme.TextSize.label))
+                .foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, Theme.Cloud.labelsTop)
+        }
     }
 
     private func heading(_ title: String) -> some View {
@@ -203,7 +211,11 @@ struct CloudAgentPage: View {
 
     private func links(_ agent: CloudAgent) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            link("Ticket #\(agent.id.key)", to: agent.webURL) { Image(systemName: "ticket") }
+            if let number = agent.number {
+                link("Ticket \(number)", to: agent.webURL) { Image(systemName: "ticket") }
+            } else {
+                link("Agent dans Cursor", to: agent.webURL) { Image(systemName: "shippingbox") }
+            }
             if let title = agent.changeTitle, let url = agent.changeURL {
                 link(title, to: url) { drawn(MergeRequestShape()) }
             }
@@ -309,18 +321,24 @@ struct HistoryDay: Equatable, Identifiable {
 }
 
 extension CloudAgent {
-    /// Above its last comment.
+    /// Above its last comment, or its last message in Cursor.
     var messageTitle: String {
-        ["Dernier commentaire", lastMessage?.author].compactMap(\.self).joined(separator: " · ")
+        [id.service == .gitLab ? "Dernier commentaire" : "Dernier message", lastMessage?.author].compactMap(\.self)
+            .joined(separator: " · ")
     }
 
-    /// Its merge request, by the number at the end of its address. Nil without one.
+    /// Its merge request, by the number at the end of its address. Nil without one. GitHub calls it a pull request.
     var changeTitle: String? {
-        changeURL.flatMap { Int($0.lastPathComponent) }.map { "Merge request !\($0)" }
+        guard let changeURL, let number = Int(changeURL.lastPathComponent) else { return nil }
+        let isOfGitHub = changeURL.deletingLastPathComponent().lastPathComponent == "pull"
+        return isOfGitHub ? "Pull request #\(number)" : "Merge request !\(number)"
     }
 
     /// The web address of its project, to which the links of its comments can be relative.
     var projectPage: URL {
+        if id.service == .cursor {
+            return URL(string: "https://\(repository.host)/\(repository.project)") ?? webURL
+        }
         let address = webURL.absoluteString
         guard let pages = address.range(of: "/-/", options: .backwards) else { return webURL }
         return URL(string: String(address[..<pages.lowerBound])) ?? webURL
@@ -351,6 +369,7 @@ extension CloudAgent {
 
 /// Where the open agent is, in place of the title of the session.
 struct CloudTitle: View {
+    let service: CloudService
     let width: CGFloat
 
     var body: some View {
@@ -370,7 +389,7 @@ struct CloudTitle: View {
                     .font(.system(size: Theme.TextSize.secondary, weight: .medium))
                     .foregroundStyle(Theme.muted)
                     .accessibilityHidden(true)
-                GitLabChip()
+                CloudServiceChip(service: service)
             }
         }
         .frame(maxWidth: width, alignment: .leading)
