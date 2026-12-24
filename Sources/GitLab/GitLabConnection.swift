@@ -52,8 +52,8 @@ struct GitLabConnection: Sendable {
 }
 
 /// Follows no redirection: `URLSession` would send the token to the new address, whatever its host.
-private final class StayHere: NSObject, URLSessionTaskDelegate {
-    func urlSession(
+public final class StayHere: NSObject, URLSessionTaskDelegate {
+    public func urlSession(
         _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
         newRequest request: URLRequest
     ) async -> URLRequest? { nil }

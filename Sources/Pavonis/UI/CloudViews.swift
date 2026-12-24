@@ -39,7 +39,7 @@ private struct CloudLine: View {
     }
 }
 
-/// Its number and title, then its forge, its project and what it is doing.
+/// Its number and title, then its service, its project and what it is doing. An agent of Cursor has no number.
 private struct CloudRow: View {
     let agent: CloudAgent
     let isSelected: Bool
@@ -49,10 +49,12 @@ private struct CloudRow: View {
         let waits = agent.status == .needsInput
         VStack(alignment: .leading, spacing: Theme.Row.secondCentre - Theme.Row.titleCentre - Theme.Row.line) {
             HStack(alignment: .firstTextBaseline, spacing: Theme.Cloud.numberGap) {
-                Text(verbatim: "#\(agent.id.key)")
-                    .font(Typeface.text(Theme.TextSize.secondary))
-                    .foregroundStyle(Theme.muted)
-                    .layoutPriority(1)
+                if let number = agent.number {
+                    Text(verbatim: number)
+                        .font(Typeface.text(Theme.TextSize.secondary))
+                        .foregroundStyle(Theme.muted)
+                        .layoutPriority(1)
+                }
                 Text(verbatim: agent.name)
                     .font(Typeface.text(Theme.TextSize.body, .semibold))
                     .foregroundStyle(Theme.text)
@@ -61,7 +63,7 @@ private struct CloudRow: View {
             }
             .frame(height: Theme.Row.line)
             HStack(spacing: 0) {
-                GitLabChip()
+                CloudServiceChip(service: agent.id.service)
                 Text(verbatim: agent.repository.project)
                     .foregroundStyle(Theme.muted)
                     .truncationMode(.middle)
@@ -95,7 +97,7 @@ private struct CloudRow: View {
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(agent.spoken)
-        .help("#\(agent.id.key) \(agent.name)\n\(agent.repository.project)")
+        .help("\(agent.title)\n\(agent.repository.project)")
     }
 }
 
@@ -112,20 +114,28 @@ private struct WaitingBackground: View {
     }
 }
 
-/// The forge of an agent. There is only GitLab for now.
-struct GitLabChip: View {
+/// The service of an agent.
+struct CloudServiceChip: View {
+    let service: CloudService
+
     var body: some View {
         HStack(spacing: Theme.Cloud.chipIconGap) {
-            GitLabShape()
-                .stroke(style: StrokeStyle(lineWidth: Theme.Cloud.chipIconLine, lineCap: .round, lineJoin: .round))
-                .frame(width: Theme.Cloud.chipIcon, height: Theme.Cloud.chipIcon)
-                .accessibilityHidden(true)
-            Text(verbatim: "GitLab")
+            icon.frame(width: Theme.Cloud.chipIcon, height: Theme.Cloud.chipIcon).accessibilityHidden(true)
+            Text(verbatim: service.words)
         }
         .font(Typeface.text(Theme.Cloud.chipText))
         .foregroundStyle(Theme.rowText)
         .frame(width: Theme.Cloud.chip.width, height: Theme.Cloud.chip.height)
         .background(Theme.raised, in: .rect(cornerRadius: Theme.Cloud.chipRadius))
+    }
+
+    @ViewBuilder private var icon: some View {
+        switch service {
+        case .gitLab:
+            GitLabShape()
+                .stroke(style: StrokeStyle(lineWidth: Theme.Cloud.chipIconLine, lineCap: .round, lineJoin: .round))
+        case .cursor: Image(systemName: "shippingbox").font(.system(size: Theme.Cloud.chipSymbol))
+        }
     }
 }
 
@@ -154,6 +164,15 @@ struct CloudStatusIcon: View {
                 .foregroundStyle(Theme.muted)
                 .frame(width: Theme.iconSize, height: Theme.iconSize)
                 .accessibilityHidden(true)
+        }
+    }
+}
+
+extension CloudService {
+    var words: String {
+        switch self {
+        case .gitLab: "GitLab"
+        case .cursor: "Cursor"
         }
     }
 }
@@ -190,27 +209,41 @@ extension CloudAgentStatus {
 extension CloudAgent {
     var row: SidebarRow { .cloud(id) }
 
+    /// The one of its issue.
+    var number: String? { id.service == .gitLab ? "#\(id.key)" : nil }
+
+    /// With its number when it has one.
+    var title: String { [number, name].compactMap(\.self).joined(separator: " ") }
+
     /// What VoiceOver reads for its row.
-    var spoken: String { "#\(id.key), \(name), \(status.words)" }
+    var spoken: String { [number, name, status.words].compactMap(\.self).joined(separator: ", ") }
 }
 
 extension CloudFollowing.Source {
-    /// « périodique » as a forge is asked from time to time, then when it last answered.
+    /// « périodique » as a forge is asked from time to time, then when it last answered. Cursor also sends live events.
     var line: String {
-        guard let problem else { return "GitLab · périodique · \(answeredAt?.dayAndTime ?? "lecture…")" }
+        let service = service.words
+        guard let problem else {
+            let time = answeredAt?.dayAndTime ?? "lecture…"
+            return self.service == .gitLab ? "\(service) · périodique · \(time)" : "\(service) · \(time)"
+        }
         let known = answeredAt.map { " · état de \($0.dayAndTime)" } ?? ""
-        return "GitLab · \(problem.words)\(known)"
+        return "\(service) · \(problem == .noToken && self.service == .cursor ? "aucune clé" : problem.words)\(known)"
     }
 
     /// Above the page of one of its agents, which says more than the rows only when something is wrong.
-    var pageLine: String { problem == nil ? "Suivi GitLab · périodique" : line }
+    var pageLine: String {
+        if problem != nil { return line }
+        return service == .gitLab ? "Suivi GitLab · périodique" : "Suivi Cursor"
+    }
 
     var help: String {
+        let address = "\(repository.host)/\(repository.project)"
         // A broken header can give a date that means nothing.
         guard case .provider(.tooManyRequests(let until?)) = problem, until.timeIntervalSinceNow <= 86400 else {
-            return id
+            return address
         }
-        return "\(id)\nGitLab demande d’attendre jusqu’à \(until.clockTime)."
+        return "\(address)\n\(service.words) demande d’attendre jusqu’à \(until.clockTime)."
     }
 }
 
@@ -223,9 +256,9 @@ extension CloudFollowing.Problem {
         case .provider(.notFound): "projet introuvable"
         case .provider(.unreachable): "injoignable"
         case .provider(.tooManyRequests): "trop de demandes"
-        // The last four are never the result of a reading.
-        case .provider(.badAnswer), .provider(.unsupported), .provider(.busy), .provider(.changed),
-            .provider(.onlyPublished):
+        // The others are never the result of a reading.
+        case .provider(.badAnswer), .provider(.unsupported), .provider(.refused), .provider(.busy),
+            .provider(.changed), .provider(.onlyPublished):
             "réponse inattendue"
         }
     }

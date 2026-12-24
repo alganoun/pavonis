@@ -68,13 +68,13 @@ import Testing
     @Test func readsTheSettingsFile() throws {
         let file = try file([configJSON(), configJSON(["project": "atelier/api"])])
         defer { try? FileManager.default.removeItem(at: file) }
-        #expect(try LabelConfig.read(file).map(\.repository.project) == ["atelier/web", "atelier/api"])
+        #expect(try CloudSettings.read(file).map(\.repository.project) == ["atelier/web", "atelier/api"])
     }
 
     @Test func namesTheWrongKeyOfTheSettingsFile() throws {
         let file = try file([configJSON(), configJSON(["botMarker": " "])])
         defer { try? FileManager.default.removeItem(at: file) }
-        let error = try #require(throws: DecodingError.self) { try LabelConfig.read(file) }
+        let error = try #require(throws: DecodingError.self) { try CloudSettings.read(file) }
         guard case .dataCorrupted(let context) = error else {
             Issue.record("Not a corrupted value: \(error)")
             return
@@ -83,9 +83,42 @@ import Testing
         #expect(context.codingPath.last?.stringValue == "botMarker")
     }
 
+    @Test func aRepositoryHasLabelsCursorOrBoth() throws {
+        let alone = Data(#"{"host":"forge.test","project":"atelier/search","cursor":{}}"#.utf8)
+        var both = try #require(JSONSerialization.jsonObject(with: configJSON()) as? [String: Any])
+        both["cursor"] = ["startingBranch": "main", "opensMergeRequest": false]
+        let file = try file([configJSON(), alone, JSONSerialization.data(withJSONObject: both)])
+        defer { try? FileManager.default.removeItem(at: file) }
+        let settings = try CloudSettings.read(file)
+        #expect(settings.map { $0.labels == nil } == [false, true, false])
+        #expect(
+            settings.map(\.cursor) == [
+                nil, CursorConfig(startingBranch: nil, opensMergeRequest: true),
+                CursorConfig(startingBranch: "main", opensMergeRequest: false),
+            ])
+    }
+
+    @Test(arguments: [
+        (#"{"host":"forge.test","project":"atelier/web"}"#, "triggerLabel"),
+        (#"{"host":"forge.test","project":"atelier/web","cursor":{},"botMarker":"bot"}"#, "triggerLabel"),
+        (#"{"host":"https://forge.test","project":"atelier/web","cursor":{}}"#, "host"),
+        (#"{"host":"forge.test","project":"/atelier/web","cursor":{}}"#, "project"),
+        (#"{"host":"forge.test","project":"atelier/web","cursor":{"startingBranch":" "}}"#, "startingBranch"),
+    ])
+    func namesTheKeyOfARepositoryThatIsMissingOrWrong(entry: String, key: String) throws {
+        let error = try #require(throws: DecodingError.self) {
+            try JSONDecoder().decode(CloudSettings.self, from: Data(entry.utf8))
+        }
+        switch error {
+        case .keyNotFound(let missing, _): #expect(missing.stringValue == key)
+        case .dataCorrupted(let context): #expect(context.codingPath.last?.stringValue == key)
+        default: throw error
+        }
+    }
+
     @Test func saysWhenThereIsNoSettingsFile() throws {
         let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
-        #expect(throws: CocoaError.self) { try LabelConfig.read(file) }
+        #expect(throws: CocoaError.self) { try CloudSettings.read(file) }
     }
 
     @Test func aTriggerLabelAloneMeansQueued() throws {

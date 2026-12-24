@@ -151,6 +151,11 @@ In the field « Répondre sur GitLab » of an agent that waits:
 | ⌘↩ | Publish the comment and start the agent again |
 | Esc | Leave the field, and keep the text |
 
+The field « Continuer avec Cursor » has the same keys: ⌘↩ sends the message, which starts the agent again. It does not take the focus
+by itself, as an agent that ended asks for nothing.
+
+In « Via Cursor », Return in the message is a new line.
+
 The confirmation of the first cloud agent of a project has no key that starts it.
 
 ⇧⌘R, ⌥⌘↑ and ⌥⌘↓ go through local sessions only.

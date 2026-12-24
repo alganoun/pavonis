@@ -22,7 +22,7 @@ public struct LabelConfig: Equatable, Decodable, Sendable {
     /// Tells the comments of the agent from those of people.
     public let botMarker: String
 
-    private enum CodingKeys: CodingKey { case host, project, triggerLabel, followLabel, statuses, botMarker }
+    private enum CodingKeys: CodingKey { case triggerLabel, followLabel, statuses, botMarker }
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -35,26 +35,17 @@ public struct LabelConfig: Equatable, Decodable, Sendable {
         func reject(_ key: CodingKeys, _ reason: String) -> DecodingError {
             .dataCorrupted(.init(codingPath: decoder.codingPath + [key], debugDescription: reason))
         }
-        for (key, value) in [
-            (CodingKeys.host, repository.host), (.project, repository.project), (.triggerLabel, triggerLabel),
-            (.botMarker, botMarker),
-        ] + (followLabel.map { [(.followLabel, $0)] } ?? []) where value.allSatisfy(\.isWhitespace) {
+        for (key, value) in [(CodingKeys.triggerLabel, triggerLabel), (.botMarker, botMarker)]
+            + (followLabel.map { [(.followLabel, $0)] } ?? []) where value.allSatisfy(\.isWhitespace)
+        {
             throw reject(key, "Must not be blank")
         }
-        if repository.host.contains("/") { throw reject(.host, "Must be a host name, without a scheme or a path") }
-        if repository.project.hasPrefix("/") || repository.project.hasSuffix("/") {
-            throw reject(.project, "Must not start or end with a slash")
-        }
     }
 
-    /// Where the settings file of a session of Herdr Core is, under the home folder.
-    public static func file(session: String, home: String) -> URL {
-        URL(filePath: home).appending(path: "Library/Application Support/Pavonis/Cloud agents/\(session).json")
-    }
-
-    /// The settings file: a list, with one entry for each repository.
-    public static func read(_ file: URL) throws -> [LabelConfig] {
-        try JSONDecoder().decode([LabelConfig].self, from: Data(contentsOf: file))
+    /// Whether an entry of the settings has a key of the labels.
+    static func isStarted(in decoder: any Decoder) throws -> Bool {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        return [CodingKeys.triggerLabel, .followLabel, .statuses, .botMarker].contains(where: container.contains)
     }
 
     /// The labels that find the issues of the agents. The trigger label alone would lose some: a bot may take it off, and
