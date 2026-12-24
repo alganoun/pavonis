@@ -48,8 +48,6 @@ struct LaunchAgentSheet: View {
     private struct CloudFailure {
         let service: CloudService
         let text: String
-        /// The same agent is asked for again, so its message stays as it was sent.
-        var mayHaveArrived = false
     }
 
     /// The services that can start an agent for this space.
@@ -62,6 +60,13 @@ struct LaunchAgentSheet: View {
         guard let source, source.service == .gitLab else { return nil }
         return source.agents.first {
             $0.id.key == String(row.issue.iid) && [.queued, .running, .needsInput].contains($0.status)
+        }
+    }
+
+    /// The agent of Cursor that may have started: the same one is asked for again, so its message stays as it was sent.
+    private var unconfirmedPrompt: String? {
+        sources.first { $0.service == .cursor }.flatMap {
+            model.cloud.unconfirmedPrompt(named: AppModel.cloudName(of: row.issue), in: $0.id)
         }
     }
 
@@ -97,7 +102,7 @@ struct LaunchAgentSheet: View {
         .interactiveDismissDisabled(isStarting)
         .onAppear {
             agent.command = lastCommand
-            prompt = TicketAgent.message(for: row.issue)
+            prompt = unconfirmedPrompt ?? TicketAgent.message(for: row.issue)
             focus = .command
         }
         .task { await prepare() }
@@ -174,7 +179,7 @@ struct LaunchAgentSheet: View {
             paragraph("Ton agent cloud est déjà sur ce ticket : \(working.status.words.lowercased()).", Theme.text)
         } else if case .cursor(let config) = source.start {
             message($prompt).disabled(
-                isStarting || cloudProblem.map { $0.service == .cursor && $0.mayHaveArrived } == true)
+                isStarting || unconfirmedPrompt != nil)
             VStack(alignment: .leading, spacing: Theme.Space.x1) {
                 if let branch = config.startingBranch {
                     Text("Cursor travaille dans \(source.repository.project), à partir de \(code(branch)).")
@@ -271,8 +276,7 @@ struct LaunchAgentSheet: View {
         } catch {
             let problem = error as? CloudAgentError
             cloudProblem = CloudFailure(
-                service: service, text: problem?.sendingMessage(to: service) ?? error.localizedDescription,
-                mayHaveArrived: problem?.mayHaveArrived == true)
+                service: service, text: problem?.sendingMessage(to: service) ?? error.localizedDescription)
         }
     }
 
