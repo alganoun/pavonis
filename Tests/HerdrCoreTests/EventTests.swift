@@ -45,6 +45,27 @@ import Testing
         #expect(record.status == nil && record.records?["startup/trust"]?.state == "blocked" && record.reported == true)
     }
 
+    /// As core 0.1.23 sends it: the end of a program that has reported comes as a status of that time, then `finished`.
+    @Test func theTimeOfTheStatusComesWithTheRecordAndWithEachChange() throws {
+        let made = #"{"address":"t1","argv":["sh"],"cwd":"/","state":"live","cols":80,"rows":24,"labels":{},"#
+        let known = try state(after: "restarted", made + #""status_ms":1000}"#)
+        #expect(known.terminals["t1"]?.status_ms == 1000)
+        #expect(try state(after: "restarted", made + #""status_ms":null}"#).terminals["t1"]?.status_ms == nil)
+
+        var state = try state(
+            after: "status", #"{"status":{"state":"done"},"records":{},"reported":true,"status_ms":2000}"#)
+        #expect(state.terminals["t1"]?.status_ms == 2000)
+        for (seq, type, data) in [
+            (3, "status", #"{"status":null,"records":{},"reported":true,"status_ms":3000}"#),
+            (4, "finished", #"{"exit_code":0,"finished_ms":3000,"reason":"exited","signal":null}"#),
+        ] {
+            let params = #"{"seq":\#(seq),"type":"\#(type)","terminal":"t1","data":\#(data)}"#
+            state.apply(try #require(try decode("event", params)))
+        }
+        let record = try #require(state.terminals["t1"])
+        #expect(!record.isLive && record.status_ms == 3000)
+    }
+
     @Test func readsWhatIsNotAChange() throws {
         guard case .heartbeat(seq: 7) = try decode("heartbeat", #"{"seq":7}"#) else {
             Issue.record("not a heartbeat")

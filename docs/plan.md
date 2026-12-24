@@ -34,6 +34,8 @@ from a ticket and answering it (#30), and the same for Cursor, with the user's k
 window (#79), and what to do when something is wrong (#80). #27 to #31, #79 and #80 were tried on fake servers
 only: no real GitLab, bot, agent or Cursor key.
 
+The activity of every space (#81), tried with scripts in place of agents: which question a real one gives was not looked at.
+
 ## 1 · Workspace
 
 In the background window on an isolated core (b5b3d53), a fake agent echoed the full text on all 20 tries.
@@ -72,7 +74,7 @@ The user has yet to try Cursor (#31) with a real key, on a repository of their c
 
 ## 5 · Oversight
 
-#81 activity, #82 inbox, #83 search, #84 quotas, #85 settings, #86 study of a conversation view.
+#82 inbox, #83 search, #84 quotas, #85 settings, #86 study of a conversation view.
 
 ## 6 · Solid and shareable
 

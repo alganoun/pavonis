@@ -116,6 +116,11 @@ struct NavigationCommands: Commands {
                 .keyboardShortcut("t", modifiers: [.command, .shift])
                 Button(model.page == .files ? "Terminal" : "Fichiers") { go { model.toggleFiles() } }
                     .keyboardShortcut("e", modifiers: [.command, .shift])
+                Button(model.page == .activity ? "Terminal" : "Activité") {
+                    sidebar.selector.close()
+                    model.toggleActivity()
+                }
+                .keyboardShortcut("a", modifiers: [.command, .shift])
                 Button(model.page == .changes ? "Terminal" : "Modifications") { go { model.toggleChanges() } }
                     .keyboardShortcut("d", modifiers: [.command, .shift])
                 Button("Prochaine réponse attendue") { go { model.showNextWaiting() } }

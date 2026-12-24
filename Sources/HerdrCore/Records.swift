@@ -28,6 +28,8 @@ public struct TerminalRecord: Codable, Equatable, Sendable, Identifiable {
     public var labels: [String: String]
     public var title: String?
     public var status: ProgramStatus?
+    /// When the status word last changed, in milliseconds. Once a program that reported one has ended, when it ended.
+    public var status_ms: Int?
     /// What the program says beside its status. Codex asks its first question there.
     public var records: [String: ProgramStatus]?
     /// It has said something at least once, even if it says nothing now.
@@ -133,7 +135,7 @@ public enum CoreEvent: Sendable {
     public enum Change: Sendable {
         case created(TerminalRecord), restarted(TerminalRecord)
         case lost(reason: String?), finished(reason: String?), removed
-        case status(ProgramStatus?, records: [String: ProgramStatus]?, reported: Bool?)
+        case status(ProgramStatus?, records: [String: ProgramStatus]?, reported: Bool?, status_ms: Int?)
         case turn(Int), title(String), size(Grid)
         case labels([String: String], record: TerminalRecord?)
         case foreground(Foreground?)
@@ -169,6 +171,7 @@ extension CoreEvent {
             var status: ProgramStatus?
             var records: [String: ProgramStatus]?
             var reported: Bool?
+            var status_ms: Int?
         }
         struct TurnData: Decodable { var turn: Int }
         struct TitleData: Decodable { var title: String }
@@ -187,7 +190,7 @@ extension CoreEvent {
             case "status":
                 try {
                     let d = try data(StatusData.self)
-                    return .status(d.status, records: d.records, reported: d.reported)
+                    return .status(d.status, records: d.records, reported: d.reported, status_ms: d.status_ms)
                 }()
             case "turn": .turn(try data(TurnData.self).turn)
             case "title": .title(try data(TitleData.self).title)

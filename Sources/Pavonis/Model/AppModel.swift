@@ -22,6 +22,10 @@ final class SessionItem: Identifiable {
     private(set) var program: String?
     private(set) var agent: AgentProgram?
     private(set) var status: SessionStatus?
+    /// Since when its status is this one, or since when it has ended. Nil when the core does not say.
+    private(set) var since: Date?
+    /// What it asks, while it waits for an answer.
+    private(set) var question: String?
     private(set) var isLive = true
     private(set) var isAgent = false
     /// An agent is there to read a message.
@@ -50,7 +54,10 @@ final class SessionItem: Identifiable {
         let agent = AgentProgram(record)
         set(\.agent, agent)
         set(\.program, agent?.name ?? Self.program(of: record))
-        set(\.status, SessionStatus(record))
+        let status = SessionStatus(record)
+        set(\.status, status)
+        set(\.since, record.status_ms.map { Date(timeIntervalSince1970: Double($0) / 1000) })
+        set(\.question, status == .waiting ? Self.question(of: record) : nil)
         set(\.isLive, record.isLive)
         set(\.isAgent, record.isAgent)
         set(\.takesMessages, record.takesMessages)
@@ -82,6 +89,14 @@ final class SessionItem: Identifiable {
         return Int(foreground.pid) != record.pid || !TerminalRecord.shells.contains(foreground.name)
     }
 
+    /// Without a status, a record says it: Codex asks there before it has one.
+    private nonisolated static func question(of record: TerminalRecord) -> String? {
+        let asked =
+            record.status.map { [$0] }
+            ?? (record.records ?? [:]).sorted { $0.key < $1.key }.map(\.value).filter { $0.state == "blocked" }
+        return asked.lazy.compactMap { $0.msg?.trimmingCharacters(in: .whitespacesAndNewlines) }.first { !$0.isEmpty }
+    }
+
     private func set<V: Equatable>(_ path: ReferenceWritableKeyPath<SessionItem, V>, _ value: V) {
         if self[keyPath: path] != value { self[keyPath: path] = value }
     }
@@ -106,13 +121,15 @@ final class SessionItem: Identifiable {
 /// What the window is about. It is not kept: Pavonis opens on the agents.
 enum Page: Hashable {
     case agents, tickets, files, changes
+    /// Who needs the user, who works and who is done, in every space.
+    case activity
     /// The page of one cloud agent. Nothing else says which one is open.
     case cloud(CloudAgent.ID)
     /// The settings of the cloud agents. They have the sidebar too.
     case cloudSettings
 
-    /// In place of the terminal, under the Agents tab: the files and the changes of the shown session, and the page of a
-    /// cloud agent.
+    /// In place of the terminal, under the Agents tab: the files and the changes of the shown session, the page of a
+    /// cloud agent and the activity of every space.
     var isUnderAgents: Bool { self != .agents && self != .tickets }
 
     /// Nothing is left of it without the shown session.
@@ -148,7 +165,13 @@ final class AppModel {
     /// comes back to the agents to type again.
     var page = Page.agents {
         didSet {
-            guard page != .agents, page != oldValue else { return }
+            guard page != oldValue else { return }
+            // The activity page reads the branches of every space, and what its done agents changed.
+            if page == .activity || oldValue == .activity {
+                followBranches()
+                if page == .activity { countLines() } else { stopCounting() }
+            }
+            guard page != .agents else { return }
             setAccess(.watching)
             // Not even a field under the page keeps the keys. What it lists takes them. The page of a cloud agent
             // leaves them to the list of the sidebar when it has them, so that the arrows go on from row to row.
@@ -174,8 +197,8 @@ final class AppModel {
             typeOnSelect = nil
         }
     }
-    /// The git branch of each folder of the sessions of the current section, by their path. None outside git, and
-    /// until it is read.
+    /// The git branch of each folder of the sessions of the current section, and of the agents of every section on the
+    /// activity page, by their path. None outside git, and until it is read.
     private(set) var branches: [String: GitBranch] = [:]
     @ObservationIgnored private var branchReaders: [String: Task<Void, Never>] = [:]
     /// The git branch of the folder of the shown session.
@@ -186,6 +209,13 @@ final class AppModel {
     @ObservationIgnored private var last: LastShown
     /// Nil to save nothing.
     private let lastFile: URL?
+
+    /// The lines that the folder of each done agent changes, by its path. Kept when the activity page closes, so that it
+    /// does not flicker when it opens again.
+    private(set) var lineCounts: [String: LineCount] = [:]
+    /// The end of the turn after which each folder was read, since the activity page opened.
+    @ObservationIgnored private var counted: [String: Date] = [:]
+    @ObservationIgnored private var counting: Task<Void, Never>?
 
     /// What the files page of each session had open.
     @ObservationIgnored private var browsers: [String: FileBrowser] = [:]
@@ -397,6 +427,9 @@ final class AppModel {
             }
             // Not at each event: a title can change many times a second.
             if item.path != path { followBranches() }
+            // A turn may have ended, or a done agent gone to another folder.
+            if case .status = change { countLines() }
+            if item.path != path { countLines() }
         } else {
             refreshAll()
         }
@@ -666,6 +699,7 @@ final class AppModel {
         }
         followBranches()
         remember()
+        countLines()
     }
 
     /// Whether the user can ask to type in it now. The shown one must be open first.
@@ -714,7 +748,9 @@ final class AppModel {
     /// Reads away from the main thread the branches that can be on screen: one reader for each folder, for as long as
     /// a session wants it.
     private func followBranches() {
-        let sessions = (current?.sessions ?? []) + [selection].compactMap(\.self)
+        var sessions = (current?.sessions ?? []) + [selection].compactMap(\.self)
+        // The activity page finds the ticket of an agent of any space by its branch.
+        if page == .activity { sessions += sections.flatMap(\.agents) }
         let wanted = Set(sessions.compactMap { items[$0]?.path })
         for (path, reader) in branchReaders where !wanted.contains(path) {
             reader.cancel()
@@ -729,6 +765,59 @@ final class AppModel {
                 }
             }
         }
+    }
+
+    // MARK: Activity
+
+    var activity: Activity { Activity(sections: sections, items: items) }
+
+    /// The agents of every space, or back to the shown session.
+    func toggleActivity() {
+        if page == .activity {
+            page = .agents
+            host.takeKeyboard()
+        } else {
+            page = .activity
+        }
+    }
+
+    /// Opens a session to type in it. When it cannot be typed in, shows it.
+    func answer(_ address: String) {
+        if canWrite(in: address) { write(in: address) } else { show(session: address) }
+    }
+
+    /// Shows a session, then what its folder changes.
+    func showChanges(ofSession address: String) {
+        selection = address
+        page = .changes
+    }
+
+    /// Reads what the folders of the done agents change, one folder after the other, while the activity page is open.
+    private func countLines() {
+        guard page == .activity, counting == nil, uncounted != nil else { return }
+        counting = Task { [weak self] in
+            while !Task.isCancelled, let folder = self?.uncounted, let environment = await self?.gitEnvironment() {
+                let changes = try? await BranchChanges.read(in: folder.path, environment: environment)
+                // The page has closed: another task may already be counting for its next opening.
+                guard !Task.isCancelled else { return }
+                self?.counted[folder.path] = folder.end
+                self?.lineCounts[folder.path] = changes.flatMap(LineCount.init)
+            }
+            // A cancelled task leaves `counting` to the one that may have taken its place.
+            if !Task.isCancelled { self?.counting = nil }
+        }
+    }
+
+    /// The next folder of a done agent that was not read since its last turn ended.
+    private var uncounted: (path: String, end: Date)? {
+        activity.done.lazy.map { (path: $0.item.path, end: $0.item.since ?? .distantPast) }
+            .first { folder in self.counted[folder.path].map { $0 < folder.end } ?? true }
+    }
+
+    private func stopCounting() {
+        counting?.cancel()
+        counting = nil
+        counted = [:]
     }
 
     // MARK: Tickets
