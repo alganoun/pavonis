@@ -338,6 +338,43 @@ enum Theme {
         static let barIcon: CGFloat = 12
     }
 
+    /// The inbox, in points, measured on board 11. The margins of its detail are those of `Page`.
+    enum Inbox {
+        static let symbol = "tray"
+        /// The count of unread beside its view, in the sidebar.
+        static let badge: CGFloat = 22
+
+        /// The list, or half of a narrower area.
+        static let list: CGFloat = 304.5
+        /// Between a row and the sides of the list, and between two rows.
+        static let margin: CGFloat = 10
+        static let rowGap: CGFloat = 4
+        static let rowInset: CGFloat = 12
+        /// The three lines of a row, 94 high with its insets.
+        static let authorLine: CGFloat = 21
+        static let avatarGap: CGFloat = 9
+        static let titleTop: CGFloat = 6
+        static let titleLine: CGFloat = 20
+        static let referenceTop: CGFloat = 5.5
+        static let referenceLine: CGFloat = 17.5
+        static let dot: CGFloat = 7
+
+        /// Of the detail, above the line of the ticket and between its parts.
+        static let top: CGFloat = 29
+        static let headerGap: CGFloat = 13
+        static let title: CGFloat = 18
+        static let subjectTop: CGFloat = 19
+        static let lineTop: CGFloat = 16
+        static let authorTop: CGFloat = 18
+        static let textTop: CGFloat = 10
+        static let cardTop: CGFloat = 14
+        static let cardGap: CGFloat = 8
+        static let cardInset: CGFloat = 17
+        static let cardSpacing: CGFloat = 12
+        static let programGap: CGFloat = 10
+        static let buttonTop: CGFloat = 16
+    }
+
     /// The line of GitLab at the bottom of the sidebar, in points, measured on board 07.
     enum GitLab {
         static let height: CGFloat = 33

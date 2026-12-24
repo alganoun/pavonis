@@ -351,3 +351,84 @@ extension Date {
         formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "fr_FR")))
     }
 }
+
+extension InboxEntry {
+    static func unreadWords(_ count: Int) -> String { count == 1 ? "1 non lu" : "\(count) non lus" }
+
+    /// What happened, in the list.
+    var headline: String {
+        switch kind {
+        case .comment: body.flatMap(Markdown.firstLine) ?? "Commentaire"
+        case .mentioned: "Tu as été mentionné"
+        case .reviewRequested: "Review demandée"
+        case .assigned(let isRequest): isRequest ? "Merge request assignée" : "Ticket assigné"
+        case .buildFailed: "Pipeline en échec"
+        case .pipelinePassed: "Pipeline terminé"
+        case .approvalRequired: "Approbation demandée"
+        case .unmergeable: "Conflit à résoudre"
+        case .reviewSubmitted: "Review reçue"
+        case .reviewApproved: "Merge request approuvée"
+        case .changesRequested: "Changements demandés"
+        case .marked: "Ajouté à ta liste"
+        case .other: "À voir dans GitLab"
+        }
+    }
+
+    /// Said where nobody wrote a text.
+    var sentence: String {
+        switch kind {
+        case .comment: "Ce commentaire est vide."
+        case .mentioned: "GitLab ne donne pas de texte avec cette mention."
+        case .reviewRequested: "Ta review de cette merge request est attendue."
+        case .assigned(let isRequest):
+            isRequest ? "Cette merge request t’a été assignée." : "Ce ticket t’a été assigné."
+        case .buildFailed: "Le pipeline de cette merge request a échoué."
+        case .pipelinePassed: "Le pipeline de ta merge request a réussi."
+        case .approvalRequired: "Ton approbation est attendue."
+        case .unmergeable: "Un conflit empêche de fusionner cette merge request."
+        case .reviewSubmitted: "Une review de ta merge request a été envoyée."
+        case .reviewApproved: "Cette merge request a été approuvée."
+        case .changesRequested: "Une review demande des changements."
+        case .marked: "Tu l’as ajouté à ta liste dans GitLab."
+        case .other: "GitLab en dit plus sur sa page."
+        }
+    }
+
+    /// The CI is nobody.
+    var senderName: String {
+        if let person { return person.name }
+        return kind == .pipelinePassed || kind == .buildFailed ? "CI" : "GitLab"
+    }
+
+    /// The first name only, as on the board.
+    var sender: String {
+        person?.name.split(whereSeparator: \.isWhitespace).first.map(String.init) ?? senderName
+    }
+}
+
+extension Markdown {
+    /// The first line of a text that says something, without its marks.
+    static func firstLine(of text: String) -> String? {
+        text.split(whereSeparator: \.isNewline).lazy.compactMap { line in
+            Markdown(String(line), page: URL(filePath: "/")).blocks.lazy.compactMap(\.words).first
+        }.first
+    }
+}
+
+extension Markdown.Block {
+    /// Nil when it has none.
+    fileprivate var words: String? {
+        let words =
+            switch self {
+            case .heading(_, let text), .text(let text): String(text.characters)
+            case .quote(let blocks): blocks.lazy.compactMap(\.words).first ?? ""
+            case .list(let items): items.lazy.flatMap(\.blocks).compactMap(\.words).first ?? ""
+            case .code(let code, _): code
+            case .image(let image): image.alt
+            case .table(let table): table.header.map { String($0.characters) }.joined(separator: " ")
+            case .rule: ""
+            }
+        let trimmed = words.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+}

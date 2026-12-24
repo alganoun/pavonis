@@ -33,8 +33,8 @@ extension GitLabReader {
         while let number = next {
             let page = try await page(
                 number, of: "\(projectPath)/issues/\(iid)/notes", ["sort": "desc", "order_by": "created_at"],
-                as: Entry.self)
-            if let found = page.items.compactMap(\.comment).first(where: { !$0.system && matches($0) }) {
+                as: Entry<Comment>.self)
+            if let found = page.items.compactMap(\.item).first(where: { !$0.system && matches($0) }) {
                 return found
             }
             next = page.next.flatMap { $0 > number ? $0 : nil }

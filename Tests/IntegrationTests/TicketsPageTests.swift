@@ -12,11 +12,11 @@ import Testing
 /// The tickets of a space in a window that is not shown, on a real core and the fake server.
 extension AppModelTests {
     /// What the tickets asked to open in the browser.
-    private final class Opened {
+    final class Opened {
         var pages: [URL] = []
     }
 
-    @MainActor private struct TicketsWindow {
+    @MainActor struct TicketsWindow {
         let model: AppModel
         let core: TestCore
         let space: Space
@@ -192,7 +192,7 @@ extension AppModelTests {
     }
 
     /// The made-up project in a space, with the window on screen.
-    private func withTickets(
+    func withTickets(
         count: Int? = nil, refused: Bool = false, writing: Bool = false, name: String = "Atelier",
         _ body: (TicketsWindow) async throws -> Void
     ) async throws {

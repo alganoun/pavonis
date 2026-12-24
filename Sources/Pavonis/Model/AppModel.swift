@@ -856,6 +856,18 @@ final class AppModel {
         try await label(address, [SessionItem.panelLabel: isOpen ? SessionItem.ticketPanel : ""])
     }
 
+    /// The inbox of the current space, or back to the agents from it. False without a project.
+    func toggleInbox() -> Bool {
+        guard let space = currentSpace, let entry = tickets.entries[space.id] else { return false }
+        if page == .tickets, entry.base == .inbox, entry.path.isEmpty {
+            page = .agents
+        } else {
+            page = .tickets
+            tickets.openInbox(in: space.id)
+        }
+        return true
+    }
+
     /// Opens the page of a ticket or of a merge request of a space, in place of the one that was open.
     func show(_ opened: OpenPage, in space: Space) {
         page = .tickets

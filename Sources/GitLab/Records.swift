@@ -166,6 +166,8 @@ public struct Tickets: Codable, Equatable, Sendable {
     public var mergeRequests: [MergeRequest]?
     /// Whose token read them.
     public var me: Person?
+    /// Nil also in what was kept before Pavonis read it.
+    public var inbox: Inbox?
 }
 
 /// The JSON of GitLab, for its answers and for the cache.
