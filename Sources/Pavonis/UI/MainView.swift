@@ -101,7 +101,13 @@ struct MainView: View {
                 .ignoresSafeArea().allowsHitTesting(false)
         }
         // Wider than the sidebar, so over all of the window.
-        .overlay { if selector.isOpen { SpacePanel(selector: selector, model: model, dialogs: dialogs) } }
+        .overlay { if selector.showsSpaces { SpacePanel(selector: selector, model: model, dialogs: dialogs) } }
+        .overlay {
+            if let search = selector.search {
+                // A new search has a field of its own, which takes the keys, also when it follows another at once.
+                SearchPanel(search: search, selector: selector, model: model).id(ObjectIdentifier(search))
+            }
+        }
         .onChange(of: columns) { if columns == .detailOnly { selector.close() } }
         // At once: macOS keeps in its menu an item of the title bar that did not fit for one moment.
         .onChange(of: model.page) {
@@ -161,6 +167,7 @@ private struct Sidebar: View {
         .background(Theme.sidebar, ignoresSafeAreaEdges: .all)
         .toolbar {
             if model.page != .cloudSettings {
+                ToolbarItem(placement: .primaryAction) { SearchButton(selector: sidebar.selector) }.withoutGlass()
                 ToolbarItem(placement: .primaryAction) { FilesButton(model: model) }.withoutGlass()
             }
         }
@@ -303,6 +310,33 @@ extension View {
     }
 }
 
+/// In the title bar of the sidebar: the search over everything.
+private struct SearchButton: View {
+    let selector: SpaceSelector
+
+    var body: some View {
+        Button {
+            selector.toggleSearch()
+        } label: {
+            SidebarButtonIcon(name: "magnifyingglass")
+        }
+        .help("Rechercher (⇧⌘P)")
+        .accessibilityLabel("Rechercher")
+    }
+}
+
+private struct SidebarButtonIcon: View {
+    let name: String
+
+    var body: some View {
+        // A `Label` would get the size of the toolbar.
+        Image(systemName: name)
+            .font(.system(size: Theme.Bar.buttonIcon, weight: .medium))
+            .imageScale(.medium)
+            .foregroundStyle(Theme.muted)
+    }
+}
+
 /// In the title bar of the sidebar: the files of the shown session.
 private struct FilesButton: View {
     let model: AppModel
@@ -311,11 +345,7 @@ private struct FilesButton: View {
         Button {
             _ = model.toggleFiles()
         } label: {
-            // A `Label` would get the size of the toolbar.
-            Image(systemName: "folder")
-                .font(.system(size: Theme.Bar.buttonIcon, weight: .medium))
-                .imageScale(.medium)
-                .foregroundStyle(Theme.muted)
+            SidebarButtonIcon(name: "folder")
         }
         .disabled(model.selection == nil)
         .help("Fichiers (⇧⌘E)")

@@ -129,7 +129,7 @@ extension AppModelTests {
             tickets.window.setContentSize(CGSize(width: 760, height: 440))
             try await expectInbox(tickets, at: 0, "the list")
             // The two buttons of the sidebar, the title, the count of unread and the full screen.
-            try await tickets.expectTitleBar(of: 5, "all in sight")
+            try await tickets.expectTitleBar(of: 6, "all in sight")
             let table = try #require(tickets.table)
             let content = try #require(tickets.window.contentView)
             #expect(content.frame.size == CGSize(width: 760, height: 440))

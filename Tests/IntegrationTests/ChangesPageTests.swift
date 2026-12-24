@@ -87,7 +87,7 @@ extension AppModelTests {
         try await withFiles(Self.shop, prepare: Self.branch) { files in
             try await files.expectRepository()
             // The two buttons of the sidebar, the title, « Modifications » and the full screen.
-            try await files.expectTitleBar(of: 5, "« Modifications » in the header, not \(files.titleItems.count)")
+            try await files.expectTitleBar(of: 6, "« Modifications » in the header, not \(files.titleItems.count)")
             // What the button and ⇧⌘D do.
             #expect(files.model.toggleChanges())
             try await files.expect("the page, with its keys") { files.model.page == .changes && files.tree != nil }
@@ -329,7 +329,7 @@ extension AppModelTests {
     @Test func aFolderWithoutGitHasNoPage() async throws {
         try await withFiles(["a.txt": "a\n"], isRepository: false) { files in
             // Without « Modifications ».
-            try await files.expectTitleBar(of: 4, "no button, not \(files.titleItems.count)")
+            try await files.expectTitleBar(of: 5, "no button, not \(files.titleItems.count)")
             #expect(!files.model.toggleChanges() && files.model.page == .agents)
             try await Self.expectProblem(.notARepository, in: files.folder.path, files.folder.environment)
         }

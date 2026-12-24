@@ -107,6 +107,8 @@ struct NavigationCommands: Commands {
         }
         CommandMenu("Aller") {
             Group {
+                Button("Rechercher") { sidebar.selector.toggleSearch() }
+                    .keyboardShortcut("p", modifiers: [.command, .shift])
                 Button("Changer d’espace") { sidebar.toggleSelector() }
                     .keyboardShortcut("s", modifiers: [.command, .shift])
                 Button(model.page == .tickets ? "Agents" : "Tickets") {
