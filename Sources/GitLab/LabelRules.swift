@@ -80,16 +80,19 @@ public struct ProjectSettings: Equatable, Codable, Sendable {
     public var labels: LabelRules
     /// The switch of the project. While it is off, there is no `GitLabWriter`.
     public var allowsWriting: Bool
+    /// Whether the user has already confirmed that cloud agents start in this project.
+    public var startsCloudAgents = false
 
     public init(project: GitLabProject, labels: LabelRules = LabelRules(), allowsWriting: Bool = false) {
         (self.project, self.labels, self.allowsWriting) = (project, labels, allowsWriting)
     }
 
-    /// Projects kept before there was a switch must still be read, with the switch off.
+    /// Projects kept before there was a switch must still be read, with the switch off and nothing confirmed.
     public init(from decoder: any Decoder) throws {
         let kept = try decoder.container(keyedBy: CodingKeys.self)
         project = try kept.decode(GitLabProject.self, forKey: .project)
         labels = try kept.decode(LabelRules.self, forKey: .labels)
         allowsWriting = try kept.decodeIfPresent(Bool.self, forKey: .allowsWriting) ?? false
+        startsCloudAgents = try kept.decodeIfPresent(Bool.self, forKey: .startsCloudAgents) ?? false
     }
 }

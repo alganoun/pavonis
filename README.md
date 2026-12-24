@@ -59,10 +59,10 @@ work that is not committed.
 Open the session and choose **Modifications**. Click the **+** beside a line to write a note, which stays on this Mac.
 **Continuer avec…** sends all the notes to the agent of the session, as one message. Nothing is sent before that.
 
-## List your cloud agents
+## Use cloud agents
 
-This is for a GitLab project where a bot starts an agent when a label is added to an issue. The window does not show these
-agents yet, and does not set them up either: that is a file for now.
+This is for a GitLab project where a bot starts an agent when a label is added to an issue. The window shows these agents, starts
+them and answers them. It does not set them up yet: that is a file for now.
 
 1. Connect the project in Pavonis, [as above](#connect-a-gitlab-project). This puts its token in the Keychain.
 2. Write `~/Library/Application Support/Pavonis/Cloud agents/pavonis.json`, with one entry for each project:
@@ -82,10 +82,19 @@ agents yet, and does not set them up either: that is a file for now.
    ]
    ```
 
-3. Run `swift run pavonis-probe --cloud`. macOS may ask whether it can read the token that Pavonis saved.
+3. Open Pavonis again. « Cloud », in the sidebar, lists the issues where you added the trigger label yourself.
 
-It lists the issues where you added the trigger label yourself, with their status, their merge request and the last comment of
-the bot. It only reads.
+**To start an agent**, open a ticket, press **Lancer un agent**, then choose **Via GitLab**. Pavonis adds the trigger label, and the
+follow label if there is one. The first agent of a project asks for a confirmation that names the project.
+
+**To answer an agent** that waits, open its page, write, and press **Commenter et relancer** or ⌘↩. Pavonis publishes the comment,
+then adds the trigger label again.
+
+Both need the changes to be allowed for the project, in the settings of the space. If the comment is published and the label is not,
+the button sends only the label.
+
+`swift run pavonis-probe --cloud` lists the same agents as text, and only reads. macOS may ask whether it can read the token that
+Pavonis saved.
 
 | Key | Holds |
 |---|---|
@@ -141,7 +150,7 @@ command and never touch the core you use. GitHub Actions runs all of this on eve
 | `Sources/HerdrCore` | Connection, frames, events, spaces, and the core that the app starts. No UI. |
 | `Sources/Git` | The branch of a folder, what git says of its files, what its branch changes, and the worktrees of the agents. No UI. |
 | `Sources/Files` | Folders, files, their changes on disk and the colors of the code. No UI. |
-| `Sources/CloudAgents` | Cloud agents, their statuses, what a provider of them does, and the one for GitLab labels. No UI, not used by the app yet. |
+| `Sources/CloudAgents` | Cloud agents, their statuses, what a provider of them does, and the one for GitLab labels. No UI. |
 | `Sources/Pavonis/Terminal` | SwiftTerm, its input and its style, and the view that hosts it |
 | `Sources/Pavonis/Model`, `UI` | Sessions, sidebar, window |
 | `Sources/pavonis-probe` | Read-only diagnostic |

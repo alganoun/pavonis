@@ -2,6 +2,8 @@ import AppKit
 import Carbon.HIToolbox
 import CloudAgents
 import FakeGitLab
+import GitLab
+import HerdrCore
 import SwiftTerm
 import SwiftUI
 import Testing
@@ -18,6 +20,7 @@ extension AppModelTests {
         let sidebar: SidebarState
         let window: HiddenWindow
         let opened: Browsed
+        let server: FakeGitLab
 
         /// The list of the sidebar, the only table of the window.
         var table: NSTableView? { find(NSTableView.self) }
@@ -59,6 +62,24 @@ extension AppModelTests {
             try await Task.sleep(for: .milliseconds(100))
             draw()
             #expect(titleItems.count == 5 && titleItems.allSatisfy(\.isVisible), what)
+        }
+
+        /// The text view that can be written in, which is the one of the answer.
+        var field: NSTextView? {
+            func find(_ view: NSView) -> NSTextView? {
+                if let text = view as? NSTextView, text.isEditable { return text }
+                return view.subviews.lazy.compactMap(find).first
+            }
+            return window.contentView.flatMap(find)
+        }
+
+        /// ⌘↩, as the window offers it to its buttons.
+        func commandReturn() throws {
+            let event = NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, characters: "\r", charactersIgnoringModifiers: "\r",
+                isARepeat: false, keyCode: UInt16(kVK_Return))
+            _ = window.performKeyEquivalent(with: try #require(event))
         }
 
         /// The split between the sidebar and the page.
@@ -109,8 +130,9 @@ extension AppModelTests {
         var pages: [URL] = []
     }
 
-    func withCloud(_ body: (CloudWindow) async throws -> Void) async throws {
-        try await FakeGitLab.with(agents: true) { server in
+    /// With `writing`, a space has the project of the agents and allows its changes.
+    func withCloud(writing: Bool = false, _ body: (CloudWindow) async throws -> Void) async throws {
+        try await FakeGitLab.with(writes: writing, agents: true) { server in
             let file = FileManager.default.temporaryDirectory.appending(path: "pavonis-\(UUID().uuidString).json")
             defer { try? FileManager.default.removeItem(at: file) }
             let settings: [String: Any] = [
@@ -122,12 +144,19 @@ extension AppModelTests {
                 ],
             ]
             try JSONSerialization.data(withJSONObject: [settings]).write(to: file)
-            let cloud = CloudFollowing(
-                file: file, tokens: FakeTokens([server.host: try server.token]), session: server.session)
+            let tokens = FakeTokens([server.host: try server.token])
+            let cloud = CloudFollowing(file: file, tokens: tokens, session: server.session)
+            let tickets = SpaceTickets(tokens: tokens, session: server.session, now: { FakeGitLab.now })
             try await TestCore.with { core in
                 let address = try await core.run("sleep 60")
-                try await withModel(of: core, cloud: cloud) { model in
+                try await withModel(of: core, tickets: tickets, cloud: cloud) { model in
                     try await show(address, in: model)
+                    if writing {
+                        let space = Space(name: "Atelier", folder: "/tmp")
+                        try await model.editSpaces { $0.add(space) }
+                        try await tickets.save(
+                            ProjectSettings(project: server.project, allowsWriting: true), token: nil, for: space.id)
+                    }
                     let follow = Task { await cloud.follow() }
                     let (sidebar, opened) = (SidebarState(model: model), Browsed())
                     let view = MainView(
@@ -140,7 +169,7 @@ extension AppModelTests {
                         try await body(
                             CloudWindow(
                                 model: model, core: core, address: address, sidebar: sidebar, window: window,
-                                opened: opened))
+                                opened: opened, server: server))
                         result = .success(())
                     } catch {
                         result = .failure(error)
@@ -285,6 +314,46 @@ extension AppModelTests {
             model.page = .cloud(.init(provider: "gone", key: "1"))
             try await it.expect("the keys of the message") { it.keys != nil }
             #expect(it.pageScroll == nil)
+            try it.send(kVK_Escape, 27)
+            #expect(model.page == .agents)
+        }
+    }
+
+    @Test func theAnswerIsTypedOnThePageAndGoesWithCommandReturn() async throws {
+        try await withCloud(writing: true) { it in
+            let model = it.model
+            let waiting = try it.agent(1812)
+            model.page = .cloud(try it.agent(1830))
+            try await it.expect("a page without a question") { it.keys != nil && it.pageScroll != nil }
+            #expect(it.field == nil)
+            model.page = .cloud(waiting)
+            try await it.expect("the field, which does not take the keys by itself") {
+                it.field != nil && it.keys != nil
+            }
+            let field = try #require(it.field)
+
+            #expect(it.window.makeFirstResponder(field))
+            for (key, character) in [(kVK_ANSI_A, 97), (kVK_Space, 32), (kVK_ANSI_B, 98)] {
+                try it.press(key, character)
+            }
+            try await it.expect("what is typed") { model.cloud.answers[waiting]?.text == "a b" }
+            // Esc leaves the field, the text stays, and the next one leaves the page.
+            try it.send(kVK_Escape, 27)
+            try await it.expect("the page has the keys") { it.keys != nil }
+            #expect(model.page == .cloud(waiting) && it.server.writes.isEmpty)
+
+            #expect(it.window.makeFirstResponder(field))
+            try await Task.sleep(for: .milliseconds(100))
+            it.draw()
+            try it.commandReturn()
+            try await it.expect("the agent goes on, without a field") {
+                model.cloud.agent(waiting)?.status == .queued && it.field == nil
+            }
+            #expect(
+                it.server.writes.map { String(decoding: $0.body, as: UTF8.self) } == [
+                    #"{"body":"a b"}"#, #"{"add_labels":"agent::start"}"#,
+                ])
+            // The field took the keys away with it, and the page still hears them.
             try it.send(kVK_Escape, 27)
             #expect(model.page == .agents)
         }

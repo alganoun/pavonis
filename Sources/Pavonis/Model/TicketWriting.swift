@@ -311,6 +311,29 @@ extension SpaceTickets {
         return stopped
     }
 
+    /// The settings of a space where the switch of this project is on.
+    func settings(allowingToWrite project: GitLabProject) -> ProjectSettings? {
+        entries.values.lazy.map(\.settings).first { $0.project == project && $0.allowsWriting }
+    }
+
+    /// For a cloud agent, which belongs to a project and not to a space. Nil while the switch is off, also when it was
+    /// turned off while the Keychain waited.
+    func writer(to project: GitLabProject) async throws -> GitLabWriter? {
+        let tokens = tokens
+        guard let token = try await Self.away({ try tokens.token(for: project.host) }) else {
+            throw GitLabProblem.noToken
+        }
+        return settings(allowingToWrite: project).flatMap { GitLabWriter($0, token: token, session: session) }
+    }
+
+    /// Remembers that the user confirmed that cloud agents start in the project of a space.
+    func confirmCloudAgents(in space: String) {
+        guard entries[space]?.settings.startsCloudAgents == false else { return }
+        entries[space]?.settings.startsCloudAgents = true
+        // A failure only costs the question once more.
+        try? files?.save(entries[space]?.settings, of: space)
+    }
+
     /// Made at the moment of sending, from the switch as it is then. It is never kept.
     private func writer(for space: String, in project: GitLabProject) async throws -> GitLabWriter {
         let tokens = tokens
