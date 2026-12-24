@@ -198,6 +198,24 @@ Decided on 21 December 2026.
   terminal, which sends it to a program that uses the kitty protocol, as Claude Code does.
 - **"Espace" is a menu of the menu bar too**, since the actions of a space were only behind the mouse.
 
+### Activity
+
+Decided on 24 December 2026 (#81), on core 0.1.23.
+
+- **Every agent of every space is there**, with those of "Hors espace", those that failed, those that say nothing and those that ended. A plain
+  terminal is not. Leaving some out would make the page say less than it knows.
+- **The longest wait comes first**, so a new question never moves the card that the user is about to click. In the other groups, the latest
+  change comes first.
+- **The question is what the program says with its status** (`msg`). Nothing is read from its screen. Without it, the card says that the
+  question is in the terminal.
+- **A duration is the one of the core** (`status_ms`), so it holds when Pavonis opens again.
+- **« Répondre » and « Reprendre » open the session to type in it**, in one click, as the user asked for it. ⇧⌘R still opens it to watch it.
+  Without the core, the session is only shown.
+- **« Examiner » is there only when the folder has changes**, else « Voir ». The lines are those of [the changes](#the-changes-of-a-session): what the folder
+  changes since its base branch, whoever wrote it. Two agents in one folder show the same.
+- **The lines are read when the page opens and when a turn ends**, one folder after the other, and never while the page is closed.
+- **Cloud agents are not on the page**: they belong to no space, and « Cloud » in the sidebar lists them.
+
 ### Lost connection
 
 Decided on 21 December 2026, on core 0.1.23.

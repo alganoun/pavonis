@@ -293,6 +293,7 @@ enum Theme {
         static let cardGap: CGFloat = 12
 
         /// The card of an agent that waits: from its top, the centres of its lines are 32.5, 72 and 97.
+        static let card = waiting.opacity(0.05)
         static let cardInset: CGFloat = 21
         static let cardHeaderTop: CGFloat = 20.5
         static let cardHeader: CGFloat = 24
