@@ -116,6 +116,54 @@ import Testing
         }
     }
 
+    // MARK: Writing the file
+
+    private func entry(_ project: String, cursor: CursorConfig? = CursorConfig()) -> CloudSettings {
+        CloudSettings(repository: Repository(host: "forge.test", project: project), cursor: cursor)
+    }
+
+    @Test func writesWhatItCanReadBackAndKeepsTheOthersInTheirPlace() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        // Neither the file nor its folder is there yet.
+        let file = folder.appending(path: "Cloud agents/one.json")
+        let web = Repository(host: "forge.test", project: "atelier/web")
+        let full = CloudSettings(
+            repository: web,
+            labels: LabelConfig(
+                repository: web, triggerLabel: "agent::start", followLabel: "cloud-agent",
+                statuses: ["agent::working": .running, "agent::done": .finished, "merged": .finished],
+                botMarker: "bot"),
+            cursor: CursorConfig(startingBranch: "main", opensMergeRequest: false))
+        #expect(try CloudSettings.replace(nil, with: full, in: file) == [full])
+        #expect(try CloudSettings.replace(nil, with: entry("atelier/api"), in: file).count == 2)
+        #expect(try CloudSettings.read(file) == [full, entry("atelier/api")])
+
+        _ = try CloudSettings.replace(web, with: entry("atelier/site"), in: file)
+        #expect(try CloudSettings.read(file) == [entry("atelier/site"), entry("atelier/api")])
+        _ = try CloudSettings.replace(entry("atelier/site").repository, with: nil, in: file)
+        #expect(try CloudSettings.read(file) == [entry("atelier/api")])
+    }
+
+    @Test func aRefusedWriteLeavesTheFileAsItIs() throws {
+        let file = try file([configJSON()])
+        defer { try? FileManager.default.removeItem(at: file) }
+        func expectUntouched(_ body: () throws -> Void) throws {
+            let before = try Data(contentsOf: file)
+            #expect(throws: (any Error).self) { try body() }
+            #expect(try Data(contentsOf: file) == before)
+        }
+        let known = try #require(try CloudSettings.read(file).first?.repository)
+        try expectUntouched {
+            _ = try CloudSettings.replace(
+                nil, with: CloudSettings(repository: known, cursor: CursorConfig()), in: file)
+        }
+        // Without any service, it could not be read back.
+        try expectUntouched { _ = try CloudSettings.replace(nil, with: entry("atelier/api", cursor: nil), in: file) }
+        try Data("{".utf8).write(to: file)
+        try expectUntouched { _ = try CloudSettings.replace(nil, with: entry("atelier/api"), in: file) }
+    }
+
     @Test func saysWhenThereIsNoSettingsFile() throws {
         let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
         #expect(throws: CocoaError.self) { try CloudSettings.read(file) }

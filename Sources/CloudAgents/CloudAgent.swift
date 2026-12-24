@@ -1,7 +1,7 @@
 import Foundation
 
 /// A repository on a forge.
-public struct Repository: Hashable, Decodable, Sendable {
+public struct Repository: Hashable, Codable, Sendable {
     /// Without a scheme: `gitlab.com`.
     public let host: String
     /// With its groups: `group/subgroup/project`.

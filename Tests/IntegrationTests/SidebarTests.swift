@@ -69,11 +69,11 @@ extension AppModelTests {
                 let space = Space(name: "Atelier", folder: "/tmp")
                 try await model.editSpaces { $0.add(space) }
                 try await eventually("the space") { model.current?.space?.id == space.id }
-                // Their titles hold the buttons to add an agent and a terminal.
-                try await expectRows(of: model, 2)
+                // Their titles hold the buttons to add an agent and a terminal, and that of « Cloud » the one of its settings.
+                try await expectRows(of: model, 3)
                 try await model.start(in: space)
                 try await eventually("a terminal") { model.current?.terminals.count == 1 }
-                try await expectRows(of: model, 3)
+                try await expectRows(of: model, 4)
             }
         }
     }
@@ -97,10 +97,11 @@ extension AppModelTests {
                     window.layoutIfNeeded()
                     window.displayIfNeeded()
                     table = tableView(in: hosting)
-                    return table?.numberOfRows == 6
+                    return table?.numberOfRows == 7
                 }
                 let list = try #require(table)
-                // Row 0 is the title of the agents, 1 and 2 agents, 3 the title of the sessions, 4 and 5 terminals.
+                // Row 0 is the title of the agents, 1 and 2 agents, 3 the title of the sessions, 4 and 5 terminals,
+                // 6 the title of the cloud agents.
                 let width = list.frame.width
                 #expect(width == Theme.sidebarWidth)
                 for row in [1, 2, 4, 5] {

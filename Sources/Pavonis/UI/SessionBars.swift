@@ -156,6 +156,8 @@ struct SessionHeader: ToolbarContent {
         } else if let agent = model.page.cloudAgent {
             ToolbarItem(placement: .navigation) { CloudTitle(service: agent.service, width: titleWidth) }
                 .withoutGlass()
+        } else if model.page == .cloudSettings {
+            ToolbarItem(placement: .navigation) { CloudSettingsTitle(width: titleWidth) }.withoutGlass()
         } else if let item {
             ToolbarItem(placement: .navigation) {
                 SessionTitle(item: item, model: model, dialogs: dialogs, width: max(0, titleWidth - changesRoom))
@@ -255,6 +257,29 @@ struct SessionHeader: ToolbarContent {
             ToolbarItem(placement: .primaryAction) {
                 LinkedTicketButton(model: model, agent: cloudAgent, openPage: openPage)
                     .padding(.trailing, Theme.Changes.itemGap)
+            }
+            .withoutGlass()
+        }
+        if let id = model.page.cloudAgent {
+            ToolbarItem(placement: .primaryAction) {
+                CloudSettingsButton {
+                    let repository = model.cloud.source(of: id)?.repository
+                    model.openCloudSettings(
+                        on: repository.flatMap { try? GitLabProject(host: $0.host, path: $0.project) })
+                }
+                .padding(.trailing, Theme.Changes.itemGap)
+            }
+            .withoutGlass()
+        }
+        if model.page == .cloudSettings {
+            ToolbarItem(placement: .primaryAction) {
+                HeaderButton {
+                    model.closeCloudSettings()
+                } label: {
+                    Text("Fermer")
+                }
+                .help("Fermer les réglages (Esc)")
+                .padding(.trailing, Theme.Changes.itemGap)
             }
             .withoutGlass()
         }
