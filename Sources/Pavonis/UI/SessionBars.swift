@@ -158,6 +158,8 @@ struct SessionHeader: ToolbarContent {
                 .withoutGlass()
         } else if model.page == .cloudSettings {
             ToolbarItem(placement: .navigation) { CloudSettingsTitle(width: titleWidth) }.withoutGlass()
+        } else if model.page == .activity {
+            ToolbarItem(placement: .navigation) { ActivityTitle(width: titleWidth) }.withoutGlass()
         } else if let item {
             ToolbarItem(placement: .navigation) {
                 SessionTitle(item: item, model: model, dialogs: dialogs, width: max(0, titleWidth - changesRoom))
@@ -290,6 +292,9 @@ struct SessionHeader: ToolbarContent {
                 }
             }
             .withoutGlass()
+        }
+        if model.page == .activity {
+            ToolbarItem(placement: .primaryAction) { ConnectionMark(model: model) }.withoutGlass()
         }
         ToolbarItem(placement: .primaryAction) { FullScreenButton(window: { model.host.container.window }) }
             .withoutGlass()

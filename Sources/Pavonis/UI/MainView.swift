@@ -29,6 +29,7 @@ struct MainView: View {
             case .changes: Theme.Changes.besideTitle
             case .agents, .tickets: Theme.Bar.besideTitle
             case .cloud: Theme.Cloud.besideTitle
+            case .activity: model.lostAt == nil ? Theme.Activity.besideTitle : Theme.Activity.besideOutage
             case .cloudSettings: Theme.CloudSettings.besideTitle
             }
         let others =
@@ -75,6 +76,8 @@ struct MainView: View {
                         .id(id)
                 } else if model.page == .cloudSettings {
                     CloudSettingsPage(model: model)
+                } else if model.page == .activity {
+                    ActivityPage(model: model, takesKeys: !selector.isOpen)
                 }
             }
             .navigationTitle(shown?.title ?? "Pavonis")
@@ -178,7 +181,7 @@ private struct Sidebar: View {
                 .padding(.horizontal, Theme.Row.margin)
                 .padding(.top, Theme.Tickets.lineTop)
             switch model.page {
-            case .agents, .files, .changes, .cloud:
+            case .agents, .files, .changes, .cloud, .activity:
                 list
                     .safeAreaPadding(.top, Theme.Tickets.listTop)
                     .overlay(alignment: .top) { hint(.top, scroller) }
@@ -195,6 +198,7 @@ private struct Sidebar: View {
             case .cloudSettings: EmptyView()
             }
             if let space = model.currentSpace { GitLabLine(space: space, tickets: model.tickets, dialogs: dialogs) }
+            ActivityButton(model: model)
         }
     }
 

@@ -281,6 +281,62 @@ enum Theme {
         static let branchGap: CGFloat = 9
     }
 
+    /// The activity page, its title bar and its button at the bottom of the sidebar, in points, measured on board 06.
+    enum Activity {
+        static let symbol = "square.3.layers.3d"
+
+        /// Around the column. Under the line of the header, the centre of the title is at 40 and the first card at 73.5.
+        static let margin: CGFloat = 30
+        static let top: CGFloat = 28
+        static let titleLine: CGFloat = 24
+        static let cardTop: CGFloat = 21.5
+        static let cardGap: CGFloat = 12
+
+        /// The card of an agent that waits: from its top, the centres of its lines are 32.5, 72 and 97.
+        static let cardInset: CGFloat = 21
+        static let cardHeaderTop: CGFloat = 20.5
+        static let cardHeader: CGFloat = 24
+        static let pillGap: CGFloat = 10
+        static let factGap: CGFloat = 11
+        static let programGap: CGFloat = 9
+        static let cardTitleTop: CGFloat = 17.5
+        static let cardTitle: CGFloat = 20
+        static let questionTop: CGFloat = 6
+        static let questionLine: CGFloat = 18
+        static let questionLines = 4
+
+        /// The title of a group is 33.5 under what is before it, and its rows start 15 under that.
+        static let groupTop: CGFloat = 23.5
+        static let groupHeader: CGFloat = 20
+        static let groupBottom: CGFloat = 5
+        /// Where the board has a dot: its icon is centred in this.
+        static let dot: CGFloat = 7
+        static let groupTextX: CGFloat = 16.5
+        static let countGap: CGFloat = 10
+
+        /// A row, with its line: the centres of its two lines are 17 and 36 from its top.
+        static let row: CGFloat = 52
+        static let rowTextTop: CGFloat = 8
+        static let rowTextGap: CGFloat = 1
+        static let rowLine: CGFloat = 18
+        static let rowTextX: CGFloat = 28
+        static let buttonGap: CGFloat = 30
+
+        /// In the title bar, the dot before « En direct ».
+        static let liveDot: CGFloat = 7
+        static let liveGap: CGFloat = 11
+        /// What the state of the connection and the full screen button take of the title bar.
+        static let besideTitle: CGFloat = 200
+        static let besideOutage: CGFloat = 320
+
+        /// The bar at the bottom of the sidebar, under its line, and what its button holds.
+        static let bar: CGFloat = 43
+        static let barButton: CGFloat = 28
+        static let barTrailing: CGFloat = 19
+        static let barGap: CGFloat = 7
+        static let barIcon: CGFloat = 12
+    }
+
     /// The line of GitLab at the bottom of the sidebar, in points, measured on board 07.
     enum GitLab {
         static let height: CGFloat = 33

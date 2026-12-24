@@ -142,7 +142,8 @@ private func terminal(_ address: String, _ argv: [String] = ["/bin/zsh", "-l"]) 
                 let word = ["idle", "working", "blocked", "done", "error", nil].randomElement(using: &random) ?? nil
                 let asks = Int.random(in: 0..<4, using: &random) == 0
                 let records = asks ? ["question": ProgramStatus(state: "blocked")] : nil
-                apply(address, .status(word.map { ProgramStatus(state: $0) }, records: records, reported: true))
+                let status = word.map { ProgramStatus(state: $0) }
+                apply(address, .status(status, records: records, reported: true, status_ms: nil))
             }
             let next = sections(state.terminals.values.shuffled(using: &random), after: [shown])
             for (old, new) in [(shown.agents, next.agents), (shown.terminals, next.terminals)] {

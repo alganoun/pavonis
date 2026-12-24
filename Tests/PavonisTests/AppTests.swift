@@ -68,6 +68,39 @@ private func record(
         #expect(item.folder == "/tmp" && !item.isLive)
     }
 
+    @Test func saysSinceWhenItsStatusIsThisOne() {
+        var agent = record(foreground: "claude")
+        #expect(SessionItem(agent).since == nil, "the core does not say")
+        agent.status_ms = 1_500
+        #expect(SessionItem(agent).since == Date(timeIntervalSince1970: 1.5))
+    }
+
+    @Test func keepsTheQuestionOnlyWhileItWaits() {
+        var agent = record(foreground: "claude")
+        let item = SessionItem(agent)
+        func question(_ state: String?, _ msg: String?, records: [String: ProgramStatus]? = nil) -> String? {
+            agent.status = state.map { ProgramStatus(state: $0, msg: msg) }
+            agent.records = records
+            item.update(agent)
+            return item.question
+        }
+        #expect(question("blocked", "  Garder les frais ?\n") == "Garder les frais ?")
+        #expect(question("blocked", " \n") == nil)
+        #expect(question("blocked", nil) == nil)
+        #expect(question("working", "Lecture des tests") == nil, "not a question")
+
+        let records = [
+            "a": ProgramStatus(state: "working", msg: "Lecture"), "b": ProgramStatus(state: "blocked", msg: ""),
+            "c": ProgramStatus(state: "blocked", msg: "Faire confiance à ce dossier ?"),
+        ]
+        #expect(question(nil, nil, records: records) == "Faire confiance à ce dossier ?")
+        #expect(question("blocked", nil, records: records) == nil, "with a status, its own words only")
+        #expect(question("working", nil, records: records) == nil)
+
+        agent.state = "finished"
+        #expect(question("blocked", "Trop tard ?") == nil, "nobody is there to answer")
+    }
+
     @Test func voiceOverReadsTheTitleTheProgramAndTheStatus() {
         var agent = record(title: "Build", foreground: "claude")
         #expect(SessionItem(agent).spoken == "Build, Claude Code")
