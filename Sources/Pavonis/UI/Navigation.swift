@@ -114,6 +114,8 @@ struct NavigationCommands: Commands {
                     model.page = model.page == .tickets ? .agents : .tickets
                 }
                 .keyboardShortcut("t", modifiers: [.command, .shift])
+                Button("Inbox") { go { model.toggleInbox() } }
+                    .keyboardShortcut("i", modifiers: [.command, .shift])
                 Button(model.page == .files ? "Terminal" : "Fichiers") { go { model.toggleFiles() } }
                     .keyboardShortcut("e", modifiers: [.command, .shift])
                 Button(model.page == .activity ? "Terminal" : "Activité") {

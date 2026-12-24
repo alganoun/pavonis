@@ -14,6 +14,8 @@ public struct GitLabFiles: Sendable {
 
     private var viewsFile: URL { folder.appending(path: "views.json") }
 
+    private var marksFile: URL { folder.appending(path: "inbox.json") }
+
     /// The id of a space comes from a document that other programs can write: it must not lead out of the folder.
     private func ticketsFile(of space: String) -> URL {
         let name = space.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(["-"])) ?? "space"
@@ -32,6 +34,13 @@ public struct GitLabFiles: Sendable {
     public func views() -> [String: TicketView] { bySpace(viewsFile) }
 
     public func save(view: TicketView?, of space: String) throws { try change(space, to: view, in: viewsFile) }
+
+    /// By the id of the space, then of an entry of its inbox: whether the user read it.
+    public func inboxMarks() -> [String: [String: Bool]] { bySpace(marksFile) }
+
+    public func save(inboxMarks: [String: Bool]?, of space: String) throws {
+        try change(space, to: inboxMarks, in: marksFile)
+    }
 
     /// Nil when they were never read, or are those of another project.
     public func tickets(of space: String, in project: GitLabProject) -> Tickets? {

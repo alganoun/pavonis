@@ -14,6 +14,8 @@ A number on the standard input, such as 429, is the status of every answer from 
 "running", "failed" or "success" there is what the pipeline of the merge request !328 becomes.
 "ready" there makes !328 open, approved, no draft and mergeable, "draft" puts it back, and "push" gives it a new commit.
 With --writes, it can then be merged.
+The dates of the to-dos, the events and the pipelines of the inbox move so that the newest is 2 min old at start.
+"notify Some text" there is a new comment of Jules on #1842.
 """
 
 import argparse
@@ -34,7 +36,11 @@ lists = {
     "projects/42/members/all": "members",
     "projects/42/merge_requests": "merge_requests",
     "groups/atelier/epics": "epics",
+    "todos": "todos",
+    "projects/42/events": "events",
+    "projects/42/pipelines": "pipelines",
 }
+inbox = ("todos", "events", "pipelines")
 image = "projects/atelier%2Fweb/uploads/0123456789abcdef0123456789abcdef/remboursement.png"
 error = None
 pipeline = "success"
@@ -48,6 +54,8 @@ relabelled = {}
 moved = {}
 # The comments of the bot since the files.
 said = []
+# Those that "notify" added.
+notified = []
 bot = {"id": 99, "username": "atelier-bot", "name": "Bot GitLab"}
 words = {
     "ready": dict(state="opened", draft=False, detailed_merge_status="mergeable"),
@@ -79,6 +87,48 @@ def repeated(issues, count):
             issue["web_url"] = issue["web_url"].replace(f"/{issue['iid']}", f"/{new}")
             issue.update(id=60000 + index, iid=new, updated_at=updated.isoformat(timespec="milliseconds"))
         yield issue
+
+
+def recent():
+    """The inbox of the files, as it would be now: the newest of it is 2 min old."""
+    lists = {name: one_of(name) for name in inbox}
+    dated = [(item, key) for items in lists.values() for item in items for key in ("created_at", "updated_at")]
+    dated += [(item["note"], key) for item in lists["events"] for key in ("created_at", "updated_at")]
+    dated = [(item, key, datetime.datetime.fromisoformat(item[key].replace("Z", "+00:00")))
+             for item, key in dated if key in item]
+    shift = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=2) - max(at for *_, at in dated)
+    for item, key, at in dated:
+        item[key] = (at + shift).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    return lists
+
+
+def notify(text):
+    """A new comment of Jules on #1842: the ticket has it, and so does the inbox."""
+    jules = next(member for member in one_of("members") if member["username"] == "jules")
+    number, date = 2000000 + len(notified), now()
+    note = dict(id=number, body=text, author=jules, created_at=date, system=False, noteable_iid=1842)
+    notified.append(note)
+    event = dict(id=number, project_id=42, action_name="commented on", target_type="Note", author=jules,
+                 created_at=date, note={**note, "noteable_type": "Issue"})
+    kept["events"] = [event, *kept["events"]]
+
+
+def expected(item, query):
+    """The filters of what the inbox asks. FakeGitLab does the same."""
+    if "project_id" in query and str(item.get("project", {}).get("id")) != query["project_id"]:
+        return False
+    if query.get("action") == "commented" and item.get("action_name") != "commented on":
+        return False
+    if query.get("target_type") == "note" and not str(item.get("target_type")).endswith("Note"):
+        return False
+    if "after" in query and item.get("created_at", "")[:10] <= query["after"]:
+        return False
+    if query.get("status") not in (None, item.get("status")):
+        return False
+    # Every pipeline of the made-up project is one of Alex's.
+    if query.get("username") not in (None, "alex"):
+        return False
+    return "updated_after" not in query or item.get("updated_at", "~") > query["updated_after"]
 
 
 def agent(iid):
@@ -197,13 +247,15 @@ class GitLab(BaseHTTPRequestHandler):
             iid = int(noted[1])
             if all(issue["iid"] != iid for issue in self.items("issues")):
                 return self.reply(404, {"message": "404 Not Found"})
-            items = [item for item in items if item["noteable_iid"] == iid]
+            items = [item for item in items + notified if item["noteable_iid"] == iid]
             if arguments.agents:
                 items = items + agent(iid).get("notes", []) + [note for note in said if note["noteable_iid"] == iid]
                 items.sort(key=lambda item: item["created_at"], reverse=query.get("sort") == "desc")
         labels = set(filter(None, query.get("labels", "").split(",")))
-        kept = [item for item in items if query.get("state") in (None, item.get("state"))]
-        self.paged([item for item in kept if labels <= set(item.get("labels", []))], query)
+        matching = [item for item in items if query.get("state") in (None, item.get("state"))]
+        if name in inbox:
+            matching = [item for item in matching if expected(item, query)]
+        self.paged([item for item in matching if labels <= set(item.get("labels", []))], query)
 
     def one_request(self, iid):
         """As GitLab gives it alone. What was changed wins over the file of the details. FakeGitLab does the same."""
@@ -380,6 +432,7 @@ parser.add_argument("--no-epics", action="store_true")
 parser.add_argument("--writes", action="store_true")
 parser.add_argument("--agents", action="store_true")
 arguments = parser.parse_args()
+kept.update(recent())
 server = ThreadingHTTPServer(("127.0.0.1", arguments.port), GitLab)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 print(f"http://127.0.0.1:{server.server_port}/atelier/web", flush=True)
@@ -390,6 +443,8 @@ for line in sys.stdin:
         change_request(328, **words[line.strip()])
     elif line.strip() == "push":
         push()
+    elif line.startswith("notify "):
+        notify(line.strip().removeprefix("notify "))
     elif line.startswith("agent "):
         _, iid, label, *text = line.strip().split(maxsplit=3)
         relabelled[int(iid)] = (label, text[0] if text else None, now())

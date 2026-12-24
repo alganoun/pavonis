@@ -1,0 +1,98 @@
+[
+ {
+  "id": 103,
+  "project": {
+   "id": 42,
+   "name": "web",
+   "path_with_namespace": "atelier/web"
+  },
+  "author": {
+   "id": 13,
+   "username": "camille",
+   "name": "Camille Marin",
+   "state": "active",
+   "avatar_url": null,
+   "web_url": "https://gitlab.example/camille"
+  },
+  "action_name": "review_requested",
+  "target_type": "MergeRequest",
+  "target": {
+   "id": 70331,
+   "iid": 331,
+   "project_id": 42,
+   "title": "Déduire les frais de service",
+   "description": "Les frais de service sortent du montant remboursé.\n\nCloses #1843",
+   "state": "opened",
+   "web_url": "https://gitlab.example/atelier/web/-/merge_requests/331"
+  },
+  "target_url": "https://gitlab.example/atelier/web/-/merge_requests/331",
+  "body": "Déduire les frais de service",
+  "state": "pending",
+  "created_at": "2026-12-11T14:27:00.000Z",
+  "updated_at": "2026-12-11T14:27:00.000Z"
+ },
+ {
+  "id": 102,
+  "project": {
+   "id": 42,
+   "name": "web",
+   "path_with_namespace": "atelier/web"
+  },
+  "author": {
+   "id": 15,
+   "username": "nina",
+   "name": "Nina Simon",
+   "state": "active",
+   "avatar_url": null,
+   "web_url": "https://gitlab.example/nina"
+  },
+  "action_name": "mentioned",
+  "target_type": "Issue",
+  "target": {
+   "id": 90044,
+   "iid": 1844,
+   "project_id": 42,
+   "title": "Bloquer les montants négatifs",
+   "description": null,
+   "state": "opened",
+   "web_url": "https://gitlab.example/atelier/web/-/issues/1844"
+  },
+  "target_url": "https://gitlab.example/atelier/web/-/issues/1844#note_950",
+  "body": "@alex faut-il bloquer aussi les montants à zéro ?",
+  "state": "pending",
+  "created_at": "2026-12-11T14:12:00.000Z",
+  "updated_at": "2026-12-11T14:12:00.000Z"
+ },
+ {
+  "id": 101,
+  "project": {
+   "id": 42,
+   "name": "web",
+   "path_with_namespace": "atelier/web"
+  },
+  "author": {
+   "id": 11,
+   "username": "alex",
+   "name": "Alex Laurent",
+   "state": "active",
+   "avatar_url": null,
+   "web_url": "https://gitlab.example/alex"
+  },
+  "action_name": "assigned",
+  "target_type": "Issue",
+  "target": {
+   "id": 90010,
+   "iid": 1810,
+   "project_id": 42,
+   "title": "Conserver les filtres de dates",
+   "description": null,
+   "state": "opened",
+   "web_url": "https://gitlab.example/atelier/web/-/issues/1810"
+  },
+  "target_url": "https://gitlab.example/atelier/web/-/issues/1810",
+  "body": "Conserver les filtres de dates",
+  "state": "done",
+  "created_at": "2026-12-11T13:44:00.000Z",
+  "updated_at": "2026-12-11T13:44:00.000Z"
+ }
+]
