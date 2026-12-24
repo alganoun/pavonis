@@ -27,10 +27,11 @@ Option+Space types what the layout says, a no-break space on many of them, as ot
 ## Shortcuts that Pavonis keeps
 
 All need Command or the globe key, so no shell shortcut is lost. Those of the first table are ours, and are in the menus
-"Fichier", "Aller" and "Terminaux". The others come from macOS and SwiftUI.
+"Pavonis", "Fichier", "Aller" and "Terminaux". The others come from macOS and SwiftUI.
 
 | Shortcut | Action |
 |---|---|
+| ⌘, | Open the [settings of the cloud agents](#settings-of-the-cloud-agents) |
 | ⇧⌘S | Open or close the [space selector](#space-selector) |
 | ⇧⌘T | Go to the [tickets](#tickets) of the space, or back to the agents |
 | ⇧⌘E | Show the [files](#files) of the shown session, or go back to its terminal |
@@ -159,6 +160,16 @@ In « Via Cursor », Return in the message is a new line.
 The confirmation of the first cloud agent of a project has no key that starts it.
 
 ⇧⌘R, ⌥⌘↑ and ⌥⌘↓ go through local sessions only.
+
+## Settings of the cloud agents
+
+« Ajouter un dépôt » gives the keys to its first field. No key goes to a session until one is shown again.
+
+| Key | Action |
+|---|---|
+| ⇥, ⇧⇥ | Go to the next or previous field |
+| ↵ in a field, ⌘S | Save the repository and the typed secrets |
+| Esc | Leave the field, else close the settings and go back. What is typed stays, but for the secrets |
 
 ## Files
 

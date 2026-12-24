@@ -442,7 +442,7 @@ The board is on the left, the window on the right. What differs, besides the lis
 ![Running, then finished by itself, then a server that asks to wait, then a lost connection](cloud-updates.png)
 
 This picture is older than the rows below. No board shows the last line, which says when GitLab was last heard. The section is
-there once the settings file is.
+always there, for its gear.
 
 ![Board 04 and the window, with the same rows](cloud-rows.png)
 
@@ -460,7 +460,7 @@ The board is on the left, the window on the right. What differs:
 
 The board is on the left, the window on the right. Sizes live in `Theme.Cloud`. What differs, besides the list above:
 
-- The gears come with #79.
+- The picture is older than the gears, which are now in « Cloud » and beside « Ticket lié ».
 - The two steps under the field name the label of the settings, and the button is off while the field is empty.
 - The header, the space and the local agents are those of the rest of the app, with the full screen button.
 - The number beside the space counts local agents only, so it says 1 and not 2.
@@ -481,7 +481,7 @@ The board is on the left, the window on the right. Sizes live in `Theme.Cloud`. 
 
 ![The steps before they are sent, then the confirmation of the first agent of a project](cloud-start.png)
 
-- The choice « Sur ce Mac » or « Via GitLab » is from board 19. It is there only when the settings file has the project of the space.
+- The choice « Sur ce Mac » or « Via GitLab » is from board 19. It is there only when the settings have the project of the space.
 - No board shows the confirmation. Its button is not where « Démarrer » was, so a double click cannot reach it.
 
 ### The agents of Cursor
@@ -496,6 +496,28 @@ The board is on the left, the window on the right. Sizes live in `Theme.Cloud`. 
 
 - No board shows « Via Cursor ». It is there only when the settings give the project to Cursor.
 
+### Settings of the cloud agents
+
+![Board 18 and the window, with the same content](cloud-settings.png)
+
+The board is on the left, the window on the right. Sizes live in `Theme.CloudSettings`. What differs, besides the list above:
+
+- « Voir le ticket » is not there: settings are of no ticket. « Fermer » goes back to where the page was opened.
+- « Compte du bot » is new: Pavonis cannot find the comments of the bot without it.
+- « Enregistrer » is off until something changes.
+- The branch is empty when « API » is off, as a service that is off keeps nothing. Its fields are dimmed.
+- The list has the repositories of the settings, then the projects of the spaces. The board has four made-up ones.
+- The host is in the name of its token, as each server has its own.
+- The sentences about the demo are replaced: the Keychain card says that the token serves the tickets too, and the line at the bottom
+  says when the server was last heard. The one of the sidebar says « l’agent », as a bot can start another one than Cursor.
+- The title is beside the sidebar, which goes up to the top of the window, with rows of its usual height. The boxes and the
+  error color are those of the rest of the app.
+- The bar « Simulation » belongs to the mockup.
+
+![A new repository with a typed key, a file that cannot be read, and the smallest window](cloud-settings-states.png)
+
+- No board shows these. In a narrow window, the cards are one under the other.
+
 ## GitLab connection
 
 | Board | Pavonis with the fake project |
@@ -504,7 +526,7 @@ The board is on the left, the window on the right. Sizes live in `Theme.Cloud`. 
 | ![Board 18](boards/18-cloud-settings.png) | ![Project and label settings](gitlab-project.png) |
 
 The status sits at the bottom of the sidebar until the settings bar exists.
-The space menu opens a sheet for the host, project path and Keychain item. Cloud settings come in #79.
+The space menu opens a sheet for the host, project path and Keychain item. The [settings of the cloud agents](#settings-of-the-cloud-agents) are apart.
 After a check, choose what each label means. A label starts with no special meaning.
 
 | Server rate limit | Server unreachable |
