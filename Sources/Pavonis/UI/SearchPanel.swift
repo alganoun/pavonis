@@ -54,6 +54,7 @@ struct SearchPanel: View {
                 }
             }
             .floatingPanel()
+            .background { FirstLetter() }
             .onChange(of: search.answered) {
                 if let first = search.groups.first { scroller.scrollTo(first.id, anchor: .top) }
             }
@@ -113,6 +114,17 @@ struct SearchPanel: View {
         guard now != mouse else { return }
         mouse = now
         search.point(target)
+    }
+}
+
+/// Loads what the first letter would else wait for, as the panel opens: the spelling of macOS, and the drawing of a
+/// `Canvas` by the graphics card, for the status of a ticket. It is behind the panel, never in sight.
+private struct FirstLetter: View {
+    var body: some View {
+        TicketStatusIcon(group: .backlog)
+            .frame(width: Theme.Search.icon, height: Theme.Search.icon)
+            .accessibilityHidden(true)
+            .task { _ = NSSpellChecker.shared }
     }
 }
 
