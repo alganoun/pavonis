@@ -226,6 +226,7 @@ final class AppModel {
     let tickets: SpaceTickets
     let cloud: CloudFollowing
     let cloudSettings: CloudSettingsEditor
+    let quotas: AgentQuotas
     /// Where closing the settings goes back to.
     @ObservationIgnored private var behindSettings = Page.agents
     /// What was read of the changes, for every session.
@@ -271,10 +272,10 @@ final class AppModel {
         endpoint: Endpoint = .current(), core: OwnCore? = nil, shell: LoginShell = LoginShell(), lastFile: URL? = nil,
         tickets: SpaceTickets = SpaceTickets(), marks: ReadingMarks = ReadingMarks(),
         guides: ReviewGuides = ReviewGuides(), notes: ReviewNotes = ReviewNotes(),
-        cloud: CloudFollowing = CloudFollowing(), metal: Bool = true
+        cloud: CloudFollowing = CloudFollowing(), quotas: AgentQuotas = AgentQuotas(), metal: Bool = true
     ) {
         (self.tickets, self.marks, self.guides, self.notes) = (tickets, marks, guides, notes)
-        self.cloud = cloud
+        (self.cloud, self.quotas) = (cloud, quotas)
         cloudSettings = CloudSettingsEditor(cloud: cloud, tickets: tickets)
         cloud.tickets = tickets
         self.endpoint = endpoint
@@ -338,6 +339,16 @@ final class AppModel {
         }
         guard let variables = await shellVariables?.value else { return }
         installedAgents = AgentProgram.installed(in: variables["PATH"] ?? "")
+    }
+
+    /// The programs whose quota matters now: those of the live agents of every space.
+    var quotaAgents: Set<AgentProgram> {
+        Set(items.values.compactMap { $0.isAgent && $0.isLive ? $0.agent : nil }).intersection(QuotaReader.agents)
+    }
+
+    /// Reads their quota for as long as the task lasts.
+    func followQuotas() async {
+        await quotas.follow(quotaAgents) { await self.gitEnvironment() }
     }
 
     /// Starts our own core when it is stopped, and replaces it when the app brings a newer one.
