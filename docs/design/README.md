@@ -565,21 +565,28 @@ The board is on the left, the window on the right. Sizes live in `Theme.Conversa
 [agents and sessions](#agents-and-sessions) differs here too, and:
 
 - The agent is Claude Code. Codex comes with #148.
-- The field at the bottom, with its model, its effort and « Arrêter », comes with #147. Until then, nothing takes its place.
+- The field at the bottom came with #147. It has no attachment, no model and no effort: they are chosen in the terminal. « Envoyer »
+  joins « Arrêter » once something is written, and takes its place when the agent does not work.
 - « Contexte 27 % » is left out: Claude Code gives it to its status line only. See [decisions.md](../decisions.md#header-and-footer).
 - The header is 52 high, as macOS makes it, and not 44. A status icon replaces the dot. The session has no ticket, so no number.
 - A row says the tool and its file, such as « Modifier refund.ts ». The board has a sentence for each step, which Claude Code only gives
   for a command.
-- The board shows the answer while the tests still run. The real program answers after, so its last row is done, with nothing at its right.
+- The board shows the answer while the tests still run. The real program answers after, so nothing is under the tools yet.
 - « Voir » and « Examiner le diff » come once the turn is over, for the files that it changed, three at most.
-- The answer of the made-up model goes on with a table, to show one.
 
 ![A tool that runs, a question, a failed tool that is open, a conversation that started before its journal](conversation-states.png)
 
-- No board shows these. The card of a question has the look of a waiting agent on the [activity](#activity) page.
+- No board shows these. They were taken before the field and the buttons below.
+- The card of a question has the look of a waiting agent on the [activity](#activity) page.
 - A row opens on what the tool said, when it said something.
 - The page opens at its end and stays there while it grows, until the user scrolls up.
 - When the core is lost, « Connexion interrompue » is over the conversation, as over a terminal.
+
+![A permission, two questions with their choices, a message that is not sent, and a stopped agent](conversation-answer-states.png)
+
+- No board shows these either. A permission shows all that the tool would do, as the terminal does.
+- Round marks take one choice and square ones several. « Répondre » waits until each question has one.
+- What was written stays when it cannot be sent, and when the agent is stopped.
 
 ## Quotas
 

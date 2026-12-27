@@ -12,7 +12,8 @@ Pavonis.app ── HerdrCore (Swift) ── socket ── Herdr Core, session "p
   parts of the code to color. No UI.
 - **`Sources/ClaudeCode`** makes a conversation from the journal that the hooks of Claude Code write. `ClaudeHooks` has the hooks and adds
   them to a command. `JournalReader` reads the lines that came, `JournalEvent` is one of them, `Conversation` puts them in order,
-  and `Transcript` says which conversation the terminal shows. No UI.
+  and `Transcript` says which conversation the terminal shows. `QuestionDesk` is where the hook of a permission waits for its answer, and
+  `HeldQuestion` is what it asks. No UI.
 - **`Sources/Programs`** runs a program and gives what it printed.
 - **`Sources/CloudAgents`** says what a cloud agent is and what a provider of them does. `GitLabLabelProvider` finds those that
   labels started, through `GitLabReader`, and starts or answers one through `GitLabWriter`, which it asks for before each change. `CursorProvider` follows, starts
@@ -55,7 +56,9 @@ and `AppModel.continueReview` gives it to the core. `TerminalRecord.takesMessage
 Only `PavonisApp` starts it, so that no test asks a real agent.
 
 `Conversations` gives each launch of Claude Code its journal, says which ones have something, and removes those whose session is gone.
-`ConversationFeed` reads one of them while its page is on screen. `scripts/fake-claude.py` is a made-up model for the real Claude Code:
+It also keeps the questions that wait for the page, and lets them go when the terminal was first. `MessageDraft` is what the user writes there:
+`AppModel.sendMessage` gives it to the core once `TerminalHost.hasEmptyPrompt` says that nothing is typed in the terminal.
+`ConversationFeed` reads one journal while its page is on screen. `scripts/fake-claude.py` is a made-up model for the real Claude Code:
 the words of the message choose the answer, and its first lines say how to start it.
 
 `Goal` is an epic or a milestone. `TicketList` gives the ones to show, with their tickets.
