@@ -339,6 +339,34 @@ enum Theme {
         static let barIcon: CGFloat = 12
     }
 
+    /// The quota of the agent programs, at the bottom of the sidebar, in points, measured on board 06.
+    enum Quota {
+        /// From the edges of the sidebar to what a block holds.
+        static let leading: CGFloat = 18
+        static let trailing: CGFloat = 19
+        /// From the edge of the sidebar, the name and the bar. The bar takes the room that is left.
+        static let nameX: CGFloat = 46
+        static let barX: CGFloat = 118
+        static let bar: CGFloat = 4
+        static let percent: CGFloat = 42
+        /// Under the line, the centres of the title and of the first window are 22.5 and 49.
+        static let titleTop: CGFloat = 12.5
+        static let title: CGFloat = 20
+        static let titleGap: CGFloat = 8.5
+        static let window: CGFloat = 16
+        static let windowGap: CGFloat = 9.5
+        static let bottom: CGFloat = 15.5
+        /// The hour of the reset, under the label, which the board does not have.
+        static let resetText: CGFloat = 10.5
+        static let reset: CGFloat = 14
+        /// One line per agent when the sidebar is lower than this, plus so much for each agent shown.
+        static let tall: CGFloat = 360
+        static let tallPerAgent: CGFloat = 120
+        static let short: CGFloat = 34
+        /// A window that is nearly used up. Not `waiting`, which is for an agent that waits.
+        static let close = color(0xF1CD83)
+    }
+
     /// The inbox, in points, measured on board 11. The margins of its detail are those of `Page`.
     enum Inbox {
         static let symbol = "tray"

@@ -119,7 +119,9 @@ struct MainView: View {
         .onChange(of: dialogs.sheet != nil) { _, isOpen in if isOpen { selector.close() } }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)) { _ in
             let windows = NSApplication.shared.windows
-            model.cloud.setHidden(!windows.contains { $0.isVisible && $0.occlusionState.contains(.visible) })
+            let isHidden = !windows.contains { $0.isVisible && $0.occlusionState.contains(.visible) }
+            model.cloud.setHidden(isHidden)
+            model.quotas.setHidden(isHidden)
         }
         .dialogs(dialogs, model: model)
         .font(Typeface.text(Theme.TextSize.body))
@@ -136,6 +138,7 @@ private struct Sidebar: View {
     let dialogs: Dialogs
     let sidebar: SidebarState
     @State private var visible = VisibleRows()
+    @State private var height = CGFloat.infinity
 
     var body: some View {
         ScrollViewReader { scroller in
@@ -162,6 +165,7 @@ private struct Sidebar: View {
             if model.page == .cloudSettings { CloudRepositories(model: model) } else { pages(scroller) }
         }
         .frame(maxHeight: .infinity, alignment: .top)
+        .onGeometryChange(for: CGFloat.self, of: \.size.height) { height = $0 }
         .task(id: model.currentSpace?.id) { readTickets() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             readTickets()
@@ -208,6 +212,7 @@ private struct Sidebar: View {
             case .cloudSettings: EmptyView()
             }
             if let space = model.currentSpace { GitLabLine(space: space, tickets: model.tickets, dialogs: dialogs) }
+            QuotaBlocks(model: model, height: height)
             ActivityButton(model: model)
         }
     }
