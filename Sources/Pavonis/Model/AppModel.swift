@@ -35,6 +35,8 @@ final class SessionItem: Identifiable {
     private(set) var ticketChoice = TicketChoice.byBranch
     /// Whether the user wants its ticket beside its terminal.
     private(set) var wantsTicketPanel = false
+    /// The session whose program started it.
+    private(set) var parent: String?
     /// The folder of the worktree that Pavonis made for it.
     private(set) var worktree: String?
 
@@ -64,6 +66,7 @@ final class SessionItem: Identifiable {
         set(\.isBusy, Self.isBusy(record))
         set(\.ticketChoice, TicketChoice(label: record.labels[Self.ticketLabel]))
         set(\.wantsTicketPanel, record.labels[Self.panelLabel] == Self.ticketPanel)
+        set(\.parent, record.parent)
         set(\.worktree, record.labels[Self.worktreeLabel].flatMap { $0.isEmpty ? nil : $0 })
     }
 
@@ -127,13 +130,17 @@ enum Page: Hashable {
     case cloud(CloudAgent.ID)
     /// The settings of the cloud agents. They have the sidebar too.
     case cloudSettings
+    /// The settings of the look.
+    case appearance
 
     /// In place of the terminal, under the Agents tab: the files and the changes of the shown session, the page of a
-    /// cloud agent and the activity of every space.
+    /// cloud agent, the activity of every space and the settings.
     var isUnderAgents: Bool { self != .agents && self != .tickets }
 
     /// Nothing is left of it without the shown session.
     var isOfSession: Bool { self == .files || self == .changes }
+
+    var isSettings: Bool { self == .cloudSettings || self == .appearance }
 
     var cloudAgent: CloudAgent.ID? { if case .cloud(let id) = self { id } else { nil } }
 }
@@ -227,6 +234,7 @@ final class AppModel {
     let cloud: CloudFollowing
     let cloudSettings: CloudSettingsEditor
     let quotas: AgentQuotas
+    let appearance: Appearance
     /// Where closing the settings goes back to.
     @ObservationIgnored private var behindSettings = Page.agents
     /// What was read of the changes, for every session.
@@ -272,10 +280,12 @@ final class AppModel {
         endpoint: Endpoint = .current(), core: OwnCore? = nil, shell: LoginShell = LoginShell(), lastFile: URL? = nil,
         tickets: SpaceTickets = SpaceTickets(), marks: ReadingMarks = ReadingMarks(),
         guides: ReviewGuides = ReviewGuides(), notes: ReviewNotes = ReviewNotes(),
-        cloud: CloudFollowing = CloudFollowing(), quotas: AgentQuotas = AgentQuotas(), metal: Bool = true
+        cloud: CloudFollowing = CloudFollowing(), quotas: AgentQuotas = AgentQuotas(),
+        appearance: Appearance = Appearance(),
+        metal: Bool = true
     ) {
         (self.tickets, self.marks, self.guides, self.notes) = (tickets, marks, guides, notes)
-        (self.cloud, self.quotas) = (cloud, quotas)
+        (self.cloud, self.quotas, self.appearance) = (cloud, quotas, appearance)
         cloudSettings = CloudSettingsEditor(cloud: cloud, tickets: tickets)
         cloud.tickets = tickets
         self.endpoint = endpoint
@@ -465,6 +475,17 @@ final class AppModel {
     /// The section that the sidebar lists: the one of the shown session, else the last one chosen, else the first.
     var current: SpaceList.Section? { sections.first { $0.id == shown } ?? sections.first }
 
+    /// Without the idle agents that another agent started, unless the user wants them. The shown session is always there.
+    func listed(_ section: SpaceList.Section) -> SpaceList.Section {
+        guard !appearance.showsIdleSubagents else { return section }
+        var section = section
+        section.agents.removeAll { address in
+            guard address != selection, let item = items[address], let parent = item.parent else { return false }
+            return item.status == .idle && items[parent]?.isAgent == true
+        }
+        return section
+    }
+
     /// Nil for "Hors espace".
     var currentSpace: Space? { current?.space }
 
@@ -502,18 +523,26 @@ final class AppModel {
         }
     }
 
-    // MARK: Settings of the cloud agents
+    // MARK: Settings
 
     /// On the repository of a project when it is given and known.
     func openCloudSettings(on project: GitLabProject? = nil) {
         if let project { cloudSettings.choose(project) }
-        guard page != .cloudSettings else { return }
-        behindSettings = page
-        page = .cloudSettings
+        openSettings(.cloudSettings)
     }
 
-    func closeCloudSettings() {
-        guard page == .cloudSettings else { return }
+    func toggleAppearance() {
+        if page == .appearance { closeSettings() } else { openSettings(.appearance) }
+    }
+
+    /// From one page of the settings to another, closing still goes back to what was there before them.
+    func openSettings(_ settings: Page) {
+        if !page.isSettings { behindSettings = page }
+        page = settings
+    }
+
+    func closeSettings() {
+        guard page.isSettings else { return }
         page = behindSettings.isOfSession && selection == nil ? .agents : behindSettings
         if page == .agents { host.takeKeyboard() }
     }
@@ -583,7 +612,7 @@ final class AppModel {
 
     /// Shows the session `step` rows further in the current section, and goes round at both ends. False without any.
     func showSession(_ step: Int) -> Bool {
-        let sessions = current?.sessions ?? []
+        let sessions = current.map(listed)?.sessions ?? []
         guard !sessions.isEmpty else { return false }
         let shown = selection.flatMap { sessions.firstIndex(of: $0) }
         show(
@@ -632,7 +661,7 @@ final class AppModel {
     func show(section id: String) {
         guard id != current?.id, let section = sections.first(where: { $0.id == id }) else { return }
         shown = id
-        selection = last.sessions[id] == nil ? section.sessions.first : lastSession(in: section)
+        selection = last.sessions[id] == nil ? listed(section).sessions.first : lastSession(in: section)
         followBranches()
         remember()
     }
@@ -780,7 +809,7 @@ final class AppModel {
 
     // MARK: Activity
 
-    var activity: Activity { Activity(sections: sections, items: items) }
+    var activity: Activity { Activity(sections: sections.map(listed), items: items) }
 
     /// The agents of every space, or back to the shown session.
     func toggleActivity() {

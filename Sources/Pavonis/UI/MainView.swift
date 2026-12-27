@@ -15,7 +15,6 @@ struct MainView: View {
     /// In the coordinates of the window.
     @State private var detail = CGRect.zero
     @State private var windowWidth: CGFloat = 0
-    @State private var sidebarWidth = Theme.sidebarWidth
 
     private var selector: SpaceSelector { sidebar.selector }
     private var columns: NavigationSplitViewVisibility { sidebar.columns }
@@ -31,6 +30,7 @@ struct MainView: View {
             case .cloud: Theme.Cloud.besideTitle
             case .activity: model.lostAt == nil ? Theme.Activity.besideTitle : Theme.Activity.besideOutage
             case .cloudSettings: Theme.CloudSettings.besideTitle
+            case .appearance: Theme.Settings.besideTitle
             }
         let others =
             beside
@@ -41,13 +41,15 @@ struct MainView: View {
 
     /// The room of the detail column. When the sidebar comes back, the title gets smaller before it: macOS puts a header
     /// that does not fit for one moment in its menu, and leaves it there.
-    private var room: CGFloat { min(detail.width, windowWidth - (columns == .detailOnly ? 0 : sidebarWidth)) }
+    private var room: CGFloat { min(detail.width, windowWidth - (columns == .detailOnly ? 0 : sidebar.width)) }
 
     var body: some View {
         NavigationSplitView(columnVisibility: $sidebar.columns) {
             Sidebar(model: model, dialogs: dialogs, sidebar: sidebar)
-                .onGeometryChange(for: CGFloat.self, of: \.size.width) { if $0 > 0 { sidebarWidth = $0 } }
-                .navigationSplitViewColumnWidth(min: 200, ideal: Theme.sidebarWidth, max: 380)
+                .onGeometryChange(for: CGFloat.self, of: \.size.width) { sidebar.measured($0) }
+                .navigationSplitViewColumnWidth(
+                    min: Theme.sidebarWidths[0], ideal: Theme.sidebarWidth,
+                    max: Theme.sidebarWidths[Theme.sidebarWidths.count - 1])
         } detail: {
             let isCovered = model.page != .agents
             ZStack {
@@ -76,6 +78,8 @@ struct MainView: View {
                         .id(id)
                 } else if model.page == .cloudSettings {
                     CloudSettingsPage(model: model)
+                } else if model.page == .appearance {
+                    AppearancePage(model: model, sidebar: sidebar)
                 } else if model.page == .activity {
                     ActivityPage(model: model, takesKeys: !selector.isOpen)
                 }
@@ -116,6 +120,7 @@ struct MainView: View {
         .onChange(of: model.page) {
             withTransaction(\.disablesAnimations, true) { sidebar.follow(model.page) }
         }
+        .onChange(of: model.appearance.terminalFont, initial: true) { model.host.font = model.appearance.terminalFont }
         .onChange(of: dialogs.sheet != nil) { _, isOpen in if isOpen { selector.close() } }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)) { _ in
             let windows = NSApplication.shared.windows
@@ -152,7 +157,7 @@ private struct Sidebar: View {
     }
 
     private func isNearSight(_ address: String) -> Bool {
-        let sessions = model.current?.sessions ?? []
+        let sessions = model.current.map(model.listed)?.sessions ?? []
         let seen = sessions.indices.filter { visible.addresses.contains(sessions[$0]) }
         guard let first = seen.first, let last = seen.last, let index = sessions.firstIndex(of: address) else {
             return false
@@ -195,7 +200,7 @@ private struct Sidebar: View {
                 .padding(.horizontal, Theme.Row.margin)
                 .padding(.top, Theme.Tickets.lineTop)
             switch model.page {
-            case .agents, .files, .changes, .cloud, .activity:
+            case .agents, .files, .changes, .cloud, .activity, .appearance:
                 list
                     .safeAreaPadding(.top, Theme.Tickets.listTop)
                     .overlay(alignment: .top) { hint(.top, scroller) }
@@ -213,7 +218,7 @@ private struct Sidebar: View {
             }
             if let space = model.currentSpace { GitLabLine(space: space, tickets: model.tickets, dialogs: dialogs) }
             QuotaBlocks(model: model, height: height)
-            ActivityButton(model: model)
+            SidebarBar(model: model)
         }
     }
 
@@ -223,12 +228,12 @@ private struct Sidebar: View {
 
     private var list: some View {
         List(selection: $model.listed) {
-            if let section = model.current {
+            if let section = model.current.map(model.listed) {
                 // Both sections are always there, so that their button is.
                 rows(section.agents, "Agents", add: "Nouvel agent") {
                     dialogs.sheet = .agent(in: section.space)
                 } row: { item, isSelected in
-                    AgentRow(item: item, isSelected: isSelected)
+                    AgentRow(item: item, isSelected: isSelected, showsProgram: model.appearance.showsProgram)
                 }
                 let shortcuts = model.shortcutTerminals
                 rows(section.terminals, "Sessions", add: "Nouveau terminal") {
@@ -333,7 +338,7 @@ private struct SearchButton: View {
     }
 }
 
-private struct SidebarButtonIcon: View {
+struct SidebarButtonIcon: View {
     let name: String
 
     var body: some View {
@@ -426,6 +431,7 @@ struct SystemHighlightRemover: NSViewRepresentable {
 private struct AgentRow: View {
     let item: SessionItem
     let isSelected: Bool
+    let showsProgram: Bool
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
@@ -447,7 +453,7 @@ private struct AgentRow: View {
                         Text(status.label).foregroundStyle(status.rowColor).layoutPriority(1)
                     }
                     Spacer(minLength: 0)
-                    if let program = item.program { Text(program).foregroundStyle(Theme.muted) }
+                    if showsProgram, let program = item.program { Text(program).foregroundStyle(Theme.muted) }
                 }
                 .font(Typeface.text(Theme.TextSize.secondary))
                 .lineLimit(1)
@@ -575,7 +581,7 @@ struct TerminalScreen: View {
             case .starting: note("Démarrage de Herdr Core…", "hourglass")
             case .online where model.spaces.isEmpty:
                 FirstSpace(model: model, takesKeys: takesKeys)
-            case .online where model.current?.sessions.isEmpty ?? true:
+            case .online where model.current.map(model.listed)?.sessions.isEmpty ?? true:
                 // Another space is another choice.
                 EmptySpace(model: model, dialogs: dialogs, takesKeys: takesKeys).id(model.current?.id)
             case .online:

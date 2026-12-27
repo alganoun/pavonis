@@ -24,6 +24,15 @@ final class TerminalHost {
     private(set) var grid: Grid?
     /// From the request to the first screen handed to the engine.
     private(set) var openingTime: Duration?
+    /// The normal one, also of the next sessions. When typing, the program gets the grid that fills the window with it.
+    @ObservationIgnored var font = TerminalFont() {
+        didSet {
+            guard font != oldValue, let engine else { return }
+            engine.font = font
+            fit()
+            containerResized()
+        }
+    }
 
     @ObservationIgnored let container = TerminalContainer()
     @ObservationIgnored private var engine: TerminalEngine?
@@ -67,7 +76,7 @@ final class TerminalHost {
         clear()
         phase = .opening
         self.access = access
-        let engine = TerminalEngine(metal: metal)
+        let engine = TerminalEngine(metal: metal, font: font)
         self.engine = engine
         container.show(engine.view)
 

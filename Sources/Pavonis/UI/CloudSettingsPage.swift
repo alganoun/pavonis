@@ -26,7 +26,7 @@ struct CloudSettingsPage: View {
         .padding(.top, Theme.Bar.line)
         .background(Theme.surface)
         .overlay(alignment: .top) { Theme.border.frame(height: Theme.Bar.line) }
-        .background { PageKeys(takesOnlyBack: true) { _ in model.closeCloudSettings() } }
+        .background { PageKeys(takesOnlyBack: true) { _ in model.closeSettings() } }
         .onDisappear { model.cloudSettings.forgetSecrets() }
     }
 }

@@ -299,7 +299,7 @@ private func record(
             (CGSize(width: 1010, height: 500), 12.5), (CGSize(width: 2000, height: 500), 10), (CGSize.zero, 13),
         ] as [(CGSize, CGFloat)])
     func findsTheLargestFontThatFits(needed: CGSize, points: CGFloat) {
-        #expect(TerminalStyle.fontSize(fitting: needed, in: Self.room) == points)
+        #expect(TerminalStyle.fontSize(13, fitting: needed, in: Self.room) == points)
     }
 }
 
