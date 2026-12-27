@@ -121,6 +121,8 @@ mkdir "$home/bin"
 echo "export PATH=\"$home/bin:\$PATH\"" | tee "$home/.zshrc" >"$home/.bash_profile"
 cat >"$home/bin/claude" <<'AGENT'
 #!/bin/sh
+# Pavonis asks it for its quota with `-p`: it has none to say.
+[ "${1:-}" != -p ] || exit 1
 printf "\033]0;Agent de démo\007\033]7501;state=blocked\007On continue ? "
 read -r answer
 printf "\033]7501;state=done\007\nreçu %s\n" "$answer"

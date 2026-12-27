@@ -42,6 +42,8 @@ struct PavonisApp: App {
                 .preferredColorScheme(.dark)
                 .task { await model.run() }
                 .task(id: model.cloud.edition) { await model.cloud.follow() }
+                // Here only, so that no test starts a real agent.
+                .task(id: model.quotaAgents) { await model.followQuotas() }
                 .task { await options.apply(to: model, sidebar) }
         }
         .windowToolbarStyle(.unified)

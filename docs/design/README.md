@@ -61,7 +61,7 @@ in [`StatusIcon.swift`](../../Sources/Pavonis/UI/StatusIcon.swift) on a 16 x 16 
 The board is on the left, the window on the right. What still differs:
 
 - Other tickets bring what is not there: the « Tickets » tab (milestone 2), the [search](#search) at the top, the
-  [cloud agents](#cloud-agents-in-the-sidebar) (milestone 4), the [activity](#activity) and, later, the settings and the quotas at the bottom (milestone 5).
+  [cloud agents](#cloud-agents-in-the-sidebar) (milestone 4), the [activity](#activity), the [quotas](#quotas) and, later, the settings at the bottom (milestone 5).
 - The boards name Geist but were drawn with the font of macOS: their « l » has no tail, and their texts are up to 5 %
   wider. The window has the real Geist.
 - The button that hides the sidebar is the one of macOS.
@@ -548,7 +548,7 @@ The board is on the left, the window on the right. Sizes live in `Theme.Activity
 - « Audit des webhooks » has been idle for minutes in the window, and for an hour on the board. The latest change comes first, so the done agents are in
   another order.
 - One agent waits in the space, so its badge says 1. The board says 2.
-- The gear, the sliders and the quotas at the bottom come with #85 and #84. The [search](#search) is newer than the picture.
+- The gear and the sliders at the bottom come with #85. The [quotas](#quotas) and the [search](#search) are newer than the picture.
 - « Cloud » and the line of GitLab are there because the app has them. The made-up project has no token, and the line says so.
 
 ![Three agents that wait, the smallest window, the other groups, a lost connection](activity-states.png)
@@ -556,6 +556,17 @@ The board is on the left, the window on the right. Sizes live in `Theme.Activity
 - No board shows these. A waiting agent that does not say its question has « Sa question est dans son terminal. »
 - In a narrow card, the space, the ticket and the duration go under the status.
 - When the core is stopped, it takes the statuses back before it goes, so every agent is in « Sans statut ».
+
+## Quotas
+
+![Board 06, then the window with the same figures, nearly used up, and in the smallest window](quotas.png)
+
+The board is on the left, then three pictures of the window, with made-up figures. Sizes live in `Theme.Quota`. What differs:
+
+- The hour of the reset is under each window. The board has none.
+- « Pro » is not there: the report of Claude Code does not say the plan. After a failed reading, this place says when the figures were read.
+- Codex has its own block, as it says its quota too. A program without a live agent has none.
+- No board shows a quota that is nearly used up, nor a short window, where each program has one line with its fullest window.
 
 ## Inbox
 
