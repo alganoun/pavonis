@@ -41,6 +41,9 @@ looked at.
 
 The search over the sessions, the spaces, the tickets and the files (#83), [measured](measurements.md#search) with made-up tickets.
 
+The quota of Claude and Codex at the bottom of the sidebar (#84). The figures of Claude were those of `/usage` at the same moment. A
+real Codex answered too, with nothing used yet.
+
 ## 1 · Workspace
 
 In the background window on an isolated core (b5b3d53), a fake agent echoed the full text on all 20 tries.
@@ -79,7 +82,7 @@ The user has yet to try Cursor (#31) with a real key, on a repository of their c
 
 ## 5 · Oversight
 
-#84 quotas, #85 settings, #86 study of a conversation view.
+#85 settings, #86 study of a conversation view.
 
 ## 6 · Solid and shareable
 
