@@ -50,6 +50,9 @@ sub-agents. Tried with scripts in place of agents.
 The study of a conversation view (#86): [yes, beside the terminal](decisions.md#the-conversation-of-an-agent), Claude Code first. Tried outside the
 app, with real programs and made-up models.
 
+A Claude Code session read as a conversation (#146), tried with the real program, on a made-up model and on a small real one. The user has yet to say
+if they read this way.
+
 ## 1 · Workspace
 
 In the background window on an isolated core (b5b3d53), a fake agent echoed the full text on all 20 tries.
@@ -88,7 +91,7 @@ The user has yet to try Cursor (#31) with a real key, on a repository of their c
 
 ## 5 · Oversight
 
-#146 a Claude Code session read as a conversation. Then, only if the user reads this way, #147 answering from it, and #148 Codex and OpenCode.
+Only if the user reads a session [as a conversation](decisions.md#its-page): #147 answering from it, and #148 Codex and OpenCode.
 
 ## 6 · Solid and shareable
 

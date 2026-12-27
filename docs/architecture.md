@@ -10,6 +10,9 @@ Pavonis.app ── HerdrCore (Swift) ── socket ── Herdr Core, session "p
 - **`Sources/Git`** reads the branch of a folder and its remote `origin` from git's own files and follows them, without the git program. `Repository` runs that program, to add and remove worktrees. `FileStatuses` asks it what changed, and `BranchChanges` what a folder changes since its base branch. No UI.
 - **`Sources/Files`** lists one folder at a time, reads the text of a file, says when something changes on disk, and finds the
   parts of the code to color. No UI.
+- **`Sources/ClaudeCode`** makes a conversation from the journal that the hooks of Claude Code write. `ClaudeHooks` has the hooks and adds
+  them to a command. `JournalReader` reads the lines that came, `JournalEvent` is one of them, `Conversation` puts them in order,
+  and `Transcript` says which conversation the terminal shows. No UI.
 - **`Sources/Programs`** runs a program and gives what it printed.
 - **`Sources/CloudAgents`** says what a cloud agent is and what a provider of them does. `GitLabLabelProvider` finds those that
   labels started, through `GitLabReader`, and starts or answers one through `GitLabWriter`, which it asks for before each change. `CursorProvider` follows, starts
@@ -50,6 +53,10 @@ and `AppModel.continueReview` gives it to the core. `TerminalRecord.takesMessage
 
 `AgentQuotas` keeps the quota of each agent program and says when to read it again. `QuotaReader` asks the program and reads its answer.
 Only `PavonisApp` starts it, so that no test asks a real agent.
+
+`Conversations` gives each launch of Claude Code its journal, says which ones have something, and removes those whose session is gone.
+`ConversationFeed` reads one of them while its page is on screen. `scripts/fake-claude.py` is a made-up model for the real Claude Code:
+the words of the message choose the answer, and its first lines say how to start it.
 
 `Goal` is an epic or a milestone. `TicketList` gives the ones to show, with their tickets.
 `Markdown` turns a description or a comment into blocks, which `MarkdownView` draws. Foundation parses the syntax. Tests use the made-up project in `Tests/FakeGitLab`. For a window check, run
