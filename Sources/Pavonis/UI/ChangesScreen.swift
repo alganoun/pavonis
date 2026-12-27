@@ -584,8 +584,8 @@ struct ChangesTitle: View {
     }
 
     static func textWidth(_ text: String, medium: Bool = false, size: CGFloat = Theme.TextSize.body) -> CGFloat {
-        let font = medium ? NSFont(name: Typeface.textName(.medium), size: size) : nil
-        let attributes: [NSAttributedString.Key: Any] = [.font: font ?? Typeface.nsCode(size)]
+        let font = medium ? Typeface.nsText(size, isMedium: true) : Typeface.nsCode(size)
+        let attributes: [NSAttributedString.Key: Any] = [.font: font]
         return (text as NSString).size(withAttributes: attributes).width.rounded(.up)
     }
 }

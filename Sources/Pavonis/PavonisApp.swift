@@ -18,6 +18,7 @@ struct PavonisApp: App {
     private let options = LaunchOptions()
 
     init() {
+        Appearance.shared.follow(.standard)
         let environment = ProcessInfo.processInfo.environment
         let cloudSettings = CloudSettings.file(
             session: Endpoint.current().session, home: Endpoint.home(environment))
@@ -28,7 +29,8 @@ struct PavonisApp: App {
             guides: ReviewGuides(folder: ReviewGuides.folder(for: .current())),
             notes: ReviewNotes(folder: ReviewNotes.folder(for: .current())),
             cloud: CloudFollowing(
-                file: cloudSettings, cursor: environment["PAVONIS_CURSOR_API"].flatMap(URL.init(string:))))
+                file: cloudSettings, cursor: environment["PAVONIS_CURSOR_API"].flatMap(URL.init(string:))),
+            appearance: .shared)
         _model = State(initialValue: model)
         _sidebar = State(initialValue: SidebarState(model: model))
         // Needed when the program runs outside its .app bundle (`swift run`).

@@ -20,6 +20,7 @@ Pavonis.app ── HerdrCore (Swift) ── socket ── Herdr Core, session "p
   through the model.
 - **`Sources/Pavonis/UI`** is SwiftUI. Every color, size and spacing comes from `Theme.swift`.
 - **`Activity`** sorts the agents of every space for the activity page. It is made from the sections and the items each time and keeps nothing.
+- **`Appearance`** is the look that the user chose. `Theme` and `Typeface` read the shared one, so a view that uses them is drawn again when it changes.
 - **`Search`** is the search over everything, for as long as its panel is open. `SearchSource` is a copy of what it looks in, so that each letter is
   answered away from the main thread. It uses the search of each kind: `SpaceSearch`, `TicketList` and `FileIndex`.
 - **`Inbox`**, in `Sources/GitLab`, is what GitLab says that others expect from the user. `TicketList` makes one list of it for each reading. `SpaceTickets` keeps what is read, in `inbox.json`.

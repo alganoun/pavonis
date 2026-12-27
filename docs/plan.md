@@ -44,6 +44,9 @@ The search over the sessions, the spaces, the tickets and the files (#83), [meas
 The quota of Claude and Codex at the bottom of the sidebar (#84). The figures of Claude were those of `/usage` at the same moment. A
 real Codex answered too, with nothing used yet.
 
+The look of Pavonis (#85): the accent, the fonts, the size of the terminal, the width of the sidebar, the name of the program and the idle
+sub-agents. Tried with scripts in place of agents.
+
 ## 1 · Workspace
 
 In the background window on an isolated core (b5b3d53), a fake agent echoed the full text on all 20 tries.
@@ -82,7 +85,7 @@ The user has yet to try Cursor (#31) with a real key, on a repository of their c
 
 ## 5 · Oversight
 
-#85 settings, #86 study of a conversation view.
+#86 study of a conversation view.
 
 ## 6 · Solid and shareable
 
