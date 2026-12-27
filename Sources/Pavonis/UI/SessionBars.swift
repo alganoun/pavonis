@@ -106,7 +106,7 @@ struct SessionHeader: ToolbarContent {
     /// What « Modifications » takes of the title bar, only for a folder in a repository. Its icon alone when its words
     /// would leave no room for the title.
     private var changesRoom: CGFloat {
-        guard model.page == .agents, let item, model.branches[item.path] != nil else { return 0 }
+        guard model.page.showsSession, let item, model.branches[item.path] != nil else { return 0 }
         return titleWidth - Theme.Changes.button < Theme.Changes.title
             ? Theme.Changes.shortButton : Theme.Changes.button
     }
@@ -238,7 +238,7 @@ struct SessionHeader: ToolbarContent {
             }
             .withoutGlass()
         }
-        if model.page == .agents, let item {
+        if model.page.showsSession, let item {
             if changesRoom > 0 {
                 ToolbarItem(placement: .primaryAction) {
                     HeaderButton {
@@ -339,6 +339,9 @@ struct SessionHeader: ToolbarContent {
                 Tag(text: InboxEntry.unreadWords(unread)).fixedSize().padding(.trailing, Theme.Changes.itemGap)
             }
             .withoutGlass()
+        }
+        if model.page.showsSession, let item, model.hasConversation(item.address) {
+            ToolbarItem(placement: .primaryAction) { ConversationButton(model: model) }.withoutGlass()
         }
         ToolbarItem(placement: .primaryAction) { FullScreenButton(window: { model.host.container.window }) }
             .withoutGlass()
@@ -453,6 +456,23 @@ extension ToolbarContent {
     /// macOS 26 puts glass behind each item, which the boards do not have.
     @ToolbarContentBuilder func withoutGlass() -> some ToolbarContent {
         if #available(macOS 26, *) { sharedBackgroundVisibility(.hidden) } else { self }
+    }
+}
+
+/// From the terminal of a session to its conversation, and back.
+private struct ConversationButton: View {
+    let model: AppModel
+
+    var body: some View {
+        let isRead = model.page == .conversation
+        let label = isRead ? "Terminal" : "Conversation"
+        Button {
+            _ = model.toggleConversation()
+        } label: {
+            SidebarButtonIcon(name: isRead ? "apple.terminal" : "text.bubble")
+        }
+        .help("\(label) (⇧⌘L)")
+        .accessibilityLabel(label)
     }
 }
 

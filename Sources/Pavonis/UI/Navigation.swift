@@ -142,6 +142,8 @@ struct NavigationCommands: Commands {
                 .keyboardShortcut("a", modifiers: [.command, .shift])
                 Button(model.page == .changes ? "Terminal" : "Modifications") { go { model.toggleChanges() } }
                     .keyboardShortcut("d", modifiers: [.command, .shift])
+                Button(model.page == .conversation ? "Terminal" : "Conversation") { go { model.toggleConversation() } }
+                    .keyboardShortcut("l", modifiers: [.command, .shift])
                 Button("Prochaine réponse attendue") { go { model.showNextWaiting() } }
                     .keyboardShortcut("r", modifiers: [.command, .shift])
                 Divider()
