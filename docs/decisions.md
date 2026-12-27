@@ -589,6 +589,26 @@ Decided on 23 December 2026, on Claude Code 2.1.357 and Codex 0.179.0.
 - **Not above 200 KB of diff for the file.** The other files share 200 KB, and the agent is told the names of those left out.
 - **Guides stay on this Mac**, one small file for each folder under Application Support, beside what is read.
 
+## The quota of the agents
+
+Decided on 27 December 2026.
+
+- **The program itself is asked, never the server.** `claude -p /usage` gives the report of its `/usage` screen as data, and
+  `codex app-server` answers `account/rateLimits/read`. Neither uses a token. Pavonis reads no sign-in, no Keychain item and no file
+  of theirs, and nothing of Herdr's.
+- **Not the status line of Claude Code**, which also has these figures: it would mean changing the user's settings, and it only speaks
+  while a session works.
+- **Both answers can change.** Claude Code calls its report experimental, and so does Codex its server. An answer that cannot be read
+  shows « Quota illisible », not a wrong figure.
+- **Only the programs that have a live agent are asked**, in any space. Without one, nothing starts and nothing shows.
+- **Every five minutes, and every thirty while the window is hidden**, as each reading starts the program for about two seconds. The
+  figure can be that late.
+- **After a failure the last figures stay, with their hour.** A window whose reset has passed is taken away at the next reading.
+- **An account without windows, such as an API key, shows nothing.** Claude Code gives the same empty answer when it could not get
+  them, so nothing shows then either.
+- **Claude Code runs in safe mode and in one empty folder**, without the hooks, plugins and MCP servers of the user.
+- **Yellow from 75 % and red from 90 %**, never the orange of an agent that waits.
+
 ## Notes on the changes
 
 Decided on 23 December 2026, on core 0.1.23.

@@ -47,6 +47,9 @@ place of the agents: a real one uses the user's quota.
 `ReviewNotes` keeps the notes on the lines, for all the sessions. `BranchReview` places them on the diff and makes one message of them,
 and `AppModel.continueReview` gives it to the core. `TerminalRecord.takesMessages` says whether an agent is there to read it.
 
+`AgentQuotas` keeps the quota of each agent program and says when to read it again. `QuotaReader` asks the program and reads its answer.
+Only `PavonisApp` starts it, so that no test asks a real agent.
+
 `Goal` is an epic or a milestone. `TicketList` gives the ones to show, with their tickets.
 `Markdown` turns a description or a comment into blocks, which `MarkdownView` draws. Foundation parses the syntax. Tests use the made-up project in `Tests/FakeGitLab`. For a window check, run
 `scripts/fake-gitlab.py 0` and use the local address it prints, the path `atelier/web` and a made-up value
