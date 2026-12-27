@@ -32,6 +32,8 @@ final class TerminalHost {
 
     private let metal: Bool
     @ObservationIgnored private var keyMonitor: Any?
+    /// Says whether it kept a key of the window, which then goes nowhere else.
+    @ObservationIgnored var holdsKey: ((NSEvent) -> Bool)?
     /// Says whether there is a terminal with this number, once it is shown.
     @ObservationIgnored var onCommandNumber: ((Int) -> Bool)?
 
@@ -39,8 +41,10 @@ final class TerminalHost {
         self.metal = metal
         container.onResize = { [weak self] in self?.containerResized() }
         container.onFocus = { [weak self] in self?.attachment?.focus($0) }
-        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { [weak self] event in
             guard let self, let window = container.window, event.window === window else { return event }
+            if holdsKey?(event) == true { return nil }
+            guard event.type == .keyDown else { return event }
             let engine = engine.flatMap { window.firstResponder === $0.view ? $0 : nil }
             if engine?.takesCommandNumber(event) != true, choosesByPlace(event) { return nil }
             return engine.map { $0.prepare(event) } ?? event

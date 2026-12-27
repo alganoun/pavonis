@@ -19,24 +19,107 @@ final class SpaceSelector {
     var search: Search? { if case .search(let search) = panel { search } else { nil } }
     /// The button, in the coordinates of the window.
     var anchor = CGRect.zero
+    /// The number of the last opening. Each one has a panel and a field of its own, also when it follows another at once.
+    private(set) var opening = 0
+    /// Where the keys were before the panel.
+    @ObservationIgnored private var origin: KeyboardPlace?
+    /// The keys typed since the panel was asked for, in order. Nil once its field has them.
+    @ObservationIgnored private var held: [NSEvent]?
     private let model: AppModel
 
-    init(model: AppModel) { self.model = model }
+    init(model: AppModel) {
+        self.model = model
+        model.host.holdsKey = { [weak self] in self?.hold($0) ?? false }
+    }
 
     func toggle() {
-        if showsSpaces { close() } else { panel = .spaces }
+        if showsSpaces { close() } else { open(.spaces) }
     }
 
     func toggleSearch() {
-        if search != nil { close() } else { panel = .search(Search(model: model)) }
+        if search != nil { close() } else { open(.search(Search(model: model))) }
     }
 
-    /// The keys go back to the terminal, unless something else in the window has just taken them. A sheet has its own,
-    /// and gives them back to the terminal when it closes. On the tickets, their list takes them once this is closed.
-    func close(keyboard: Bool = true) {
+    private func open(_ new: Panel) {
+        if panel == nil { origin = model.host.container.window.flatMap { KeyboardPlace(in: $0, page: model.page) } }
+        panel = new
+        opening += 1
+        held = []
+    }
+
+    /// Before the field of the panel is on screen, a key would still go to the session, or to the page.
+    private func hold(_ event: NSEvent) -> Bool {
+        guard held != nil else { return false }
+        held?.append(event)
+        return true
+    }
+
+    /// Has the field of an opening take the keys, with those typed since. Not when that panel is closed by then.
+    func giveKeyboard(to opening: Int, take: () -> Void) {
+        guard isOpen, opening == self.opening else { return }
+        take()
+        let keys = held ?? []
+        held = nil
+        // As if typed now: Esc or a shortcut among them changes where the next ones go.
+        for key in keys { NSApplication.shared.sendEvent(key) }
+    }
+
+    enum Leaving {
+        /// The keys go back to where they were.
+        case back
+        /// Something was chosen: they go to the terminal, or to the page that shows it.
+        case chosen
+        /// Something else in the window has just taken them.
+        case taken
+    }
+
+    /// A sheet has keys of its own, and gives them back to the terminal when it closes.
+    func close(_ leaving: Leaving = .back) {
         guard isOpen else { return }
-        panel = nil
-        if keyboard, model.page == .agents { model.host.takeKeyboard() }
+        let origin = origin
+        (panel, held, self.origin) = (nil, nil, nil)
+        guard leaving != .taken else { return }
+        if leaving == .back, origin?.restore(on: model.page) == true { return }
+        // Not left in the field of the panel, which is still there. A page takes them once this is closed.
+        model.host.container.window?.makeFirstResponder(nil)
+        if model.page == .agents { model.host.takeKeyboard() }
+    }
+}
+
+/// What had the keys of the window, on which page, and what was selected in it.
+@MainActor
+private struct KeyboardPlace {
+    private weak var view: NSView?
+    private let page: Page
+    private let selection: NSRange?
+
+    init?(in window: NSWindow, page: Page) {
+        guard let responder = window.firstResponder as? NSView else { return nil }
+        let text = responder as? NSTextView
+        // The window has one editor for all of its fields.
+        view = text?.isFieldEditor == true ? text?.delegate as? NSView : responder
+        selection = text?.selectedRange()
+        self.page = page
+    }
+
+    /// False when it is gone, or under another page.
+    func restore(on page: Page) -> Bool {
+        guard page == self.page, let view, let window = view.window, window.makeFirstResponder(view) else {
+            return false
+        }
+        if let selection, let text = window.firstResponder as? NSTextView,
+            selection.upperBound <= text.string.utf16.count
+        {
+            text.setSelectedRange(selection)
+        }
+        return true
+    }
+}
+
+extension NSWindow {
+    /// Gives the keys to a page that comes back, unless a text in it is being written.
+    func giveKeyboard(to page: NSView) {
+        if (firstResponder as? NSTextView)?.isEditable != true { makeFirstResponder(page) }
     }
 }
 
@@ -237,7 +320,8 @@ struct SpacePanel: View {
                 onCancel: { selector.close() },
                 // Someone else took the keyboard, for instance a new terminal: it stays there.
                 // The search is another panel, which this must not close.
-                onLostKeyboard: { if selector.showsSpaces { selector.close(keyboard: false) } }
+                onLostKeyboard: { if selector.showsSpaces { selector.close(.taken) } },
+                takeKeyboard: { [opening = selector.opening] in selector.giveKeyboard(to: opening, take: $0) }
             )
         }
     }
@@ -302,7 +386,7 @@ struct SpacePanel: View {
     private func choose(_ id: String) {
         // First: closing hands the keys to the terminal that this opens.
         model.show(section: id)
-        selector.close()
+        selector.close(.chosen)
     }
 
     private func hover(_ id: String) {
@@ -463,17 +547,21 @@ struct SearchField: NSViewRepresentable {
     var onChoose: () -> Void
     var onCancel: () -> Void
     var onLostKeyboard: () -> Void = {}
+    /// Runs what gives it the keys, once it is in the window, or does not.
+    var takeKeyboard: (() -> Void) -> Void = { $0() }
     /// Takes the keys back after a click. False lets a click in another text keep them.
     var holdsKeyboard = true
 
     final class Field: NSTextField {
+        var takeKeyboard: (() -> Void) -> Void = { $0() }
+
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             guard window != nil else { return }
             // The view is not in place yet: SwiftUI is still putting the panel together.
             DispatchQueue.main.async { [weak self] in
                 guard let self, let window = self.window else { return }
-                window.makeFirstResponder(self)
+                takeKeyboard { window.makeFirstResponder(self) }
             }
         }
     }
@@ -517,6 +605,7 @@ struct SearchField: NSViewRepresentable {
         let font = Typeface.nsText(Theme.TextSize.body + 1)
         let field = Field()
         field.delegate = context.coordinator
+        field.takeKeyboard = takeKeyboard
         field.isBordered = false
         field.drawsBackground = false
         field.focusRingType = .none

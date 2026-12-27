@@ -208,8 +208,9 @@ struct LaunchOptions {
             return time
         }
         var (first, others): ([Double], [Double]) = ([], [])
-        for _ in 0..<20 {
-            (search, window) = await open()
+        for round in 0..<20 {
+            // The first one is open already, so that the very first letter comes in the first panel, as for the user.
+            if round > 0 { (search, window) = await open() }
             for (place, letter) in text.enumerated() {
                 let time = await press(String(letter), 0)
                 if place == 0 { first.append(time) } else { others.append(time) }
@@ -223,7 +224,6 @@ struct LaunchOptions {
                 times[count - 1], count)
         }
         let tickets = model.tickets.entries.values.reduce(0) { $0 + ($1.list?.rows.count ?? 0) }
-        // macOS loads its spelling the first time that something is typed in a field.
         print("very first letter: \(String(format: "%.1f", first.removeFirst())) ms")
         print("first letter of the next openings: \(summary(first))")
         print("other letters: \(summary(others))")
