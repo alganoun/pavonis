@@ -79,6 +79,21 @@ final class TerminalEngine {
             linesGone: now.bufferKind == .normal ? now.liveTopRow : nil)
     }
 
+    /// Whether nothing is typed in the field of Claude Code: its two lines, `❯` and the cursor right after it. What it
+    /// proposes there is dim. False when there is no such field, or when it is not sure.
+    var hasEmptyPrompt: Bool {
+        guard let cursor = terminal.terminalContentSnapshot(region: .rows(0..<0)), cursor.cursorColumn == 2,
+            let rows = terminal.terminalContentSnapshot(region: .rows(cursor.cursorRow - 1..<cursor.cursorRow + 2))?
+                .rows,
+            rows.count == 3, rows[1].cells.first?.text == "❯"
+        else { return false }
+        func isLine(_ row: TerminalContentRowSnapshot) -> Bool { row.text.hasPrefix("───") }
+        return isLine(rows[0]) && isLine(rows[2])
+            && rows[1].cells.dropFirst().allSatisfy {
+                $0.isBlank || $0.text.allSatisfy(\.isWhitespace) || $0.attribute.style.contains(.dim)
+            }
+    }
+
     /// The grid that fills `size` with the normal font.
     func grid(filling size: CGSize) -> Grid? {
         // Until the first fit, the view has the normal font.

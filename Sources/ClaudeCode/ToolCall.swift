@@ -14,8 +14,12 @@ public struct ToolCall: Equatable, Sendable {
 
         public var text: String
         public var options: [Option]
+        /// Several options can be chosen.
+        public var allowsMany: Bool
 
-        public init(_ text: String, options: [Option]) { (self.text, self.options) = (text, options) }
+        public init(_ text: String, options: [Option], allowsMany: Bool = false) {
+            (self.text, self.options, self.allowsMany) = (text, options, allowsMany)
+        }
     }
 
     public enum Action: Equatable, Sendable {
@@ -62,7 +66,9 @@ public struct ToolCall: Equatable, Sendable {
                             Question.Option($0, description: option["description"] as? String)
                         }
                     }
-                    return Question(question["question"] as? String ?? "", options: options)
+                    return Question(
+                        question["question"] as? String ?? "", options: options,
+                        allowsMany: question["multiSelect"] as? Bool == true)
                 })
         case "ExitPlanMode": action = .plan(text("plan"))
         default: action = .other(name)

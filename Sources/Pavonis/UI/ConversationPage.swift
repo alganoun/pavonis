@@ -2,7 +2,7 @@ import ClaudeCode
 import Files
 import SwiftUI
 
-/// A session of Claude Code as what was said and done in it, over its terminal. It only reads.
+/// A session of Claude Code as what was said and done in it, over its terminal. It is answered and written to here too.
 struct ConversationPage: View {
     let model: AppModel
     let item: SessionItem
@@ -15,10 +15,12 @@ struct ConversationPage: View {
 
     var body: some View {
         let conversation = feed.transcript.current
-        ConversationColumn(
-            model: model, item: item, conversation: conversation, isRead: feed.isRead, root: root,
-            takesKeys: takesKeys
-        )
+        VStack(spacing: 0) {
+            ConversationColumn(
+                model: model, item: item, conversation: conversation, isRead: feed.isRead, root: root,
+                takesKeys: takesKeys)
+            if item.takesMessages { MessageField(model: model, item: item, takesKeys: takesKeys) }
+        }
         // Each conversation from its end, with its rows closed.
         .id(conversation?.id)
         // Under the line. A scroll view that touches the title bar would draw its text behind the title.
@@ -79,8 +81,16 @@ private struct ConversationColumn: View {
             view(of: block).padding(.top, above.map { gap(above: block, under: $0) } ?? 0)
         }
         if asks {
-            RequestCard(request: conversation?.request) { model.answer(item.address) }
-                .padding(.top, blocks.isEmpty ? 0 : Theme.Conversation.blockGap)
+            Group {
+                if let asked = item.journal.flatMap({ model.conversations.question(in: $0, of: conversation?.id) }) {
+                    QuestionCard(asked: asked, conversations: model.conversations) { model.answer(item.address) }
+                        // Another question starts without the choices of this one.
+                        .id(asked.question.id)
+                } else {
+                    RequestCard(request: conversation?.request) { model.answer(item.address) }
+                }
+            }
+            .padding(.top, blocks.isEmpty ? 0 : Theme.Conversation.blockGap)
         } else if conversation?.isWorking != true || !item.isLive {
             actions(ConversationBlock.changedFiles(items))
         }
@@ -346,7 +356,7 @@ private struct Spinner: View {
 }
 
 /// What a tool said, or what a permission is asked for, as it was written.
-private struct Detail: View {
+struct Detail: View {
     let text: String
     var isCut = false
 
@@ -375,14 +385,13 @@ private struct Detail: View {
     }
 }
 
-/// What the agent waits for. It is answered in the terminal.
+/// What the agent waits for, when only its terminal can answer.
 private struct RequestCard: View {
     /// Nil when the journal does not say what it is.
     let request: Conversation.Request?
     let answer: () -> Void
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Theme.Radius.row)
         VStack(alignment: .leading, spacing: Theme.Conversation.requestGap) {
             if let request {
                 content(request.call)
@@ -394,17 +403,9 @@ private struct RequestCard: View {
             } else {
                 Text("Sa question est dans son terminal.")
             }
-            Button(action: answer) {
-                Label("Répondre dans le terminal", systemImage: "apple.terminal")
-            }
-            .buttonStyle(CardButtonStyle(isMain: true))
+            TerminalAnswerButton(isMain: true, action: answer)
         }
-        .font(Typeface.text(Theme.Page.text))
-        .textSelection(.enabled)
-        .padding(Theme.Conversation.requestInset)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.Activity.card, in: shape)
-        .overlay { shape.strokeBorder(Theme.waitingEdge) }
+        .waitingCard()
     }
 
     @ViewBuilder private func content(_ call: ToolCall) -> some View {
@@ -430,7 +431,7 @@ private struct RequestCard: View {
             Text("Approuver ce plan ?").fontWeight(.semibold)
             Detail(text: plan)
         default:
-            Text(verbatim: "Autoriser : \(call.title) ?").fontWeight(.semibold)
+            Text(verbatim: call.permission).fontWeight(.semibold)
             if case .run(let command, _) = call.action { Detail(text: command) }
         }
     }

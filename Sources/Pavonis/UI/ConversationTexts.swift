@@ -19,6 +19,9 @@ extension ToolCall {
         case .other(let name): name
         }
     }
+
+    /// What allowing it is asked with.
+    var permission: String { "Autoriser : \(title) ?" }
 }
 
 extension Conversation.Tool {

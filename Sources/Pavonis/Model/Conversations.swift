@@ -16,6 +16,19 @@ final class Conversations {
     /// Those that the sessions of the core name.
     @ObservationIgnored private var named: Set<String> = []
     @ObservationIgnored private var feeds: [String: ConversationFeed] = [:]
+    /// What each agent asked since it last went on, by journal, the oldest first.
+    private var asked: [String: [Asked]] = [:]
+    @ObservationIgnored private var desk: QuestionDesk?
+    /// Whether the session of a journal waits for an answer, as the core says.
+    @ObservationIgnored var isWaiting: (String) -> Bool = { _ in false }
+
+    struct Asked: Equatable {
+        let question: HeldQuestion
+        /// Answered here. It stays until the core says that the agent goes on.
+        var isAnswered = false
+        /// Its hook has ended without an answer: only the terminal can give one.
+        var isLeft = false
+    }
 
     init(folder: URL? = nil) { self.folder = folder }
 
@@ -39,10 +52,84 @@ final class Conversations {
     /// Notices the journals that get something, until cancelled.
     func follow() async {
         guard let folder, make(folder) else { return }
+        async let holding: Void = holdQuestions(in: folder)
         let events = FolderEvents.changes(under: [FolderEvents.realPath(folder.path)])
         look()
         for await _ in events { look() }
+        await holding
     }
+
+    // MARK: Questions
+
+    /// What the page can answer in a conversation, else what it just answered.
+    func question(in journal: String, of session: String?) -> Asked? {
+        let last = asked[journal]?.last
+        return last?.isLeft == false && last?.question.session == session ? last : nil
+    }
+
+    /// False when it was answered in the terminal meanwhile.
+    @discardableResult func answer(_ question: HeldQuestion, _ answer: HeldQuestion.Answer) -> Bool {
+        guard let index = asked[question.journal]?.firstIndex(where: { $0.question.id == question.id }),
+            desk?.answer(question, answer) == true
+        else { return false }
+        asked[question.journal]?[index].isAnswered = true
+        return true
+    }
+
+    /// The agent has gone on since `date`: what it asked before was answered, maybe in the terminal. Its hooks end.
+    func wentOn(_ journal: String, at date: Date) {
+        for question in (asked[journal] ?? []).map(\.question) where question.at <= date { drop(question) }
+    }
+
+    private func holdQuestions(in folder: URL) async {
+        guard let desk = QuestionDesk(in: folder) else { return }
+        self.desk = desk
+        for await event in desk.events {
+            switch event {
+            case .asked(let question):
+                hold(question)
+                Task { await self.check(question) }
+            case .ended(let question):
+                // Its hook was ended by something else. One that was answered here waits for the core.
+                if let asked = self.asked(question), !asked.isAnswered, !asked.isLeft { drop(question) }
+            }
+        }
+        desk.close()
+        self.desk = nil
+        asked = [:]
+    }
+
+    /// Claude Code can ask several things at once, for tools that run side by side. Its terminal shows them one by one and
+    /// nothing says which, so all of them are for the terminal, with those that come before the agent goes on.
+    private func hold(_ question: HeldQuestion) {
+        var here = asked[question.journal] ?? []
+        here.append(Asked(question: question))
+        if here.dropLast().contains(where: { !$0.isAnswered }) {
+            for index in here.indices where !here[index].isAnswered {
+                here[index].isLeft = true
+                desk?.leave(here[index].question)
+            }
+        }
+        asked[question.journal] = here
+    }
+
+    /// A question that the terminal does not show would wait for ever there: its hook must end first.
+    private func check(_ question: HeldQuestion) async {
+        try? await Task.sleep(for: .seconds(2))
+        if asked(question) != nil, !isWaiting(question.journal) { drop(question) }
+    }
+
+    private func asked(_ question: HeldQuestion) -> Asked? {
+        asked[question.journal]?.first { $0.question.id == question.id }
+    }
+
+    private func drop(_ question: HeldQuestion) {
+        desk?.leave(question)
+        asked[question.journal]?.removeAll { $0.question.id == question.id }
+        if asked[question.journal]?.isEmpty == true { asked[question.journal] = nil }
+    }
+
+    // MARK: Journals
 
     /// The reader of a journal, which keeps what it read.
     func feed(of journal: String) -> ConversationFeed? {
