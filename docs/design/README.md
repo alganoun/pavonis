@@ -83,7 +83,7 @@ names them. Both are under the SIL Open Font License 1.1, which lets an app ship
 
 The picture above shows them, in a session open to type in. What still differs:
 
-- The conversation view comes with #86. The picture was taken before « Modifications », which is [below](#code-review).
+- The conversation view comes with #146. The picture was taken before « Modifications », which is [below](#code-review).
 - « Contexte 61 % » and « Mode plan » are left out: Claude Code does not say them. See
   [decisions.md](../decisions.md#header-and-footer).
 - « Lecture seule » is not on the board, which shows a session to type in.
