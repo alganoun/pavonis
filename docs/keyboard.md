@@ -31,7 +31,7 @@ All need Command or the globe key, so no shell shortcut is lost. Those of the fi
 
 | Shortcut | Action |
 |---|---|
-| ⌘, | Open the [settings of the cloud agents](#settings-of-the-cloud-agents) |
+| ⌘, | Open the [settings](#settings) |
 | ⇧⌘P | Open or close the [search](#search) |
 | ⇧⌘S | Open or close the [space selector](#space-selector) |
 | ⇧⌘T | Go to the [tickets](#tickets) of the space, or back to the agents |
@@ -192,6 +192,17 @@ In « Via Cursor », Return in the message is a new line.
 The confirmation of the first cloud agent of a project has no key that starts it.
 
 ⇧⌘R, ⌥⌘↑ and ⌥⌘↓ go through local sessions only.
+
+## Settings
+
+⌘, or the gear at the bottom of the sidebar opens « Apparence ». Each change applies at once. No key goes to a session until one is
+shown again.
+
+| Key | Action |
+|---|---|
+| Esc | Close the settings and go back |
+
+As in every app, the keys reach the buttons and the menus of the page when « Navigation au clavier » is on in the settings of macOS.
 
 ## Settings of the cloud agents
 

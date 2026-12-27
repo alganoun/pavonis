@@ -37,6 +37,8 @@ public struct TerminalRecord: Codable, Equatable, Sendable, Identifiable {
     public var foreground: Foreground?
     public var pid: Int?
     public var turn: Int?
+    /// The terminal whose program started it.
+    public var parent: String?
     public var reason: String?
     /// When it was started, in milliseconds. Addresses do not tell: `t1b` comes after `t19` and before `t20`.
     public var created_ms: Int?

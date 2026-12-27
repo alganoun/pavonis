@@ -27,6 +27,13 @@ Pavonis has a core of its own, the session `pavonis`. It keeps running, with its
 with the Mac: after a restart, its programs have ended. Pavonis starts the core again when it opens. Its spaces are
 still there, and each session shows that it ended, with **Relancer** to start it again.
 
+## Choose the look
+
+**Réglages…** in the menu Pavonis (⌘,), or the gear at the bottom of the sidebar, has the accent, the fonts, the size of the terminal, the
+width of the sidebar, and what the sidebar says of the agents. Each choice applies at once and is kept.
+
+An idle agent that another agent started is hidden until **Afficher les sous-agents inactifs** is on.
+
 ## Connect a GitLab project
 
 1. Open the space menu and choose **Projet GitLab…**.
@@ -66,7 +73,7 @@ Two kinds of agents are followed: those that a bot starts when a label is added 
 
 ### Set up a repository
 
-1. Open **Réglages…** in the menu Pavonis (⌘,), or press the gear of « Cloud » in the sidebar.
+1. Press the gear of « Cloud » in the sidebar, or open **Réglages…** in the menu Pavonis (⌘,) and press **Agents cloud**.
 2. Choose a repository. The projects of your spaces are there already. **Ajouter un dépôt** takes another one.
 3. Tick **Forge labels**, **API** or both, and fill their fields. The next two parts say what they mean.
 4. Under « Trousseau macOS », type the token or the key that is « Absent ».

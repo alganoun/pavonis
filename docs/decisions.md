@@ -328,7 +328,7 @@ Decided on 24 December 2026 (#79).
 - **« Retirer » acts at once**, without « Enregistrer », as on the board. The token of a server is also the one of its tickets: the page
   says so.
 - **The bot's account is required.** Without it, no comment can be told from a person's.
-- **⌘, opens this page** until Pavonis has other settings (#85).
+- **« Agents cloud » in the [settings](#the-settings) opens this page**, and so does the gear of « Cloud ».
 
 ### When something is wrong
 
@@ -608,6 +608,26 @@ Decided on 27 December 2026.
   them, so nothing shows then either.
 - **Claude Code runs in safe mode and in one empty folder**, without the hooks, plugins and MCP servers of the user.
 - **Yellow from 75 % and red from 90 %**, never the orange of an agent that waits.
+
+## The settings
+
+Decided on 27 December 2026 (#85).
+
+- **Each choice applies at once and is kept at once**, without « Enregistrer ». They are in the settings that macOS keeps for the app, for every
+  core, as they are about the app and not about its sessions.
+- **The width of the sidebar is kept by macOS**, which already does it when the edge is dragged. The menu moves that edge, so there are not two widths
+  that could disagree.
+- **The accent colors what was in the accent**: main buttons, switches, quota bars and the border of a field. The gradient of a chosen row stays
+  grey, and the statuses keep their colors, which mean something.
+- **The fonts are a short list**: Geist or San Francisco for the text, and JetBrains Mono, SF Mono or Menlo for the terminal. Files and
+  diffs stay in JetBrains Mono.
+- **Only the terminal has a size.** The sizes of the text are those of the boards, and every height is measured with them.
+- **Another terminal size gives the program another grid** when the session is open to type in, as another window size does. A session that is only
+  watched keeps its grid, and the settings stop the typing as every page does: there, a smaller size shows at once, and a larger one that does not fit
+  shows when the user types again.
+- **A sub-agent is an agent that an agent of the list started**, as the core says it. An idle one is hidden from the sidebar and from the activity
+  page unless the setting shows it, as on the board. The shown session is never hidden, and the search still finds the others.
+- **Closing goes back to what was there before the settings**, also from « Agents cloud ».
 
 ## Notes on the changes
 

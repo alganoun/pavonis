@@ -26,7 +26,15 @@ enum Theme {
 
     static let text = color(0xE8EAED)
     static let muted = color(0xA1A7B2)
-    static let accent = color(0xC4C8CE)
+    @MainActor static var accent: Color { accent(Appearance.shared.accent) }
+    static func accent(_ accent: Appearance.Accent) -> Color { color(accentHex(accent)) }
+    static func accentHex(_ accent: Appearance.Accent) -> UInt32 {
+        switch accent {
+        case .pierre: 0xC4C8CE
+        case .iris: 0xA99FD1
+        case .sauge: 0x8FB996
+        }
+    }
     /// The title of a terminal in the sidebar.
     static let rowText = color(0xCCCFD5)
 
@@ -337,6 +345,53 @@ enum Theme {
         static let barTrailing: CGFloat = 19
         static let barGap: CGFloat = 7
         static let barIcon: CGFloat = 12
+    }
+
+    /// The settings of the look, in points, measured on board 15.
+    enum Settings {
+        /// The column, centred, and around it. Under the line of the header, the centre of the title is at 40.
+        static let column: CGFloat = 700
+        static let margin: CGFloat = 30
+        static let top: CGFloat = 28
+        static let titleLine: CGFloat = 24
+        static let cardsTop: CGFloat = 21.5
+
+        /// The card of an accent, a small window, and its name under it.
+        static let card: CGFloat = 126
+        static let cardGap: CGFloat = 15
+        static let name: CGFloat = 20
+        static let nameTop: CGFloat = 10
+        static let inset: CGFloat = 7
+        static let railShare: CGFloat = 0.31
+        static let railRadius: CGFloat = 4
+        static let barRadius: CGFloat = 1.5
+        /// The rows of its sidebar, from the top of the card, then the lines beside it.
+        static let rowsTop: CGFloat = 22
+        static let rowStep: CGFloat = 14
+        static let rowHeight: CGFloat = 6
+        static let rowWidth: CGFloat = 0.72
+        static let chosenWidth: CGFloat = 0.92
+        static let linesTop: CGFloat = 21
+        static let linesLeading: CGFloat = 14
+        static let lineStep: CGFloat = 11
+        static let lineHeight: CGFloat = 4
+        static let lineWidths: [CGFloat] = [0.57, 0.66, 0.85, 0.77, 0.58, 0.85, 0.42]
+        static let chosen = 2
+
+        /// A setting, with its line.
+        static let rowsGap: CGFloat = 15
+        static let row: CGFloat = 57
+        static let dot: CGFloat = 7
+        static let dotGap: CGFloat = 9.5
+        static let chevronGap: CGFloat = 7
+        static let toggle = CGSize(width: 29, height: 17)
+        static let knob: CGFloat = 11
+        static let toggleOff = color(0x25292F)
+
+        /// The gear at the bottom of the sidebar.
+        static let gearCentre: CGFloat = 29.5
+        /// What « Agents cloud », the cross and the full screen button take of the title bar.
+        static let besideTitle: CGFloat = 270
     }
 
     /// The quota of the agent programs, at the bottom of the sidebar, in points, measured on board 06.
@@ -1057,6 +1112,8 @@ enum Theme {
     static let terminalInsets = NSEdgeInsets(top: 20, left: 21, bottom: 10, right: 21)
 
     static let sidebarWidth: CGFloat = 264
+    /// The ones that the settings offer. The edge of the sidebar stops at the first and at the last.
+    static let sidebarWidths: [CGFloat] = [200, 232, sidebarWidth, 300, 340, 380]
     static let iconSize: CGFloat = 14
     /// Puts the title of a sidebar section 20 from the edge of the window.
     static let sectionInset: CGFloat = 6

@@ -171,6 +171,8 @@ struct SessionHeader: ToolbarContent {
                 .withoutGlass()
         } else if model.page == .cloudSettings {
             ToolbarItem(placement: .navigation) { CloudSettingsTitle(width: titleWidth) }.withoutGlass()
+        } else if model.page == .appearance {
+            ToolbarItem(placement: .navigation) { AppearanceTitle(width: titleWidth) }.withoutGlass()
         } else if model.page == .activity {
             ToolbarItem(placement: .navigation) { ActivityTitle(width: titleWidth) }.withoutGlass()
         } else if let item {
@@ -289,12 +291,35 @@ struct SessionHeader: ToolbarContent {
         if model.page == .cloudSettings {
             ToolbarItem(placement: .primaryAction) {
                 HeaderButton {
-                    model.closeCloudSettings()
+                    model.closeSettings()
                 } label: {
                     Text("Fermer")
                 }
                 .help("Fermer les réglages (Esc)")
                 .padding(.trailing, Theme.Changes.itemGap)
+            }
+            .withoutGlass()
+        }
+        if model.page == .appearance {
+            ToolbarItem(placement: .primaryAction) {
+                HeaderButton {
+                    model.openCloudSettings()
+                } label: {
+                    Image(systemName: "cloud")
+                    Text("Agents cloud")
+                }
+                .help("Réglages des agents cloud")
+                .padding(.trailing, Theme.Changes.itemGap)
+            }
+            .withoutGlass()
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    model.closeSettings()
+                } label: {
+                    SidebarButtonIcon(name: "xmark")
+                }
+                .help("Fermer les réglages (Esc)")
+                .accessibilityLabel("Fermer les réglages")
             }
             .withoutGlass()
         }

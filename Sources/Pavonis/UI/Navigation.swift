@@ -11,6 +11,8 @@ final class SidebarState {
     }
     /// The page of the changes hid the sidebar, which comes back when it closes.
     @ObservationIgnored private var restores = false
+    /// The one of the window. It stays while the sidebar is hidden.
+    private(set) var width = Theme.sidebarWidth
     /// The keys go to the list of the sessions as soon as it is there.
     var wantsSessionList = false
     let selector: SpaceSelector
@@ -32,10 +34,22 @@ final class SidebarState {
     }
 
     func toggleSelector() {
-        // The settings have the place of its button.
-        model.closeCloudSettings()
+        // These settings have the place of its button.
+        if model.page == .cloudSettings { model.closeSettings() }
         columns = .all
         selector.toggle()
+    }
+
+    /// As the sidebar was drawn.
+    func measured(_ width: CGFloat) { if width > 0, width != self.width { self.width = width } }
+
+    /// Moves the edge of the sidebar, as the mouse does. macOS keeps where it is.
+    func setWidth(_ width: CGFloat) {
+        columns = .all
+        // A hidden sidebar is not back yet.
+        DispatchQueue.main.async { [self] in
+            model.host.container.window?.contentView?.first(NSSplitView.self)?.setPosition(width, ofDividerAt: 0)
+        }
     }
 
     /// Sends the keys to the list of the sessions. The session on screen stays as it is, also when it is open to type
@@ -48,7 +62,8 @@ final class SidebarState {
         guard !wantsSessionList else { return }
         // A hidden sidebar is not back yet.
         DispatchQueue.main.async { [self] in
-            guard let window = model.host.container.window, let list = window.contentView?.firstTable else { return }
+            guard let window = model.host.container.window, let list = window.contentView?.first(NSTableView.self)
+            else { return }
             window.makeFirstResponder(list)
         }
     }
@@ -66,7 +81,7 @@ struct ListFocus: NSViewRepresentable {
             guard window != nil else { return }
             // SwiftUI is still putting the window together.
             DispatchQueue.main.async { [weak self] in
-                guard let self, let window, let list = window.contentView?.firstTable else { return }
+                guard let self, let window, let list = window.contentView?.first(NSTableView.self) else { return }
                 window.makeFirstResponder(list)
                 taken()
             }
@@ -83,9 +98,9 @@ struct ListFocus: NSViewRepresentable {
 }
 
 extension NSView {
-    /// The window has one table: the list of the sessions, or the one of the tickets.
-    fileprivate var firstTable: NSTableView? {
-        (self as? NSTableView) ?? subviews.lazy.compactMap(\.firstTable).first
+    /// The window has one split view, and one table: the list of the sessions, or the one of the tickets.
+    fileprivate func first<V: NSView>(_ type: V.Type) -> V? {
+        (self as? V) ?? subviews.lazy.compactMap { $0.first(type) }.first
     }
 }
 
@@ -100,7 +115,7 @@ struct NavigationCommands: Commands {
         CommandGroup(replacing: .appSettings) {
             Button("Réglages…") {
                 sidebar.selector.close()
-                model.openCloudSettings()
+                model.openSettings(.appearance)
             }
             .keyboardShortcut(",")
             .disabled(dialogs.isAsking)

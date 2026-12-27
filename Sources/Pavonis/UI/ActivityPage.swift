@@ -262,8 +262,37 @@ struct ConnectionMark: View {
     }
 }
 
-/// At the bottom of the sidebar: the activity of every space. It says from anywhere that an agent waits.
-struct ActivityButton: View {
+/// The bottom of the sidebar: the settings, and the activity of every space.
+struct SidebarBar: View {
+    let model: AppModel
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button {
+                model.toggleAppearance()
+            } label: {
+                Image(systemName: "gearshape")
+                    .font(.system(size: Theme.iconSize, weight: .medium))
+                    .foregroundStyle(model.page == .appearance ? Theme.text : Theme.muted)
+                    .frame(width: Theme.Activity.barButton, height: Theme.Activity.barButton)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .help("Réglages (⌘,)")
+            .accessibilityLabel("Réglages")
+            .padding(.leading, Theme.Settings.gearCentre - Theme.Activity.barButton / 2)
+            Spacer(minLength: 0)
+            ActivityButton(model: model).padding(.trailing, Theme.Activity.barTrailing)
+        }
+        .frame(height: Theme.Activity.bar)
+        .overlay(alignment: .top) {
+            Theme.border.frame(height: Theme.Bar.line).padding(.horizontal, Theme.Row.margin)
+        }
+    }
+}
+
+/// It says from anywhere that an agent waits.
+private struct ActivityButton: View {
     let model: AppModel
 
     var body: some View {
@@ -286,12 +315,6 @@ struct ActivityButton: View {
         .buttonStyle(.plain)
         .help("Activité (⇧⌘A)")
         .accessibilityLabel(spoken(waiting))
-        .frame(maxWidth: .infinity, alignment: .trailing)
-        .padding(.trailing, Theme.Activity.barTrailing)
-        .frame(height: Theme.Activity.bar)
-        .overlay(alignment: .top) {
-            Theme.border.frame(height: Theme.Bar.line).padding(.horizontal, Theme.Row.margin)
-        }
     }
 
     private func spoken(_ waiting: Int) -> String {
