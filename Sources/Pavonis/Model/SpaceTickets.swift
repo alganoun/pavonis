@@ -243,6 +243,18 @@ final class SpaceTickets {
         }
     }
 
+    /// Shows what this Mac kept of the spaces that were not read since Pavonis opened. Asks nothing of GitLab.
+    func readKept() async {
+        guard let files else { return }
+        for (space, entry) in entries where entry.tickets == nil {
+            let project = entry.settings.project
+            guard let kept = await Self.away({ files.tickets(of: space, in: project) }) else { continue }
+            // A reading may have ended meanwhile, or the space may have another project.
+            guard entries[space]?.tickets == nil, entries[space]?.settings.project == project else { continue }
+            entries[space]?.tickets = kept
+        }
+    }
+
     // MARK: The open pages
 
     /// Opens the page of a goal of the list, in place of what is open.

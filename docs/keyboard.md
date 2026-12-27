@@ -32,6 +32,7 @@ All need Command or the globe key, so no shell shortcut is lost. Those of the fi
 | Shortcut | Action |
 |---|---|
 | ⌘, | Open the [settings of the cloud agents](#settings-of-the-cloud-agents) |
+| ⇧⌘P | Open or close the [search](#search) |
 | ⇧⌘S | Open or close the [space selector](#space-selector) |
 | ⇧⌘T | Go to the [tickets](#tickets) of the space, or back to the agents |
 | ⇧⌘I | Show the [inbox](#inbox) of the space, or go back to the agents from it |
@@ -85,7 +86,19 @@ selector, and none of them reaches the terminal.
 | ↵ | Show the chosen space |
 | Esc | Close it |
 
-Closing it, in any way, gives the keys back to the shown session. Keys of an input method stay with the method.
+Closing it without a choice gives the keys back to where they were, such as a comment being written. A choice gives them to the session that it
+shows. Keys of an input method stay with the method.
+
+## Search
+
+⇧⌘P or the magnifier at the top of the sidebar opens it from any page, with the keyboard on its field. It finds a session, a space, a ticket
+or a file of the shown session. While it is open, no key reaches a session. Keys typed before its field is drawn wait for it.
+
+| Key | Action |
+|---|---|
+| ↑, ↓ | Move the choice from one kind to the next, and go round at both ends |
+| ↵ | Show the chosen result. A session is shown to watch it |
+| Esc | Close it. The keys go back to where they were: a comment being written, the page or the session |
 
 ## Activity
 

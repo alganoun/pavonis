@@ -97,12 +97,23 @@ extension FolderEntry {
     }
 }
 
-/// The files that a search looks in, put in order once.
+/// The files that a search looks in, put in order and folded once, so that each letter only compares bytes.
 struct FileIndex: Sendable {
-    private let files: [(path: String, folded: String)]
+    private struct File: Sendable {
+        let path: String
+        let folded: [UInt8]
+        /// Where its name starts in `folded`.
+        let name: Int
+    }
+
+    private let files: [File]
+    var count: Int { files.count }
 
     init(_ paths: [String]) {
-        files = paths.sorted { $0.localizedStandardCompare($1) == .orderedAscending }.map { ($0, Self.fold($0)) }
+        files = paths.sorted { $0.localizedStandardCompare($1) == .orderedAscending }.map { path in
+            let folded = Self.fold(path)
+            return File(path: path, folded: folded, name: folded.lastIndex(of: UInt8(ascii: "/")).map { $0 + 1 } ?? 0)
+        }
     }
 
     /// Those whose name holds the text, or whose path when the text has a `/`. Names that start with it come first,
@@ -110,23 +121,31 @@ struct FileIndex: Sendable {
     func matches(_ text: String) -> [String] {
         let text = Self.fold(text)
         guard !text.isEmpty else { return [] }
-        let inPath = text.contains("/")
+        let inPath = text.contains(UInt8(ascii: "/"))
         var first: [String] = []
         var others: [String] = []
         for file in files {
-            let name = file.folded[
-                (file.folded.lastIndex(of: "/").map(file.folded.index(after:)) ?? file.folded.startIndex)...]
-            if name.hasPrefix(text) {
+            if file.folded[file.name...].starts(with: text) {
                 first.append(file.path)
-            } else if inPath ? file.folded.contains(text) : name.contains(text) {
+            } else if Self.holds(file.folded, from: inPath ? 0 : file.name, text) {
                 others.append(file.path)
             }
         }
         return first + others
     }
 
-    private static func fold(_ text: String) -> String {
-        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+    private static func holds(_ bytes: [UInt8], from start: Int, _ text: [UInt8]) -> Bool {
+        bytes.withUnsafeBytes { bytes in
+            guard let base = bytes.baseAddress else { return false }
+            return memmem(base + start, bytes.count - start, text, text.count) != nil
+        }
+    }
+
+    /// Composed, so that the same letter always has the same bytes.
+    private static func fold(_ text: String) -> [UInt8] {
+        Array(
+            text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+                .precomposedStringWithCanonicalMapping.utf8)
     }
 }
 
