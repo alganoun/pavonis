@@ -123,7 +123,7 @@ final class Dialogs {
 
     /// Shows or hides the ticket beside the shown terminal. False when there is none.
     func toggleTicketPanel(in model: AppModel) -> Bool {
-        guard model.page == .agents, model.isOnline, let address = model.selection, model.ticket(of: address) != nil
+        guard model.page.showsSession, model.isOnline, let address = model.selection, model.ticket(of: address) != nil
         else { return false }
         let isOpen = model.ticketBeside != nil
         run { try await model.setTicketPanel(!isOpen, for: address) }

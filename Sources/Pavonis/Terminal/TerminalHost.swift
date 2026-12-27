@@ -18,6 +18,8 @@ final class TerminalHost {
 
     private(set) var phase = Phase.empty
     private(set) var access = Access.watching
+    /// Something is shown over the terminal. It keeps its size, but gets no key, click nor dropped file.
+    @ObservationIgnored var isCovered = false { didSet { container.isHidden = isCovered } }
     /// Keys typed before that, while Core opens the session, are dropped.
     var takesKeys: Bool { access == .typing && phase == .live }
     /// The one Core announced, whoever set it, also when typing: the window only asks for a size.
@@ -87,7 +89,7 @@ final class TerminalHost {
         self.attachment = attachment
         if access == .typing {
             engine.onInput = { attachment.send($0) }
-            if let window = container.window,
+            if let window = container.window, !isCovered,
                 !resumed || window.firstResponder == nil || window.firstResponder === window
             {
                 window.makeFirstResponder(engine.view)
@@ -123,7 +125,7 @@ final class TerminalHost {
 
     /// Sends the keys of the window here, if a session is shown. Only the user can ask for typing.
     func takeKeyboard() {
-        if let engine { container.window?.makeFirstResponder(engine.view) }
+        if let engine, !isCovered { container.window?.makeFirstResponder(engine.view) }
     }
 
     /// Sends them back here, if the user types in the session and nothing else can be typed in.

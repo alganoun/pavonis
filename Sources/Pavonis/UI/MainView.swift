@@ -26,7 +26,7 @@ struct MainView: View {
             switch model.page {
             case .files: Theme.Files.besideTitle
             case .changes: Theme.Changes.besideTitle
-            case .agents, .tickets: Theme.Bar.besideTitle
+            case .agents, .tickets, .conversation: Theme.Bar.besideTitle
             case .cloud: Theme.Cloud.besideTitle
             case .activity: model.lostAt == nil ? Theme.Activity.besideTitle : Theme.Activity.besideOutage
             case .cloudSettings: Theme.CloudSettings.besideTitle
@@ -35,7 +35,9 @@ struct MainView: View {
         let others =
             beside
             + (columns == .detailOnly ? Theme.Bar.windowButtons : 0)
-            + (model.page == .agents && model.ticketBeside != nil ? Theme.Panel.hideButton : 0)
+            + (model.page.showsSession && model.ticketBeside != nil ? Theme.Panel.hideButton : 0)
+            + (model.page.showsSession && model.selection.map(model.hasConversation) == true
+                ? Theme.Conversation.headerButton : 0)
         return max(0, room - others)
     }
 
@@ -51,7 +53,8 @@ struct MainView: View {
                     min: Theme.sidebarWidths[0], ideal: Theme.sidebarWidth,
                     max: Theme.sidebarWidths[Theme.sidebarWidths.count - 1])
         } detail: {
-            let isCovered = model.page != .agents
+            // The conversation covers the terminal only, inside its screen.
+            let isCovered = !model.page.showsSession
             ZStack {
                 // Stays under the other pages: taking it out would resize the terminal.
                 TerminalScreen(model: model, dialogs: dialogs, selector: selector, openPage: openPage)
@@ -200,7 +203,7 @@ private struct Sidebar: View {
                 .padding(.horizontal, Theme.Row.margin)
                 .padding(.top, Theme.Tickets.lineTop)
             switch model.page {
-            case .agents, .files, .changes, .cloud, .activity, .appearance:
+            case .agents, .conversation, .files, .changes, .cloud, .activity, .appearance:
                 list
                     .safeAreaPadding(.top, Theme.Tickets.listTop)
                     .overlay(alignment: .top) { hint(.top, scroller) }
@@ -520,6 +523,10 @@ struct TerminalScreen: View {
     private var host: TerminalHost { model.host }
     /// False while something else in the window has the keyboard: the space selector, or the tickets.
     private var takesKeys: Bool { !selector.isOpen && model.page == .agents }
+    /// The session that is read as a conversation, over its terminal.
+    private var read: SessionItem? {
+        model.page == .conversation ? model.selection.flatMap { model.items[$0] } : nil
+    }
 
     var body: some View {
         // Nothing moves here when the ticket opens: each step would be another width for the terminal.
@@ -527,6 +534,23 @@ struct TerminalScreen: View {
             VStack(spacing: 0) {
                 TerminalSurface(container: host.container).overlay { message }
                 SessionFooter(model: model)
+            }
+            // The conversation is over all of it.
+            .accessibilityHidden(read != nil)
+            .allowsHitTesting(read == nil)
+            .overlay {
+                if let item = read, let feed = item.journal.flatMap(model.conversations.feed) {
+                    ConversationPage(
+                        model: model, item: item, feed: feed, takesKeys: !selector.isOpen, openPage: openPage
+                    )
+                    // Each journal has a page of its own, from its end.
+                    .id(item.journal)
+                }
+            }
+            .overlay {
+                if read != nil, let outage {
+                    OutageCard(title: outage.title, text: outage.text, model: model, takesKeys: false)
+                }
             }
             if let row = model.ticketBeside, let space = model.currentSpace {
                 TicketPanel(row: row, space: space, model: model, openPage: openPage) {

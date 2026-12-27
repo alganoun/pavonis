@@ -902,6 +902,61 @@ enum Theme {
         static let listIconCentre: CGFloat = 32
     }
 
+    /// The conversation of a session, in points, measured on board 05.
+    enum Conversation {
+        /// Around the column. The first bubble starts 26.5 under the line of the header.
+        static let margin: CGFloat = 54
+        static let top: CGFloat = 26.5
+
+        /// A message of the user, at the right, as wide as its text up to this share of the column.
+        static let bubble = color(0x25292F)
+        static let bubbleShare: CGFloat = 0.8
+        static let bubbleSides: CGFloat = 17
+        static let bubbleEnds: CGFloat = 16
+        static let bubbleRadius: CGFloat = 12
+        static let bubbleCorner: CGFloat = 3
+        static let imagesTop: CGFloat = 4
+
+        /// Between two blocks, above the line of the agent, and under it.
+        static let blockGap: CGFloat = 19
+        static let agentTop: CGFloat = 16.5
+        static let textTop: CGFloat = 10
+        static let agentLine: CGFloat = 19
+        static let nameGap: CGFloat = 9
+        static let timeGap: CGFloat = 9
+
+        /// The card of some tools: its rows, the centre of their mark and the left side of their title.
+        static let cardRadius: CGFloat = 10
+        static let cardEnds: CGFloat = 5.5
+        static let row: CGFloat = 34
+        static let rowText: CGFloat = 13.5
+        static let markCentre: CGFloat = 21.5
+        static let mark: CGFloat = 14
+        static let titleX: CGFloat = 38
+        static let sideTrailing: CGFloat = 15
+        static let spinner: CGFloat = 11
+        static let spinnerLine: CGFloat = 1.6
+        static let stopped: CGFloat = 8
+        static let stoppedRadius: CGFloat = 2
+
+        /// What a row opens: at most these many lines, then it scrolls.
+        static let detailLines = 20
+        static let detailLine: CGFloat = 16
+        static let detailInset: CGFloat = 10
+        static let detailBottom: CGFloat = 8
+
+        static let buttonGap: CGFloat = 9
+        /// The card of what waits for an answer.
+        static let requestInset: CGFloat = 15
+        static let requestGap: CGFloat = 10
+        static let optionGap: CGFloat = 4
+
+        /// How many blocks are drawn, and how many more each time.
+        static let blocks = 60
+        /// What the button of the header takes of it.
+        static let headerButton: CGFloat = 38
+    }
+
     /// The files page, in points, measured on board 12. Places across the page are from the sides of its parts.
     enum Files {
         static let icon: CGFloat = 13
