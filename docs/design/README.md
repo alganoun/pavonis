@@ -61,7 +61,7 @@ in [`StatusIcon.swift`](../../Sources/Pavonis/UI/StatusIcon.swift) on a 16 x 16 
 The board is on the left, the window on the right. What still differs:
 
 - Other tickets bring what is not there: the « Tickets » tab (milestone 2), the [search](#search) at the top, the
-  [cloud agents](#cloud-agents-in-the-sidebar) (milestone 4), the [activity](#activity), the [quotas](#quotas) and, later, the settings at the bottom (milestone 5).
+  [cloud agents](#cloud-agents-in-the-sidebar) (milestone 4), the [activity](#activity), the [quotas](#quotas) and the [settings](#settings) at the bottom (milestone 5).
 - The boards name Geist but were drawn with the font of macOS: their « l » has no tail, and their texts are up to 5 %
   wider. The window has the real Geist.
 - The button that hides the sidebar is the one of macOS.
@@ -116,7 +116,7 @@ The board is on the left, the window on the right. Sizes live in `Theme.Card`. W
 ![Board 03, then the window: no session shown, core that does not answer, lost connection](lost-connection.png)
 
 The board is on the left, the window on the right. The last screen stays under « Connexion interrompue ». « Ouvrir les
-réglages » is left out until there are settings (#85). When each card shows is in
+réglages » is left out: no setting is about the connection. When each card shows is in
 [decisions.md](../decisions.md#lost-connection).
 
 ## Rows of the sidebar
@@ -548,7 +548,7 @@ The board is on the left, the window on the right. Sizes live in `Theme.Activity
 - « Audit des webhooks » has been idle for minutes in the window, and for an hour on the board. The latest change comes first, so the done agents are in
   another order.
 - One agent waits in the space, so its badge says 1. The board says 2.
-- The gear and the sliders at the bottom come with #85. The [quotas](#quotas) and the [search](#search) are newer than the picture.
+- The gear at the bottom, for the [settings](#settings), came later. The [quotas](#quotas) and the [search](#search) are newer than the picture.
 - « Cloud » and the line of GitLab are there because the app has them. The made-up project has no token, and the line says so.
 
 ![Three agents that wait, the smallest window, the other groups, a lost connection](activity-states.png)
@@ -583,7 +583,7 @@ The board is on the left, the window on the right. Sizes live in `Theme.Inbox`. 
 - The chosen row has the gradient and the border of the other chosen rows of the app.
 - The header is 52 high, as macOS makes it, and not 44. It has the full screen button. Status icons replace the dots.
 - One agent waits in the space, so its badge says 1. The board says 2.
-- The `+` of the epics, the search, the gear and the sliders have no feature yet.
+- The `+` of the epics and the sliders have no feature. The search and the gear came later.
 
 ![A ticket opened from it, a server that fails, the smallest window, the agent once answered](inbox-states.png)
 
@@ -603,6 +603,24 @@ the rows those of the sidebar and of the tickets. Sizes live in `Theme.Search`. 
 ![Board 02, then the search over a comment being written, then the comment after two panels](search-keyboard.png)
 
 Esc gives the keys back to the comment: « juste » was typed after the search, « ici » after the panel of the spaces.
+
+## Settings
+
+![Board 15 and the window, with the same content](appearance.png)
+
+The board is on the left, the window on the right. Sizes live in `Theme.Settings`. What differs in
+[agents and sessions](#agents-and-sessions) differs here too, and:
+
+- Small arrows beside a value say that it opens a menu.
+- « Deck · Sombre » is not there: Pavonis has one theme, and is no longer called Deck.
+- The sliders beside the gear are not there: no board says what they do.
+- The header is 52 high, as macOS makes it, and not 44. It has the full screen button.
+- One agent waits in the space, so its badge says 1. The board says 2. Codex has its own quota block, and its made-up program gives no figure.
+- The scroll bar takes some room in the sidebar, as this Mac always shows it.
+
+![Every setting changed, a terminal in Menlo at 16, the smallest window](appearance-states.png)
+
+- No board shows these. « Relecture du diff » is an idle sub-agent, which only the first and the last pictures show.
 
 ## GitLab connection
 

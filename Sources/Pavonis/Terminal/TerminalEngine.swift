@@ -14,16 +14,22 @@ final class TerminalEngine {
         get { terminal.onInput }
         set { terminal.onInput = newValue }
     }
+    /// The normal font. Another one is on screen at the next `fit`, or at once before the first.
+    var font: TerminalFont {
+        didSet { if grid == nil { terminal.font = Typeface.terminal(font.face, font.size) } }
+    }
     private var grid: Grid?
-    private var proposal = TerminalStyle.fontSize
+    private var proposal: CGFloat
     /// What the whole grid takes with the normal font.
     private var normalSize = CGSize.zero
     private let delegate = KeysDelegate()
 
-    init(metal: Bool) {
+    init(metal: Bool, font: TerminalFont = TerminalFont()) {
+        self.font = font
+        proposal = font.size
         terminal = PavonisTerminalView(
             frame: CGRect(x: 0, y: 0, width: 800, height: 480),
-            font: Typeface.nsCode(TerminalStyle.fontSize)
+            font: Typeface.terminal(font.face, font.size)
         )
         terminal.nativeBackgroundColor = TerminalStyle.background
         terminal.nativeForegroundColor = TerminalStyle.foreground
@@ -45,8 +51,8 @@ final class TerminalEngine {
         terminal.onInput = nil
         defer { terminal.onInput = onInput }
         self.grid = grid
-        normalSize = frameSize(at: TerminalStyle.fontSize)
-        proposal = TerminalStyle.fontSize(fitting: normalSize, in: size)
+        normalSize = frameSize(at: font.size)
+        proposal = TerminalStyle.fontSize(font.size, fitting: normalSize, in: size)
         var points = proposal
         var frame = frameSize(at: points)
         // Cells are snapped to pixels, so the size found by proportion can be a step too big.
@@ -86,7 +92,7 @@ final class TerminalEngine {
 
     /// Whether `size` now calls for another font than the one in use.
     func needsRefit(in size: CGSize) -> Bool {
-        grid != nil && TerminalStyle.fontSize(fitting: normalSize, in: size) != proposal
+        grid != nil && TerminalStyle.fontSize(font.size, fitting: normalSize, in: size) != proposal
     }
 
     /// The rows where a line starts, up to the last line with text: a program draws under the cursor too, and the empty
@@ -117,11 +123,11 @@ final class TerminalEngine {
 
     /// Sets the font and returns the frame that shows the whole grid with it.
     private func frameSize(at points: CGFloat) -> CGSize {
-        let changesFont = terminal.font.pointSize != points
-        if changesFont {
+        let new = Typeface.terminal(font.face, points)
+        if terminal.font != new {
             // With a frame, another font gives another grid, which would wrap the lines again.
             terminal.setFrameSize(.zero)
-            terminal.font = Typeface.nsCode(points)
+            terminal.font = new
         }
         // Changing the font keeps the frame and so changes the grid: put Core's back.
         let now = terminal.terminalDimensions
