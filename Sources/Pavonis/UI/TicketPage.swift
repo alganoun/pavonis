@@ -842,7 +842,7 @@ struct PageKeys: NSViewRepresentable {
             // SwiftUI is still putting the window together.
             DispatchQueue.main.async { [weak self] in
                 guard let self, let window, !isListTaken else { return }
-                window.makeFirstResponder(self)
+                window.giveKeyboard(to: self)
             }
         }
 

@@ -52,7 +52,7 @@ struct DiffView: NSViewRepresentable {
         if let cardContent { view.show(card, cardContent) }
         if takesKeys, !view.takesKeys {
             // SwiftUI is still putting the window together.
-            DispatchQueue.main.async { view.window?.makeFirstResponder(view.text) }
+            DispatchQueue.main.async { view.window?.giveKeyboard(to: view.text) }
         }
         view.takesKeys = takesKeys
     }

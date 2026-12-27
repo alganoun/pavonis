@@ -589,6 +589,10 @@ the rows those of the sidebar and of the tickets. Sizes live in `Theme.Search`. 
 - The field also finds sessions, spaces and files, and no commands. It says « Échap », as the one of the spaces.
 - The magnifier and the button of the files are beside the one that hides the sidebar, where macOS puts them.
 
+![Board 02, then the search over a comment being written, then the comment after two panels](search-keyboard.png)
+
+Esc gives the keys back to the comment: « juste » was typed after the search, « ici » after the panel of the spaces.
+
 ## GitLab connection
 
 | Board | Pavonis with the fake project |

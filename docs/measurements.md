@@ -30,13 +30,23 @@ Ten runs, seven of them with the shorter `rem`.
 |---|---|---|---|
 | The first letter after each opening | 26.0 to 35.5 ms | 38.9 ms | < 50 ms |
 | The other letters | 13.5 to 19.5 ms | 37.9 ms | < 50 ms |
-| The very first letter since Pavonis opened, once for each run | 45.2 ms over the runs | **60.6 ms** | < 50 ms, **missed in 4 runs of 10** |
+| The very first letter since Pavonis opened (#142), once for each run | 42.0 ms over the runs | 46.4 ms | < 50 ms |
 
 The time goes from the key event to the moment when the window has drawn the results, not until the pixels show them.
 
-The very first letter is slower because macOS then loads parts of its text fields, about 16 ms, of which the spelling is 5. The rest of the
-difference is not explained: the time falls near 40 or near 60 ms. Loading the spelling when the panel opens did not help (3 runs of 6 over
-50 ms with it, 3 of 6 without), nor did fewer rows.
+The very first letter was measured again for #142 on 25 December, on the same Mac, on battery and with the display on. Ten launches of each
+build, in turn:
+
+| | Median | Range | Launches over 50 ms |
+|---|---|---|---|
+| Before | 47.2 ms | 28.0 to 58.6 ms | 4 of 10 |
+| After | 42.0 ms | 27.5 to 46.4 ms | 0 of 10 |
+
+The stacks of the main thread during that letter show two things that macOS loads once: its spelling, about 7 ms, and the first `Canvas`, the
+status of a ticket, which waited 2 to 11 ms for the graphics card. Both are now loaded as the panel opens. Each one alone was not enough: two
+launches of eight stayed over 50 ms with either, measured with the display off. The first opening takes about 10 ms more, 37 ms in place of
+27, and the keys typed meanwhile wait for the field. What is left is SwiftUI making and drawing the rows, so the margin is thin: a slower or
+busier Mac can go over 50 ms. A letter typed before the panel is drawn was not timed.
 
 ## Following cloud agents
 

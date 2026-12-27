@@ -101,11 +101,14 @@ struct MainView: View {
                 .ignoresSafeArea().allowsHitTesting(false)
         }
         // Wider than the sidebar, so over all of the window.
-        .overlay { if selector.showsSpaces { SpacePanel(selector: selector, model: model, dialogs: dialogs) } }
+        .overlay {
+            if selector.showsSpaces {
+                SpacePanel(selector: selector, model: model, dialogs: dialogs).id(selector.opening)
+            }
+        }
         .overlay {
             if let search = selector.search {
-                // A new search has a field of its own, which takes the keys, also when it follows another at once.
-                SearchPanel(search: search, selector: selector, model: model).id(ObjectIdentifier(search))
+                SearchPanel(search: search, selector: selector, model: model).id(selector.opening)
             }
         }
         .onChange(of: columns) { if columns == .detailOnly { selector.close() } }
