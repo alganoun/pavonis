@@ -660,7 +660,7 @@ The terminal is a picture of Pavonis. The conversation is a throwaway page of th
 Decided on 27 December 2026 (#146), with Claude Code 2.1.358.
 
 - **A button of the header goes from the terminal to the conversation and back**, and ⇧⌘L does too. A session opens on its terminal.
-- **The page only reads.** What the agent waits for is shown, and its button opens the terminal to answer there.
+- **The page only read at first.** It is now [answered and written to](#answering-from-its-page) too.
 - **The session stays open to type in under the page**, unlike under the other pages. Going back to watching gives the grid its old
   size, so its program would draw itself again at each look. The page takes the keys, and nothing reaches the terminal.
 - **Pavonis adds `--settings` to a command that starts `claude`**, with a file of its own that holds only the hooks.
@@ -686,6 +686,33 @@ Decided on 27 December 2026 (#146), with Claude Code 2.1.358.
 - **What hooks do not give is not on the page**: commands typed with `!`, the output of slash commands, and a tool that Claude Code
   refuses before it runs, such as a change whose text is not in the file.
 - **An image that the agent reads is in the journal**, so a journal with many of them is large.
+
+### Answering from its page
+
+Decided on 27 December 2026 (#147), with Claude Code 2.1.358 and core 0.1.23. What it does was seen with the real program and a made-up
+model. Its documentation does not say that the terminal asks while a hook runs, so a new version can change it.
+
+- **The hook of a permission waits for the page.** The terminal asks the same thing meanwhile, and the first answer counts. After an answer
+  from the page, the terminal goes on by itself.
+- **Pavonis lets go of a hook when the terminal answered first.** Claude Code does not stop it. The status of the core says that the agent
+  no longer waits.
+- **Without Pavonis, the hook ends at once** and the terminal asks as usual. They meet at a socket beside the journals, `answers`, which is
+  only there while Pavonis runs. A question asked while Pavonis was closed is answered in the terminal.
+- **An answer names its question.** Each hook has its own connection, so an answer cannot reach the next question.
+- **« Refuser » is the « No » of the terminal**: it stops the agent, which then waits for a message. A refusal that lets it go on writes no
+  event, so the page would not know.
+- **« Autoriser » is for this time only.** « Always allow » stays in the terminal.
+- **The requests of sub-agents stay in the terminal.** While their hook waits, the terminal shows nothing, so nobody there could answer.
+  For the same reason, a hook is let go when the core does not say within 2 seconds that the agent waits.
+- **Several requests at once stay in the terminal too**, such as two files read side by side outside the folder. It shows them one by one and
+  says « 1 of 2 », but neither the hooks nor the status say which one is there.
+- **A request of more than 10,000 characters stays in the terminal**, as the page would not show its end.
+- **Plans stay in the terminal**, as approving one also chooses a mode. So does an answer in the user's own words.
+- **A message goes through the core**, as the notes on changes do. The core pastes it after what is typed in the terminal and sends both as one.
+  So Pavonis first looks at the field of Claude Code on the screen, and sends only when it is empty. This is the only thing that it reads
+  there. When it does not find the field, it sends nothing and says so.
+- **« Arrêter » presses Esc through the core.** What is being written on the page stays.
+- **An agent started by an older Pavonis keeps its old hooks** until it is started again: its questions are answered in the terminal.
 
 ## The settings
 

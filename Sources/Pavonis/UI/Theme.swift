@@ -950,6 +950,16 @@ enum Theme {
         static let requestInset: CGFloat = 15
         static let requestGap: CGFloat = 10
         static let optionGap: CGFloat = 4
+        static let optionMark: CGFloat = 14
+
+        /// The field of the message: its bottom is 20 above the one of the window. It grows with its text up to these lines.
+        static let field: CGFloat = 96
+        static let fieldBottom: CGFloat = 20
+        static let fieldInset: CGFloat = 15
+        static let fieldTextTop: CGFloat = 16
+        static let fieldLines = 8
+        static let stopIcon: CGFloat = 9
+        static let stopRadius: CGFloat = 2
 
         /// How many blocks are drawn, and how many more each time.
         static let blocks = 60

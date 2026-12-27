@@ -53,6 +53,9 @@ app, with real programs and made-up models.
 A Claude Code session read as a conversation (#146), tried with the real program, on a made-up model and on a small real one. The user has yet to say
 if they read this way.
 
+Answering Claude Code, writing to it and stopping it from its conversation (#147), tried with the real program on a made-up model. The user
+has yet to try it with a real one.
+
 ## 1 · Workspace
 
 In the background window on an isolated core (b5b3d53), a fake agent echoed the full text on all 20 tries.
@@ -91,7 +94,7 @@ The user has yet to try Cursor (#31) with a real key, on a repository of their c
 
 ## 5 · Oversight
 
-Only if the user reads a session [as a conversation](decisions.md#its-page): #147 answering from it, and #148 Codex and OpenCode.
+Only if the user reads a session [as a conversation](decisions.md#its-page) and [answers from it](decisions.md#answering-from-its-page): #148 Codex and OpenCode.
 
 ## 6 · Solid and shareable
 

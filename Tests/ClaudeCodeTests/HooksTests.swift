@@ -33,7 +33,7 @@ import Testing
         #expect(arguments([]) == nil)
     }
 
-    @Test func theSettingsRunTheScriptAtEachEventAndOnlyTheLastOneIsWaitedFor() throws {
+    @Test func theSettingsRunTheScriptAtEachEventAndOnlyTheLastOneAndQuestionsAreWaitedFor() throws {
         let object = try JSONSerialization.jsonObject(with: ClaudeHooks.settings) as? [String: Any]
         let hooks = try #require(object?["hooks"] as? [String: [[String: [[String: Any]]]]])
         #expect(Set(hooks.keys) == Set(ClaudeHooks.events) && !hooks.keys.contains("PreCompact"))
@@ -43,6 +43,9 @@ import Testing
             #expect(hook["args"] as? [String] == ["-fc", ClaudeHooks.script])
             #expect(hook["timeout"] as? Int == 5)
             #expect((hook["async"] as? Bool ?? false) == (event != "SessionEnd"), "\(event)")
+            // Only a question has a second one, which Claude Code listens to.
+            let others = matchers.first?["hooks"]?.dropFirst().compactMap { $0["args"] as? [String] }
+            #expect(others == (event == "PermissionRequest" ? [["-fc", ClaudeHooks.holdScript]] : []), "\(event)")
         }
     }
 

@@ -57,17 +57,18 @@ struct ReviewNote: Codable, Equatable, Identifiable, Sendable {
             ]
             .compactMap(\.self).joined(separator: "\n")
         }
-        return plain(([start] + parts).joined(separator: "\n\n"))
+        return ([start] + parts).joined(separator: "\n\n").withoutControls
     }
 
     private static let longestCode = 200
+}
 
-    /// Without control characters: one in the code could end the paste, and what follows would be typed as keys.
-    private static func plain(_ text: String) -> String {
-        let text = text.replacingOccurrences(of: "\r\n", with: "\n")
-        return String(
-            String.UnicodeScalarView(
-                text.unicodeScalars.filter {
+extension String {
+    /// To send to a terminal: a control character could end the paste, and what follows would be typed as keys.
+    var withoutControls: String {
+        String(
+            UnicodeScalarView(
+                replacingOccurrences(of: "\r\n", with: "\n").unicodeScalars.filter {
                     $0 == "\n" || $0 == "\t" || $0.properties.generalCategory != .control
                 }))
     }
