@@ -57,6 +57,8 @@ final class FileBrowser {
     @ObservationIgnored private var reads = 0
     @ObservationIgnored private var filters = 0
     @ObservationIgnored private var index: FileIndex?
+    /// To show once `follow` has found this root.
+    @ObservationIgnored private var wanted: (path: String, root: String)?
 
     /// What waits to be read, and what wakes the two readers. Git has its own: the disk never waits for it.
     @ObservationIgnored private var changes = FileChanges()
@@ -72,6 +74,8 @@ final class FileBrowser {
         let place = await FileDisk.place(of: folder)
         guard !Task.isCancelled else { return }
         if place.root != root { reset(to: place.root) }
+        if let wanted, wanted.root == place.root { reveal(wanted.path) }
+        wanted = nil
         gitDirectory = place.gitDirectory
         // What git said before no longer holds.
         if gitDirectory == nil, statuses != nil { (statuses, marks) = (nil, [:]) }
@@ -343,8 +347,16 @@ final class FileBrowser {
         reveal(path)
     }
 
+    /// Shows a file that was found from elsewhere, by its path from `root`, also before the page is on screen.
+    func open(_ path: String, in root: String) {
+        closeSearch()
+        if root == self.root { reveal(path) } else { wanted = (path, root) }
+    }
+
     private func reveal(_ path: String) {
         hasToggled = true
+        // Not where the tree was, if it comes on screen only after this.
+        treeTop = path
         let folders = path.folders
         open.formUnion(folders)
         selection = path
@@ -357,8 +369,8 @@ final class FileBrowser {
     }
 }
 
-/// What the browser reads, away from the main thread.
-private enum FileDisk {
+/// What the browser and the search read, away from the main thread.
+enum FileDisk {
     @concurrent static func place(of folder: String) async -> (root: String, gitDirectory: String?) {
         let folder = FolderEvents.realPath(folder)
         // A folder that is gone is not one of the repository around it.

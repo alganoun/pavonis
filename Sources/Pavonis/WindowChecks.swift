@@ -27,14 +27,19 @@ enum WindowCapture {
 /// `Pavonis --select t7 --image out.png` saves a picture of a session;
 /// `Pavonis --first-launch folder` goes from no space to an agent with the keys of the user, and saves each screen;
 /// `Pavonis --select t7 --switch-with t8` measures 100 switches between two, then rest;
-/// `Pavonis --select t7 --echo 200` types 200 letters in a session that echoes them, and measures each echo.
+/// `Pavonis --select t7 --echo 200` types 200 letters in a session that echoes them, and measures each echo;
+/// `Pavonis --select t7 --search refund` opens the search, types a text and removes it, 20 times, and measures each answer.
+/// With `--image out.png`, it also saves a picture of what the text finds.
 struct LaunchOptions {
     var select: String?
     var image: String?
     var switchWith: String?
     var firstLaunch: String?
     var echo: Int?
-    var isCheck: Bool { image != nil || switchWith != nil || firstLaunch != nil || echo != nil }
+    var search: String?
+    var isCheck: Bool {
+        image != nil || switchWith != nil || firstLaunch != nil || echo != nil || search != nil
+    }
 
     init(_ arguments: [String] = CommandLine.arguments) {
         func value(_ name: String) -> String? {
@@ -45,10 +50,11 @@ struct LaunchOptions {
         switchWith = value("--switch-with")
         firstLaunch = value("--first-launch")
         echo = value("--echo").flatMap(Int.init)
+        search = value("--search")
     }
 
     @MainActor
-    func apply(to model: AppModel) async {
+    func apply(to model: AppModel, _ sidebar: SidebarState) async {
         if let firstLaunch { return await startFirstAgent(model, firstLaunch) }
         guard let select else { return }
         let deadline = ContinuousClock.now + .seconds(10)
@@ -65,6 +71,10 @@ struct LaunchOptions {
                     && (model.items[select]?.wantsTicketPanel != true || model.ticketBeside != nil)
             }
             return await measureEcho(model, echo)
+        }
+        if let search {
+            await wait { model.host.phase == .live }
+            return await measureSearch(model, sidebar.selector, search)
         }
         guard let image else { return }
         await wait { model.host.phase == .live }
@@ -159,6 +169,73 @@ struct LaunchOptions {
                 times[count - 1], count),
             "| panel \(model.ticketBeside.map { "#\($0.issue.iid)" } ?? "hidden")",
             "| GitLab \(reading.map { "\($0)" } ?? "none")")
+        exit(0)
+    }
+
+    /// From a real key event to the moment when the window has drawn what the new text finds, not until the pixels show it.
+    @MainActor
+    private func measureSearch(_ model: AppModel, _ selector: SpaceSelector, _ text: String) async {
+        func fail(_ what: String) -> Never { print("search: \(what)"); exit(1) }
+        @MainActor func open() async -> (Search, NSWindow) {
+            if selector.isOpen { selector.close() }
+            try? await Task.sleep(for: .milliseconds(100))
+            selector.toggleSearch()
+            // The files and the kept tickets are read by then.
+            try? await Task.sleep(for: .milliseconds(500))
+            guard let search = selector.search, let window = model.host.container.window,
+                window.firstResponder is NSTextView
+            else { fail("the field does not have the keys") }
+            return (search, window)
+        }
+        var (search, window) = await open()
+        func press(_ characters: String, _ code: UInt16) async -> Double {
+            guard
+                let key = NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                    characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code)
+            else { fail("no key") }
+            let (before, start) = (search.text, ContinuousClock.now)
+            window.sendEvent(key)
+            while search.text == before || search.answered != search.text {
+                guard ContinuousClock.now < start + .seconds(3) else { fail("no answer to « \(search.text) »") }
+                try? await Task.sleep(for: .microseconds(100))
+            }
+            window.layoutIfNeeded()
+            window.displayIfNeeded()
+            let time = (ContinuousClock.now - start) / .milliseconds(1)
+            try? await Task.sleep(for: .milliseconds(20))
+            return time
+        }
+        var (first, others): ([Double], [Double]) = ([], [])
+        for round in 0..<20 {
+            // The first one is open already, so that the very first letter comes in the first panel, as for the user.
+            if round > 0 { (search, window) = await open() }
+            for (place, letter) in text.enumerated() {
+                let time = await press(String(letter), 0)
+                if place == 0 { first.append(time) } else { others.append(time) }
+            }
+            for _ in text { others.append(await press("\u{7f}", 51)) }
+        }
+        func summary(_ times: [Double]) -> String {
+            let (times, count) = (times.sorted(), times.count)
+            return String(
+                format: "%.1f ms median, %.1f p95, %.1f max of %d", times[count / 2], times[count * 95 / 100],
+                times[count - 1], count)
+        }
+        let tickets = model.tickets.entries.values.reduce(0) { $0 + ($1.list?.rows.count ?? 0) }
+        print("very first letter: \(String(format: "%.1f", first.removeFirst())) ms")
+        print("first letter of the next openings: \(summary(first))")
+        print("other letters: \(summary(others))")
+        print(
+            "\(model.items.count) sessions, \(model.sections.count) spaces, \(tickets) tickets, \(search.fileCount) files"
+        )
+        if let image {
+            (search, window) = await open()
+            for letter in text { _ = await press(String(letter), 0) }
+            try? await Task.sleep(for: .milliseconds(700))
+            guard WindowCapture.save(window, to: image) else { fail("no picture") }
+        }
         exit(0)
     }
 

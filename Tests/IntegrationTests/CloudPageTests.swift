@@ -53,7 +53,7 @@ extension AppModelTests {
 
         /// The buttons of the sidebar, the title, the ticket, the settings and the full screen, all in sight: macOS puts
         /// what does not fit in a menu.
-        func expectTitleBar(_ what: Testing.Comment, items: Int = 6) async throws {
+        func expectTitleBar(_ what: Testing.Comment, items: Int = 7) async throws {
             try await eventually(what) {
                 draw()
                 return titleItems.count == items

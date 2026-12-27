@@ -270,7 +270,8 @@ enum Theme {
         static let titleGap: CGFloat = 11
         /// What the longest status, the logo, the button and the space around them take of the header.
         static let besideTitle: CGFloat = 264
-        static let windowButtons: CGFloat = 170
+        /// What the buttons of the window and the three of the sidebar take of it when the sidebar is hidden.
+        static let windowButtons: CGFloat = 198
         static let buttonIcon: CGFloat = 12
         /// Between the edges of the footer and its line, its branch and its program.
         static let inset: CGFloat = 21
@@ -710,6 +711,24 @@ enum Theme {
         /// Holds `#` and seven digits.
         static let number: CGFloat = 62
         static let field: CGFloat = 32
+    }
+
+    /// The search over the window, in points. No board shows it open: it follows the panel of the spaces.
+    enum Search {
+        static let width: CGFloat = 560
+        /// Between the top of the window's content and the panel, and left under it.
+        static let top: CGFloat = 56
+        static let margin: CGFloat = 20
+        /// The row of the field, also in the panel of the spaces.
+        static let field: CGFloat = 46
+        static let header: CGFloat = 30
+        static let row: CGFloat = 32
+        static let inset: CGFloat = 6
+        static let rowInset: CGFloat = 10
+        /// The column of the icons, whose widths differ.
+        static let icon: CGFloat = 20
+        static let list: CGFloat = 420
+        static let message: CGFloat = 78
     }
 
     /// The page of an epic or a milestone, in points, measured on board 10. What it does not say is in `Page`.

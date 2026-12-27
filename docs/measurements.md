@@ -20,6 +20,34 @@ SwiftTerm 1.99.6, libghostty-spm 2.2.2026121401.
 A switch is timed until the engine has taken the first screen, not until the pixels are shown.
 #20 and #21 measure the rest, with three runs of each scenario.
 
+## Search
+
+24 December 2026, MacBook with an M5 Pro, macOS 27.3, release build, on a core of its own: 30 sessions, 3 spaces, 1,000 tickets, a folder of
+10,004 files, no token of GitLab. `Pavonis --select <address> --search rembours` opens the search, types the word and removes it, 20 times.
+Ten runs, seven of them with the shorter `rem`.
+
+| | Median of a run | Slowest | Target |
+|---|---|---|---|
+| The first letter after each opening | 26.0 to 35.5 ms | 38.9 ms | < 50 ms |
+| The other letters | 13.5 to 19.5 ms | 37.9 ms | < 50 ms |
+| The very first letter since Pavonis opened (#142), once for each run | 42.0 ms over the runs | 46.4 ms | < 50 ms |
+
+The time goes from the key event to the moment when the window has drawn the results, not until the pixels show them.
+
+The very first letter was measured again for #142 on 25 December, on the same Mac, on battery and with the display on. Ten launches of each
+build, in turn:
+
+| | Median | Range | Launches over 50 ms |
+|---|---|---|---|
+| Before | 47.2 ms | 28.0 to 58.6 ms | 4 of 10 |
+| After | 42.0 ms | 27.5 to 46.4 ms | 0 of 10 |
+
+The stacks of the main thread during that letter show two things that macOS loads once: its spelling, about 7 ms, and the first `Canvas`, the
+status of a ticket, which waited 2 to 11 ms for the graphics card. Both are now loaded as the panel opens. Each one alone was not enough: two
+launches of eight stayed over 50 ms with either, measured with the display off. The first opening takes about 10 ms more, 37 ms in place of
+27, and the keys typed meanwhile wait for the field. What is left is SwiftUI making and drawing the rows, so the margin is thin: a slower or
+busier Mac can go over 50 ms. A letter typed before the panel is drawn was not timed.
+
 ## Following cloud agents
 
 23 December 2026, MacBook Pro M5 Pro, release build, one run of each, one repository with three agents on a fake GitLab, no

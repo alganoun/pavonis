@@ -60,7 +60,7 @@ in [`StatusIcon.swift`](../../Sources/Pavonis/UI/StatusIcon.swift) on a 16 x 16 
 
 The board is on the left, the window on the right. What still differs:
 
-- Other tickets bring what is not there: the « Tickets » tab (milestone 2), the search (#83) at the top, the
+- Other tickets bring what is not there: the « Tickets » tab (milestone 2), the [search](#search) at the top, the
   [cloud agents](#cloud-agents-in-the-sidebar) (milestone 4), the [activity](#activity) and, later, the settings and the quotas at the bottom (milestone 5).
 - The boards name Geist but were drawn with the font of macOS: their « l » has no tail, and their texts are up to 5 %
   wider. The window has the real Geist.
@@ -176,7 +176,7 @@ plainly allows a bare logo in another app**, so ask them before sharing Pavonis,
 
 The board is on the left, the window on the right. Sizes live in `Theme.Tickets`. What still differs:
 
-- Other tickets bring the inbox (#82) and the search (#83). The [merge requests](#merge-request) came with #77. « Nouveau ticket » and the `+` of a group
+- Other tickets bring the inbox (#82) and the [search](#search). The [merge requests](#merge-request) came with #77. « Nouveau ticket » and the `+` of a group
   show once [changes are allowed](#changes-in-gitlab). The star, the bell, the display options of the list and « Brief » have no feature yet.
 - Without them, « Vues » is higher in the sidebar and the buttons of the bar are more to the right.
 - The picture was taken before the board (#67), which added « Tableau » and the button beside the filters, and before the
@@ -320,7 +320,7 @@ The board is on the left, the window on the right. Sizes live in `Theme.Files`. 
 [agents and sessions](#agents-and-sessions) differs here too, and:
 
 - The open file has no row in « Sessions ». It belongs to the folder of a session, and a click on any row shows its terminal.
-- The search at the top comes with #83. The picture was taken before « Voir le diff », which is [below](#code-review).
+- The [search](#search) at the top is newer than the picture, which was taken before « Voir le diff », which is [below](#code-review).
 - The button of the files is beside the one that hides the sidebar, not at the right edge.
 - « Modifié à 17 h 25 » replaces « Enregistré », as Pavonis does not edit files.
 - The header is 52 high, as macOS makes it, and not 44. Its button for a large window is on every session.
@@ -448,7 +448,7 @@ always there, for its gear.
 
 The board is on the left, the window on the right. What differs:
 
-- The search and its ⇧C are not there: no ticket brings them yet.
+- The search of the cloud agents and its ⇧C are not there: no ticket brings them yet.
 - The section follows « Sessions », as on board 17. Board 04 puts it at the bottom.
 - A row is as high as that of a local agent. The two boards do not agree on that height.
 - The ticket and the hourglass are the symbols of macOS, and the texts have the real Geist.
@@ -548,7 +548,7 @@ The board is on the left, the window on the right. Sizes live in `Theme.Activity
 - « Audit des webhooks » has been idle for minutes in the window, and for an hour on the board. The latest change comes first, so the done agents are in
   another order.
 - One agent waits in the space, so its badge says 1. The board says 2.
-- The gear, the sliders and the quotas at the bottom come with #85 and #84. The search comes with #83.
+- The gear, the sliders and the quotas at the bottom come with #85 and #84. The [search](#search) is newer than the picture.
 - « Cloud » and the line of GitLab are there because the app has them. The made-up project has no token, and the line says so.
 
 ![Three agents that wait, the smallest window, the other groups, a lost connection](activity-states.png)
@@ -578,6 +578,20 @@ The board is on the left, the window on the right. Sizes live in `Theme.Inbox`. 
 
 - No board shows these. In a small window, the list takes half of the room and the status of the agent goes under its name.
 - When a reading fails, the last list stays and the sidebar says why.
+
+## Search
+
+![Boards 02 and 04, then the window with the search open](search.png)
+
+Board 02 has the field and its shortcut, and board 04 the magnifier. No board shows the results: the panel follows the one of the spaces, and
+the rows those of the sidebar and of the tickets. Sizes live in `Theme.Search`. What differs:
+
+- The field also finds sessions, spaces and files, and no commands. It says « Échap », as the one of the spaces.
+- The magnifier and the button of the files are beside the one that hides the sidebar, where macOS puts them.
+
+![Board 02, then the search over a comment being written, then the comment after two panels](search-keyboard.png)
+
+Esc gives the keys back to the comment: « juste » was typed after the search, « ici » after the panel of the spaces.
 
 ## GitLab connection
 
