@@ -251,6 +251,11 @@ public final class CoreConnection: Sendable {
         _ = try await call("terminal.send", Params(terminal: terminal, text: text), as: Ignored.self)
     }
 
+    /// Presses the key that stops what the program does, and answers once Core saw an effect, or after 10 s.
+    public func interrupt(_ terminal: String) async throws {
+        _ = try await call("terminal.interrupt", Address(terminal: terminal), as: Ignored.self)
+    }
+
     private struct Address: Encodable { var terminal: String }
     private struct Ignored: Decodable {}
 

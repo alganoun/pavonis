@@ -1,0 +1,20 @@
+import Foundation
+
+/// A message for the agent of a session, written under its conversation.
+struct MessageDraft: Equatable {
+    enum Problem: Equatable {
+        /// Something is typed in the terminal and not sent, or its field was not found.
+        case halfTyped
+        /// It could answer the question of the agent.
+        case waiting
+        case disconnected
+        case other(String)
+    }
+
+    enum Step: Equatable { case writing, sending, failed(Problem) }
+
+    var text = ""
+    var step = Step.writing
+
+    var canSend: Bool { step != .sending && !text.allSatisfy(\.isWhitespace) }
+}

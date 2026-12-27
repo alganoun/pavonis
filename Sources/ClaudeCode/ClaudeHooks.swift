@@ -11,6 +11,14 @@ public enum ClaudeHooks {
     static let script =
         #"[[ -n $PAVONIS_JOURNAL ]] && { zmodload zsh/datetime zsh/system; at=$EPOCHREALTIME; said=$(</dev/stdin); syswrite "$at $said"$'\n' >> $PAVONIS_JOURNAL } 2>/dev/null; exit 0"#
 
+    /// Takes a question to the page and waits for its answer, which it prints for Claude Code. The terminal shows the
+    /// question meanwhile. Without Pavonis nothing listens, so it ends at once, and it ends with Pavonis too.
+    static let holdScript =
+        #"[[ -n $PAVONIS_JOURNAL ]] && { zmodload zsh/datetime zsh/system zsh/net/socket; at=$EPOCHREALTIME; said=$(</dev/stdin); zsocket ${PAVONIS_JOURNAL:h}/\#(QuestionDesk.socketName) && print -r -u $REPLY -- "$at ${PAVONIS_JOURNAL:t:r} $said" && while sysread -i $REPLY -o 1; do :; done } 2>/dev/null; exit 0"#
+
+    /// How long a question can wait for the page, in seconds. After a day it is only in the terminal.
+    static let longestHold = 86_400
+
     /// Not PreCompact nor PostCompact: theirs show in the terminal.
     static let events = [
         "SessionStart", "SessionEnd", "UserPromptSubmit", "MessageDisplay", "PreToolUse", "PostToolUse",
@@ -27,7 +35,13 @@ public enum ClaudeHooks {
             ]
             // The agent does not wait. It does at the end, so that it is written before the next session starts.
             if event != "SessionEnd" { hook["async"] = true }
-            hooks[event] = [["hooks": [hook]]]
+            var all = [hook]
+            if event == "PermissionRequest" {
+                all.append([
+                    "type": "command", "command": "/bin/zsh", "args": ["-fc", holdScript], "timeout": longestHold,
+                ])
+            }
+            hooks[event] = [["hooks": all]]
         }
         // It cannot fail: only strings, numbers and booleans.
         return (try? JSONSerialization.data(withJSONObject: ["hooks": hooks], options: .sortedKeys)) ?? Data()

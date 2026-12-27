@@ -24,6 +24,8 @@ final class TerminalHost {
     var takesKeys: Bool { access == .typing && phase == .live }
     /// The one Core announced, whoever set it, also when typing: the window only asks for a size.
     private(set) var grid: Grid?
+    /// Whether the shown Claude Code has nothing half typed. False when that is not sure.
+    var hasEmptyPrompt: Bool { phase == .live && engine?.hasEmptyPrompt == true }
     /// From the request to the first screen handed to the engine.
     private(set) var openingTime: Duration?
     /// The normal one, also of the next sessions. When typing, the program gets the grid that fills the window with it.
