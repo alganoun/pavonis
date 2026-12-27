@@ -39,6 +39,7 @@ All need Command or the globe key, so no shell shortcut is lost. Those of the fi
 | ⇧⌘A | Show the [activity](#activity) of every space, or go back to the terminal |
 | ⇧⌘E | Show the [files](#files) of the shown session, or go back to its terminal |
 | ⇧⌘D | Show the [changes](#changes) of the shown session, or go back to its terminal |
+| ⇧⌘L | Show the shown session of Claude Code as a [conversation](#conversation), or go back to its terminal |
 | ⇧⌘R | Show the next agent that waits for an answer, in any space, to watch it |
 | ⌥⌘↑, ⌥⌘↓ | Show the previous or next session of the space, to watch it. They go round at both ends |
 | ⌥⌘→ | Type in the shown session |
@@ -106,6 +107,12 @@ The page has the keys as soon as it is on screen, and no key goes to a session u
 Home and End scroll, as on the page of a ticket. Esc goes back to the terminal.
 
 « Répondre » and « Reprendre » open the session to type in it. The other buttons only show it.
+
+## Conversation
+
+The page has the keys as soon as it is on screen, and no key goes to the session, even open to type in, until its terminal is shown again. ↑, ↓, Space,
+Page Up, Page Down, Home and End scroll, as on the page of a ticket. Esc goes back to the terminal, and « Répondre dans le terminal »
+opens it to type in it.
 
 ## Inbox
 

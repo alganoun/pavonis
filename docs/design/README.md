@@ -83,7 +83,7 @@ names them. Both are under the SIL Open Font License 1.1, which lets an app ship
 
 The picture above shows them, in a session open to type in. What still differs:
 
-- The conversation view comes with #146. The picture was taken before « Modifications », which is [below](#code-review).
+- The button of the [conversation](#conversation) came with #146. The picture was taken before « Modifications », which is [below](#code-review).
 - « Contexte 61 % » and « Mode plan » are left out: Claude Code does not say them. See
   [decisions.md](../decisions.md#header-and-footer).
 - « Lecture seule » is not on the board, which shows a session to type in.
@@ -556,6 +556,30 @@ The board is on the left, the window on the right. Sizes live in `Theme.Activity
 - No board shows these. A waiting agent that does not say its question has « Sa question est dans son terminal. »
 - In a narrow card, the space, the ticket and the duration go under the status.
 - When the core is stopped, it takes the statuses back before it goes, so every agent is in « Sans statut ».
+
+## Conversation
+
+![Board 05 and the window, with the same message](conversation.png)
+
+The board is on the left, the window on the right. Sizes live in `Theme.Conversation`. What differs in
+[agents and sessions](#agents-and-sessions) differs here too, and:
+
+- The agent is Claude Code. Codex comes with #148.
+- The field at the bottom, with its model, its effort and « Arrêter », comes with #147. Until then, nothing takes its place.
+- « Contexte 27 % » is left out: Claude Code gives it to its status line only. See [decisions.md](../decisions.md#header-and-footer).
+- The header is 52 high, as macOS makes it, and not 44. A status icon replaces the dot. The session has no ticket, so no number.
+- A row says the tool and its file, such as « Modifier refund.ts ». The board has a sentence for each step, which Claude Code only gives
+  for a command.
+- The board shows the answer while the tests still run. The real program answers after, so its last row is done, with nothing at its right.
+- « Voir » and « Examiner le diff » come once the turn is over, for the files that it changed, three at most.
+- The answer of the made-up model goes on with a table, to show one.
+
+![A tool that runs, a question, a failed tool that is open, a conversation that started before its journal](conversation-states.png)
+
+- No board shows these. The card of a question has the look of a waiting agent on the [activity](#activity) page.
+- A row opens on what the tool said, when it said something.
+- The page opens at its end and stays there while it grows, until the user scrolls up.
+- When the core is lost, « Connexion interrompue » is over the conversation, as over a terminal.
 
 ## Quotas
 
