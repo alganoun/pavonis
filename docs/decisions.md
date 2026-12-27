@@ -210,7 +210,8 @@ Decided on 24 December 2026.
 - **Six results of each kind, and how many there are.** Without this, 900 tickets would hide the files. Another letter finds the rest.
 - **The space on screen comes first**, then the others in their order. A result of another space goes there.
 - **Showing a session does not open it to type.** ⌥⌘→ does, as after any other way to go to a session.
-- **Return takes what is on screen, or nothing.** When the chosen session has just ended, the next one does not take its place.
+- **Return takes what is on screen, or nothing.** When the chosen session has just been closed, the next one does not take its place. One that has only ended stays, with its
+  status, as in the sidebar.
 - **A key typed before the field is drawn waits for it**, in this panel and in the one of the spaces. Else it would go to the session.
 - **⇧⌘P is from board 02**, which also names commands. The menu bar has them, and ⌘? searches it.
 
