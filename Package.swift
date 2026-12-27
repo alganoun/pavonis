@@ -23,9 +23,12 @@ let package = Package(
         .target(name: "GitLab", swiftSettings: checked),
         // Talks to cloud agents, through labels on a forge or the API of a vendor. No UI.
         .target(name: "CloudAgents", dependencies: ["GitLab"], swiftSettings: checked),
+        // Follows a session of Claude Code through the journal that its hooks write. No UI.
+        .target(name: "ClaudeCode", swiftSettings: checked),
         .executableTarget(
             name: "Pavonis",
             dependencies: [
+                "ClaudeCode",
                 "CloudAgents",
                 "Files",
                 "Git",
@@ -45,6 +48,7 @@ let package = Package(
 
         // Unit tests: no Herdr Core needed.
         .testTarget(name: "HerdrCoreTests", dependencies: ["HerdrCore"], swiftSettings: checked),
+        .testTarget(name: "ClaudeCodeTests", dependencies: ["ClaudeCode"], swiftSettings: checked),
         .testTarget(name: "FilesTests", dependencies: ["Files"], swiftSettings: checked),
         .testTarget(name: "GitTests", dependencies: ["Git", "Programs"], swiftSettings: checked),
         // The HTTP server of the tests, in the process.
@@ -61,7 +65,8 @@ let package = Package(
         .testTarget(
             name: "PavonisTests",
             dependencies: [
-                "CloudAgents", "FakeGitLab", "FakeServer", "Files", "Git", "GitLab", "HerdrCore", "Pavonis",
+                "ClaudeCode", "CloudAgents", "FakeGitLab", "FakeServer", "Files", "Git", "GitLab", "HerdrCore",
+                "Pavonis",
                 .product(name: "SwiftTerm", package: "SwiftTerm"),
             ],
             swiftSettings: checked
@@ -70,7 +75,7 @@ let package = Package(
         .testTarget(
             name: "IntegrationTests",
             dependencies: [
-                "CloudAgents", "FakeGitLab", "Files", "Git", "GitLab", "HerdrCore", "Pavonis", "Programs",
+                "ClaudeCode", "CloudAgents", "FakeGitLab", "Files", "Git", "GitLab", "HerdrCore", "Pavonis", "Programs",
                 .product(name: "SwiftTerm", package: "SwiftTerm"),
             ],
             swiftSettings: checked

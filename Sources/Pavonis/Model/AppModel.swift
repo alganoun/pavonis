@@ -1,4 +1,5 @@
 import AppKit
+import ClaudeCode
 import Foundation
 import Git
 import GitLab
@@ -39,6 +40,8 @@ final class SessionItem: Identifiable {
     private(set) var parent: String?
     /// The folder of the worktree that Pavonis made for it.
     private(set) var worktree: String?
+    /// The journal of its Claude Code, while that is the program that was started.
+    private(set) var journal: String?
 
     /// The path as it is shown.
     var folder: String { (path as NSString).abbreviatingWithTildeInPath }
@@ -68,6 +71,10 @@ final class SessionItem: Identifiable {
         set(\.wantsTicketPanel, record.labels[Self.panelLabel] == Self.ticketPanel)
         set(\.parent, record.parent)
         set(\.worktree, record.labels[Self.worktreeLabel].flatMap { $0.isEmpty ? nil : $0 })
+        // A shell that took the place of a lost agent writes nothing. Any program can set a label: only a name that is
+        // one of ours makes a path.
+        let journal = record.labels[Self.journalLabel].flatMap { UUID(uuidString: $0) == nil ? nil : $0 }
+        set(\.journal, ClaudeHooks.runs(record.argv) ? journal : nil)
     }
 
     /// What VoiceOver reads for its row.
@@ -84,6 +91,8 @@ final class SessionItem: Identifiable {
     nonisolated static let ticketPanel = "ticket"
     /// The folder that Pavonis made for it, and removes only when asked.
     nonisolated static let worktreeLabel = "pavonis.worktree"
+    /// What Claude Code writes in, to show the session as a conversation.
+    nonisolated static let journalLabel = "pavonis.journal"
 
     nonisolated static func isBusy(_ record: TerminalRecord) -> Bool {
         guard record.isLive else { return false }
@@ -124,6 +133,8 @@ final class SessionItem: Identifiable {
 /// What the window is about. It is not kept: Pavonis opens on the agents.
 enum Page: Hashable {
     case agents, tickets, files, changes
+    /// The shown session, as what was said and done in it.
+    case conversation
     /// Who needs the user, who works and who is done, in every space.
     case activity
     /// The page of one cloud agent. Nothing else says which one is open.
@@ -138,7 +149,10 @@ enum Page: Hashable {
     var isUnderAgents: Bool { self != .agents && self != .tickets }
 
     /// Nothing is left of it without the shown session.
-    var isOfSession: Bool { self == .files || self == .changes }
+    var isOfSession: Bool { self == .files || self == .changes || self == .conversation }
+
+    /// The shown session is in sight, with its title and what is done to it.
+    var showsSession: Bool { self == .agents || self == .conversation }
 
     var isSettings: Bool { self == .cloudSettings || self == .appearance }
 
@@ -169,17 +183,19 @@ final class AppModel {
     private(set) var spaceList = SpaceList()
     var spaces: [Space] { spaceList.spaces }
     /// No key reaches a session while another page is on screen: going there stops the typing, and `openSelection`
-    /// comes back to the agents to type again.
+    /// comes back to the agents to type again. The conversation only takes the keys of the window: the session stays
+    /// as it is under it, so that its program is not resized at each look.
     var page = Page.agents {
         didSet {
             guard page != oldValue else { return }
+            host.isCovered = page == .conversation
             // The activity page reads the branches of every space, and what its done agents changed.
             if page == .activity || oldValue == .activity {
                 followBranches()
                 if page == .activity { countLines() } else { stopCounting() }
             }
             guard page != .agents else { return }
-            setAccess(.watching)
+            if page != .conversation { setAccess(.watching) }
             // Not even a field under the page keeps the keys. What it lists takes them. The page of a cloud agent
             // leaves them to the list of the sidebar when it has them, so that the arrows go on from row to row.
             let window = host.container.window
@@ -235,6 +251,7 @@ final class AppModel {
     let cloudSettings: CloudSettingsEditor
     let quotas: AgentQuotas
     let appearance: Appearance
+    let conversations: Conversations
     /// Where closing the settings goes back to.
     @ObservationIgnored private var behindSettings = Page.agents
     /// What was read of the changes, for every session.
@@ -281,11 +298,12 @@ final class AppModel {
         tickets: SpaceTickets = SpaceTickets(), marks: ReadingMarks = ReadingMarks(),
         guides: ReviewGuides = ReviewGuides(), notes: ReviewNotes = ReviewNotes(),
         cloud: CloudFollowing = CloudFollowing(), quotas: AgentQuotas = AgentQuotas(),
-        appearance: Appearance = Appearance(),
+        appearance: Appearance = Appearance(), conversations: Conversations = Conversations(),
         metal: Bool = true
     ) {
         (self.tickets, self.marks, self.guides, self.notes) = (tickets, marks, guides, notes)
         (self.cloud, self.quotas, self.appearance) = (cloud, quotas, appearance)
+        self.conversations = conversations
         cloudSettings = CloudSettingsEditor(cloud: cloud, tickets: tickets)
         cloud.tickets = tickets
         self.endpoint = endpoint
@@ -303,6 +321,7 @@ final class AppModel {
     func run() async {
         let shell = shell
         shellVariables = Task { await shell.variables() }
+        async let following: Void = conversations.follow()
         var delay = Duration.milliseconds(250)
         while !Task.isCancelled {
             do {
@@ -326,6 +345,7 @@ final class AppModel {
             }
             delay = min(delay * 2, .seconds(5))
         }
+        await following
     }
 
     /// Tries again now, not at the end of the pause.
@@ -399,6 +419,7 @@ final class AppModel {
         lostAt = nil
         connected()
         refreshAll()
+        conversations.prune()
         let resumes = typingIn != nil && typingIn == selection.flatMap { Program(sessions.terminals[$0]) }
         openSelection(resumes ? .typing : .watching, resumed: resumes)
 
@@ -448,6 +469,8 @@ final class AppModel {
             }
             // Not at each event: a title can change many times a second.
             if item.path != path { followBranches() }
+            // The program that wrote the conversation can be gone.
+            if page == .conversation, address == selection, item.journal == nil { page = .agents }
             // A turn may have ended, or a done agent gone to another folder.
             if case .status = change { countLines() }
             if item.path != path { countLines() }
@@ -466,6 +489,7 @@ final class AppModel {
         for address in items.keys where terminals[address] == nil { items[address] = nil }
         for address in browsers.keys where terminals[address] == nil { browsers[address] = nil }
         for address in reviews.keys where terminals[address] == nil { reviews[address] = nil }
+        conversations.keep(Set(terminals.values.compactMap { $0.labels[SessionItem.journalLabel] }))
         refreshSections()
         if let started, terminals[started] != nil { select(started: started) }
     }
@@ -504,12 +528,13 @@ final class AppModel {
         selection = address
     }
 
-    /// The row that the sidebar lights: the cloud agent of the open page, else the shown session. None on the files and
-    /// changes pages, so that a click on any row, also the one of the shown session, shows its terminal.
+    /// The row that the sidebar lights: the cloud agent of the open page, else the shown session, also as a
+    /// conversation. None on the files and changes pages, so that a click on any row, also the one of the shown session,
+    /// shows its terminal.
     var listed: SidebarRow? {
         get {
             if let agent = page.cloudAgent { return .cloud(agent) }
-            return page.isUnderAgents ? nil : selection.map(SidebarRow.session)
+            return page.isUnderAgents && page != .conversation ? nil : selection.map(SidebarRow.session)
         }
         set {
             switch newValue {
@@ -547,7 +572,33 @@ final class AppModel {
         if page == .agents { host.takeKeyboard() }
     }
 
+    // MARK: Conversation
+
+    /// Whether a session can be read as a conversation: its journal has something.
+    func hasConversation(_ address: String) -> Bool {
+        items[address]?.journal.map(conversations.written.contains) == true
+    }
+
+    /// The shown session as a conversation, or back to its terminal. False without one.
+    func toggleConversation() -> Bool {
+        if page == .conversation {
+            page = .agents
+            host.takeKeyboard()
+        } else {
+            guard selection.map(hasConversation) == true else { return false }
+            page = .conversation
+        }
+        return true
+    }
+
     // MARK: Files
+
+    /// Opens a file of the shown session in its files page. `root` is the top of its tree, which the file is under.
+    func showFile(_ path: String, root: String) {
+        guard let selection, path.hasPrefix(root + "/") else { return }
+        files(of: selection).open(String(path.dropFirst(root.count + 1)), in: root)
+        page = .files
+    }
 
     /// The files of the folder of the shown session, or back to it. False without a session.
     func toggleFiles() -> Bool {
@@ -684,6 +735,7 @@ final class AppModel {
         var launch = launch
         launch.environment = await shellVariables?.value ?? [:]
         guard let connection else { throw CoreError.disconnected }
+        conversations.prepare(&launch)
         select(started: try await connection.run(launch).address)
     }
 
@@ -752,7 +804,12 @@ final class AppModel {
     /// Shows a session to type in it.
     func write(in address: String) {
         guard canWrite(in: address) else { return }
-        if address == selection { return setAccess(.typing) }
+        // The session may be open to type in already, under its conversation.
+        if page == .conversation { page = .agents }
+        if address == selection {
+            setAccess(.typing)
+            return host.takeKeyboard()
+        }
         typeOnSelect = address
         selection = address
     }
@@ -761,6 +818,7 @@ final class AppModel {
     func typeInShown() -> Bool {
         guard let selection else { return false }
         if isWriting(in: selection) {
+            if page == .conversation { page = .agents }
             host.takeKeyboard()
             return true
         }
@@ -779,7 +837,8 @@ final class AppModel {
 
     private func openSelection(_ access: TerminalHost.Access = .watching, resumed: Bool = false) {
         let record = selection.flatMap { sessions.terminals[$0] }
-        if access == .typing { page = .agents }
+        // Not from the conversation: a connection that comes back opens the session to type in it again.
+        if access == .typing, page != .conversation { page = .agents }
         typingIn = access == .typing ? Program(record) : nil
         guard let connection, let record else { return host.clear() }
         host.show(record, on: connection, access: access, resumed: resumed)

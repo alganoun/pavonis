@@ -710,6 +710,8 @@ struct PageColumn<Content: View>: View {
     var leavesList = false
     /// What the content takes at least, with its margins, so that a spacer can push its end down.
     var minHeight: CGFloat?
+    /// For a text that grows at its end: the page opens there and stays there, until the user scrolls up.
+    var followsEnd = false
     let back: () -> Void
     @ViewBuilder let content: Content
     @State private var scroll = PageScroll()
@@ -723,6 +725,7 @@ struct PageColumn<Content: View>: View {
                 .padding(.top, top)
                 .padding(.bottom, Theme.Page.bottom)
                 .frame(minHeight: minHeight, alignment: .top)
+                .environment(scroll)
         }
         .scrollPosition($scroll.position)
         .onScrollGeometryChange(for: PageScroll.Place.self) {
@@ -731,7 +734,8 @@ struct PageColumn<Content: View>: View {
                 height: $0.containerSize.height - $0.contentInsets.top - $0.contentInsets.bottom,
                 content: $0.contentSize.height)
         } action: { _, place in
-            scroll.place = place
+            // Not to the edge: in a real window, the page then stayed at the end that it had before.
+            if let offset = scroll.move(to: place, followsEnd: followsEnd) { scroll.position.scrollTo(y: offset) }
         }
         .background {
             if takesKeys {
@@ -778,10 +782,33 @@ final class PageScroll {
         /// What is in sight, and all there is.
         var height: CGFloat = 0
         var content: CGFloat = 0
+
+        /// The offset at the end.
+        var end: CGFloat { max(content - height, 0) }
     }
 
     var position = ScrollPosition()
     @ObservationIgnored var place = Place()
+    /// The reader is at the end. A new page is.
+    @ObservationIgnored private(set) var isAtEnd = true
+    @ObservationIgnored private var isAddingAbove = false
+
+    /// Something is about to be added above: what is in sight stays there.
+    func addAbove() { isAddingAbove = true }
+
+    /// The page was scrolled, or what it holds changed. Gives the offset to go to, if any.
+    func move(to new: Place, followsEnd: Bool) -> CGFloat? {
+        let old = place
+        place = new
+        // What grows under the reader leaves the offset as it is: only a move up leaves the end.
+        if new.offset >= new.end - 1 { isAtEnd = true } else if new.offset < old.offset - 0.5 { isAtEnd = false }
+        guard new.content != old.content || new.height != old.height else { return nil }
+        if isAddingAbove, new.content > old.content {
+            (isAddingAbove, isAtEnd) = (false, false)
+            return old.offset + new.content - old.content
+        }
+        return followsEnd && isAtEnd ? new.end : nil
+    }
 
     func press(_ key: PageKey) {
         if let offset = offset(after: key) { position.scrollTo(y: offset) }

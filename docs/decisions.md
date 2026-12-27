@@ -147,8 +147,9 @@ Decided on 21 December 2026, on core 0.1.23 and Claude Code 2.1.353.
 - **« Contexte 61 % » is left out.** Claude Code gives it only to the command of its status line. The core does not have it, and
   neither the status nor the title that Claude Code sends holds it. To get it, Pavonis would have to replace the user's own
   status line, and only for the agents it starts.
-- **« Mode plan » is left out** for the same reason: Claude Code only draws it on its screen. The option it was started with
-  does not tell, since Shift+Tab changes the mode. Codex and the others were not watched for this.
+- **« Mode plan » is left out** too. Claude Code draws it on its screen, and its hooks give the mode only with their next event:
+  Shift+Tab sends none (#146). The footer would go on saying a mode that the user has just left. Codex and the others were not
+  watched for this.
 - **The branch is read from `HEAD`**, away from the main thread, for the sessions of the space on screen: the page of a ticket lists
   its agents. Pavonis watches each git folder once, or the folder itself while it has no git. Without a branch, the footer shows the start of the commit, as git does. A repository
   that keeps its references in the newer "reftable" format shows nothing: its `HEAD` does not hold the branch.
@@ -652,7 +653,39 @@ What it costs:
 
 ![The same session in its terminal and as a conversation](design/conversation-trial.png)
 
-The terminal is a picture of Pavonis. The conversation is a throwaway page made from what the hooks gave for that session. No view was added to the app.
+The terminal is a picture of Pavonis. The conversation is a throwaway page of the study, made from what the hooks gave for that session.
+
+### Its page
+
+Decided on 27 December 2026 (#146), with Claude Code 2.1.358.
+
+- **A button of the header goes from the terminal to the conversation and back**, and ⇧⌘L does too. A session opens on its terminal.
+- **The page only reads.** What the agent waits for is shown, and its button opens the terminal to answer there.
+- **The session stays open to type in under the page**, unlike under the other pages. Going back to watching gives the grid its old
+  size, so its program would draw itself again at each look. The page takes the keys, and nothing reaches the terminal.
+- **Pavonis adds `--settings` to a command that starts `claude`**, with a file of its own that holds only the hooks.
+- **A command with its own `--settings` is left as it is.** Claude Code only reads the last one, tried both ways, so ours would take
+  away the user's. That session has no journal, so it has no button.
+- **A session without a journal has no button**, such as one started by hand, by an older Pavonis or by `env` or a script.
+- **One journal for each launch**, `<uuid>.jsonl` in `Application Support/Pavonis/Conversations/<core session>`, which only the user can open.
+  Core keeps its name in the label `pavonis.journal`. « Relancer » starts another one.
+- **A journal is removed with its session.** One that no session names, left while Pavonis was closed, is removed at the next
+  connection. The journal of a session that has ended stays as long as its row.
+- **A hook is one short zsh command that writes one line at once**, so that hooks side by side never mix. It says nothing and
+  always succeeds, also when the journal cannot be written. Claude Code does not wait for it, except at the end of a session, so
+  that this end comes before the start of the next one.
+- **What the hooks cost was measured**: 40 tools and 41 texts took 4.7 s without them and 5.2 to 5.5 s with them, three times each, with a
+  made-up model that answers at once. That is about 5 ms for each event.
+- **`PreCompact` and `PostCompact` are not used**: Claude Code writes in the terminal that they ran.
+- **A text goes before the tools that started within the second before it**, unless they were over by 50 ms: a hook of a tool was
+  written up to 11 ms before the one of the text that announces it.
+- **`/clear` opens an empty conversation, and `/resume` one that this journal may not have.** The page then says at its top that the start
+  is in the terminal. `/branch` goes on from the conversation that it leaves. The copy that `/fork` runs in the background is not shown.
+- **A sub-agent is one row, with the number of its tools.** Hooks do not give what it writes.
+- **What a tool said is cut after 10,000 characters**, and the page draws the last 60 blocks, then more when asked.
+- **What hooks do not give is not on the page**: commands typed with `!`, the output of slash commands, and a tool that Claude Code
+  refuses before it runs, such as a change whose text is not in the file.
+- **An image that the agent reads is in the journal**, so a journal with many of them is large.
 
 ## The settings
 
