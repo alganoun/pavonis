@@ -245,6 +245,9 @@ final class AppModel {
     /// What the page of the changes of each session had chosen.
     @ObservationIgnored private var reviews: [String: BranchReview] = [:]
 
+    /// What is written to each session under its conversation.
+    private(set) var messages: [String: MessageDraft] = [:]
+
     let host: TerminalHost
     let tickets: SpaceTickets
     let cloud: CloudFollowing
@@ -314,6 +317,9 @@ final class AppModel {
         self.core = core
         self.shell = shell
         host = TerminalHost(metal: metal)
+        conversations.isWaiting = { [weak self] journal in
+            self?.items.values.contains { $0.journal == journal && $0.isLive && $0.status == .waiting } == true
+        }
         host.onCommandNumber = { [weak self] in self?.showTerminal(number: $0) ?? false }
     }
 
@@ -461,7 +467,7 @@ final class AppModel {
     private func refresh(_ address: String, after change: CoreEvent.Change) {
         if let record = sessions.terminals[address], let item = items[address] {
             let (wasAgent, path) = (item.isAgent, item.path)
-            item.update(record)
+            update(item, record)
             switch change {
             case .labels, .restarted: refreshSections()
             case .status where wasAgent != item.isAgent: refreshSections()
@@ -481,14 +487,24 @@ final class AppModel {
         if case .restarted = change, address == selection { openSelection() }
     }
 
+    private func update(_ item: SessionItem, _ record: TerminalRecord) {
+        let (wasWaiting, since, journal) = (item.status == .waiting, item.since, item.journal)
+        item.update(record)
+        // Another date is another question: what came between was missed, as when the core was lost.
+        if wasWaiting, let journal, item.status != .waiting || !item.isLive || item.since != since {
+            conversations.wentOn(journal, at: item.status == nil ? .now : item.since ?? .now)
+        }
+    }
+
     private func refreshAll() {
         let terminals = sessions.terminals
         for (address, record) in terminals {
-            if let item = items[address] { item.update(record) } else { items[address] = SessionItem(record) }
+            if let item = items[address] { update(item, record) } else { items[address] = SessionItem(record) }
         }
         for address in items.keys where terminals[address] == nil { items[address] = nil }
         for address in browsers.keys where terminals[address] == nil { browsers[address] = nil }
         for address in reviews.keys where terminals[address] == nil { reviews[address] = nil }
+        for address in messages.keys where terminals[address] == nil { messages[address] = nil }
         conversations.keep(Set(terminals.values.compactMap { $0.labels[SessionItem.journalLabel] }))
         refreshSections()
         if let started, terminals[started] != nil { select(started: started) }
@@ -589,6 +605,45 @@ final class AppModel {
             page = .conversation
         }
         return true
+    }
+
+    func message(to address: String) -> MessageDraft { messages[address] ?? MessageDraft() }
+
+    func type(_ text: String, to address: String) {
+        guard message(to: address).text != text else { return }
+        messages[address] = MessageDraft(text: text)
+    }
+
+    /// Gives the message to the agent of the shown session, which gets it as if it was typed in its terminal.
+    func sendMessage(to address: String) async {
+        var draft = message(to: address)
+        guard address == selection, draft.canSend, canContinue(in: address), let connection else { return }
+        guard items[address]?.status != .waiting else { return fail(address, .waiting) }
+        // The core would paste it after what is there, and send both as one.
+        guard host.hasEmptyPrompt else { return fail(address, .halfTyped) }
+        draft.step = .sending
+        messages[address] = draft
+        do {
+            try await connection.send(
+                draft.text.trimmingCharacters(in: .whitespacesAndNewlines).withoutControls, to: address)
+            messages[address] = nil
+        } catch CoreError.remote("blocked", _) {
+            fail(address, .waiting)
+        } catch CoreError.disconnected {
+            fail(address, .disconnected)
+        } catch {
+            fail(address, .other(error.localizedDescription))
+        }
+    }
+
+    /// Presses the key that stops the agent. What is being written stays.
+    func stopAgent(of address: String) async {
+        guard isOnline, let connection, items[address]?.status == .working else { return }
+        _ = try? await connection.interrupt(address)
+    }
+
+    private func fail(_ address: String, _ problem: MessageDraft.Problem) {
+        messages[address] = MessageDraft(text: message(to: address).text, step: .failed(problem))
     }
 
     // MARK: Files

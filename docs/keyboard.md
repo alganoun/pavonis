@@ -114,6 +114,12 @@ The page has the keys as soon as it is on screen, and no key goes to the session
 Page Up, Page Down, Home and End scroll, as on the page of a ticket. Esc goes back to the terminal, and « Répondre dans le terminal »
 opens it to type in it.
 
+| Key | Action |
+|---|---|
+| ⌘↩ | Write to the agent, then send the message |
+| ⌘. | Stop the agent while it works |
+| Esc | In the message, give the keys back to the page. The text is kept |
+
 ## Inbox
 
 The list has the keys as soon as it is on screen, and no key goes to a session until one is shown again.
