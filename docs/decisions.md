@@ -609,6 +609,51 @@ Decided on 27 December 2026.
 - **Claude Code runs in safe mode and in one empty folder**, without the hooks, plugins and MCP servers of the user.
 - **Yellow from 75 % and red from 90 %**, never the orange of an agent that waits.
 
+## The conversation of an agent
+
+Studied and decided on 27 December 2026 (#86), with Claude Code 2.1.358, Codex 0.179.0, OpenCode 2.6.6 and core 0.1.23. The three
+programs were real and the models were made up, so no quota was used. The user has yet to say if they want to read this way.
+
+- **Yes, as a second way to read a session, never in place of its terminal.** The agent runs in its terminal as today, and the page shows
+  the same session. So nothing is lost: what the page does not have is one click away. The terminal stays the first thing shown.
+- **Claude Code first**, as it is the agent that Pavonis proposes, then answering from the page (#147), then Codex and
+  OpenCode (#148). Each step waits until the one before has been used: if the user stays in the terminal, the rest is not made.
+- **Claude Code is read through its hooks**, which Pavonis gives it with `--settings` when it starts it (#146). They are documented, add to
+  those of the user, and change no file of theirs. A session started by hand has no hooks, so it has only its terminal.
+- **Neither the transcript files nor the screen are read.** Claude Code calls the format of its transcripts internal, and says that it changes
+  between versions.
+- **Never `claude -p` in place of the terminal.** It gives everything as data, but the session has no terminal then. With both open on one
+  session, messages can be missing later, says its documentation.
+- **Codex and OpenCode are read through their server.** Their terminal is already a client of it, and a second one can join.
+
+What was tried, with a script joined to a session that was open in its terminal:
+
+| | Claude Code, hooks | Codex, `app-server` | OpenCode, its server |
+|---|---|---|---|
+| Text while it is written | yes, line by line | yes | yes |
+| Tools and their result | yes | yes | yes |
+| What was said before | no | yes | yes |
+| A tool refused by the script | yes, the terminal follows | yes, the terminal follows | yes, the terminal follows |
+| A question with choices, answered by the script | yes, the terminal follows | not tried | not tried |
+| A message sent | through the core | yes | yes |
+| Stop | through the core | yes | not tried |
+| How full the context is | no | yes | not looked at |
+| Its maker calls it | documented | experimental, for its command | experimental |
+
+What it costs:
+
+- **No quota**: nothing more is asked of a model.
+- **Claude Code starts a small program for each event**, and for each line of text. An answer of 60 lines took 10.2 s with and without
+  them, three times each. The made-up model writes slowly, so a faster one could show a delay.
+- **The hooks run side by side**, so a tool can come before the text written just before it. The page has to put them back in order.
+- **A journal on this Mac for each session**, with what the tools read, as Claude Code keeps already.
+- **A server of Codex takes 160 MB**, and updates itself while it runs: 0.179.0 became 0.180.0 during the study.
+- **The server shared by the terminals of Codex does not say which conversation each one shows.** A server for each session does.
+
+![The same session in its terminal and as a conversation](design/conversation-trial.png)
+
+The terminal is a picture of Pavonis. The conversation is a throwaway page made from what the hooks gave for that session. No view was added to the app.
+
 ## The settings
 
 Decided on 27 December 2026 (#85).

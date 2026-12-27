@@ -47,6 +47,9 @@ real Codex answered too, with nothing used yet.
 The look of Pavonis (#85): the accent, the fonts, the size of the terminal, the width of the sidebar, the name of the program and the idle
 sub-agents. Tried with scripts in place of agents.
 
+The study of a conversation view (#86): [yes, beside the terminal](decisions.md#the-conversation-of-an-agent), Claude Code first. Tried outside the
+app, with real programs and made-up models.
+
 ## 1 · Workspace
 
 In the background window on an isolated core (b5b3d53), a fake agent echoed the full text on all 20 tries.
@@ -85,7 +88,7 @@ The user has yet to try Cursor (#31) with a real key, on a repository of their c
 
 ## 5 · Oversight
 
-#86 study of a conversation view.
+#146 a Claude Code session read as a conversation. Then, only if the user reads this way, #147 answering from it, and #148 Codex and OpenCode.
 
 ## 6 · Solid and shareable
 
