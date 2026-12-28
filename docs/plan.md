@@ -59,6 +59,9 @@ has yet to try it with a real one.
 Codex and OpenCode [read in the same page](decisions.md#codex-and-opencode) (#148), tried with the real programs on a made-up model. The user has yet to try them
 with a real one.
 
+Ten cut connections and ten restarts of the core in a row (#22), [measured](measurements.md#losing-the-core-20-times) on the real window: the same
+session and rows each time, no channel left, no key sent and no memory kept.
+
 ## 1 · Workspace
 
 In the background window on an isolated core (b5b3d53), a fake agent echoed the full text on all 20 tries.
@@ -101,7 +104,7 @@ All tickets are done. The user has yet to say if they read a session [as a conve
 
 ## 6 · Solid and shareable
 
-#20 to #22 measures, #25 sharing. #20 and #21 may come earlier if the app feels slow. They follow this protocol.
+#20 and #21 measures, #25 sharing. #20 and #21 may come earlier if the app feels slow. They follow this protocol.
 
 Same Mac, screen, grid and font; one client at a time; each scenario three times.
 
@@ -111,7 +114,7 @@ Same Mac, screen, grid and font; one client at a time; each scenario three times
 | Sustained output | one visible, then 9 and 29 hidden sessions writing | key latency, memory, dropped frames |
 | Navigation | 100 switches, from click to first correct image | median, p95, wrong selections |
 | Background | window hidden for 60 s | CPU, GPU, time to show again |
-| Resilience | 10 disconnections, 10 restarts | state restored, leftover channels |
+| Resilience (done, `scripts/losses.py`) | 10 disconnections, 10 restarts | state restored, leftover channels |
 
 Targets besides those above: key to visible echo under 25 ms p95, and 8.33 ms per frame at 120 Hz
 with no render loop at rest. A lost key, a wrong session or a program closed by accident blocks the

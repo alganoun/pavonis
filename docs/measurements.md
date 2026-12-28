@@ -48,6 +48,36 @@ launches of eight stayed over 50 ms with either, measured with the display off. 
 27, and the keys typed meanwhile wait for the field. What is left is SwiftUI making and drawing the rows, so the margin is thin: a slower or
 busier Mac can go over 50 ms. A letter typed before the panel is drawn was not timed.
 
+## Losing the core 20 times
+
+28 December 2026, MacBook Pro M5 Pro, macOS 27.3, release build, core 0.1.23, on a core and a home folder of its own.
+`scripts/losses.py` opens the real window through a relay, which cuts the connection, counts the channels and reads every key. The session
+shown writes 20 lines a second, and is open to type in. Three full runs of about 41 s, which ended the same way.
+
+| Rounds | What happens | The window afterwards |
+|---|---|---|
+| 1 to 10 | the connection is cut | types again in the same program |
+| 11 to 15 | `server restart` | types again in the same program |
+| 16 to 20 | `server stop`, then `server start` | watches the shell that took its place, without typing |
+
+After each of the 20 rounds: the same session, the same rows in each space, the same sessions ended as in the core, one connection and three
+channels (the events, the screen, the keys), and as many sockets as at the start. A letter typed during each loss never reached the relay, then or
+later. The one typed after each return did, which proves that the relay sees keys.
+
+| Allocated memory | Before | After | Growth in the other runs |
+|---|---|---|---|
+| Rounds 1 and 15 | 26.40 MB | 26.28 MB | -0.04 and 0.00 MB |
+| Rounds 16 and 20 | 26.29 MB | 26.55 MB | 0.18 and 0.12 MB |
+| Rounds 1 and 60, in one run of 60 cuts | 26.08 MB | 26.37 MB | |
+
+The connection, the terminal and the four rows are there once each time, never twice. The memory that Activity Monitor shows says less: it was
+between 162 and 187 MB, fell to 56 MB for a while and came back. Over 60 cuts it did not go on growing: 173 MB after the first and 175 MB after
+the last. What fills it was not looked at.
+
+The check was tried on a Pavonis broken on purpose. It failed for a channel left open, for old terminals kept in memory, and for a key kept
+during the loss and sent afterwards. The rows are those that the window is given to draw, and one picture was looked at after the last round.
+A Mac that sleeps, and more than four sessions, were not tried.
+
 ## Following cloud agents
 
 23 December 2026, MacBook Pro M5 Pro, release build, one run of each, one repository with three agents on a fake GitLab, no
