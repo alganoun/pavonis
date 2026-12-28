@@ -430,6 +430,7 @@ public struct OpenCodeCommands: Sendable {
     /// It is refused when something is typed in the terminal, or when its field is not there.
     public func checkField() -> String? { write(["field": true]) }
 
-    /// Stops the work of the session on screen.
-    public func stop() -> String? { write([:]) }
+    /// Stops the work of the session on screen. As with Esc in its terminal, a message sent meanwhile is then read,
+    /// unless all of it has to end.
+    public func stop(all: Bool = false) -> String? { write(all ? [:] : ["resume": true]) }
 }

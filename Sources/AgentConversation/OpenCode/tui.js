@@ -128,12 +128,12 @@ export default {
         throw new Error("field")
       }
     }
-    const run = ({ session = shown, permission, form, answer, field }) => {
+    const run = ({ session = shown, permission, form, answer, field, resume }) => {
       if (field) return checkField()
       const { client } = context
       if (permission) return client.permission.reply({ sessionID: session, requestID: permission, decision: answer })
       if (form) return client.session.form.reply({ sessionID: session, formID: form, answer })
-      if (session) return client.session.interrupt({ sessionID: session })
+      if (session) return client.session.interrupt({ sessionID: session, resume })
     }
     let done = 0
     const obey = async () => {

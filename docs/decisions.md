@@ -737,7 +737,7 @@ one started by hand has only its terminal.
 
 **When a program changed**
 
-- **The page says why in place of the conversation**, with the version and « Voir le terminal ». It does so when an answer has not the form that Pavonis knows, when the
+- **The page says why in place of the conversation**, with the version and « Voir le terminal ». It does so when an answer does not have the form that Pavonis knows, when the
   server of Codex does not start, and when OpenCode has written nothing after 20 seconds.
 - **A kind of tool that Pavonis does not know is only a row with its name**: the rest can still be read.
 - **Without its server, Codex runs in its terminal as usual.** The script then starts it without `--remote`.
@@ -750,6 +750,8 @@ one started by hand has only its terminal.
   there, as the agent would read it as a message.
 - **A message to OpenCode is typed in its terminal by the core**, once the plugin says that nothing is typed there. Its server would not know the agent that was
   just chosen: with « Plan » on screen, a message given to the server was run by « Build », which can change files.
+- **« Arrêter » does what Esc does in each terminal.** OpenCode then reads a message that was sent meanwhile. Codex can leave a command running, and its terminal
+  says so with « 1 background terminal running ».
 - **Whether the field of OpenCode is empty is not documented.** If that changes, the message is not sent and the page says so.
 
 **When a session is closed**
