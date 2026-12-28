@@ -61,7 +61,7 @@ tar -xzf "$archive" -C "$licences" LICENSE THIRD-PARTY-NOTICES
 # The only package linked into the app on macOS.
 mkdir -p "$app/Contents/Resources/Licenses/SwiftTerm"
 cp .build/checkouts/SwiftTerm/LICENSE "$app/Contents/Resources/Licenses/SwiftTerm/"
-# The logos of the agents, which are in the binary.
+# The logos of the agents, which are files of the resource bundle too.
 mkdir -p "$app/Contents/Resources/Licenses/Lobe Icons"
 cp Sources/Pavonis/Logos/LICENSE "$app/Contents/Resources/Licenses/Lobe Icons/LICENSE"
 # The fonts, which are files of the resource bundle.

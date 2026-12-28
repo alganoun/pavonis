@@ -42,9 +42,10 @@ jobs:
           key: build-${{ runner.os }}-${{ hashFiles('Package.resolved') }}
       # Before Herdr Core is installed, so that nothing of Herdr is on the runner.
       - name: App bundle
-        run: scripts/bundle.sh
+        run: scripts/release.sh --trial
+      # The app as another Mac gets it, except for its certificate.
       - name: Demo without Herdr
-        run: scripts/standalone.sh
+        run: scripts/standalone.sh build/release/Pavonis.app
       - name: Core lost 20 times
         run: scripts/losses.py
       - name: Install Herdr Core

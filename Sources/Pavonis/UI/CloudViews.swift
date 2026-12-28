@@ -242,26 +242,14 @@ struct CloudServiceIcon: View {
     var body: some View {
         Group {
             switch service {
-            case .gitLab:
-                GitLabShape()
-                    .stroke(style: StrokeStyle(lineWidth: Theme.Cloud.chipIconLine, lineCap: .round, lineJoin: .round))
-            case .cursor: Image(systemName: "shippingbox").font(.system(size: Theme.Cloud.chipSymbol))
+            // Not its logo, which GitLab refuses in other apps: its agents start with a label.
+            case .gitLab: Image(systemName: "tag")
+            case .cursor: Image(systemName: "shippingbox")
             }
         }
+        .font(.system(size: Theme.Cloud.chipSymbol))
         .frame(width: Theme.Cloud.chipIcon, height: Theme.Cloud.chipIcon)
         .accessibilityHidden(true)
-    }
-}
-
-/// The outline of the tanuki of boards 04 and 17, on the same 16 x 16 grid as `StatusShape`.
-private struct GitLabShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        func line(_ points: (CGFloat, CGFloat)...) { path.addLines(points.map { CGPoint(x: $0.0, y: $0.1) }) }
-        line((3, 2), (5.7, 5.8), (10.3, 5.8), (13, 2), (14.7, 8.8), (8, 14), (1.3, 8.8))
-        path.closeSubpath()
-        line((5.7, 5.8), (8, 14), (10.3, 5.8))
-        return path.applying(CGAffineTransform(scaleX: rect.width / 16, y: rect.height / 16))
     }
 }
 

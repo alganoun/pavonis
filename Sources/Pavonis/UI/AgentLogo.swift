@@ -21,22 +21,20 @@ enum AgentProgram: String, CaseIterable, Codable {
         let names: Set<String>
         let takes: Takes
         let ink: Color
-        let logo: [UInt8]
     }
 
     private static let table: [AgentProgram: Facts] = [
         .claudeCode: Facts(
             name: "Claude Code", command: "claude", names: ["claude-code", "claude"], takes: .afterDashes,
-            ink: Theme.claudeInk, logo: PackageResources.claude_svg),
+            ink: Theme.claudeInk),
         .codex: Facts(
-            name: "Codex", command: "codex", names: ["codex"], takes: .afterDashes, ink: Theme.codexInk,
-            logo: PackageResources.codex_svg),
+            name: "Codex", command: "codex", names: ["codex"], takes: .afterDashes, ink: Theme.codexInk),
         .openCode: Facts(
             name: "OpenCode", command: "opencode", names: ["opencode"], takes: .option("--prompt"),
-            ink: Theme.openCodeInk, logo: PackageResources.opencode_svg),
+            ink: Theme.openCodeInk),
         .copilot: Facts(
             name: "Copilot", command: "copilot", names: ["copilot"], takes: .option("--interactive"),
-            ink: Theme.copilotInk, logo: PackageResources.copilot_svg),
+            ink: Theme.copilotInk),
     ]
 
     /// What the program says it is, then the program that runs, then the one that was started.
@@ -86,18 +84,27 @@ enum AgentProgram: String, CaseIterable, Codable {
 
     var ink: Color { Self.table[self]?.ink ?? Theme.muted }
 
-    /// A template image, made once: the ink is chosen where it is drawn.
-    @MainActor var logo: NSImage { Self.logos[self] ?? NSImage() }
+    /// A template image, made once: the ink is chosen where it is drawn. Nil when its file is not there: an app made to be
+    /// shared comes without the logos that their owners have not allowed.
+    @MainActor var logo: NSImage? { Self.logos[self] }
 
-    @MainActor private static let logos: [AgentProgram: NSImage] = Dictionary(
-        uniqueKeysWithValues: allCases.compactMap { program in
-            guard let facts = table[program], let image = NSImage(data: Data(facts.logo)) else { return nil }
-            image.isTemplate = true
-            return (program, image)
-        })
+    @MainActor private static let logos = logos(in: ResourceFolder.named("Logos"))
+
+    /// Each file has the name of the command.
+    static func logos(in folder: URL?) -> [AgentProgram: NSImage] {
+        guard let folder else { return [:] }
+        return Dictionary(
+            uniqueKeysWithValues: allCases.compactMap { program in
+                guard let image = NSImage(contentsOf: folder.appending(path: "\(program.command).svg")) else {
+                    return nil
+                }
+                image.isTemplate = true
+                return (program, image)
+            })
+    }
 }
 
-/// The logo of an agent in its tile. Without a program that we know, a small robot.
+/// The logo of an agent in its tile.
 struct AgentLogo: View {
     let program: AgentProgram?
     let isSelected: Bool
@@ -107,19 +114,27 @@ struct AgentLogo: View {
         RoundedRectangle(cornerRadius: Theme.Row.tileRadius)
             .fill(ink.opacity(0.1))
             .frame(width: Theme.Row.tile, height: Theme.Row.tile)
-            .overlay { glyph.foregroundStyle(isSelected ? Theme.text : ink) }
+            .overlay {
+                AgentGlyph(program: program, size: Theme.Row.glyph).foregroundStyle(isSelected ? Theme.text : ink)
+            }
             .accessibilityHidden(true)
     }
+}
 
-    @ViewBuilder private var glyph: some View {
-        if let program {
-            Image(nsImage: program.logo)
+/// The logo of an agent, in the ink around it. A small robot for a program that we do not know or whose logo is not there.
+struct AgentGlyph: View {
+    let program: AgentProgram?
+    let size: CGFloat
+
+    var body: some View {
+        if let logo = program?.logo {
+            Image(nsImage: logo)
                 .renderingMode(.template)
                 .resizable()
                 .scaledToFit()
-                .frame(width: Theme.Row.glyph, height: Theme.Row.glyph)
+                .frame(width: size, height: size)
         } else {
-            BotIcon(size: Theme.Row.glyph)
+            BotIcon(size: size)
         }
     }
 }

@@ -6,7 +6,7 @@ tickets they work on, review what they changed, and follow the ones that run in 
 It is a **standalone app built on Herdr Core**, which it ships. It is not a theme or a mod of the Herdr app, and never
 needs it.
 
-It is first a personal tool, for one person on one Mac. Sharing it comes later (#25).
+It is first a personal tool, for one person on one Mac. It can be [shared](decisions.md#sharing) as an app.
 
 ## What matters most
 
