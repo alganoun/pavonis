@@ -123,7 +123,7 @@ extension AppModelTests {
     }
 
     /// What VoiceOver can read in the window: the labels, the values and the titles.
-    private func spoken(in window: NSWindow) -> [String] {
+    func spoken(in window: NSWindow) -> [String] {
         // SwiftUI makes its tree of accessibility only for who asks for it, as VoiceOver does.
         NSApplication.shared.perform(
             NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: true as NSNumber,

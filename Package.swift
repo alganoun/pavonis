@@ -24,7 +24,10 @@ let package = Package(
         // Talks to cloud agents, through labels on a forge or the API of a vendor. No UI.
         .target(name: "CloudAgents", dependencies: ["GitLab"], swiftSettings: checked),
         // Follows the conversation of an agent, through what its program gives. No UI.
-        .target(name: "AgentConversation", swiftSettings: checked),
+        .target(
+            name: "AgentConversation",
+            // They are given to Codex and OpenCode, and are in the binary so that a build of `swift run` has them too.
+            resources: [.embedInCode("Codex/codex"), .embedInCode("OpenCode/tui.js")], swiftSettings: checked),
         .executableTarget(
             name: "Pavonis",
             dependencies: [
