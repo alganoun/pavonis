@@ -233,15 +233,11 @@ struct ContinueBar: View {
         case .none: EmptyView()
         case .running(let count): note("Envoi de \(count.notes)…")
         case .sent(let count): note("\(count.notes) envoyée\(count > 1 ? "s" : "") à \(agent)", Theme.working)
-        case .failed(let error): note(words(error), Theme.error)
-        }
-    }
-
-    private func words(_ error: CoreError) -> String {
-        switch error {
-        case .remote("blocked", _): "\(agent) attend une réponse. Réponds-lui d’abord."
-        case .disconnected: "Connexion perdue. Vérifie le terminal avant de renvoyer."
-        default: "Pas envoyé. \(error.localizedDescription)"
+        case .failed(let problem):
+            note(problem.words, Theme.error)
+            if problem == .halfTyped {
+                Button("Voir le terminal") { model.answer(item.address) }.buttonStyle(CardButtonStyle())
+            }
         }
     }
 

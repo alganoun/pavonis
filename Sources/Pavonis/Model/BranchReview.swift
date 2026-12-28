@@ -65,7 +65,7 @@ final class BranchReview {
 
     /// What became of the last notes that were given to the agent.
     enum Sending: Equatable {
-        case none, running(Int), sent(Int), failed(CoreError)
+        case none, running(Int), sent(Int), failed(MessageDraft.Problem)
     }
 
     /// How far the review of the files is.
@@ -416,7 +416,7 @@ final class BranchReview {
     }
 
     /// Gives the notes to `send` as one message, once. They are kept until it says that they arrived.
-    func sendNotes(_ send: (String) async throws -> Void) async {
+    func sendNotes(_ send: (String) async throws(MessageDraft.Problem) -> Void) async {
         let sent = notesToSend
         if case .running = sending { return }
         guard let root, let files = changes?.files, !sent.isEmpty else { return }
@@ -430,7 +430,7 @@ final class BranchReview {
             kept.remove(sent, in: root)
             result = .sent(sent.count)
         } catch {
-            result = .failed(error as? CoreError ?? .unsupported(error.localizedDescription))
+            result = .failed(error)
         }
         // Not said of another folder, where the session can be by now.
         if self.root == root { sending = result }
