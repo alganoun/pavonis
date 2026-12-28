@@ -319,6 +319,35 @@ extension AppModelTests {
         }
     }
 
+    @Test func aCoreThatStopsLeavesEachAgentWithItsLastStatus() async throws {
+        try await TestCore.with { core in
+            try await withModel(of: core) { model in
+                let space = try await threeSpaces(model)[0]
+                let waiting = try await agent(core, "a", "blocked", in: space, asking: "Question ?")
+                let working = try await agent(core, "b", "working", in: space)
+                let done = try await agent(core, "c", "done", in: space)
+                // Nothing runs in it when the core stops: the core loses it, it does not end.
+                let kept = try await core.run(#"printf '\033]7501;state=error\007'; sleep 60"#, kept: true)
+                let expected: [String: SessionStatus] = [
+                    waiting: .waiting, working: .working, done: .done, kept: .error,
+                ]
+                @MainActor func statuses() -> [String: SessionStatus] { model.items.compactMapValues(\.status) }
+                try await eventually("the statuses") { statuses() == expected }
+                let (since, sections) = (model.items[waiting]?.since, model.sections)
+
+                try await core.stop()
+                try await eventually("offline") { isOffline(model) }
+                #expect(statuses() == expected && model.sections == sections)
+                #expect(model.items[waiting]?.question == "Question ?" && model.items[waiting]?.since == since)
+                #expect(model.activity.waiting.map(\.id) == [waiting])
+
+                try await core.start()
+                try await eventually("what the core says again") { model.items[waiting]?.status == .ended }
+                #expect(model.items[kept]?.status == nil, "a new shell")
+            }
+        }
+    }
+
     @Test func theActivityPageReadsTheTicketOfAnAgentOfAnotherSpace() async throws {
         try await withTicketedSpace { it in
             let other = Space(name: "Docs", folder: "/tmp")

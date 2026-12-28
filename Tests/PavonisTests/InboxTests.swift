@@ -152,6 +152,23 @@ import Testing
         }
     }
 
+    @Test func aListThatTheServerFailsToGiveStaysAsItWasLastReadWithItsMarks() async throws {
+        try await withFiles { server, files in
+            let tickets = try await read(server, files)
+            tickets.markInbox(["todo 102"], read: true, in: "one")
+            let all = tickets.entries["one"]?.list?.inbox
+
+            server.change(1842, to: ["title": "Un autre titre"])
+            server.answers { $0.path == "/api/v4/todos" ? .status(502, body: "<html>") : .project }
+            tickets.read("one")
+            try await ended(tickets)
+            let entry = try #require(tickets.entries["one"])
+            #expect(entry.reading == .done && entry.list?.row(1842)?.issue.title == "Un autre titre")
+            #expect(entry.list?.inbox?.map(\.id) == all?.map(\.id) && unread(tickets) == ["note 902", "todo 103"])
+            #expect(files.inboxMarks()["one"] == ["todo 102": true])
+        }
+    }
+
     @Test func theFirstLineOfACommentIsItsTitleWithoutItsMarks() {
         #expect(Markdown.firstLine(of: "\n\n## Une **précision**\nLa suite.") == "Une précision")
         #expect(Markdown.firstLine(of: "```swift\nlet a = 1\n```") == "let a = 1")

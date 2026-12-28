@@ -290,6 +290,18 @@ import Testing
         }
     }
 
+    @Test(arguments: [
+        (todos, ["note 902", "pipeline 5001"]), (events, ["todo 103", "todo 102", "pipeline 5001", "todo 101"]),
+        (pipelines, ["note 902", "todo 103", "todo 102", "todo 101"]),
+    ])
+    func aListThatTheServerFailsToGiveLeavesTheOthers(_ path: String, _ left: [String]) async throws {
+        try await FakeGitLab.with { server in
+            server.answers { $0.path == path ? .status(500) : .project }
+            let list = try await list(of: server)
+            #expect(list.inbox?.map(\.id) == left && list.rows.count == 10)
+        }
+    }
+
     @Test func theInboxIsKeptWithTheTicketsAndAnOlderCacheStillOpens() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "pavonis-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }

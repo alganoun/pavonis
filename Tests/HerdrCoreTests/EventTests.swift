@@ -12,9 +12,13 @@ import Testing
     }
 
     private func state(after type: String, _ data: String) throws -> SessionState {
+        try state(after: [(type, data)])
+    }
+
+    private func state(after events: [(type: String, data: String)]) throws -> SessionState {
         var state = SessionState()
-        for (seq, type, data) in [(1, "created", Self.record), (2, type, data)] {
-            let params = #"{"seq":\#(seq),"type":"\#(type)","terminal":"t1","data":\#(data)}"#
+        for (seq, event) in ([("created", Self.record)] + events).enumerated() {
+            let params = #"{"seq":\#(seq + 1),"type":"\#(event.0)","terminal":"t1","data":\#(event.1)}"#
             state.apply(try #require(try decode("event", params)))
         }
         return state
@@ -64,6 +68,35 @@ import Testing
         }
         let record = try #require(state.terminals["t1"])
         #expect(!record.isLive && record.status_ms == 3000)
+    }
+
+    private static let silent = #"{"status":null,"records":{},"reported":true,"status_ms":3000}"#
+    private static let stopped = #"{"reason":"server_stop"}"#
+
+    /// What core 0.1.23 sends for each program when it stops: the program says nothing any more, then it is gone.
+    @Test(arguments: [
+        [("status", silent), ("turn", #"{"turn":1}"#), ("finished", stopped)],
+        [("status", silent), ("lost", stopped), ("lost", stopped)],
+    ])
+    func aCoreThatStopsLeavesTheLastStatus(_ events: [(String, String)]) throws {
+        let said = #"{"status":{"state":"blocked","msg":"Q"},"records":{},"reported":true,"status_ms":2000}"#
+        let record = try #require(try state(after: [("status", said)] + events).terminals["t1"])
+        #expect(record.isLive && record.status == ProgramStatus(state: "blocked", msg: "Q"))
+        #expect(record.status_ms == 2000)
+
+        let asked = #"{"status":null,"records":{"startup/trust":{"state":"blocked"}},"reported":true}"#
+        let codex = try #require(try state(after: [("status", asked)] + events).terminals["t1"])
+        #expect(codex.status == nil && codex.records?["startup/trust"]?.state == "blocked")
+    }
+
+    @Test func aStatusThatEndedBeforeTheCoreStopsDoesNotComeBack() throws {
+        let said = ("status", #"{"status":{"state":"done"},"records":{},"reported":true,"status_ms":2000}"#)
+        let shell = ("foreground", #"{"pid":1,"name":"zsh","argv":["-zsh"],"cwd":"/"}"#)
+        let quit = try state(after: [said, ("status", Self.silent), shell, ("finished", Self.stopped)])
+        #expect(quit.terminals["t1"]?.status == nil && quit.terminals["t1"]?.status_ms == 3000)
+        // Its own end, while the core runs.
+        let ended = try state(after: [said, ("status", Self.silent), ("finished", #"{"reason":"exited"}"#)])
+        #expect(ended.terminals["t1"]?.status == nil && ended.terminals["t1"]?.isLive == false)
     }
 
     @Test func readsWhatIsNotAChange() throws {
