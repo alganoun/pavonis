@@ -156,6 +156,7 @@ swift test --skip IntegrationTests            # unit tests, no Herdr Core needed
 swift test --filter IntegrationTests          # each test starts an isolated core of its own
 scripts/lint.sh                               # add --fix to put the code in shape
 scripts/standalone.sh                         # the demo on a home folder of its own, as without Herdr
+scripts/performance.py                        # the performance scenarios, three times each, in 30 minutes
 ```
 
 `scripts/standalone.sh` opens `build/Pavonis.app` with an empty home folder, lets it start its core, then follows an
