@@ -1,14 +1,64 @@
 # Pavonis
 
-A native macOS app to follow coding agents. It is built on [Herdr Core](https://herdr.dev/core/), which it
-ships and starts by itself: neither Herdr nor the `hc` command is needed.
-Today it is a prototype: it keeps your spaces, starts terminals and agents in them, shows one terminal and lets you
-type in it.
+A native macOS app to work with coding agents: start them in real terminals, see which one waits for an answer, read the
+GitLab tickets they work on, and review what they changed. It speaks French only.
+
+It is built on [Herdr Core](https://herdr.dev/core/), which it ships and starts by itself: neither Herdr nor the `hc` command
+is needed.
+
+## What it needs
+
+| Needs | Without it |
+|---|---|
+| A Mac with Apple silicon and macOS 15 or later | Pavonis does not open. |
+| An agent: Claude Code, Codex, OpenCode or Copilot, installed and signed in | The terminals work. Once you have a space, Pavonis says that no agent was found. It looks again each time you come back to Pavonis. |
+| `git` | The terminals, the agents and the files work. **Modifications** and an agent started from a ticket do not. If macOS offers to install its developer tools, accept: `git` is in them. |
+| A GitLab project and a token, for the tickets and merge requests | Those pages stay empty. The rest works. |
+| A key of Cursor, or a bot on GitLab, for the cloud agents | « Cloud » stays empty. The rest works. |
+| A connection | Pavonis opens, and its terminals work. The last tickets that were read stay. Most agents need a connection of their own. |
 
 ## Install
 
-Needs macOS 15 and Apple silicon. To build it, install Xcode 27 and select it. The command
-line tools alone cannot compile `@State`.
+1. Open `Pavonis-<version>.zip`, the file that you were given.
+2. Drag **Pavonis** to the **Applications** folder.
+3. Open it. macOS asks once whether to open an app that comes from the Internet.
+
+Without that file, [build it from the code](#build-it-from-the-code).
+
+To update, quit Pavonis, then put the new one in place of the old one. The programs started in Pavonis keep running: they
+belong to its core, which does not run from the app.
+
+## Start
+
+1. Press Return on « Crée ton premier espace ». A space holds the sessions of a project and has a folder. You can change its
+   name and its folder first.
+2. Choose an agent, then press Return. It starts in the folder of the space, and you can type in it.
+3. Add agents and terminals with the **+** of each section of the sidebar.
+
+A session that you open again is read-only, until **Écrire** in the menu **Session**. The other keys are in
+[docs/keyboard.md](docs/keyboard.md).
+
+Pavonis has a core of its own, the session `pavonis`. It keeps running, with its programs, when Pavonis quits. It stops
+with the Mac: after a restart, its programs have ended. Pavonis starts the core again when it opens. Its spaces are
+still there, and each session shows that it ended, with **Relancer** to start it again.
+
+## Remove it
+
+Remove your tokens first, with **Retirer**: the one of GitLab is in **Projet GitLab…**, in the menu of the space, and those of the cloud
+agents are in **Réglages… > Agents cloud**, in each repository. Quit Pavonis, then stop its core. **This ends every program that
+runs in Pavonis**:
+
+```sh
+for core in ~/Library/"Application Support"/Pavonis/"Herdr Core"/*/"Herdr Core.app"/Contents/MacOS/herdr-core; do
+    HC_SESSION=pavonis HC_SOCKET=~/.local/state/herdr-core/pavonis/pavonis.sock "$core" server stop
+done
+```
+
+Then put these in the Trash: Pavonis, `~/Library/Application Support/Pavonis` and `~/.local/state/herdr-core/pavonis`.
+
+## Build it from the code
+
+You need access to the repository, which is private. Install Xcode 27 and select it. The command line tools alone cannot compile `@State`.
 
 ```sh
 sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
@@ -16,16 +66,11 @@ git clone https://github.com/alganoun/pavonis.git && cd pavonis
 scripts/install.sh
 ```
 
-`scripts/install.sh` builds Pavonis and puts it in `/Applications`. Open it from there like any other app: from the
-Finder, Launchpad or Spotlight. Keep it in the Dock to open it every day.
+`scripts/install.sh` builds Pavonis and puts it in `/Applications`. To update, run `git pull` then `scripts/install.sh`
+again. If Pavonis is open, it is quit, then opened again.
 
-To update, run `git pull` then `scripts/install.sh` again. It replaces the previous build. If Pavonis is open, it is
-quit, then opened again. The programs started in Pavonis keep running: they belong to its core, which does not run
-from the app.
-
-Pavonis has a core of its own, the session `pavonis`. It keeps running, with its programs, when Pavonis quits. It stops
-with the Mac: after a restart, its programs have ended. Pavonis starts the core again when it opens. Its spaces are
-still there, and each session shows that it ended, with **Relancer** to start it again.
+This build is signed for your Mac only. Do not send it to someone else: macOS would block it, and it holds
+[logos that cannot be shared](docs/design/README.md#terms-of-the-logos).
 
 ## Choose the look
 
@@ -147,7 +192,23 @@ starts or restarts it, and `swift run Pavonis` comes without a core to start. Us
 
 `scripts/bundle.sh` downloads the core from its official release, once, and checks its checksum and its signature. To
 change its version, change the version and the checksum at the top of that script, and the version in
-`.github/workflows/ci.yml`. The licences of Herdr Core and SwiftTerm are in `Contents/Resources/Licenses`.
+`.github/workflows/ci.yml`.
+
+## Share it
+
+`scripts/release.sh` makes `build/Pavonis-<version>.zip`, which opens on another Mac. It signs the app, has it notarized by Apple,
+and takes out the logos of the agents, which a robot replaces. It needs this, once:
+
+1. A membership of the [Apple Developer Program](https://developer.apple.com/programs/), which is paid every year.
+2. A certificate: in Xcode, **Settings > Accounts > Manage Certificates**, then **+** and **Developer ID Application**.
+3. An app-specific password, made on [account.apple.com](https://account.apple.com), then kept in the Keychain by this command,
+   which asks for it:
+
+   ```sh
+   xcrun notarytool store-credentials pavonis --apple-id <your Apple account> --team-id <your team>
+   ```
+
+`scripts/release.sh --trial` needs none of it and sends nothing. It makes the same app in `build/release/`, signed for this Mac only.
 
 ## Check
 
@@ -156,6 +217,7 @@ swift test --skip IntegrationTests            # unit tests, no Herdr Core needed
 swift test --filter IntegrationTests          # each test starts an isolated core of its own
 scripts/lint.sh                               # add --fix to put the code in shape
 scripts/standalone.sh                         # the demo on a home folder of its own, as without Herdr
+scripts/standalone.sh build/release/Pavonis.app # the same with the app of scripts/release.sh --trial
 scripts/performance.py                        # the performance scenarios, three times each, in 30 minutes
 scripts/latency.py                            # from a key to its echo and from a click to its session, in 3 minutes
 ```
@@ -206,3 +268,17 @@ command and never touch the core you use. GitHub Actions runs all of this on eve
 
 What each key does is in [docs/keyboard.md](docs/keyboard.md).
 The boards of the design and its rules are in [docs/design](docs/design/README.md).
+
+## Licences and names
+
+The licences of what Pavonis ships are in the app, in `Contents/Resources/Licenses`:
+
+| Shipped | Licence |
+|---|---|
+| Herdr Core, with its own notices | Apache 2.0 |
+| SwiftTerm | MIT |
+| Geist, JetBrains Mono | SIL Open Font License 1.1 |
+| The drawings of the agents' logos, from Lobe Icons, in a build from the code only | MIT, for the drawings and not for the trademarks |
+
+GITLAB is a trademark of GitLab Inc. in the United States and other countries and regions. The other names belong to their owners. Pavonis
+is not affiliated with any of them, nor endorsed by them.

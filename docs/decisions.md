@@ -46,6 +46,21 @@ Decided on 20 December 2026, after trying each case on core 0.1.23.
   identifier, not by `HOME` nor `CFFIXED_USER_HOME`. With the real identifier, the check read the agent that the user had
   chosen and started it.
 
+## Sharing
+
+Decided on 28 December 2026 (#25).
+
+- **What is given is a zip**, made by `scripts/release.sh`: signed with a Developer ID, with the hardened runtime, notarized, and with
+  the ticket of Apple inside, so that it opens without a connection too. The user's own build stays signed for their Mac only.
+- **The app has no exception to the hardened runtime.** The programs in its terminals belong to the core, which has exceptions of its own for the
+  microphone, the camera and Apple events. That part was not tried. The pipeline runs the whole demo on that app (`--trial`), signed
+  without a certificate.
+- **The core keeps the signature of Herdr.** It is notarized on its own, and its licence, Apache 2.0, lets an app ship it.
+- **No logo of an agent is shared.** [No owner plainly allows it](design/README.md#terms-of-the-logos). The script takes the files
+  out, and the robot keeps the color of each agent, beside its name. Once an owner agrees, keep their file in the script.
+- **The logo of GitLab is in no build.** GitLab says that it will generally refuse it in the interface of a product. A tag takes its
+  place, since these agents start with a label.
+
 ## The spaces
 
 Decided on 20 December 2026, after trying it on core 0.1.23.
@@ -134,7 +149,7 @@ Decided on 21 December 2026, after the board of the agents.
 
 - **A program is known by what it says, then by what runs, then by how it was started**, from a table of four:
   Claude Code, Codex, OpenCode and Copilot (`AgentProgram`). Any other keeps the name the core gives, and a robot.
-- **Logos are in the binary** (`.embedInCode`), as `Bundle.module` does not find its bundle in `Contents/Resources`.
+- **Logos are files**, as the fonts are, so that an app [made to be shared](#sharing) comes without them. A robot takes their place.
 - **⌘1 to ⌘9 show the first nine terminals of the space**, to watch them, from a menu "Terminaux". A program that asked for
   every key of the kitty protocol gets them while the user types in it.
 - **A waiting answer out of sight is hinted, never scrolled to.** Rows in sight are read from the table of the list, since
@@ -253,7 +268,7 @@ Decided on 21 December 2026, on core 0.1.23.
 
 Decided on 21 December 2026.
 
-- **Geist and JetBrains Mono are shipped as files**, unmodified, with their licences. In the binary, as the logos are, they took
+- **Geist and JetBrains Mono are shipped as files**, unmodified, with their licences. In the binary, they took
   110 s to compile. Pavonis registers them for itself only, and uses the fonts of macOS if it does not find them.
 - **JetBrains Mono is the version without ligatures** ("NL"): in a terminal, `!=` stays two characters.
 - **A line of the terminal is as high as the font says**, 18, and not 22 as on the board, to keep more lines on screen.

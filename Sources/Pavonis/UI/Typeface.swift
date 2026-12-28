@@ -59,7 +59,7 @@ enum Typeface {
 
     /// Registers the files for this process, once. Without them the system fonts do the work.
     private static let isInstalled: Bool = {
-        guard let folder = fontsFolder() else {
+        guard let folder = ResourceFolder.named("Fonts") else {
             NSLog("Pavonis: fonts not found, using the system fonts")
             return false
         }
@@ -80,23 +80,4 @@ enum Typeface {
         if failed { NSLog("Pavonis: fonts could not be registered, using the system fonts") }
         return !failed
     }()
-
-    private final class Anchor {}
-
-    /// `Bundle.module` stops the program when its bundle is not there, and it is not in Contents/Resources.
-    private static func fontsFolder() -> URL? {
-        let main = Bundle.main
-        let own = Bundle(for: Anchor.self).bundleURL
-        let places = [main.resourceURL, main.bundleURL, own.deletingLastPathComponent(), own]
-        for case let place? in places {
-            let resources = place.appending(path: "Pavonis_Pavonis.bundle")
-            guard let bundle = Bundle(url: resources) else { continue }
-            if let folder = bundle.resourceURL?.appending(path: "Fonts"),
-                FileManager.default.fileExists(atPath: folder.path)
-            {
-                return folder
-            }
-        }
-        return nil
-    }
 }
