@@ -35,11 +35,11 @@ public final class QuestionDesk: Sendable {
     /// only in the terminal.
     public init?(in folder: URL) {
         let path = folder.appending(path: Self.socketName).path
-        guard let address = Self.address(path), !Self.isTaken(address) else { return nil }
+        guard let address = SocketAddress(path), !Self.isTaken(address) else { return nil }
         unlink(path)
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else { return nil }
-        guard Self.with(address, { Darwin.bind(fd, $0, $1) }) == 0, listen(fd, 16) == 0 else {
+        guard address.bind(fd), listen(fd, 16) == 0 else {
             Darwin.close(fd)
             return nil
         }
@@ -83,7 +83,7 @@ public final class QuestionDesk: Sendable {
             // The hook reads all the time. Its end closes the connection.
             queue.async { [self] in
                 guard waits(fd, with: question) else { return }
-                Self.write(output, to: fd)
+                _ = SocketAddress.write(output, to: fd)
                 shutdown(fd, SHUT_WR)
             }
             return true
@@ -139,46 +139,16 @@ public final class QuestionDesk: Sendable {
         if let asked { inbox.yield(.asked(asked)) }
     }
 
-    private static func write(_ data: Data, to fd: Int32) {
-        data.withUnsafeBytes { bytes in
-            guard let start = bytes.baseAddress else { return }
-            var sent = 0
-            while sent < bytes.count {
-                let count = Darwin.write(fd, start + sent, bytes.count - sent)
-                if count > 0 { sent += count } else if errno != EINTR { return }
-            }
-        }
-    }
-
     // MARK: Its address
 
     /// A program that Pavonis starts must not keep a question open after it.
     private static func keepFromPrograms(_ fd: Int32) { _ = fcntl(fd, F_SETFD, FD_CLOEXEC) }
 
-    private static func address(_ path: String) -> sockaddr_un? {
-        var address = sockaddr_un()
-        address.sun_family = sa_family_t(AF_UNIX)
-        let bytes = Array(path.utf8)
-        guard bytes.count < MemoryLayout.size(ofValue: address.sun_path) else { return nil }
-        withUnsafeMutableBytes(of: &address.sun_path) { $0.copyBytes(from: bytes) }
-        return address
-    }
-
-    private static func with(
-        _ address: sockaddr_un, _ body: (UnsafePointer<sockaddr>, socklen_t) -> Int32
-    ) -> Int32 {
-        withUnsafePointer(to: address) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                body($0, socklen_t(MemoryLayout<sockaddr_un>.size))
-            }
-        }
-    }
-
     /// Someone answers there. What a Pavonis that crashed left does not.
-    private static func isTaken(_ address: sockaddr_un) -> Bool {
+    private static func isTaken(_ address: SocketAddress) -> Bool {
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else { return false }
         defer { Darwin.close(fd) }
-        return with(address) { connect(fd, $0, $1) } == 0
+        return address.connect(fd)
     }
 }

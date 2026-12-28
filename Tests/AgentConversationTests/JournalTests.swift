@@ -61,7 +61,7 @@ import Testing
     @Test func theReaderGivesWholeLinesOnlyAndStartsAgainOnAShorterFile() async throws {
         let file = FileManager.default.temporaryDirectory.appending(path: "journal-\(UUID().uuidString).jsonl")
         defer { try? FileManager.default.removeItem(at: file) }
-        let reader = JournalReader(file)
+        let reader = JournalReader<JournalEvent>(file)
         var read = await reader.read()
         #expect(read.events.isEmpty && !read.isAgain)
 

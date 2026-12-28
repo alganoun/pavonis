@@ -4,18 +4,24 @@ import Foundation
 import HerdrCore
 import Observation
 
-/// The journals that Claude Code writes through its hooks: one for each program that Pavonis started it in. The core
-/// keeps the name of a journal in a label of its session.
+/// The journals of the agents that Pavonis started: one for each session, whose label has its name in the core. Claude
+/// Code writes its own through hooks and OpenCode through a plugin. Codex only says there how its server started.
 @MainActor
 @Observable
 final class Conversations {
     /// The journals with something in them.
     private(set) var written: Set<String> = []
+    /// Those of a program that should have written since long.
+    private(set) var silent: Set<String> = []
     /// Nil to have none.
     private let folder: URL?
     /// Those that the sessions of the core name.
     @ObservationIgnored private var named: Set<String> = []
     @ObservationIgnored private var feeds: [String: ConversationFeed] = [:]
+    /// The Codex servers that are followed, whether their page is shown or not.
+    @ObservationIgnored private var links: [String: (link: CodexLink, task: Task<Void, Never>?)] = [:]
+    @ObservationIgnored private var expected: [String: Task<Void, Never>] = [:]
+    private let patience: Duration
     /// What each agent asked since it last went on, by journal, the oldest first.
     private var asked: [String: [Asked]] = [:]
     @ObservationIgnored private var desk: QuestionDesk?
@@ -30,23 +36,51 @@ final class Conversations {
         var isLeft = false
     }
 
-    init(folder: URL? = nil) { self.folder = folder }
+    /// After `patience`, a program that wrote nothing no longer will.
+    init(folder: URL? = nil, patience: Duration = .seconds(20)) { (self.folder, self.patience) = (folder, patience) }
 
     static func folder(for endpoint: Endpoint) -> URL { FolderStore<String>.folder("Conversations", for: endpoint) }
 
-    /// Gives Claude Code its hooks and a new journal. Any other launch stays as it is, without the journal of the
+    /// Has an agent say what it does in a new journal. Any other launch stays as it is, without what was added to the
     /// program that it starts again.
     func prepare(_ launch: inout Launch) {
         launch.labels[SessionItem.journalLabel] = nil
         guard let folder else { return }
-        let settings = folder.appending(path: "hooks.json")
-        guard let argv = ClaudeHooks.arguments(launch.argv, settings: settings.path), make(folder),
-            (try? ClaudeHooks.settings.write(to: settings, options: .atomic)) != nil
-        else { return }
+        let script = folder.appending(path: "codex")
+        launch.argv = CodexLaunch.original(launch.argv, script: script.path)
+        guard let program = ConversationProgram(launch.argv), make(folder) else { return }
         let journal = UUID().uuidString.lowercased()
-        launch.argv = argv
+        switch program {
+        case .claudeCode:
+            let settings = folder.appending(path: "hooks.json")
+            guard let argv = ClaudeHooks.arguments(launch.argv, settings: settings.path),
+                write(ClaudeHooks.settings, to: settings)
+            else { return }
+            launch.argv = argv
+        case .codex:
+            // The script always starts: a Codex that is not there must stay the error of the core.
+            guard let argv = CodexLaunch.arguments(launch.argv, script: script.path), Self.isThere(launch),
+                write(CodexLaunch.script, to: script, mode: 0o700)
+            else { return }
+            launch.argv = argv
+            launch.environment[CodexLaunch.socketVariable] = socket(of: journal, in: folder)
+        case .openCode:
+            let plugin = folder.appending(path: "opencode")
+            guard let settings = OpenCodeLaunch.settings(launch.argv, launch.environment, plugin: plugin.path),
+                make(plugin), write(OpenCodeLaunch.plugin, to: plugin.appending(path: "tui.js"))
+            else { return }
+            launch.environment[OpenCodeLaunch.settingsVariable] = settings
+        }
         launch.labels[SessionItem.journalLabel] = journal
         launch.environment[ClaudeHooks.journalVariable] = file(of: journal, in: folder).path
+    }
+
+    private static func isThere(_ launch: Launch) -> Bool {
+        guard let program = launch.argv.first else { return false }
+        let files = FileManager.default
+        if program.contains("/") { return files.isExecutableFile(atPath: program) }
+        return launch.environment["PATH"]?.split(separator: ":")
+            .contains { files.isExecutableFile(atPath: "\($0)/\(program)") } == true
     }
 
     /// Notices the journals that get something, until cancelled.
@@ -79,6 +113,32 @@ final class Conversations {
     /// The agent has gone on since `date`: what it asked before was answered, maybe in the terminal. Its hooks end.
     func wentOn(_ journal: String, at date: Date) {
         for question in (asked[journal] ?? []).map(\.question) where question.at <= date { drop(question) }
+    }
+
+    /// What the page asks for a conversation of any program.
+    func pending(in journal: String, _ feed: ConversationFeed) -> Pending? {
+        guard feed.program == .claudeCode else {
+            return feed.state.question.map { Pending(question: $0, isAnswered: feed.answered == $0.id) }
+        }
+        return question(in: journal, of: feed.state.conversation?.id).map { asked in
+            let held = asked.question
+            let question = PendingQuestion(id: held.id.uuidString, call: held.call, details: held.details)
+            return Pending(question: question, isAnswered: asked.isAnswered)
+        }
+    }
+
+    struct Pending: Equatable {
+        let question: PendingQuestion
+        /// Answered here. It stays until its program goes on.
+        let isAnswered: Bool
+    }
+
+    func answer(_ pending: Pending, in journal: String, _ feed: ConversationFeed, _ answer: HeldQuestion.Answer) {
+        if feed.program != .claudeCode {
+            Task { await feed.answer(pending.question, answer) }
+        } else if let held = asked[journal]?.first(where: { $0.question.id.uuidString == pending.question.id }) {
+            self.answer(held.question, answer)
+        }
     }
 
     private func holdQuestions(in folder: URL) async {
@@ -131,13 +191,63 @@ final class Conversations {
 
     // MARK: Journals
 
-    /// The reader of a journal, which keeps what it read.
-    func feed(of journal: String) -> ConversationFeed? {
+    /// The reader of a conversation, which keeps what it read.
+    func feed(of journal: String, _ program: ConversationProgram) -> ConversationFeed? {
         if let feed = feeds[journal] { return feed }
         guard let folder else { return nil }
-        let feed = ConversationFeed(file(of: journal, in: folder))
+        let file = file(of: journal, in: folder)
+        let feed =
+            switch program {
+            case .claudeCode: ConversationFeed(claude: file)
+            case .openCode: ConversationFeed(openCode: file, commands: commands(of: journal, in: folder))
+            case .codex: ConversationFeed(codex: link(of: journal, in: folder))
+            }
         feeds[journal] = feed
         return feed
+    }
+
+    /// Follows a session as it is now: the server of Codex says only as it happens which conversation is on screen.
+    func follow(_ journal: String, of program: ConversationProgram, isLive: Bool) {
+        guard let folder else { return }
+        switch program {
+        case .claudeCode: break
+        case .codex:
+            let link = link(of: journal, in: folder)
+            if isLive, links[journal]?.task == nil {
+                links[journal]?.task = Task { await link.run() }
+            } else if !isLive {
+                links[journal]?.task?.cancel()
+                links[journal]?.task = nil
+                Task { await link.end() }
+            }
+        case .openCode:
+            guard isLive, expected[journal] == nil else { return }
+            expected[journal] = Task { [weak self, patience] in
+                try? await Task.sleep(for: patience)
+                guard !Task.isCancelled, let self, !self.written.contains(journal) else { return }
+                self.silent.insert(journal)
+            }
+        }
+    }
+
+    /// Stops what its agent does before its session is closed. The server of OpenCode is shared and would go on without
+    /// its terminal. The others end with theirs.
+    func stopWork(in journal: String, of program: ConversationProgram) async {
+        guard program == .openCode, let folder, let id = OpenCodeCommands(commands(of: journal, in: folder)).stop()
+        else { return }
+        let deadline = ContinuousClock.now + .seconds(2)
+        while ContinuousClock.now < deadline {
+            let said = try? String(contentsOf: file(of: journal, in: folder), encoding: .utf8)
+            if said?.contains(id) == true { return }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
+    private func link(of journal: String, in folder: URL) -> CodexLink {
+        if let link = links[journal]?.link { return link }
+        let link = CodexLink(socket: socket(of: journal, in: folder), journal: file(of: journal, in: folder))
+        links[journal] = (link, nil)
+        return link
     }
 
     /// The journals that the sessions name now. One whose session is gone is removed.
@@ -161,12 +271,20 @@ final class Conversations {
 
     private func remove(_ journal: String) {
         guard let folder, UUID(uuidString: journal) != nil else { return }
-        try? FileManager.default.removeItem(at: file(of: journal, in: folder))
+        let others = [commands(of: journal, in: folder), URL(filePath: socket(of: journal, in: folder))]
+        for file in [file(of: journal, in: folder)] + others { try? FileManager.default.removeItem(at: file) }
         feeds[journal] = nil
+        links.removeValue(forKey: journal)?.task?.cancel()
+        expected.removeValue(forKey: journal)?.cancel()
+        if silent.contains(journal) { silent.remove(journal) }
         if written.contains(journal) { written.remove(journal) }
     }
 
     private func file(of journal: String, in folder: URL) -> URL { folder.appending(path: "\(journal).jsonl") }
+
+    private func commands(of journal: String, in folder: URL) -> URL { folder.appending(path: "\(journal).in") }
+
+    private func socket(of journal: String, in folder: URL) -> String { folder.appending(path: "\(journal).sock").path }
 
     /// Only the files that are journals: `<uuid>.jsonl`.
     private func journals(in folder: URL) -> [(String, URL)] {
@@ -183,6 +301,12 @@ final class Conversations {
             journals(in: folder).filter { (try? $0.1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0 > 0 }
                 .map(\.0))
         if found != written { written = found }
+        if !silent.isDisjoint(with: found) { silent.subtract(found) }
+    }
+
+    private func write(_ data: Data, to file: URL, mode: Int = 0o600) -> Bool {
+        (try? data.write(to: file, options: .atomic)) != nil
+            && (try? FileManager.default.setAttributes([.posixPermissions: mode], ofItemAtPath: file.path)) != nil
     }
 
     /// What the tools read is in the journals: only the user gets in.
@@ -191,40 +315,5 @@ final class Conversations {
         let mode: [FileAttributeKey: Any] = [.posixPermissions: 0o700]
         return (try? files.createDirectory(at: folder, withIntermediateDirectories: true, attributes: mode)) != nil
             && (try? files.setAttributes(mode, ofItemAtPath: folder.path)) != nil
-    }
-}
-
-/// The conversations of one journal. It reads only while `follow` runs.
-@MainActor
-@Observable
-final class ConversationFeed {
-    private(set) var transcript = Transcript()
-    /// False until the journal was read once.
-    private(set) var isRead = false
-    private let folder: String
-    @ObservationIgnored private let reader: JournalReader
-
-    init(_ journal: URL) {
-        folder = journal.deletingLastPathComponent().path
-        reader = JournalReader(journal)
-    }
-
-    /// Reads what is there, then what comes, until cancelled.
-    func follow() async {
-        // Before the first read, so that nothing is lost in between.
-        let events = FolderEvents.changes(under: [FolderEvents.realPath(folder)])
-        await read()
-        for await _ in events { await read() }
-    }
-
-    private func read() async {
-        let found = await reader.read()
-        // Also when cancelled: the reader does not give these again.
-        if found.isAgain || !found.events.isEmpty {
-            var new = found.isAgain ? Transcript() : transcript
-            for event in found.events { new.apply(event) }
-            if new != transcript { transcript = new }
-        }
-        if !isRead { isRead = true }
     }
 }
