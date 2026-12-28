@@ -9,7 +9,7 @@ put beside the boards, and the user tries it. Their remarks come before the next
 ## Done
 
 Reading and typing in a real terminal (#1 to #9, #39, #43, #45), the standalone app with its own core, spaces and
-sessions (#50 to #52), reliable tests (#56), colors, icons and app icon (#11), the space selector (#12), the agent and
+sessions (#50 to #52), reliable tests (#56, #155), colors, icons and app icon (#11), the space selector (#12), the agent and
 terminal sections (#13), the statuses in words and shape (#14), the sidebar rows of the mockup (#61), the header and
 footer of a session (#62), the first launch (#64), a lost connection shown as such (#15), the last session of each
 space (#16), the fonts and spacing of the boards (#63), large grids that stay readable (#40), the whole demo with the
