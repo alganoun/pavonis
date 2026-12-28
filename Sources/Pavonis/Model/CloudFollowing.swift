@@ -169,6 +169,7 @@ final class CloudFollowing {
         let (store, account) = place(of: secret)
         try await SpaceTickets.away { try store.save(token, for: account) }
         reload()
+        if case .gitLab(let host) = secret { tickets?.readAfterNewToken(for: host) }
     }
 
     func remove(_ secret: Secret) async throws {

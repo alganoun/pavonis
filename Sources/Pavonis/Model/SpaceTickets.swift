@@ -492,6 +492,7 @@ final class SpaceTickets {
         }
         entries[space] = entry
         read(space)
+        if token != nil { readAfterNewToken(for: settings.project.host, besides: space) }
     }
 
     /// Changes what is shown of a space and keeps it at once. The file is small, as that of `LastShown`.
@@ -542,6 +543,16 @@ final class SpaceTickets {
     func hasToken(for host: String) async -> Bool {
         let tokens = tokens
         return await Self.away { tokens.hasToken(for: host) }
+    }
+
+    /// Reads again the projects of a host that could not be read, or are being read, once its token has changed.
+    func readAfterNewToken(for host: String, besides known: String? = nil) {
+        for (space, entry) in entries where entry.settings.project.host == host && space != known {
+            switch entry.reading {
+            case .failed, .running: readAgain(space)
+            case .notYet, .done: break
+            }
+        }
     }
 
     func removeToken(for host: String) async throws {
