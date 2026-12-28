@@ -126,7 +126,7 @@ that is not shown.
 
 - A row is 10 from each edge. An agent row is 50.5 high and a terminal row 32, 4 apart. Corners are 10.
 - A section title is 16 above its first row and 24 under the last row of the section before.
-- A program that is not one of the four with a logo gets a small robot.
+- A program that is not one of the four with a logo gets a small robot. So does every agent in an app [made to be shared](#terms-of-the-logos).
 - A terminal has ⌘1 to ⌘9 on the right, for the first nine of the space. An ended one says « Session terminée » instead.
 - An answer that waits in a row out of sight is shown by a hint over the top or bottom edge of the list. It never moves a row.
 
@@ -136,7 +136,8 @@ that is not shown.
 
 Read on 21 December 2026, for #25. The files come from [Lobe Icons](https://github.com/lobehub/lobe-icons), under the MIT
 licence, which is shipped in `Licenses/Lobe Icons`. That licence covers the drawings, not the trademarks. **No owner
-plainly allows a bare logo in another app**, so ask them before sharing Pavonis, or use the robot for all.
+plainly allows a bare logo in another app**, so `scripts/release.sh` takes them out and the robot replaces them. See
+[Sharing](../decisions.md#sharing).
 
 | Logo | What its owner says |
 |---|---|
@@ -144,7 +145,7 @@ plainly allows a bare logo in another app**, so ask them before sharing Pavonis,
 | Codex | Only under [OpenAI's terms](https://openai.com/brand/) or with its permission, and never to imply an endorsement. |
 | Copilot | [GitHub](https://brand.github.com/foundations/logo) lets a permitted logo show an integration, but not in another color. Ours is in another color. |
 | Cursor | Not used. The cube of the boards is a symbol of macOS. |
-| GitLab | Drawn from the board, for the provider of cloud agents. Its terms are still to be read. |
+| GitLab | Not used. [GitLab](https://handbook.gitlab.com/handbook/marketing/brand-experience/trademark-guidelines/) says that it will generally refuse it in the interface of a product. A tag replaces the one of the boards. The pictures below that show it were taken before. |
 | OpenCode | [Badges](https://opencode.ai/brand) are for a README, docs or a website. An icon in an app is not mentioned. |
 
 ## What the app does beyond the mockup
