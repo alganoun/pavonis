@@ -128,13 +128,15 @@ class Runs:
                 str(0 if not scenario.writes else HIDDEN_PAUSE if place else SHOWN_PAUSE), space="Un")
             for place in range(scenario.sessions)
         ]
-        for _ in range(5):
+        for _ in range(12):
             line = self.launch(
                 f"{name}-{number}", "--select", addresses[0], "--measure", scenario.measure, "--seconds", str(self.seconds),
                 "--image", str(self.proof / f"{name}-{number}.png"))
             if "covered by another window" not in line:
                 break
             print(f"performance: {name} {number}, the window was covered: again", flush=True)
+            # The user, or another check, is on something else for a while.
+            time.sleep(10)
         live = {one["address"] for one in json.loads(self.alone.core("ls", "--json"))["terminals"]}
         if not live.issuperset(addresses):
             fail(f"{name} {number}: {len(set(addresses) - live)} sessions ended during the measure")

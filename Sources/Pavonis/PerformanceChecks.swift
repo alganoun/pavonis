@@ -117,7 +117,9 @@ struct PerformanceCheck {
             Signposts.pressed()
             let start = ContinuousClock.now
             pressKey()
-            await wait("key \(number) did not come back", every: .microseconds(200)) { (keysSaid ?? 0) > count }
+            await wait("key \(number) did not come back, \(keyboard)", every: .microseconds(200)) {
+                (keysSaid ?? 0) > count
+            }
             let echoed = ContinuousClock.now
             count += 1
             guard keysSaid == count else { fail("\(keysSaid ?? 0) keys arrived, not \(count)") }
@@ -136,6 +138,12 @@ struct PerformanceCheck {
             try? await Task.sleep(for: .milliseconds(Int.random(in: 40...60)))
         }
         return (taken, drawn)
+    }
+
+    /// Who has the keys, to explain one that is lost.
+    private var keyboard: String {
+        "typed in: \(model.host.takesKeys), first responder: \(window.firstResponder.map { "\(type(of: $0))" } ?? "none"), "
+            + "composing: \(terminal.hasMarkedText()), app active: \(NSApplication.shared.isActive)"
     }
 
     /// In the last lines, as the newest one may be incomplete.

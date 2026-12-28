@@ -172,10 +172,10 @@ def main():
                         measures[name].append(measure(found, wait))
                     print(f"latency: {name} {number}{'' if records else ' without Instruments'}, "
                           f"{json.dumps(figures, sort_keys=True)}", flush=True)
-        report = f"{about}\n\n{table(measures)}"
-        if asked.control:
-            report += f"\n{compared(clocks)}"
-        (runs.proof / "table.md").write_text(report)
+            report = f"{about}\n\n{table(measures)}"
+            if asked.control:
+                report += f"\n{compared(clocks)}"
+            (runs.proof / "table.md").write_text(report)
         print(report)
 
 
