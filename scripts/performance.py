@@ -8,6 +8,7 @@ so a run that another window covered is done again. The table, each run and a pi
 """
 
 import argparse
+import contextlib
 import json
 import os
 import pathlib
@@ -54,9 +55,12 @@ class Scenario:
 # Name in the output of the window, words, unit, decimals, target.
 USE = [("cpu", "CPU", "%", 2, None), ("memory", "Memory", "MB", 0, 100), ("wakeUps", "Wake-ups", "/s", 1, None)]
 AT_REST = [("cpu", "CPU", "%", 2, 0.5), *USE[1:], ("frames", "Frames drawn", "/s", 2, None)]
-WRITING = [
+KEYS = [
     ("keyTakenP95", "Key to its echo in the terminal, p95", "ms", 1, None), ("keyMedian", "Key to a frame sure to show it, median", "ms", 1, None), ("keyP95", "Key to a frame sure to show it, p95", "ms", 1, 25),
-    ("keyMax", "Key to a frame sure to show it, slowest", "ms", 1, None), ("dropped", "Dropped frames", "%", 2, None),
+    ("keyMax", "Key to a frame sure to show it, slowest", "ms", 1, None),
+]
+WRITING = [
+    *KEYS, ("dropped", "Dropped frames", "%", 2, None),
     ("gapP95", "Between two frames, p95", "ms", 2, None), ("gapMax", "Between two frames, longest", "ms", 1, None),
     *USE,
 ]
@@ -76,6 +80,7 @@ SCENARIOS = {
     "output-1": Scenario("Output, the shown session", "output", 1, True, WRITING),
     "output-10": Scenario("Output, and 9 hidden ones", "output", 10, True, WRITING),
     "output-30": Scenario("Output, and 29 hidden ones", "output", 30, True, WRITING),
+    "typing": Scenario("Typing, 1 silent session", "typing", 1, False, KEYS),
     "navigation": Scenario("Navigation, 30 sessions", "navigation", 30, False, SWITCHES),
     "background-silent": Scenario("Hidden window, 30 silent sessions", "background", 30, False, HIDDEN),
     "background-output": Scenario("Hidden window, 30 sessions write", "background", 30, True, [("cpu", "CPU", "%", 2, None), *HIDDEN[1:]]),
@@ -91,9 +96,9 @@ def said(*command):
 
 
 class Runs:
-    def __init__(self, app, seconds):
+    def __init__(self, app, seconds, proof="build/performance"):
         self.seconds = seconds
-        self.proof = pathlib.Path("build/performance").resolve()
+        self.proof = pathlib.Path(proof).resolve()
         self.proof.mkdir(parents=True, exist_ok=True)
         self.window = None
         self.alone = Alone(app, "performance", fail)
@@ -124,11 +129,9 @@ class Runs:
             for place in range(scenario.sessions)
         ]
         for _ in range(5):
-            with open(self.proof / f"{name}-{number}.log", "w") as errors:
-                self.window = self.alone.open(
-                    "--select", addresses[0], "--measure", scenario.measure, "--seconds", str(self.seconds),
-                    "--image", self.proof / f"{name}-{number}.png", errors=errors)
-                line, _ = self.window.communicate(timeout=self.seconds + 120)
+            line = self.launch(
+                f"{name}-{number}", "--select", addresses[0], "--measure", scenario.measure, "--seconds", str(self.seconds),
+                "--image", str(self.proof / f"{name}-{number}.png"))
             if "covered by another window" not in line:
                 break
             print(f"performance: {name} {number}, the window was covered: again", flush=True)
@@ -145,11 +148,41 @@ class Runs:
             fail(f"{name} {number}: the window has {figures['sessions']:.0f} sessions")
         return figures
 
+    def launch(self, run, *arguments):
+        """Opens the window for one run and returns what it says when it quits."""
+        with open(self.proof / f"{run}.log", "w") as errors:
+            self.window = self.alone.open(*arguments, errors=errors)
+            return self.window.communicate(timeout=self.seconds + 120)[0]
+
     def clean(self):
         if self.window and self.window.poll() is None:
             self.window.kill()
             self.window.wait()
         self.alone.clean()
+
+
+def built(app):
+    """The app to measure, when it is the one of the code."""
+    app = app.resolve()
+    if not (app / "Contents/MacOS/Pavonis").exists():
+        fail(f"no app at {app}: run scripts/bundle.sh")
+    sources = [path for path in pathlib.Path("Sources").rglob("*") if path.is_file()]
+    if max(path.stat().st_mtime for path in sources) > (app / "Contents/MacOS/Pavonis").stat().st_mtime:
+        fail(f"{app} is older than the code: run scripts/bundle.sh")
+    return app
+
+
+@contextlib.contextmanager
+def awake(runs):
+    """The core of the runs, for as long as they last."""
+    # The display must stay on: a window that nobody can see is not drawn.
+    awake = subprocess.Popen(["caffeinate", "-di", "-w", str(os.getpid())])
+    try:
+        runs.start()
+        yield
+    finally:
+        runs.clean()
+        awake.terminate()
 
 
 def table(measures):
@@ -179,17 +212,8 @@ def main():
     names = asked.scenarios or list(SCENARIOS)
     if unknown := set(names) - set(SCENARIOS):
         fail(f"no scenario {', '.join(unknown)} in {', '.join(SCENARIOS)}")
-    app = asked.app.resolve()
-    if not (app / "Contents/MacOS/Pavonis").exists():
-        fail(f"no app at {app}: run scripts/bundle.sh")
-    sources = [path for path in pathlib.Path("Sources").rglob("*") if path.is_file()]
-    if max(path.stat().st_mtime for path in sources) > (app / "Contents/MacOS/Pavonis").stat().st_mtime:
-        fail(f"{app} is older than the code: run scripts/bundle.sh")
-    # The display must stay on: a window that nobody can see is not drawn.
-    awake = subprocess.Popen(["caffeinate", "-di", "-w", str(os.getpid())])
-    runs = Runs(app, asked.seconds)
-    try:
-        runs.start()
+    runs = Runs(built(asked.app), asked.seconds)
+    with awake(runs):
         about, measures = runs.about(), {name: [] for name in names}
         print(f"performance: {about}", flush=True)
         # In turn, so that something else going on in the Mac does not fall on the three runs of one scenario.
@@ -201,9 +225,6 @@ def main():
                 (runs.proof / "runs.json").write_text(json.dumps({"about": about, "runs": measures}, indent=1))
                 (runs.proof / "table.md").write_text(f"{about}\n\n{table(measures)}")
         print(table(measures))
-    finally:
-        runs.clean()
-        awake.terminate()
 
 
 if __name__ == "__main__":
