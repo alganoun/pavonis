@@ -56,6 +56,9 @@ if they read this way.
 Answering Claude Code, writing to it and stopping it from its conversation (#147), tried with the real program on a made-up model. The user
 has yet to try it with a real one.
 
+Codex and OpenCode [read in the same page](decisions.md#codex-and-opencode) (#148), tried with the real programs on a made-up model. The user has yet to try them
+with a real one.
+
 Ten cut connections and ten restarts of the core in a row (#22), [measured](measurements.md#losing-the-core-20-times) on the real window: the same
 session and rows each time, no channel left, no key sent and no memory kept.
 
@@ -100,7 +103,7 @@ The user has yet to try Cursor (#31) with a real key, on a repository of their c
 
 ## 5 · Oversight
 
-Only if the user reads a session [as a conversation](decisions.md#its-page) and [answers from it](decisions.md#answering-from-its-page): #148 Codex and OpenCode.
+All tickets are done. The user has yet to say if they read a session [as a conversation](decisions.md#its-page) and answer from it.
 
 ## 6 · Solid and shareable
 

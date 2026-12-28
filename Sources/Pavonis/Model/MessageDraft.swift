@@ -7,6 +7,8 @@ struct MessageDraft: Equatable {
         case halfTyped
         /// It could answer the question of the agent.
         case waiting
+        /// A command of its terminal, such as `/new`.
+        case command
         case disconnected
         case other(String)
     }

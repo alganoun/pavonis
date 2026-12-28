@@ -1,7 +1,7 @@
 import Foundation
 
-/// What was said and done in one session of Claude Code, made from its events. Hooks run side by side, so each event
-/// is safe out of order.
+/// What was said and done in one session of an agent. The hooks of Claude Code run side by side, so each of their events
+/// is safe out of order. Codex and OpenCode give each item whole, by its name.
 public struct Conversation: Equatable, Sendable {
     public struct Message: Equatable, Sendable {
         public let id: String
@@ -13,6 +13,12 @@ public struct Conversation: Equatable, Sendable {
         public var text: String { parts.sorted { $0.key < $1.key }.map(\.value).joined() }
         /// Some of it was never written.
         public var hasGap: Bool { isOver && parts.keys.max().map { $0 + 1 != parts.count } == true }
+
+        init(id: String, parts: [Int: String] = [:], isOver: Bool = false) {
+            (self.id, self.parts, self.isOver) = (id, parts, isOver)
+        }
+
+        init(id: String, text: String, isOver: Bool) { self.init(id: id, parts: [0: text], isOver: isOver) }
     }
 
     public struct Tool: Equatable, Sendable {
@@ -71,7 +77,7 @@ public struct Conversation: Equatable, Sendable {
 
     public let id: String
     public private(set) var items: [Item] = []
-    public private(set) var isWorking = false
+    public internal(set) var isWorking = false
     public private(set) var request: Request?
     /// It started before its journal, which does not have it all.
     public internal(set) var beganBefore = false
@@ -80,6 +86,9 @@ public struct Conversation: Equatable, Sendable {
     /// The tools of each sub-agent.
     private var steps: [String: Set<String>] = [:]
     private var stoppedAgents: Set<String> = []
+    /// The items that have a name, and the group of each.
+    private var named: [String: Int] = [:]
+    private var groups: [Int: String] = [:]
 
     init(id: String, beganBefore: Bool = false) {
         (self.id, self.beganBefore) = (id, beganBefore)
@@ -92,6 +101,24 @@ public struct Conversation: Equatable, Sendable {
         for item in other.items { copy.append(item.content, at: item.at) }
         (copy.isWorking, copy.request) = (other.isWorking, other.request)
         return copy
+    }
+
+    /// Puts an item in the place of the one with the same name, else at the end of its group, else at the end.
+    mutating func put(_ content: Content, as name: String, in group: String? = nil, at: Date) {
+        if let id = named[name], let index = items.lastIndex(where: { $0.id == id }) {
+            items[index].content = content
+            return
+        }
+        made += 1
+        named[name] = made
+        let last = group.flatMap { group in items.lastIndex { groups[$0.id] == group } }
+        if let group { groups[made] = group }
+        items.insert(Item(id: made, at: at, content: content), at: last.map { $0 + 1 } ?? items.count)
+    }
+
+    /// What was put with this name.
+    func content(_ name: String) -> Content? {
+        named[name].flatMap { id in items.last { $0.id == id }?.content }
     }
 
     mutating func add(_ notice: Notice, at: Date) { append(.notice(notice), at: at) }
@@ -222,6 +249,11 @@ public struct Conversation: Equatable, Sendable {
 
     private mutating func endTurn() {
         (isWorking, request) = (false, nil)
+        stopWhatRuns()
+    }
+
+    /// Nothing goes on after the end of a turn, but the sub-agents that were let go.
+    mutating func stopWhatRuns() {
         for index in items.indices {
             switch items[index].content {
             case .tool(var tool) where tool.state == .running && !tool.goesOn:

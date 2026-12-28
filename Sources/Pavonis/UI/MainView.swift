@@ -539,7 +539,7 @@ struct TerminalScreen: View {
             .accessibilityHidden(read != nil)
             .allowsHitTesting(read == nil)
             .overlay {
-                if let item = read, let feed = item.journal.flatMap(model.conversations.feed) {
+                if let item = read, let feed = model.conversation(of: item) {
                     ConversationPage(
                         model: model, item: item, feed: feed, takesKeys: !selector.isOpen, openPage: openPage
                     )

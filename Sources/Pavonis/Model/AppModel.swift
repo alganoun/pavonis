@@ -1,5 +1,5 @@
 import AppKit
-import ClaudeCode
+import AgentConversation
 import Foundation
 import Git
 import GitLab
@@ -40,8 +40,10 @@ final class SessionItem: Identifiable {
     private(set) var parent: String?
     /// The folder of the worktree that Pavonis made for it.
     private(set) var worktree: String?
-    /// The journal of its Claude Code, while that is the program that was started.
+    /// The journal of its agent, while that is the program that was started.
     private(set) var journal: String?
+    /// The program that it is of.
+    private(set) var journalProgram: ConversationProgram?
 
     /// The path as it is shown.
     var folder: String { (path as NSString).abbreviatingWithTildeInPath }
@@ -74,7 +76,9 @@ final class SessionItem: Identifiable {
         // A shell that took the place of a lost agent writes nothing. Any program can set a label: only a name that is
         // one of ours makes a path.
         let journal = record.labels[Self.journalLabel].flatMap { UUID(uuidString: $0) == nil ? nil : $0 }
-        set(\.journal, ClaudeHooks.runs(record.argv) ? journal : nil)
+        let program = ConversationProgram(record.argv)
+        set(\.journal, program == nil ? nil : journal)
+        set(\.journalProgram, journal == nil ? nil : program)
     }
 
     /// What VoiceOver reads for its row.
@@ -91,7 +95,7 @@ final class SessionItem: Identifiable {
     nonisolated static let ticketPanel = "ticket"
     /// The folder that Pavonis made for it, and removes only when asked.
     nonisolated static let worktreeLabel = "pavonis.worktree"
-    /// What Claude Code writes in, to show the session as a conversation.
+    /// What its agent writes in, to show the session as a conversation.
     nonisolated static let journalLabel = "pavonis.journal"
 
     nonisolated static func isBusy(_ record: TerminalRecord) -> Bool {
@@ -494,12 +498,25 @@ final class AppModel {
         if wasWaiting, let journal, item.status != .waiting || !item.isLive || item.since != since {
             conversations.wentOn(journal, at: item.status == nil ? .now : item.since ?? .now)
         }
+        followConversation(of: item)
+    }
+
+    private func followConversation(of item: SessionItem) {
+        if let journal = item.journal, let program = item.journalProgram {
+            conversations.follow(journal, of: program, isLive: item.isLive)
+        }
     }
 
     private func refreshAll() {
         let terminals = sessions.terminals
         for (address, record) in terminals {
-            if let item = items[address] { update(item, record) } else { items[address] = SessionItem(record) }
+            if let item = items[address] {
+                update(item, record)
+            } else {
+                let item = SessionItem(record)
+                items[address] = item
+                followConversation(of: item)
+            }
         }
         for address in items.keys where terminals[address] == nil { items[address] = nil }
         for address in browsers.keys where terminals[address] == nil { browsers[address] = nil }
@@ -590,9 +607,15 @@ final class AppModel {
 
     // MARK: Conversation
 
-    /// Whether a session can be read as a conversation: its journal has something.
+    /// Whether a session can be read as a conversation: its journal has something, or its page says why it has not.
     func hasConversation(_ address: String) -> Bool {
-        items[address]?.journal.map(conversations.written.contains) == true
+        guard let item = items[address], let journal = item.journal else { return false }
+        return conversations.written.contains(journal) || conversations.silent.contains(journal)
+    }
+
+    func conversation(of item: SessionItem) -> ConversationFeed? {
+        guard let journal = item.journal, let program = item.journalProgram else { return nil }
+        return conversations.feed(of: journal, program)
     }
 
     /// The shown session as a conversation, or back to its terminal. False without one.
@@ -614,31 +637,51 @@ final class AppModel {
         messages[address] = MessageDraft(text: text)
     }
 
-    /// Gives the message to the agent of the shown session, which gets it as if it was typed in its terminal.
+    /// Gives the message to the agent of the shown session, as if it was typed in its terminal. Codex gets it through
+    /// its server, which knows what its terminal shows but not what is typed there.
     func sendMessage(to address: String) async {
         var draft = message(to: address)
-        guard address == selection, draft.canSend, canContinue(in: address), let connection else { return }
-        guard items[address]?.status != .waiting else { return fail(address, .waiting) }
+        guard address == selection, draft.canSend, canContinue(in: address), let connection, let item = items[address]
+        else { return }
+        guard item.status != .waiting else { return fail(address, .waiting) }
+        let text = draft.text.trimmingCharacters(in: .whitespacesAndNewlines).withoutControls
+        let feed = conversation(of: item)
+        switch feed?.program {
+        // Only the terminal knows its commands: the agent would read it as a message.
+        case .codex: if text.prefixMatch(of: /\/[A-Za-z][\w:-]*(?:\s|$)/) != nil { return fail(address, .command) }
+        case .openCode: break
         // The core would paste it after what is there, and send both as one.
-        guard host.hasEmptyPrompt else { return fail(address, .halfTyped) }
+        case .claudeCode, nil: guard host.hasEmptyPrompt else { return fail(address, .halfTyped) }
+        }
         draft.step = .sending
         messages[address] = draft
         do {
-            try await connection.send(
-                draft.text.trimmingCharacters(in: .whitespacesAndNewlines).withoutControls, to: address)
+            if let feed, feed.program == .codex {
+                try await feed.send(text)
+            } else {
+                if let feed, feed.program == .openCode {
+                    guard try await feed.hasEmptyField() else { return fail(address, .halfTyped) }
+                }
+                try await connection.send(text, to: address)
+            }
             messages[address] = nil
         } catch CoreError.remote("blocked", _) {
             fail(address, .waiting)
         } catch CoreError.disconnected {
             fail(address, .disconnected)
+        } catch DeliveryProblem.noAnswer {
+            fail(address, .disconnected)
+        } catch DeliveryProblem.refused(let reason) {
+            fail(address, .other(reason))
         } catch {
             fail(address, .other(error.localizedDescription))
         }
     }
 
-    /// Presses the key that stops the agent. What is being written stays.
+    /// Stops the agent, as its key does in the terminal. What is being written stays.
     func stopAgent(of address: String) async {
-        guard isOnline, let connection, items[address]?.status == .working else { return }
+        guard isOnline, let connection, let item = items[address], item.status == .working else { return }
+        if let feed = conversation(of: item), feed.program != .claudeCode, (try? await feed.stop()) != nil { return }
         _ = try? await connection.interrupt(address)
     }
 
@@ -818,7 +861,12 @@ final class AppModel {
     /// list. A folder that cannot be removed leaves the session, ended, to try again.
     func close(_ address: String, removingWorktree: Bool = false) async throws {
         guard let connection else { throw CoreError.disconnected }
-        if sessions.terminals[address]?.isLive == true { try await connection.kill(address) }
+        if sessions.terminals[address]?.isLive == true {
+            if let item = items[address], let journal = item.journal, let program = item.journalProgram {
+                await conversations.stopWork(in: journal, of: program)
+            }
+            try await connection.kill(address)
+        }
         // Asked again: work can have come since the question.
         if removingWorktree, let found = await folderToClose(of: address) {
             switch found {

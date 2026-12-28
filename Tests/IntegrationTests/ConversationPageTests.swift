@@ -4,7 +4,7 @@ import HerdrCore
 import SwiftUI
 import Testing
 
-@testable import ClaudeCode
+@testable import AgentConversation
 @testable import Pavonis
 
 /// The conversation of a session in a window that is not shown, on a real core, with a script named `claude` that
@@ -123,7 +123,7 @@ extension AppModelTests {
     }
 
     /// What VoiceOver can read in the window: the labels, the values and the titles.
-    private func spoken(in window: NSWindow) -> [String] {
+    func spoken(in window: NSWindow) -> [String] {
         // SwiftUI makes its tree of accessibility only for who asks for it, as VoiceOver does.
         NSApplication.shared.perform(
             NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: true as NSNumber,
