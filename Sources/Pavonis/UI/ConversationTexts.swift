@@ -1,4 +1,4 @@
-import ClaudeCode
+import AgentConversation
 import Foundation
 
 /// The words of the conversation page.

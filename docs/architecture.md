@@ -10,7 +10,7 @@ Pavonis.app ── HerdrCore (Swift) ── socket ── Herdr Core, session "p
 - **`Sources/Git`** reads the branch of a folder and its remote `origin` from git's own files and follows them, without the git program. `Repository` runs that program, to add and remove worktrees. `FileStatuses` asks it what changed, and `BranchChanges` what a folder changes since its base branch. No UI.
 - **`Sources/Files`** lists one folder at a time, reads the text of a file, says when something changes on disk, and finds the
   parts of the code to color. No UI.
-- **`Sources/ClaudeCode`** makes a conversation from the journal that the hooks of Claude Code write. `ClaudeHooks` has the hooks and adds
+- **`Sources/AgentConversation`** makes a conversation from the journal that the hooks of Claude Code write. `ClaudeHooks` has the hooks and adds
   them to a command. `JournalReader` reads the lines that came, `JournalEvent` is one of them, `Conversation` puts them in order,
   and `Transcript` says which conversation the terminal shows. `QuestionDesk` is where the hook of a permission waits for its answer, and
   `HeldQuestion` is what it asks. No UI.

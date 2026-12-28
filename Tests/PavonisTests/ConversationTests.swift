@@ -1,4 +1,4 @@
-import ClaudeCode
+import AgentConversation
 import Foundation
 import GitLab
 import SwiftUI

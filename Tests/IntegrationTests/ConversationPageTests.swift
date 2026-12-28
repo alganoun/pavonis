@@ -4,7 +4,7 @@ import HerdrCore
 import SwiftUI
 import Testing
 
-@testable import ClaudeCode
+@testable import AgentConversation
 @testable import Pavonis
 
 /// The conversation of a session in a window that is not shown, on a real core, with a script named `claude` that

@@ -1,5 +1,5 @@
 import AppKit
-import ClaudeCode
+import AgentConversation
 import Foundation
 import Git
 import GitLab
