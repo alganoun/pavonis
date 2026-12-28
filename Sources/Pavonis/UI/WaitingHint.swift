@@ -114,13 +114,14 @@ extension View {
 
 /// Reads where a row is in the table of the list: SwiftUI does not say which rows of a `List` are in sight. The
 /// hints at both ends of the list cover its rows, so a row under one is in sight but `isCovered`.
-private struct RowVisibility: NSViewRepresentable {
+struct RowVisibility: NSViewRepresentable {
     let address: String
     let rows: VisibleRows
 
     final class Probe: NSView {
         var address = ""
         var rows: VisibleRows?
+        var isInSight: Bool { rows?.addresses.contains(address) == true }
         private var table: NSTableView?
         private var observers: [any NSObjectProtocol] = []
 
