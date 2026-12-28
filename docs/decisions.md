@@ -257,6 +257,8 @@ Decided on 21 December 2026, on core 0.1.23.
 - **A core that stops is a lost connection, not the end of the sessions.** It ends its programs one by one before it goes,
   with the reason `server_stop`, for a second or more when one of them resists. Pavonis does not believe these ends: the
   sidebar stays as it was last seen, and the next connection tells which programs ended.
+- **Each agent keeps its last status then** (#160). The core takes the status of a program back just before it says that the program is gone,
+  so Pavonis puts back what the program said last. A status taken back earlier, as by an agent that quit in its shell, does not come back.
 - **Three cards, in the tone of board 03.** « Aucune session affichée » when nothing is chosen, « Herdr Core ne répond pas » when
   it has not answered since Pavonis opened, « Connexion interrompue » with the time when it was lost. « Herdr Core ne
   démarre pas » is still for our own core, now also over a session.
@@ -458,8 +460,10 @@ Decided on 24 December 2026 (#82), on a fake server and the documentation of Git
 - **Choosing an entry reads it.** The first one, shown when the inbox opens, stays unread until then. A right click changes that, or reads all.
 - **Every pending to-do shows, whatever its age.** The rest goes back 14 days.
 - **A merge request leads to the ticket that it closes**, else to its own page. What Pavonis does not list opens in the browser.
-- **It is read with the tickets**, at the same pace, and kept with them. So a failure of these lists stops the reading, as for the others,
-  and the last one stays. A token that may not read the to-dos still shows the tickets.
+- **It is read with the tickets**, at the same pace, and kept with them. A token that may not read the to-dos still shows the tickets.
+- **When the server fails on one of its lists, the rest shows** (#160). That list stays as it was last read, the inbox says that it may be
+  incomplete, and the bottom of the sidebar too. A refused token, a rate limit or a lost network still stops the whole reading, as it is not
+  about one list. So does a failure of the lists of the tickets, the merge requests or the epics.
 - **Pavonis sends no notification of macOS.**
 
 ## The ticket of a session

@@ -95,6 +95,24 @@ extension AppModelTests {
         }
     }
 
+    @Test func theEntriesStayInUseWhenTheServerFailsOnAListOfTheInbox() async throws {
+        try await withTickets { tickets in
+            #expect(tickets.model.toggleInbox())
+            try await expectInbox(tickets, at: 0, "the first entry shows")
+            try tickets.down()
+            try await expectInbox(tickets, at: 1, "the next one")
+
+            tickets.server.answers { $0.path == "/api/v4/todos" ? .status(500) : .project }
+            tickets.model.tickets.read(tickets.space.id)
+            try await eventually("the problem") {
+                try entry(tickets).tickets?.inboxProblem == .serverFailed(status: 500)
+            }
+            try await expectInbox(tickets, at: 1, "the same entry, with the keys")
+            try tickets.down()
+            try await expectInbox(tickets, at: 2, "and down again")
+        }
+    }
+
     @Test func aClickChoosesAlsoTheEntryThatShowsByDefaultAndANewOneReadsNothing() async throws {
         try await withTickets { tickets in
             #expect(tickets.model.toggleInbox())
