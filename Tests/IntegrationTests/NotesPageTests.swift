@@ -96,6 +96,7 @@ extension AppModelTests {
                 files.model.canContinue(in: files.address) && files.screen.contains("❯ brou")
             }
             await files.model.continueReview(in: files.address)
+            #expect(files.review.sending == .failed(.halfTyped))
             #expect(files.review.notes.map(\.text) == ["Non."] && agent.typed.isEmpty)
             try await files.expect("why") {
                 spoken(in: files.window).joined().contains("le champ du terminal n’est pas vide")
@@ -120,10 +121,7 @@ extension AppModelTests {
             try await write("Non.", on: "2", in: files)
             try await files.expect("an agent") { files.model.canContinue(in: files.address) }
             await files.model.continueReview(in: files.address)
-            guard case .failed(.remote("blocked", _)) = files.review.sending else {
-                Issue.record("\(files.review.sending)")
-                return
-            }
+            #expect(files.review.sending == .failed(.waiting))
             #expect(files.review.notes.map(\.text) == ["Non."] && agent.typed.isEmpty)
         }
     }

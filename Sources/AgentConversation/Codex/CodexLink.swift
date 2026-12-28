@@ -25,6 +25,8 @@ public actor CodexLink {
     /// The conversations that this link took up: the server says it as when the terminal does.
     private var taken: [String: Int] = [:]
     private var watcher: (id: UUID, states: AsyncStream<ConversationState>.Continuation)?
+    /// The messages being sent while nobody watches: each needs the conversation on screen.
+    private var sending = 0
     private var isPublishing = false
     private var made = 0
     private var calls: [Int: CheckedContinuation<Said, any Error>] = [:]
@@ -263,8 +265,8 @@ public actor CodexLink {
         publish()
     }
 
-    /// The one on screen, while someone watches.
-    private var wanted: String? { watcher == nil ? nil : threads.shown }
+    /// The one on screen, while someone watches or sends.
+    private var wanted: String? { watcher == nil && sending == 0 ? nil : threads.shown }
 
     private func letGo() async {
         guard let id = followed else { return }
@@ -340,7 +342,20 @@ public actor CodexLink {
 
     /// Gives a message to the conversation on screen: to the turn that goes on, else it starts one.
     public func send(_ text: String) async throws {
-        // To the conversation that the page shows, and no other.
+        // While someone watches, it is the one that the page shows, and no other.
+        let isAlone = watcher == nil
+        if isAlone { sending += 1 }
+        defer {
+            if isAlone {
+                sending -= 1
+                Task { await self.showThread() }
+            }
+        }
+        if isAlone {
+            await showThread()
+            // It may be being read already.
+            while early != nil { try await Task.sleep(for: .milliseconds(20)) }
+        }
         guard connection != nil, let id = threads.shown, thread?.conversation.id == id else {
             throw DeliveryProblem.noAnswer
         }
