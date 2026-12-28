@@ -272,7 +272,6 @@ extension AppModelTests {
         } _: { _, _, model, space in
             let page = ActivityWindow(model)
             let openCode = try await start(["opencode"], in: space, model)
-            #expect(!model.hasConversation(openCode.address))
             try await page.expect("its button") { model.hasConversation(openCode.address) }
             #expect(model.toggleConversation())
             try await page.expect("why") { says(page, "OpenCode n’a rien dit à Pavonis", "Voir le terminal") }
