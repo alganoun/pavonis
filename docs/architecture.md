@@ -107,13 +107,20 @@ key sent or memory behind. The window says what it shows (`--losses`), and a rel
 the sessions and writes the table. Leave its window in sight during the 30 minutes. Both scripts take their app, home folder and core from
 `scripts/alone.py`.
 
-The integration tests run in parallel. On 21 December 2026, on a MacBook Pro M5 Pro with core 0.1.23, the 49 of then passed ten
-times in a row in 5.9 to 8.5 s, against 26 s before. They also passed 15 times with three whole suites at once, in 13
-to 15 s. What a new test has to respect:
+The integration tests run in parallel, but at most eight of those of the app at once (`.atOnce(8)`). They share the main actor. When
+all started together, about 400 waits in each run lasted more than 3 s. In those, the test looked again only every 1.6 s at the
+median and 16 s at worst, and some ran out of time. On 28 December 2026, on a MacBook Pro M5 Pro with core 0.1.23, the 199 tests
+passed three times in a row in 55 to 57 s, with four busy loops beside them. What a new test has to respect:
 
-- **Never block the main actor.** Most tests share it, so one that waits for `hc` there stops all the others. That was
-  the 26 s.
+- **Never block the main actor.** Most tests share it, so one that waits for `hc` there stops all the others.
+  Until #56 this made the suite three times as long.
 - **Wait with a clock that stops while the Mac sleeps** (`eventually`). With the other one, a Mac that fell asleep during
   the tests failed 27 of them on waking.
 - **Wait until the program is ready before typing.** It prints `ready` once it has set its modes.
 - **Two connections have no order between them.** Core may read the key typed last first.
+- **Check that a view has the keys in the same turn as the key is sent.** SwiftUI can make a page again just after it opened, and for
+  a moment none of its views has them.
+- **Key monitors have no order either.** macOS calls those of `NSEvent` in any order, so a test does not add its own beside the one
+  of the app.
+- **A hidden window is drawn by itself**, also when the test does not ask. A test about what is not drawn yet uses a model that no
+  window shows.
