@@ -123,7 +123,7 @@ extension AppModelTests {
     }
 
     /// Hands a key out as macOS does, through what watches the keys of the window. No window is the key one here, so
-    /// `keys` gives the window those that nothing took.
+    /// `giveKeys` gives the window those that the panel does not hold.
     private func press(_ character: Unicode.Scalar, code: Int = kVK_ANSI_A, in window: NSWindow) throws {
         NSApplication.shared.sendEvent(
             try #require(
@@ -133,14 +133,13 @@ extension AppModelTests {
                     charactersIgnoringModifiers: String(character), isARepeat: false, keyCode: UInt16(code))))
     }
 
-    private func withKeys(of window: NSWindow, _ body: () async throws -> Void) async throws {
-        let monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            guard event.window === window else { return event }
-            window.sendEvent(event)
-            return nil
+    /// Not with a monitor of the test: macOS calls them in any order, so it could come before the one of the app.
+    private func giveKeys(to window: NSWindow, of model: AppModel) {
+        let holdsKey = model.host.holdsKey
+        model.host.holdsKey = { [weak window] event in
+            if holdsKey?(event) != true, event.type == .keyDown { window?.sendEvent(event) }
+            return true
         }
-        defer { monitor.map(NSEvent.removeMonitor) }
-        try await body()
     }
 
     @Test func noKeyTypedForTheSearchReachesASession() async throws {
@@ -151,52 +150,51 @@ extension AppModelTests {
             try await eventually("both titles") {
                 model.items[other]?.title == "Second" && model.items[files.address]?.title == "Premier"
             }
-            try await withKeys(of: files.window) {
-                @MainActor func type(_ text: String) throws {
-                    for letter in text.unicodeScalars { try press(letter, in: files.window) }
+            giveKeys(to: files.window, of: model)
+            @MainActor func type(_ text: String) throws {
+                for letter in text.unicodeScalars { try press(letter, in: files.window) }
+            }
+            for round in 0..<100 {
+                if model.host.access != .typing {
+                    try await show(files.address, in: model)
+                    try await startTyping(in: model)
                 }
-                for round in 0..<100 {
-                    if model.host.access != .typing {
-                        try await show(files.address, in: model)
-                        try await startTyping(in: model)
-                    }
-                    try await files.expect("the terminal has the keys") {
-                        model.host.takesKeys && files.window.firstResponder === view(of: model)
-                    }
-                    // Everything comes before the window has drawn the panel.
-                    selector.toggleSearch()
-                    if round.isMultiple(of: 2) {
-                        try type("lost")
-                        try press("\u{1b}", code: kVK_Escape, in: files.window)
-                        try type("k")
-                        try await files.expect("round \(round): closed") { !selector.isOpen }
-                    } else {
-                        try type("secon")
-                        try press("\r", code: kVK_Return, in: files.window)
-                        try type("lost")
-                        try await files.expect("round \(round): the chosen one") { model.selection == other }
-                        #expect(model.host.access == .watching)
-                    }
-                }
-                try await show(files.address, in: model)
-                try await startTyping(in: model)
                 try await files.expect("the terminal has the keys") {
                     model.host.takesKeys && files.window.firstResponder === view(of: model)
                 }
-                try press("\r", code: kVK_Return, in: files.window)
-                try await eventually("what the session got") { files.screen.contains(">>") }
-                let got = files.screen.replacing("\n", with: "").replacing("\0", with: "")
-                #expect(got.contains("<<" + String(repeating: "k", count: 50) + ">>"), "\(got)")
-
-                try await show(other, in: model)
-                try await startTyping(in: model)
-                try await files.expect("the other terminal has the keys") {
-                    model.host.takesKeys && files.window.firstResponder === view(of: model)
+                // Everything comes before the window has drawn the panel.
+                selector.toggleSearch()
+                if round.isMultiple(of: 2) {
+                    try type("lost")
+                    try press("\u{1b}", code: kVK_Escape, in: files.window)
+                    try type("k")
+                    try await files.expect("round \(round): closed") { !selector.isOpen }
+                } else {
+                    try type("secon")
+                    try press("\r", code: kVK_Return, in: files.window)
+                    try type("lost")
+                    try await files.expect("round \(round): the chosen one") { model.selection == other }
+                    #expect(model.host.access == .watching)
                 }
-                try press("\r", code: kVK_Return, in: files.window)
-                try await eventually("what the other one got") { files.screen.contains(">>") }
-                #expect(files.screen.contains("<<>>"))
             }
+            try await show(files.address, in: model)
+            try await startTyping(in: model)
+            try await files.expect("the terminal has the keys") {
+                model.host.takesKeys && files.window.firstResponder === view(of: model)
+            }
+            try press("\r", code: kVK_Return, in: files.window)
+            try await eventually("what the session got") { files.screen.contains(">>") }
+            let got = files.screen.replacing("\n", with: "").replacing("\0", with: "")
+            #expect(got.contains("<<" + String(repeating: "k", count: 50) + ">>"), "\(got)")
+
+            try await show(other, in: model)
+            try await startTyping(in: model)
+            try await files.expect("the other terminal has the keys") {
+                model.host.takesKeys && files.window.firstResponder === view(of: model)
+            }
+            try press("\r", code: kVK_Return, in: files.window)
+            try await eventually("what the other one got") { files.screen.contains(">>") }
+            #expect(files.screen.contains("<<>>"))
         }
     }
 
@@ -268,16 +266,24 @@ extension AppModelTests {
             let (one, two) = (try await named("Calendrier un"), try await named("Calendrier deux"))
             let search = try await openSearch(files.sidebar, in: files.window, draw: files.draw)
             try files.type("calen")
+            // On no screen, so nothing asks it to look again.
+            let old = Search(model: model)
+            old.type("calen")
             @MainActor func found() -> [String] {
                 search.groups.first { $0.id == .sessions }?.results.map(\.name) ?? []
             }
             try await files.expect("both") { Set(found()) == ["Calendrier un", "Calendrier deux"] }
 
-            search.point(.session(one))
+            try await eventually("both in the one that is not drawn") {
+                old.answered == "calen" && old.groups.first?.results.count == 2
+            }
+
+            old.point(.session(one))
             try await model.close(one)
             try await eventually("gone from the list") { model.items[one] == nil }
             // Before the window is drawn again: Return does not take another one in its place.
-            #expect(!search.takeTarget() && model.selection == files.address)
+            #expect(old.target == .session(one))
+            #expect(!old.takeTarget() && model.selection == files.address)
             try await files.expect("only the other one") { found() == ["Calendrier deux"] }
 
             try await model.rename(two, to: "Agenda")

@@ -138,6 +138,45 @@ func eventually(
     }
 }
 
+/// Lets only a few tests of a suite run at once, the others wait before they start. Those of the app share the main
+/// actor: with all of them at once, each turn of one took seconds, and the waits ran out.
+struct AtOnce: SuiteTrait, TestTrait, TestScoping {
+    private actor Places {
+        private var free: Int
+        private var waiting: [CheckedContinuation<Void, Never>] = []
+
+        init(_ count: Int) { free = count }
+
+        func take() async {
+            guard free == 0 else { return free -= 1 }
+            await withCheckedContinuation { waiting.append($0) }
+        }
+
+        /// A place goes straight to the test that waited the longest.
+        func leave() { if waiting.isEmpty { free += 1 } else { waiting.removeFirst().resume() } }
+    }
+
+    private let places: Places
+    /// Each test takes a place, not the suite.
+    var isRecursive: Bool { true }
+
+    init(_ count: Int) { places = Places(count) }
+
+    func provideScope(
+        for test: Test, testCase: Test.Case?, performing body: @concurrent @Sendable () async throws -> Void
+    ) async throws {
+        await places.take()
+        let result: Result<Void, any Error>
+        do { result = .success(try await body()) } catch { result = .failure(error) }
+        await places.leave()
+        try result.get()
+    }
+}
+
+extension Trait where Self == AtOnce {
+    static func atOnce(_ count: Int) -> Self { AtOnce(count) }
+}
+
 @Suite struct Requirements {
     /// Without `hc` the other tests are skipped. The pipeline must not take that for a success.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["CI"] != nil, "only matters in the pipeline"))

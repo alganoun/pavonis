@@ -91,8 +91,9 @@ extension AppModelTests {
             // What the button and ⇧⌘D do.
             #expect(files.model.toggleChanges())
             try await files.expect("the page, with its keys") { files.model.page == .changes && files.tree != nil }
-            try await files.expect("the first file, not \(String(describing: files.diffText))") {
-                files.diffText == "@@ -1 +1,3 @@\n# Atelier\n\nOpen.\n"
+            // SwiftUI makes the page again as the sidebar goes: for a moment, no list has the keys.
+            try await files.expect("the first file, not \(String(describing: files.diffText)), with the keys") {
+                files.tree != nil && files.diffText == "@@ -1 +1,3 @@\n# Atelier\n\nOpen.\n"
             }
             #expect(files.changed == ["README.md", "src/refund.ts"] && files.chosen == .file("README.md"))
             #expect(files.review.changes?.base.name == "main")

@@ -27,7 +27,7 @@ final class HiddenWindow: NSWindow {
 
 /// The app without its window, on a real core: what the sidebar lists and what the terminal shows.
 @MainActor
-@Suite(.enabled(if: TestCore.hc != nil, "needs the hc command")) struct AppModelTests {
+@Suite(.enabled(if: TestCore.hc != nil, "needs the hc command"), .atOnce(8)) struct AppModelTests {
     /// Runs the app's model for one test. SwiftTerm without Metal, as a pipeline may have no graphics card.
     func withModel(
         of core: TestCore, own: OwnCore? = nil, shell: LoginShell = LoginShell(), lastFile: URL? = nil,
@@ -312,8 +312,8 @@ final class HiddenWindow: NSWindow {
                 """
                 stty raw -echo
                 while :; do
-                  [ "$(dd bs=1 count=1 2>/dev/null)" = q ] || continue
-                  stty min 0 time 10; printf '\\033[?6n'
+                  case $(dd bs=1 count=1 2>/dev/null) in q) tenths=10;; Q) tenths=250;; *) continue;; esac
+                  stty min 0 time $tenths; printf '\\033[?6n'
                   answer=$(dd bs=32 count=1 2>/dev/null | tr -dc '0-9;R')
                   stty min 1 time 0; printf "<$answer>"
                 done
@@ -335,7 +335,8 @@ final class HiddenWindow: NSWindow {
                 try await startTyping(in: model)
                 let window = try #require(model.host.grid)
                 other.resize(to: then)
-                other.send(keys: Data("q".utf8))
+                // The program goes on as soon as the answer is there, but gives a busy Mac 25 s for it.
+                other.send(keys: Data("Q".utf8))
                 try await eventually("an answer") { recorder.text.contains("R>") }
                 try type("x", in: view(of: model))
                 try await eventually("a key changes the size") { recorder.grids.last == window }
