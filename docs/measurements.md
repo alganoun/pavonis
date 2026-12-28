@@ -100,7 +100,8 @@ How to read them:
   display has none. A few may come from the program, which can be late for a refresh.
 - **A key** is timed to the second frame that the graphics card ends after the echo came, since the first may have been started before. So it is up to
   one refresh too long, and the run at 25.7 ms does not prove a miss. The display then shows the frame at its next refresh, which is not counted.
-- **A click** is timed to the first frame of the new terminal, which draws nothing before it has the screen. The older
+- **A click** is timed to the first frame that ends after the terminal has the screen. #20 found that this frame is empty, and that the session comes
+  about 10 ms later: [its figures](#from-a-key-or-a-click-to-the-frame-that-shows-it) replace these. The older
   `--switch-with` starts later, once the session is asked for, and stops earlier, once the terminal has the screen. On this build it gives 24.4 to
   24.7 ms (p95 of three runs), against 15.8 ms on 18 December. Neither that growth nor the rest of the 55 ms was explained. In a profile, the main
   thread worked for about 14 ms of each click and waited for the rest.
@@ -108,6 +109,79 @@ How to read them:
 
 The load of the Mac was between 1.9 and 6.4 during the runs, as other programs were open. Not measured: the memory and the CPU of the core, a real
 trackpad, battery power, another display, and what the graphics card does for the window outside Pavonis.
+
+## From a key or a click to the frame that shows it
+
+28 December 2026, MacBook Pro M5 Pro on battery, macOS 27.3, release build of a7595e0, core 0.1.23, SwiftTerm 1.99.6, 120 Hz.
+`scripts/latency.py --runs 5 --control`. Each run types 200 keys in a session that only answers them, then clicks 100 times among 30 silent sessions.
+
+| Wait | Measure | Target | Run 1 | Run 2 | Run 3 | Run 4 | Run 5 |
+|---|---|---|---|---|---|---|---|
+| **Key to its echo** | median |  | 8.0 ms | 7.3 ms | 7.3 ms | 7.5 ms | 6.7 ms |
+|  | p95 | < 25 ms | 11.7 ms | 11.3 ms | 11.4 ms | 11.1 ms | 10.9 ms |
+| Key to the core | median |  | 0.5 ms | 0.5 ms | 0.5 ms | 0.5 ms | 0.4 ms |
+|  | p95 |  | 0.6 ms | 0.6 ms | 0.6 ms | 0.6 ms | 0.6 ms |
+| Core and program | median |  | 0.4 ms | 0.4 ms | 0.4 ms | 0.4 ms | 0.3 ms |
+|  | p95 |  | 0.6 ms | 0.6 ms | 0.5 ms | 0.5 ms | 0.5 ms |
+| Until the terminal takes it | median |  | 0.0 ms | 0.0 ms | 0.0 ms | 0.0 ms | 0.0 ms |
+|  | p95 |  | 0.1 ms | 0.1 ms | 0.1 ms | 0.1 ms | 0.0 ms |
+| Decoding | median |  | 0.1 ms | 0.1 ms | 0.1 ms | 0.1 ms | 0.0 ms |
+|  | p95 |  | 0.1 ms | 0.1 ms | 0.1 ms | 0.1 ms | 0.1 ms |
+| Until a frame starts | median |  | 4.5 ms | 4.0 ms | 4.1 ms | 4.1 ms | 4.0 ms |
+|  | p95 |  | 8.0 ms | 8.1 ms | 8.1 ms | 8.0 ms | 7.9 ms |
+| Drawing it | median |  | 2.5 ms | 2.3 ms | 2.3 ms | 2.2 ms | 1.9 ms |
+|  | p95 |  | 3.2 ms | 2.7 ms | 2.7 ms | 2.8 ms | 2.7 ms |
+| **Click to its session** | median |  | 54.8 ms | 60.0 ms | 50.1 ms | 51.0 ms | 36.2 ms |
+|  | p95 | < 50 ms | 62.7 ms | 68.3 ms | 67.2 ms | 69.8 ms | 66.8 ms |
+| Click to the selection | median |  | 2.3 ms | 2.4 ms | 1.8 ms | 2.1 ms | 1.2 ms |
+|  | p95 |  | 4.1 ms | 3.7 ms | 3.2 ms | 3.8 ms | 3.9 ms |
+| Until the first bytes | median |  | 35.8 ms | 37.0 ms | 30.2 ms | 33.6 ms | 17.9 ms |
+|  | p95 |  | 38.8 ms | 41.5 ms | 40.4 ms | 42.6 ms | 40.7 ms |
+| Until the terminal takes them | median |  | 1.2 ms | 1.5 ms | 1.3 ms | 1.1 ms | 0.9 ms |
+|  | p95 |  | 2.0 ms | 2.1 ms | 1.9 ms | 1.9 ms | 1.9 ms |
+| Decoding | median |  | 0.1 ms | 0.1 ms | 0.0 ms | 0.0 ms | 0.0 ms |
+|  | p95 |  | 0.1 ms | 0.1 ms | 0.1 ms | 0.1 ms | 0.1 ms |
+| Until a frame starts | median |  | 2.9 ms | 2.6 ms | 2.2 ms | 3.0 ms | 2.6 ms |
+|  | p95 |  | 6.5 ms | 10.5 ms | 6.3 ms | 9.4 ms | 10.2 ms |
+| Drawing it | median |  | 14.1 ms | 17.1 ms | 16.0 ms | 16.0 ms | 14.6 ms |
+|  | p95 |  | 16.6 ms | 21.2 ms | 21.2 ms | 21.6 ms | 20.5 ms |
+
+How to read them:
+
+- **A key** is under its target in each run. Most of the time is spent waiting for the next refresh of the display.
+- **A click** is over its target in each run. The first bytes take the most: that step has the new view, its Metal layer and the answer of the core,
+  which were not told apart. Then the terminal draws once while it is empty, the frame with the text is refused while the graphics card has that one, and it
+  waits for a later refresh.
+- **The median of a click moves** from 36 to 60 ms between runs. This was not explained.
+- **The end** is when the graphics card has ended the frame. The display shows it at its next refresh, which is not counted.
+- `scripts/performance.py` uses a clock in the window, without Instruments. For a key it gives about 13 ms at the median and 18 ms at p95, as it takes a
+  frame that is sure to show the echo, often one too late.
+
+Do the measures change the results?
+
+- **Instruments**, by the clock of the window, median and range of the five runs:
+
+  | Clock of the window | With Instruments | Without |
+  |---|---|---|
+  | Key to its echo, median | 12.3 ms (11.3 to 13.5) | 13.1 ms (10.6 to 13.3) |
+  | Key to its echo, p95 | 17.7 ms (17.2 to 18.0) | 17.8 ms (16.9 to 17.9) |
+  | Click to its session, median | 51.0 ms (36.2 to 60.0) | 45.1 ms (31.1 to 59.4) |
+  | Click to its session, p95 | 67.2 ms (62.7 to 69.8) | 60.2 ms (47.4 to 67.2) |
+
+  Nothing for a key. For a click the runs differ more between them than the two sides do, so a few milliseconds cannot be ruled out.
+- **The signposts**, against the app of `main` without them, six runs of each in turn, without Instruments and with the clock of #21:
+
+  | | Without signposts | With |
+  |---|---|---|
+  | Key while the session writes, median | 15.0 ms (14.2 to 15.5) | 15.3 ms (13.9 to 15.9) |
+  | Key while the session writes, p95 | 19.7 ms (18.6 to 20.3) | 19.2 ms (18.0 to 20.6) |
+  | Click, median | 47.7 ms (46.5 to 51.3) | 47.9 ms (28.1 to 51.0) |
+  | Click, p95 | 55.8 ms (54.1 to 65.4) | 54.2 ms (44.9 to 67.7) |
+
+  No difference that can be seen. One signpost takes about 0.3 µs.
+
+**One key was lost**, in about 10,000 typed for this ticket. The window got it, and it never left for the core. The recording does not say why. The window was
+not the active app, and other windows were opening over it. The check now says who had the keys when it happens. It did not happen again.
 
 ## Search
 

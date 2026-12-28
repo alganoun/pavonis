@@ -77,6 +77,7 @@ final class TerminalHost {
     func show(
         _ record: TerminalRecord, on connection: CoreConnection, access: Access, resumed: Bool = false
     ) {
+        Signposts.opens()
         clear()
         phase = .opening
         self.access = access
@@ -171,9 +172,12 @@ final class TerminalHost {
                 container.scroll.restart()
             case .output(let data):
                 let isFirst = phase == .opening
-                engine.feed(data) { [weak self] taken in
-                    attachment.consumed(taken)
-                    if isFirst { DispatchQueue.main.async { self?.firstScreenTaken(from: attachment, start: start) } }
+                Signposts.decoding {
+                    engine.feed(data) { [weak self] taken in
+                        attachment.consumed(taken)
+                        guard isFirst else { return }
+                        DispatchQueue.main.async { self?.firstScreenTaken(from: attachment, start: start) }
+                    }
                 }
             case .closed: end(.ended)
             case .disconnected: end(.disconnected)
@@ -255,6 +259,7 @@ private final class Attachment: Sendable {
         let schedule = state.withLock { state -> Bool in
             guard !state.closed else { return false }
             state.events.append(event)
+            if case .output = event { Signposts.bytesArrived() }
             defer { state.scheduled = true }
             return !state.scheduled
         }
@@ -299,7 +304,10 @@ private final class Attachment: Sendable {
 
     func send(_ input: TerminalInput) {
         switch input {
-        case .keys(let data): self.input?.send(keys: data)
+        case .keys(let data):
+            guard let input = self.input else { return }
+            Signposts.keySent()
+            input.send(keys: data)
         case .reply(let data): self.input?.reply(data)
         }
     }
