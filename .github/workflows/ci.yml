@@ -45,6 +45,8 @@ jobs:
         run: scripts/bundle.sh
       - name: Demo without Herdr
         run: scripts/standalone.sh
+      - name: Core lost 20 times
+        run: scripts/losses.py
       - name: Install Herdr Core
         env:
           # The version Pavonis was measured with. The installer checks its checksum and signature.
