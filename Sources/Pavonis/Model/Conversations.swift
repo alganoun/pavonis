@@ -233,7 +233,8 @@ final class Conversations {
     /// Stops what its agent does before its session is closed. The server of OpenCode is shared and would go on without
     /// its terminal. The others end with theirs.
     func stopWork(in journal: String, of program: ConversationProgram) async {
-        guard program == .openCode, let folder, let id = OpenCodeCommands(commands(of: journal, in: folder)).stop()
+        guard program == .openCode, let folder,
+            let id = OpenCodeCommands(commands(of: journal, in: folder)).stop(all: true)
         else { return }
         let deadline = ContinuousClock.now + .seconds(2)
         while ContinuousClock.now < deadline {
