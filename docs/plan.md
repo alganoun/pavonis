@@ -59,6 +59,9 @@ has yet to try it with a real one.
 Codex and OpenCode [read in the same page](decisions.md#codex-and-opencode) (#148), tried with the real programs on a made-up model. The user has yet to try them
 with a real one.
 
+Review notes are never sent with a half-typed text, nor to an agent that waits (#159), for Claude Code, Codex and OpenCode. Tried with scripts in
+place of the agents.
+
 Ten cut connections and ten restarts of the core in a row (#22), [measured](measurements.md#losing-the-core-20-times) on the real window: the same
 session and rows each time, no channel left, no key sent and no memory kept.
 

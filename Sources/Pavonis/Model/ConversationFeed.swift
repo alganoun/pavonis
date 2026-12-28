@@ -96,12 +96,16 @@ final class ConversationFeed {
         }
     }
 
-    /// Waits until OpenCode says in its journal that it did what it was asked.
+    /// Waits until OpenCode says in its journal that it did what it was asked. It reads by itself, as `follow` runs only
+    /// while the conversation is on screen.
     private func taken(_ id: String?) async throws {
-        guard let id else { throw DeliveryProblem.noAnswer }
+        guard let id, case .openCode(let journal, _) = source else { throw DeliveryProblem.noAnswer }
+        let reader = JournalReader<OpenCodeLine>(journal.file)
+        var said = OpenCodeTranscript()
         let deadline = ContinuousClock.now + .seconds(15)
         while ContinuousClock.now < deadline {
-            switch openCode.done[id] {
+            for line in await reader.read().events { said.apply(line) }
+            switch said.done[id] {
             case .taken: return
             case .refused(let reason): throw DeliveryProblem.refused(reason)
             case nil: try await Task.sleep(for: .milliseconds(50))
@@ -114,7 +118,7 @@ final class ConversationFeed {
 /// Reads a journal each time that it changes.
 @MainActor
 private final class JournalFollower<Line: JournalLine> {
-    private let file: URL
+    let file: URL
     private let reader: JournalReader<Line>
 
     init(_ file: URL) { (self.file, reader) = (file, JournalReader(file)) }

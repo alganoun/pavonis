@@ -818,8 +818,13 @@ Decided on 23 December 2026, on core 0.1.23.
   each line of them.
 - **The core delivers the message**, with its `terminal.send`: it pastes the text in one piece, then presses Enter. It waits for the
   end of what the user is typing there, 60 s at most.
-- **An agent that waits for an answer gets nothing**, as the message could answer its question. The core refuses, and Pavonis never
-  forces it.
+- **They follow the rule of a message** ([Claude Code](#the-conversation-of-an-agent), [Codex and OpenCode](#codex-and-opencode)), since #159. One
+  function, `AppModel.deliver`, gives both, so they cannot differ. Notes never go with a half-typed text: Claude Code and OpenCode get
+  them only when their field is empty, and Codex gets them through its server, which leaves its field alone. Else the notes stay, and
+  the bar says why.
+- **An agent whose field Pavonis cannot see gets no notes**, such as a Codex or an OpenCode started outside Pavonis.
+- **An agent that waits for an answer gets nothing**, as the message could answer its question. Pavonis refuses, then the core, which is never
+  forced.
 - **Notes stay until the core says that they were delivered**, then they are removed. After a lost connection they stay, and Pavonis
   says to look at the terminal first. A note changed during the sending stays too.
 - **Sending stays on the page**, so that the reader can go on.

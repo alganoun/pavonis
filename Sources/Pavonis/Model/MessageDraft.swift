@@ -2,7 +2,8 @@ import Foundation
 
 /// A message for the agent of a session, written under its conversation.
 struct MessageDraft: Equatable {
-    enum Problem: Equatable {
+    /// Why the agent did not get it. The notes on the changes have the same ones.
+    enum Problem: Error, Equatable {
         /// Something is typed in the terminal and not sent, or its field was not found.
         case halfTyped
         /// It could answer the question of the agent.

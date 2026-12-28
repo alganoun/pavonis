@@ -54,14 +54,14 @@ and reads its answer. `ReviewGuides` keeps the guides and knows which are being 
 place of the agents: a real one uses the user's quota.
 
 `ReviewNotes` keeps the notes on the lines, for all the sessions. `BranchReview` places them on the diff and makes one message of them,
-and `AppModel.continueReview` gives it to the core. `TerminalRecord.takesMessages` says whether an agent is there to read it.
+and `AppModel.continueReview` gives it to the agent as a message is given. `TerminalRecord.takesMessages` says whether an agent is there to read it.
 
 `AgentQuotas` keeps the quota of each agent program and says when to read it again. `QuotaReader` asks the program and reads its answer.
 Only `PavonisApp` starts it, so that no test asks a real agent.
 
 `Conversations` gives each launch of an agent its journal, says which ones have something, and removes those whose session is gone.
 It also keeps the questions that wait for the page, and lets them go when the terminal was first. `MessageDraft` is what the user writes there:
-`AppModel.sendMessage` gives it to the core once `TerminalHost.hasEmptyPrompt`, or the plugin of OpenCode, says that nothing is typed in the terminal. Codex gets it
+`AppModel.deliver`, the only way to give a text to an agent, gives it to the core once `TerminalHost.hasEmptyPrompt`, or the plugin of OpenCode, says that nothing is typed in the terminal. Codex gets it
 through its server. `ConversationFeed` reads one conversation while its page is on screen. `scripts/fake-claude.py` is a made-up model for the real Claude Code, and
 `scripts/fake-openai.py` for the real Codex and OpenCode: the words of the message choose the answer, and their first lines say how to start them.
 `scripts/fake-codex.py` is a made-up Codex, for the tests.
