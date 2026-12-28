@@ -376,7 +376,9 @@ struct TicketsScreen: View {
     }
 
     @ViewBuilder private func inbox(of space: Space, _ entry: SpaceTickets.Entry, takesKeys: Bool) -> some View {
-        if let entries = entry.list?.inbox {
+        if let entries = entry.list?.inbox, entries.isEmpty, let problem = entry.tickets?.inboxProblem {
+            Color.clear.overlay { card(.failed(problem), space) }
+        } else if let entries = entry.list?.inbox {
             InboxScreen(
                 model: model, space: space, entry: entry, entries: entries, takesKeys: takesKeys, openPage: openPage
             )
