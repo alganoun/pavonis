@@ -23,12 +23,15 @@ let package = Package(
         .target(name: "GitLab", swiftSettings: checked),
         // Talks to cloud agents, through labels on a forge or the API of a vendor. No UI.
         .target(name: "CloudAgents", dependencies: ["GitLab"], swiftSettings: checked),
-        // Follows a session of Claude Code through the journal that its hooks write. No UI.
-        .target(name: "ClaudeCode", swiftSettings: checked),
+        // Follows the conversation of an agent, through what its program gives. No UI.
+        .target(
+            name: "AgentConversation",
+            // They are given to Codex and OpenCode, and are in the binary so that a build of `swift run` has them too.
+            resources: [.embedInCode("Codex/codex"), .embedInCode("OpenCode/tui.js")], swiftSettings: checked),
         .executableTarget(
             name: "Pavonis",
             dependencies: [
-                "ClaudeCode",
+                "AgentConversation",
                 "CloudAgents",
                 "Files",
                 "Git",
@@ -48,7 +51,7 @@ let package = Package(
 
         // Unit tests: no Herdr Core needed.
         .testTarget(name: "HerdrCoreTests", dependencies: ["HerdrCore"], swiftSettings: checked),
-        .testTarget(name: "ClaudeCodeTests", dependencies: ["ClaudeCode"], swiftSettings: checked),
+        .testTarget(name: "AgentConversationTests", dependencies: ["AgentConversation"], swiftSettings: checked),
         .testTarget(name: "FilesTests", dependencies: ["Files"], swiftSettings: checked),
         .testTarget(name: "GitTests", dependencies: ["Git", "Programs"], swiftSettings: checked),
         // The HTTP server of the tests, in the process.
@@ -65,7 +68,7 @@ let package = Package(
         .testTarget(
             name: "PavonisTests",
             dependencies: [
-                "ClaudeCode", "CloudAgents", "FakeGitLab", "FakeServer", "Files", "Git", "GitLab", "HerdrCore",
+                "AgentConversation", "CloudAgents", "FakeGitLab", "FakeServer", "Files", "Git", "GitLab", "HerdrCore",
                 "Pavonis",
                 .product(name: "SwiftTerm", package: "SwiftTerm"),
             ],
@@ -75,7 +78,8 @@ let package = Package(
         .testTarget(
             name: "IntegrationTests",
             dependencies: [
-                "ClaudeCode", "CloudAgents", "FakeGitLab", "Files", "Git", "GitLab", "HerdrCore", "Pavonis", "Programs",
+                "AgentConversation", "CloudAgents", "FakeGitLab", "Files", "Git", "GitLab", "HerdrCore", "Pavonis",
+                "Programs",
                 .product(name: "SwiftTerm", package: "SwiftTerm"),
             ],
             swiftSettings: checked

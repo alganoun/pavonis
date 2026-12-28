@@ -714,6 +714,64 @@ model. Its documentation does not say that the terminal asks while a hook runs, 
 - **« Arrêter » presses Esc through the core.** What is being written on the page stays.
 - **An agent started by an older Pavonis keeps its old hooks** until it is started again: its questions are answered in the terminal.
 
+### Codex and OpenCode
+
+Decided on 28 December 2026 (#148), with Codex 0.179.0 and 0.180.0, OpenCode 2.6.6 and core 0.1.23. The programs were real and the model made up.
+
+They are read in the same page, with the same buttons. What Pavonis adds is for the sessions that it starts: it changes no file of the user, and
+one started by hand has only its terminal.
+
+**Which conversation is on screen**
+
+- **Codex gets a server of its own for each session.** The server that its terminals share does not say which conversation each one shows. A small script,
+  `codex` in the folder of the journals, starts `codex app-server` on a socket there, then the terminal of Codex on it with `--remote`.
+- **It is the conversation that this terminal started, took up again or marked as read last.** The server tells it as it happens, so Pavonis listens to each
+  live Codex. When it comes later and several are open, it does not guess: the page says so until the terminal says more.
+- **OpenCode gets a plugin of its terminal**, `opencode/tui.js` in the same folder. The plugin asks OpenCode which session is on screen, and writes that session in
+  the journal. Its server cannot say it: going from one tab to another tells it nothing.
+- **So the address and the password of the server of OpenCode are not needed.** The plugin uses the connection that its terminal has.
+- **The plugin is named in `OPENCODE_CLI_CONFIG_CONTENT`**, a documented variable. A list there takes the place of the one of the user, so with plugins in
+  `cli.json` OpenCode is left as it is, and has no button.
+- **Some options of Codex keep it as it is too**: those that need another server, such as `--remote` and `--add-dir`, and `--profile`, which `--remote`
+  ignores without a word. The script gives `-c`, `--enable` and `--disable` to the server as well, else some of them do nothing.
+
+**When a program changed**
+
+- **The page says why in place of the conversation**, with the version and « Voir le terminal ». It does so when an answer does not have the form that Pavonis knows, when the
+  server of Codex does not start, and when OpenCode has written nothing after 20 seconds.
+- **A kind of tool that Pavonis does not know is only a row with its name**: the rest can still be read.
+- **Without its server, Codex runs in its terminal as usual.** The script then starts it without `--remote`.
+- **The server of a session does not change while it runs**, as it is not the one that updates itself.
+
+**Answers and messages**
+
+- **Each answer names its question**, so an answer cannot reach another one. « Refuser » stops the agent, as for Claude Code.
+- **A message to Codex goes to its server**, which has the mode and the model of its terminal: Plan mode was kept when tried. A command such as `/new` is refused
+  there, as the agent would read it as a message.
+- **A message to OpenCode is typed in its terminal by the core**, once the plugin says that nothing is typed there. Its server would not know the agent that was
+  just chosen: with « Plan » on screen, a message given to the server was run by « Build », which can change files.
+- **« Arrêter » does what Esc does in each terminal.** OpenCode then reads a message that was sent meanwhile. Codex can leave a command running, and its terminal
+  says so with « 1 background terminal running ».
+- **Whether the field of OpenCode is empty is not documented.** If that changes, the message is not sent and the page says so.
+
+**When a session is closed**
+
+- **The server of Codex ends with its terminal**, with the commands that it runs. Nothing goes on.
+- **« Fermer » first stops the work of OpenCode.** Its server belongs to the user and would go on out of sight, while Pavonis says that the program is stopped. The
+  server itself stays. Leaving OpenCode from its terminal is left as OpenCode does it.
+- **What the page has read of Codex stays until the row goes.** If the page was never opened before the end, it says that it cannot be read.
+
+**What it costs**
+
+- **A server for each Codex session**, of 39 MB of memory of its own, 95 to 131 MB with what it shares. OpenCode gets no more programs.
+- **The Codex sessions of Pavonis are not on the shared server**, so the other terminals of Codex do not see them live. They find them with `codex resume`.
+
+![A Codex session that works](design/conversation-codex.png)
+
+![A question of OpenCode](design/conversation-opencode.png)
+
+These are the views of the app, drawn in a window that was not shown, with the real programs.
+
 ## The settings
 
 Decided on 27 December 2026 (#85).

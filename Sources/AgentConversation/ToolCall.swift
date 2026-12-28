@@ -1,6 +1,6 @@
 import Foundation
 
-/// A tool that Claude Code uses.
+/// A tool that an agent uses.
 public struct ToolCall: Equatable, Sendable {
     public struct Question: Equatable, Sendable {
         public struct Option: Equatable, Sendable {
@@ -23,7 +23,7 @@ public struct ToolCall: Equatable, Sendable {
     }
 
     public enum Action: Equatable, Sendable {
-        case read(String), edit(String), write(String)
+        case read(String), edit(String), write(String), delete(String)
         case run(command: String, description: String?)
         case search(String)
         /// An address or a search.
@@ -147,7 +147,7 @@ public struct ToolResult: Equatable, Sendable {
         }
     }
 
-    private mutating func keep(_ text: String) {
+    mutating func keep(_ text: String) {
         guard !text.isEmpty else { return }
         (output, isCut) = Self.cut(text)
     }

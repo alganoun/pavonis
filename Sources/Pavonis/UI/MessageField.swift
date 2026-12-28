@@ -116,7 +116,7 @@ struct MessageField: View {
         case .sending: note("Envoi…")
         case .failed(let problem):
             note(problem.words, Theme.error)
-            if problem == .halfTyped {
+            if [.halfTyped, .command].contains(problem) {
                 Button("Voir le terminal") { model.answer(item.address) }.buttonStyle(CardButtonStyle())
             }
         }
@@ -135,6 +135,7 @@ extension MessageDraft.Problem {
         switch self {
         case .halfTyped: "Pas envoyé : le champ du terminal n’est pas vide. Envoie ou efface d’abord son texte."
         case .waiting: "Pas envoyé : réponds d’abord à sa question."
+        case .command: "Pas envoyé : une commande se tape dans le terminal."
         case .disconnected: "Connexion perdue. Vérifie le terminal avant de renvoyer."
         case .other(let reason): "Pas envoyé. \(reason)"
         }
