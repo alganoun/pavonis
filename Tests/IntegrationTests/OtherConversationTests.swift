@@ -277,4 +277,94 @@ extension AppModelTests {
             try await page.expect("why") { says(page, "OpenCode n’a rien dit à Pavonis", "Voir le terminal") }
         }
     }
+
+    // MARK: Notes on the changes
+
+    /// Starts an agent in a repository, and writes a note on what it changes, on the page of the changes.
+    private func startWithNote(
+        _ program: String, _ home: AgentHome, in space: Space, _ model: AppModel, _ page: ActivityWindow
+    ) async throws -> (SessionItem, BranchReview, ReviewNote) {
+        let folder = Folder(path: home.home + "/web")
+        try await folder.git("init", "-q", "-b", "main")
+        try folder.write("one\n", to: "a.txt")
+        try await folder.commit()
+        try folder.write("two\n", to: "a.txt")
+        let item = try await start([program], in: space, model)
+        try await page.expect("its conversation and its branch") {
+            model.hasConversation(item.address) && model.branch != nil
+        }
+        #expect(model.toggleChanges())
+        let review = model.review(of: item.address)
+        try await page.expect("the change") { review.changes?.files.count == 1 }
+        let file = try #require(review.changes?.files.first)
+        let line = ReviewGuide.Line(number: 1, isRemoved: false)
+        let note = ReviewNote(
+            id: UUID(), path: file.path, line: line, version: file.fingerprint, code: "two", text: "")
+        review.open(note)
+        review.type("Non.")
+        try await page.expect("the note") { review.notesToSend.count == 1 }
+        return (item, review, note)
+    }
+
+    @Test func notesReachCodexApartFromWhatIsHalfTyped() async throws {
+        try await withAgents { core, home, model, space in
+            let page = ActivityWindow(model)
+            let (codex, review, note) = try await startWithNote("codex", home, in: space, model, page)
+            let address = codex.address
+
+            try await core.hc("send", address, "working")
+            try await page.expect("it works") { codex.status == .working }
+
+            // Its conversation was never on screen.
+            try await core.hc("keys", address, "b", "r", "o", "u")
+            try await eventually("half typed") { screen(of: model).contains("brou") }
+            await model.continueReview(in: address)
+            #expect(review.sending == .sent(1) && review.notes.isEmpty)
+            #expect(!screen(of: model).contains("Voici"))
+            try await core.hc("keys", address, "enter")
+            try await eventually("what was typed, alone") { screen(of: model).contains("[brou]") }
+            #expect(model.toggleConversation())
+            try await page.expect("the notes, alone") { says(page, "Voici une note", "Réponse à brou.") }
+            #expect(model.toggleChanges())
+            try await page.expect("the changes again") { review.changes != nil }
+
+            // It could answer a question.
+            review.open(note)
+            review.type("Non.")
+            try await core.hc("send", address, "blocked")
+            try await page.expect("it waits") { codex.status == .waiting }
+            await model.continueReview(in: address)
+            #expect(review.notesToSend.count == 1)
+            try await page.expect("why") { says(page, "réponds d’abord à sa question") }
+        }
+    }
+
+    @Test func notesReachOpenCodeOnlyWhenNothingIsTyped() async throws {
+        try await withAgents { core, home, model, space in
+            let page = ActivityWindow(model)
+            let (openCode, review, note) = try await startWithNote("opencode", home, in: space, model, page)
+            let address = openCode.address
+
+            try await core.hc("send", address, "working")
+            try await page.expect("it works") { openCode.status == .working }
+
+            try home.mark("typed")
+            await model.continueReview(in: address)
+            #expect(review.notesToSend.count == 1 && !screen(of: model).contains("Voici"))
+            try await page.expect("why") { says(page, "le champ du terminal n’est pas vide") }
+            try FileManager.default.removeItem(atPath: home.home + "/typed")
+            await model.continueReview(in: address)
+            #expect(review.sending == .sent(1) && review.notes.isEmpty)
+            try await eventually("the notes") { screen(of: model).contains("[Voici une note") }
+
+            // It could answer a question.
+            review.open(note)
+            review.type("Non.")
+            try await core.hc("send", address, "blocked")
+            try await page.expect("it waits") { openCode.status == .waiting }
+            await model.continueReview(in: address)
+            #expect(review.notesToSend.count == 1)
+            try await page.expect("why") { says(page, "réponds d’abord à sa question") }
+        }
+    }
 }

@@ -12,9 +12,14 @@ extension AppModelTests {
         let path = NSTemporaryDirectory() + "pavonis-typed-\(UUID().uuidString)"
         var typed: String { (try? String(contentsOfFile: path, encoding: .utf8)) ?? "" }
 
-        /// It asks for pastes in one piece, as Claude Code and Codex do.
-        func program(status: String = "idle") -> String {
-            "stty raw -echo; printf '\\033[?2004h\\033]7501;state=\(status)\\007ready\\r\\n'; exec cat > '\(path)'"
+        /// It asks for pastes in one piece and draws its field, as Claude Code does. A key erases what is half typed there.
+        func program(status: String = "idle", halfTyped: String = "") -> String {
+            func field(_ text: String) -> String {
+                "printf '\\033[2J\\033[H─────\\r\\n❯ \\r\\n─────\\033[2;3H\(text)'"
+            }
+            let erased = halfTyped.isEmpty ? "" : "\(field(halfTyped)); dd bs=1 count=1 > /dev/null 2>&1; "
+            return "stty raw -echo; printf '\\033[?2004h\\033]7501;state=\(status)\\007'; \(erased)\(field("")); "
+                + "exec cat > '\(path)'"
         }
 
         func remove() { try? FileManager.default.removeItem(atPath: path) }
@@ -63,7 +68,9 @@ extension AppModelTests {
             #expect(files.review.notesToSend.count == 3 && files.review.sending == .none)
             #expect(agent.typed.isEmpty)
 
-            try await files.expect("an agent to write to") { files.model.canContinue(in: files.address) }
+            try await files.expect("an agent to write to") {
+                files.model.canContinue(in: files.address) && files.model.host.hasEmptyPrompt
+            }
             await files.model.continueReview(in: files.address)
             #expect(files.review.sending == .sent(3) && files.review.notes.isEmpty)
             try await files.expect("the message, not \(agent.typed)") { agent.typed.hasSuffix("\r") }
@@ -78,6 +85,33 @@ extension AppModelTests {
         }
     }
 
+    @Test func aHalfTypedTextIsNeverSentWithTheNotesWhichStay() async throws {
+        let agent = Listener()
+        defer { agent.remove() }
+        try await withFiles(Self.files, program: agent.program(halfTyped: "brou"), prepare: change) { files in
+            try await files.openChanges()
+            try await files.expectShown("a.txt")
+            try await write("Non.", on: "2", in: files)
+            try await files.expect("half typed") {
+                files.model.canContinue(in: files.address) && files.screen.contains("❯ brou")
+            }
+            await files.model.continueReview(in: files.address)
+            #expect(files.review.sending == .failed(.halfTyped))
+            #expect(files.review.notes.map(\.text) == ["Non."] && agent.typed.isEmpty)
+            try await files.expect("why") {
+                spoken(in: files.window).joined().contains("le champ du terminal n’est pas vide")
+            }
+
+            try await files.core.hc("keys", files.address, "x")
+            try await files.expect("the empty field") { files.model.host.hasEmptyPrompt }
+            await files.model.continueReview(in: files.address)
+            #expect(files.review.sending == .sent(1) && files.review.notes.isEmpty)
+            try await files.expect("the notes alone, not \(agent.typed)") {
+                agent.typed.hasPrefix("\u{1b}[200~Voici une note") && agent.typed.hasSuffix("\r")
+            }
+        }
+    }
+
     @Test func anAgentThatWaitsForAnAnswerGetsNothingAndTheNotesStay() async throws {
         let agent = Listener()
         defer { agent.remove() }
@@ -87,10 +121,7 @@ extension AppModelTests {
             try await write("Non.", on: "2", in: files)
             try await files.expect("an agent") { files.model.canContinue(in: files.address) }
             await files.model.continueReview(in: files.address)
-            guard case .failed(.remote("blocked", _)) = files.review.sending else {
-                Issue.record("\(files.review.sending)")
-                return
-            }
+            #expect(files.review.sending == .failed(.waiting))
             #expect(files.review.notes.map(\.text) == ["Non."] && agent.typed.isEmpty)
         }
     }

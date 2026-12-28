@@ -637,44 +637,53 @@ final class AppModel {
         messages[address] = MessageDraft(text: text)
     }
 
-    /// Gives the message to the agent of the shown session, as if it was typed in its terminal. Codex gets it through
-    /// its server, which knows what its terminal shows but not what is typed there.
+    /// Gives the message to the agent of the shown session.
     func sendMessage(to address: String) async {
         var draft = message(to: address)
-        guard address == selection, draft.canSend, canContinue(in: address), let connection, let item = items[address]
-        else { return }
-        guard item.status != .waiting else { return fail(address, .waiting) }
-        let text = draft.text.trimmingCharacters(in: .whitespacesAndNewlines).withoutControls
-        let feed = conversation(of: item)
-        switch feed?.program {
-        // Only the terminal knows its commands: the agent would read it as a message.
-        case .codex: if text.prefixMatch(of: /\/[A-Za-z][\w:-]*(?:\s|$)/) != nil { return fail(address, .command) }
-        case .openCode: break
-        // The core would paste it after what is there, and send both as one.
-        case .claudeCode, nil: guard host.hasEmptyPrompt else { return fail(address, .halfTyped) }
-        }
+        guard address == selection, draft.canSend, canContinue(in: address) else { return }
         draft.step = .sending
         messages[address] = draft
         do {
-            if let feed, feed.program == .codex {
-                try await feed.send(text)
-            } else {
-                if let feed, feed.program == .openCode {
-                    guard try await feed.hasEmptyField() else { return fail(address, .halfTyped) }
-                }
-                try await connection.send(text, to: address)
-            }
+            try await deliver(draft.text.trimmingCharacters(in: .whitespacesAndNewlines).withoutControls, to: address)
             messages[address] = nil
-        } catch CoreError.remote("blocked", _) {
-            fail(address, .waiting)
-        } catch CoreError.disconnected {
-            fail(address, .disconnected)
-        } catch DeliveryProblem.noAnswer {
-            fail(address, .disconnected)
-        } catch DeliveryProblem.refused(let reason) {
-            fail(address, .other(reason))
         } catch {
-            fail(address, .other(error.localizedDescription))
+            messages[address] = MessageDraft(text: message(to: address).text, step: .failed(error))
+        }
+    }
+
+    /// The only way to give a text to the agent of the shown session, as if it was typed in its terminal. It never goes
+    /// with what is half typed there, nor answers a question. Codex gets it through its server, which knows what its
+    /// terminal shows but not what is typed there.
+    private func deliver(_ text: String, to address: String) async throws(MessageDraft.Problem) {
+        guard address == selection, canContinue(in: address), let connection, let item = items[address] else {
+            throw .disconnected
+        }
+        guard item.status != .waiting else { throw .waiting }
+        let feed = conversation(of: item)
+        do {
+            switch feed?.program {
+            case .codex:
+                // Only the terminal knows its commands: the agent would read it as a message.
+                if text.prefixMatch(of: /\/[A-Za-z][\w:-]*(?:\s|$)/) != nil { throw MessageDraft.Problem.command }
+                try await feed?.send(text)
+                return
+            // The core would paste it after what is there, and send both as one.
+            case .openCode: guard try await feed?.hasEmptyField() == true else { throw MessageDraft.Problem.halfTyped }
+            case .claudeCode, nil: guard host.hasEmptyPrompt else { throw MessageDraft.Problem.halfTyped }
+            }
+            try await connection.send(text, to: address)
+        } catch let problem as MessageDraft.Problem {
+            throw problem
+        } catch CoreError.remote("blocked", _) {
+            throw .waiting
+        } catch CoreError.disconnected {
+            throw .disconnected
+        } catch DeliveryProblem.noAnswer {
+            throw .disconnected
+        } catch DeliveryProblem.refused(let reason) {
+            throw .other(reason)
+        } catch {
+            throw .other(error.localizedDescription)
         }
     }
 
@@ -683,10 +692,6 @@ final class AppModel {
         guard isOnline, let connection, let item = items[address], item.status == .working else { return }
         if let feed = conversation(of: item), feed.program != .claudeCode, (try? await feed.stop()) != nil { return }
         _ = try? await connection.interrupt(address)
-    }
-
-    private func fail(_ address: String, _ problem: MessageDraft.Problem) {
-        messages[address] = MessageDraft(text: message(to: address).text, step: .failed(problem))
     }
 
     // MARK: Files
@@ -745,7 +750,7 @@ final class AppModel {
         page = .changes
     }
 
-    /// Whether the agent of a session can be given notes now.
+    /// Whether there is an agent in a session to give a text to.
     func canContinue(in address: String) -> Bool { isOnline && items[address]?.takesMessages == true }
 
     /// Gives the notes on the changes of a session to its agent. Without any, shows it to type in it.
@@ -753,10 +758,7 @@ final class AppModel {
         guard canContinue(in: address) else { return }
         let review = review(of: address)
         guard !review.notesToSend.isEmpty else { return write(in: address) }
-        await review.sendNotes { message in
-            guard let connection, canContinue(in: address) else { throw CoreError.disconnected }
-            try await connection.send(message, to: address)
-        }
+        await review.sendNotes { message throws(MessageDraft.Problem) in try await deliver(message, to: address) }
     }
 
     /// Shows the session `step` rows further in the current section, and goes round at both ends. False without any.
