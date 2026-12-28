@@ -67,6 +67,7 @@ HIDDEN = [
 SWITCHES = [
     ("openedP95", "Click to its text in the terminal, p95", "ms", 1, None), ("switchMedian", "Click to its frame, median", "ms", 1, None), ("switchP95", "Click to its frame, p95", "ms", 1, 50),
     ("switchMax", "Click to its frame, slowest", "ms", 1, None), ("wrong", "Wrong selections of 100", "", 0, 0),
+    ("memory", "Memory", "MB", 0, 100),
 ]
 SCENARIOS = {
     "rest-1": Scenario("Rest, 1 session", "rest", 1, False, AT_REST),
@@ -77,7 +78,7 @@ SCENARIOS = {
     "output-30": Scenario("Output, and 29 hidden ones", "output", 30, True, WRITING),
     "navigation": Scenario("Navigation, 30 sessions", "navigation", 30, False, SWITCHES),
     "background-silent": Scenario("Hidden window, 30 silent sessions", "background", 30, False, HIDDEN),
-    "background-output": Scenario("Hidden window, 30 sessions write", "background", 30, True, HIDDEN),
+    "background-output": Scenario("Hidden window, 30 sessions write", "background", 30, True, [("cpu", "CPU", "%", 2, None), *HIDDEN[1:]]),
 }
 
 

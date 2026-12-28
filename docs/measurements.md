@@ -18,7 +18,96 @@ SwiftTerm 1.99.6, libghostty-spm 2.2.2026121401.
 | CPU at rest, same 31 sessions | | | 2.7 % | 2.3 % |
 
 A switch is timed until the engine has taken the first screen, not until the pixels are shown.
-#20 and #21 measure the rest, with three runs of each scenario.
+The [scenarios of #21](#the-performance-scenarios) measure more, with three runs of each.
+
+## The performance scenarios
+
+28 December 2026, MacBook Pro M5 Pro on mains power, macOS 27.3, release build of 51e22e8, core 0.1.23, SwiftTerm 1.99.6, 120 Hz. The window is
+1180 x 760, with a grid of 109 x 35 to type in and of 200 x 120 to watch. `scripts/performance.py` runs the nine scenarios in turn, three times,
+in about 30 minutes, on a core and settings of its own. It writes this table, each run and a picture of it in `build/performance/`.
+
+| Scenario | Measure | Target | Run 1 | Run 2 | Run 3 |
+|---|---|---|---|---|---|
+| Rest, 1 session | CPU | < 0.5 % | 0.50 % | 0.43 % | 0.42 % |
+|  | Memory | < 100 MB | 156 MB | 157 MB | 156 MB |
+|  | Wake-ups |  | 37.1/s | 36.3/s | 36.3/s |
+|  | Frames drawn |  | 1.43/s | 1.43/s | 1.42/s |
+| Rest, 10 sessions | CPU | < 0.5 % | 0.49 % | 0.44 % | 0.45 % |
+|  | Memory | < 100 MB | 161 MB | 161 MB | 161 MB |
+|  | Wake-ups |  | 36.9/s | 35.7/s | 36.6/s |
+|  | Frames drawn |  | 1.43/s | 1.42/s | 1.43/s |
+| Rest, 30 sessions | CPU | < 0.5 % | 0.48 % | 0.42 % | 0.44 % |
+|  | Memory | < 100 MB | 166 MB | 165 MB | 165 MB |
+|  | Wake-ups |  | 36.4/s | 36.3/s | 36.2/s |
+|  | Frames drawn |  | 1.42/s | 1.42/s | 1.43/s |
+| Output, the shown session | Key to its echo in the terminal, p95 |  | 3.5 ms | 3.1 ms | 4.0 ms |
+|  | Key to a frame sure to show it, median |  | 16.6 ms | 15.1 ms | 16.4 ms |
+|  | Key to a frame sure to show it, p95 | < 25 ms | 20.0 ms | 19.5 ms | 20.4 ms |
+|  | Key to a frame sure to show it, slowest |  | 29.4 ms | 28.6 ms | 28.0 ms |
+|  | Dropped frames |  | 1.67 % | 1.30 % | 0.44 % |
+|  | Between two frames, p95 |  | 8.97 ms | 8.97 ms | 9.13 ms |
+|  | Between two frames, longest |  | 26.5 ms | 25.8 ms | 23.7 ms |
+|  | CPU |  | 22.66 % | 21.81 % | 20.34 % |
+|  | Memory | < 100 MB | 169 MB | 169 MB | 169 MB |
+|  | Wake-ups |  | 242.9/s | 243.5/s | 247.8/s |
+| Output, and 9 hidden ones | Key to its echo in the terminal, p95 |  | 5.0 ms | 4.1 ms | 4.2 ms |
+|  | Key to a frame sure to show it, median |  | 16.6 ms | 16.3 ms | 16.1 ms |
+|  | Key to a frame sure to show it, p95 | < 25 ms | 23.3 ms | 21.8 ms | 21.7 ms |
+|  | Key to a frame sure to show it, slowest |  | 32.3 ms | 37.1 ms | 29.8 ms |
+|  | Dropped frames |  | 0.86 % | 1.22 % | 1.01 % |
+|  | Between two frames, p95 |  | 9.06 ms | 9.08 ms | 9.03 ms |
+|  | Between two frames, longest |  | 25.1 ms | 26.8 ms | 26.4 ms |
+|  | CPU |  | 19.28 % | 21.89 % | 22.68 % |
+|  | Memory | < 100 MB | 175 MB | 174 MB | 174 MB |
+|  | Wake-ups |  | 242.2/s | 244.1/s | 243.4/s |
+| Output, and 29 hidden ones | Key to its echo in the terminal, p95 |  | 4.8 ms | 4.3 ms | 4.2 ms |
+|  | Key to a frame sure to show it, median |  | 16.8 ms | 16.6 ms | 16.7 ms |
+|  | Key to a frame sure to show it, p95 | < 25 ms | 25.7 ms | 20.8 ms | 20.6 ms |
+|  | Key to a frame sure to show it, slowest |  | 28.3 ms | 29.4 ms | 29.4 ms |
+|  | Dropped frames |  | 1.60 % | 1.30 % | 1.56 % |
+|  | Between two frames, p95 |  | 8.93 ms | 8.97 ms | 8.98 ms |
+|  | Between two frames, longest |  | 25.5 ms | 26.6 ms | 26.2 ms |
+|  | CPU |  | 23.49 % | 23.23 % | 23.37 % |
+|  | Memory | < 100 MB | 178 MB | 177 MB | 179 MB |
+|  | Wake-ups |  | 243.4/s | 244.6/s | 243.5/s |
+| Navigation, 30 sessions | Click to its text in the terminal, p95 |  | 50.6 ms | 50.6 ms | 51.1 ms |
+|  | Click to its frame, median |  | 49.3 ms | 49.3 ms | 49.3 ms |
+|  | Click to its frame, p95 | < 50 ms | 55.5 ms | 55.1 ms | 55.4 ms |
+|  | Click to its frame, slowest |  | 61.6 ms | 56.2 ms | 57.7 ms |
+|  | Wrong selections of 100 | 0 | 0 | 0 | 0 |
+|  | Memory | < 100 MB | 195 MB | 196 MB | 197 MB |
+| Hidden window, 30 silent sessions | CPU | < 0.5 % | 0.03 % | 0.03 % | 0.03 % |
+|  | Memory | < 100 MB | 71 MB | 72 MB | 71 MB |
+|  | GPU |  | 0.00 % | 0.00 % | 0.00 % |
+|  | Frames drawn while hidden | 0 | 0 | 0 | 0 |
+|  | Until it is in sight again |  | 46 ms | 55 ms | 60 ms |
+|  | Until its first new frame |  | 50 ms | 63 ms | 68 ms |
+| Hidden window, 30 sessions write | CPU |  | 1.37 % | 1.39 % | 1.34 % |
+|  | Memory | < 100 MB | 84 MB | 83 MB | 83 MB |
+|  | GPU |  | 0.00 % | 0.00 % | 0.00 % |
+|  | Frames drawn while hidden | 0 | 0 | 0 | 0 |
+|  | Until it is in sight again |  | 50 ms | 56 ms | 51 ms |
+|  | Until its first new frame |  | 57 ms | 66 ms | 57 ms |
+
+How to read them:
+
+- **CPU at rest** is at its limit: the run shown as 0.50 % is 0.503 %, just over the target, and the eight others are under it.
+- **Rest** is a session open to type in, in a window that believes it is active, so its cursor blinks: that is all the 1.4 frames a second. In one
+  run of 25 s with a window that was not active, there was no frame, 0.03 % of CPU, 0.5 wake-ups a second and 53 MB.
+- **Memory** goes over its target as soon as the terminal draws. In one run at 156 MB, `footprint` gave 90 MB to the graphics card. macOS takes
+  them back when nothing is drawn: the hidden window has 71 MB.
+- **Output** is about 180 lines a second in the shown session, and at most 60 in each hidden one. A frame counts as dropped when a refresh of the
+  display has none. A few may come from the program, which can be late for a refresh.
+- **A key** is timed to the second frame that the graphics card ends after the echo came, since the first may have been started before. So it is up to
+  one refresh too long, and the run at 25.7 ms does not prove a miss. The display then shows the frame at its next refresh, which is not counted.
+- **A click** is timed to the first frame of the new terminal, which draws nothing before it has the screen. The older
+  `--switch-with` starts later, once the session is asked for, and stops earlier, once the terminal has the screen. On this build it gives 24.4 to
+  24.7 ms (p95 of three runs), against 15.8 ms on 18 December. Neither that growth nor the rest of the 55 ms was explained. In a profile, the main
+  thread worked for about 14 ms of each click and waited for the rest.
+- **The hidden window** draws nothing. With 30 sessions that write, it still reads the one that was shown, which is the 1.4 % of CPU.
+
+The load of the Mac was between 1.9 and 6.4 during the runs, as other programs were open. Not measured: the memory and the CPU of the core, a real
+trackpad, battery power, another display, and what the graphics card does for the window outside Pavonis.
 
 ## Search
 
