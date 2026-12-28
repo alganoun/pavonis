@@ -29,7 +29,8 @@ enum WindowCapture {
 /// `Pavonis --select t7 --switch-with t8` measures 100 switches between two, then rest;
 /// `Pavonis --select t7 --echo 200` types 200 letters in a session that echoes them, and measures each echo;
 /// `Pavonis --select t7 --search refund` opens the search, types a text and removes it, 20 times, and measures each answer.
-/// With `--image out.png`, it also saves a picture of what the text finds.
+/// With `--image out.png`, it also saves a picture of what the text finds;
+/// `Pavonis --select t7 --losses out.png` says what the window shows each time the core is back. `scripts/losses.py` runs it.
 struct LaunchOptions {
     var select: String?
     var image: String?
@@ -37,8 +38,9 @@ struct LaunchOptions {
     var firstLaunch: String?
     var echo: Int?
     var search: String?
+    var losses: String?
     var isCheck: Bool {
-        image != nil || switchWith != nil || firstLaunch != nil || echo != nil || search != nil
+        image != nil || switchWith != nil || firstLaunch != nil || echo != nil || search != nil || losses != nil
     }
 
     init(_ arguments: [String] = CommandLine.arguments) {
@@ -51,6 +53,7 @@ struct LaunchOptions {
         firstLaunch = value("--first-launch")
         echo = value("--echo").flatMap(Int.init)
         search = value("--search")
+        losses = value("--losses")
     }
 
     @MainActor
@@ -76,6 +79,7 @@ struct LaunchOptions {
             await wait { model.host.phase == .live }
             return await measureSearch(model, sidebar.selector, search)
         }
+        if let losses { return await followLosses(model, losses) }
         guard let image else { return }
         await wait { model.host.phase == .live }
         // Leaves the window server the time to show the last frames.
@@ -122,6 +126,56 @@ struct LaunchOptions {
         }
         print("agent \(model.selection ?? "-") \(model.host.access)")
         exit(0)
+    }
+
+    /// Types `a` each time the session is back, and `x` each time the core is lost. Goes on until it is ended, or for a
+    /// minute without a loss.
+    @MainActor
+    private func followLosses(_ model: AppModel, _ image: String) async {
+        struct Shown: Encodable {
+            var access: String
+            var selection: String?
+            var rows: [String: [String]]
+            var ended: [String]
+            var memory: Double
+        }
+        func fail(_ what: String) -> Never { print("losses: \(what)"); exit(1) }
+        @MainActor func wait(_ what: String, _ condition: () -> Bool) async {
+            let deadline = ContinuousClock.now + .seconds(60)
+            while !condition() {
+                guard ContinuousClock.now < deadline else { fail("\(what): \(model.link), \(model.host.phase)") }
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+        }
+        @MainActor func press(_ letter: String) {
+            guard let window = model.host.container.window,
+                window.firstResponder === model.host.container.shownView,
+                let key = NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                    characters: letter, charactersIgnoringModifiers: letter, isARepeat: false, keyCode: 0)
+            else { fail("\(letter) cannot be typed") }
+            window.sendEvent(key)
+        }
+        while true {
+            await wait("not back") { model.isOnline && model.host.phase == .live }
+            let access = "\(model.host.access)"
+            model.setAccess(.typing)
+            await wait("no typing") { model.host.takesKeys }
+            press("a")
+            // The window draws, and what the last connection left is freed.
+            try? await Task.sleep(for: .seconds(1))
+            let shown = Shown(
+                access: access, selection: model.selection,
+                rows: Dictionary(uniqueKeysWithValues: model.sections.map { ($0.id, model.listed($0).sessions) }),
+                ended: model.items.values.filter { !$0.isLive }.map(\.address).sorted(), memory: Usage.footprint())
+            guard let window = model.host.container.window, WindowCapture.save(window, to: image),
+                let line = try? JSONEncoder().encode(shown)
+            else { fail("no picture") }
+            FileHandle.standardOutput.write(line + Data("\n".utf8))
+            await wait("no loss") { !model.isOnline }
+            press("x")
+        }
     }
 
     /// From a real key event to the moment when the terminal has the letter that came back, not until the pixels show it.
