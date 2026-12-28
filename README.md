@@ -157,7 +157,11 @@ swift test --filter IntegrationTests          # each test starts an isolated cor
 scripts/lint.sh                               # add --fix to put the code in shape
 scripts/standalone.sh                         # the demo on a home folder of its own, as without Herdr
 scripts/performance.py                        # the performance scenarios, three times each, in 30 minutes
+scripts/latency.py                            # from a key to its echo and from a click to its session, in 3 minutes
 ```
+
+`scripts/latency.py` records with Instruments, which macOS must allow once: `sudo DevToolsSecurity -enable`. It gives the median
+and the p95 of both waits, with each step. Its recordings are in `build/latency/`: `open` one to see it in Instruments.
 
 `scripts/standalone.sh` opens `build/Pavonis.app` with an empty home folder, lets it start its core, then follows an
 agent that waits for an answer through a quit of the app, a restart of the core and the end of every process. It fails

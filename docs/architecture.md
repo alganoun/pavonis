@@ -93,6 +93,9 @@ is then looked for under that address in the Keychain, so the real one is not se
 - Without Xcode, SwiftUI's `@State` does not compile with the macOS 27 SDK (its macro plugin is
   missing), and there is no Instruments. Pavonis is built with Xcode since #10.
 
+- SwiftTerm draws a new terminal once while it is empty, just before the first screen. The first frame that ends after the text came is that one,
+  in every click looked at.
+
 ## The tests
 
 Each integration test runs on a core of its own: spaces and sessions in the sidebar, first screen and
@@ -106,6 +109,14 @@ key sent or memory behind. The window says what it shows (`--losses`), and a rel
 `scripts/performance.py` runs the performance scenarios in the same window: `PerformanceCheck` measures them (`--measure`), and the script starts
 the sessions and writes the table. Leave its window in sight during the 30 minutes. Both scripts take their app, home folder and core from
 `scripts/alone.py`.
+
+`Signposts` marks the two waits that the user feels, in the subsystem `dev.pavonis`. `Switch` goes from the selection of a session to its image,
+with `First bytes` and `Decoding`. `Echo` goes from a key sent to the core to its echo, with `Echo bytes` and `Decoding`. `Frame` is each frame that the
+graphics card ended. Any Pavonis has them: record it with the instrument os_signpost. `scripts/latency.py` does it for 200 keys and 100 clicks, and
+makes figures of them. It turns on the signposts of SwiftTerm (`SWIFTTERM_PROFILE=1`), the only ones that say when a frame read the terminal.
+
+Two traps of `xctrace`: given the program of an app, it opens the installed app of that name, and it passes on its own environment, `HC_` variables
+too. The script goes through `/usr/bin/env -i` to avoid both.
 
 The integration tests run in parallel, but at most eight of those of the app at once (`.atOnce(8)`). They share the main actor. When
 all started together, about 400 waits in each run lasted more than 3 s. In those, the test looked again only every 1.6 s at the

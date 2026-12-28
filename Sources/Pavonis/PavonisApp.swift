@@ -2,6 +2,7 @@ import AppKit
 import CloudAgents
 import GitLab
 import HerdrCore
+import SwiftTerm
 import SwiftUI
 
 @main
@@ -19,6 +20,7 @@ struct PavonisApp: App {
 
     init() {
         Appearance.shared.follow(.standard)
+        TerminalView.onFramePresented = { Signposts.frameEnded() }
         let environment = ProcessInfo.processInfo.environment
         let cloudSettings = CloudSettings.file(
             session: Endpoint.current().session, home: Endpoint.home(environment))
