@@ -220,7 +220,7 @@ final class SpaceTickets {
             }
             let result: Result<Tickets, GitLabProblem>
             do {
-                let tickets = try await reader(of: project).tickets(now: now())
+                let tickets = try await reader(of: project).tickets(now: now(), after: entries[space]?.tickets)
                 // A cache that cannot be written only costs what is shown before the next reading.
                 if !Task.isCancelled { await Self.away { try? files?.save(tickets, of: space) } }
                 result = .success(tickets)
@@ -305,9 +305,11 @@ final class SpaceTickets {
         markInbox(entries[space]?.list?.inbox?.map(\.id) ?? [], read: true, in: space)
     }
 
-    /// An entry that is gone needs no mark. Nothing says which are gone while GitLab does not show the inbox.
+    /// An entry that is gone needs no mark. Nothing says which are gone while GitLab does not show the whole inbox.
     private func dropGoneMarks(_ space: String) {
-        guard let inbox = entries[space]?.list?.inbox else { return }
+        guard let entry = entries[space], entry.tickets?.inboxProblem == nil, let inbox = entry.list?.inbox else {
+            return
+        }
         let ids = Set(inbox.map(\.id))
         changeMarks(space) { marks in marks = marks.filter { ids.contains($0.key) } }
     }
@@ -492,6 +494,7 @@ final class SpaceTickets {
         }
         entries[space] = entry
         read(space)
+        if token != nil { readAfterNewToken(for: settings.project.host, besides: space) }
     }
 
     /// Changes what is shown of a space and keeps it at once. The file is small, as that of `LastShown`.
@@ -542,6 +545,16 @@ final class SpaceTickets {
     func hasToken(for host: String) async -> Bool {
         let tokens = tokens
         return await Self.away { tokens.hasToken(for: host) }
+    }
+
+    /// Reads again the projects of a host that could not be read, or are being read, once its token has changed.
+    func readAfterNewToken(for host: String, besides known: String? = nil) {
+        for (space, entry) in entries where entry.settings.project.host == host && space != known {
+            switch entry.reading {
+            case .failed, .running: readAgain(space)
+            case .notYet, .done: break
+            }
+        }
     }
 
     func removeToken(for host: String) async throws {

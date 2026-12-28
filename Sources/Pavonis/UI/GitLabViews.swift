@@ -64,7 +64,7 @@ struct GitLabLine: View {
     private func color(of entry: SpaceTickets.Entry) -> Color {
         switch entry.reading {
         case .notYet, .running: Theme.muted
-        case .done: Theme.working
+        case .done: entry.tickets?.inboxProblem == nil ? Theme.working : Theme.waiting
         case .failed: Theme.error
         }
     }
@@ -73,7 +73,7 @@ struct GitLabLine: View {
         switch entry.reading {
         case .notYet: "pas encore lu"
         case .running: "lecture…"
-        case .done: "à jour"
+        case .done: entry.tickets?.inboxProblem == nil ? "à jour" : "inbox incomplète"
         case .failed(let problem): problem.title
         }
     }

@@ -11,6 +11,7 @@ With --agents, cloud agents work on some issues, as agents.json says. FakeGitLab
 "agent 1830 agent::working" on the standard input then replaces the "agent::" labels of that issue with this one, as a
 bot does: its label events say so. What follows the label, if anything, is a comment that the bot writes.
 A number on the standard input, such as 429, is the status of every answer from then on. An empty line ends that.
+With names after it, such as "500 todos events", only these lists get it.
 "running", "failed" or "success" there is what the pipeline of the merge request !328 becomes.
 "ready" there makes !328 open, approved, no draft and mergeable, "draft" puts it back, and "push" gives it a new commit.
 With --writes, it can then be merged.
@@ -43,6 +44,8 @@ lists = {
 inbox = ("todos", "events", "pipelines")
 image = "projects/atelier%2Fweb/uploads/0123456789abcdef0123456789abcdef/remboursement.png"
 error = None
+# The lists that get the error. Empty for every answer.
+failing = []
 pipeline = "success"
 # With --writes, and with --agents for the issues, the lists by their name, as they were first read and then written to.
 kept = {}
@@ -213,7 +216,7 @@ class GitLab(BaseHTTPRequestHandler):
         url = urllib.parse.urlsplit(self.path)
         path = url.path.removeprefix("/api/v4/")
         query = dict(urllib.parse.parse_qsl(url.query))
-        if error:
+        if error and (not failing or lists.get(path) in failing):
             return self.reply(error, {"message": str(error)}, **({"Retry_After": "120"} if error == 429 else {}))
         if self.headers.get("PRIVATE-TOKEN", "refused") == "refused":
             return self.reply(401, {"message": "401 Unauthorized"})
@@ -304,7 +307,7 @@ class GitLab(BaseHTTPRequestHandler):
 
     def do_PUT(self):
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
-        if error:
+        if error and not failing:
             return self.reply(error, {"message": str(error)}, **({"Retry_After": "120"} if error == 429 else {}))
         if self.headers.get("PRIVATE-TOKEN", "refused") == "refused":
             return self.reply(401, {"message": "401 Unauthorized"})
@@ -449,4 +452,5 @@ for line in sys.stdin:
         _, iid, label, *text = line.strip().split(maxsplit=3)
         relabelled[int(iid)] = (label, text[0] if text else None, now())
     else:
-        error = int(line) if line.strip() else None
+        status, *failing = line.split() or [None]
+        error = int(status) if status else None

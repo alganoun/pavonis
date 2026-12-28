@@ -62,6 +62,9 @@ with a real one.
 Review notes are never sent with a half-typed text, nor to an agent that waits (#159), for Claude Code, Codex and OpenCode. Tried with scripts in
 place of the agents.
 
+Three states that the window showed wrong (#160): the line of GitLab after a token is added for the cloud agents, the statuses while the core is
+stopped, and the project when only a list of the inbox fails. Tried with scripts in place of agents and on a fake server.
+
 Ten cut connections and ten restarts of the core in a row (#22), [measured](measurements.md#losing-the-core-20-times) on the real window: the same
 session and rows each time, no channel left, no key sent and no memory kept.
 

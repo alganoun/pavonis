@@ -20,7 +20,16 @@ struct InboxScreen: View {
         } else {
             GeometryReader { area in
                 HStack(spacing: 0) {
-                    list.frame(width: min(Theme.Inbox.list, area.size.width / 2))
+                    VStack(alignment: .leading, spacing: 0) {
+                        if let problem = entry.tickets?.inboxProblem {
+                            ReadProblem(problem: problem, effect: "Cette liste peut être incomplète.") {
+                                model.tickets.read(space.id)
+                            }
+                            .padding([.horizontal, .top], Theme.Inbox.margin + Theme.Inbox.rowInset)
+                        }
+                        list
+                    }
+                    .frame(width: min(Theme.Inbox.list, area.size.width / 2))
                     Theme.border.frame(width: Theme.Bar.line)
                     if let shown = entry.shownInboxEntry { detail(of: shown) }
                 }

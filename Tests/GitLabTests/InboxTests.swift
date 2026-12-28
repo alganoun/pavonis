@@ -290,6 +290,43 @@ import Testing
         }
     }
 
+    @Test(arguments: [
+        (todos, ["note 902", "pipeline 5001"]), (events, ["todo 103", "todo 102", "pipeline 5001", "todo 101"]),
+        (pipelines, ["note 902", "todo 103", "todo 102", "todo 101"]),
+    ])
+    func aListThatTheServerFailsToGiveLeavesTheOthers(_ path: String, _ left: [String]) async throws {
+        try await FakeGitLab.with { server in
+            server.answers { $0.path == path ? .status(500) : .project }
+            let tickets = try await reader(of: server).tickets(now: FakeGitLab.now)
+            let list = TicketList(tickets, rules: FakeGitLab.rules)
+            #expect(list.inbox?.map(\.id) == left && list.rows.count == 10)
+            #expect(tickets.inboxProblem == .serverFailed(status: 500))
+        }
+    }
+
+    @Test func aListThatFailsIsTheLastOneOfTheSamePersonOnly() async throws {
+        try await FakeGitLab.with { server in
+            let reader = try reader(of: server)
+            var last = try await reader.tickets(now: FakeGitLab.now)
+            #expect(last.inboxProblem == nil)
+            server.answers { $0.path == Self.todos ? .status(500) : .project }
+            #expect(try await reader.tickets(now: FakeGitLab.now, after: last).inbox == last.inbox)
+            last.me = last.members?.first { $0.id != last.me?.id }
+            #expect(try await reader.tickets(now: FakeGitLab.now, after: last).inbox?.todos == [])
+        }
+    }
+
+    @Test(arguments: [
+        (FakeGitLab.Answer.status(401), GitLabProblem.tokenRefused), (.status(429), .tooManyRequests(until: nil)),
+        (.failure(.notConnectedToInternet), .noNetwork),
+    ])
+    func aProblemThatIsNotOfOneListStopsTheReading(_ answer: FakeGitLab.Answer, _ problem: GitLabProblem) async throws {
+        try await FakeGitLab.with { server in
+            server.answers { $0.path == Self.events ? answer : .project }
+            await #expect(throws: problem) { try await reader(of: server).tickets(now: FakeGitLab.now) }
+        }
+    }
+
     @Test func theInboxIsKeptWithTheTicketsAndAnOlderCacheStillOpens() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "pavonis-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }

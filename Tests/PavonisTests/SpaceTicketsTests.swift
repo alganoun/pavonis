@@ -58,6 +58,21 @@ import Testing
         }
     }
 
+    @Test func aTokenAddedForOneSpaceReadsTheOthersOfItsServerThatWaitedForIt() async throws {
+        try await withFiles { server, files in
+            let all = tickets(server, files, FakeTokens())
+            let elsewhere = try GitLabProject(host: "forge.test", path: "atelier/api")
+            for (space, project) in [("one", try server.project), ("two", try server.project), ("other", elsewhere)] {
+                try await all.save(ProjectSettings(project: project), token: nil, for: space)
+                #expect(try await ended(all, space).reading == .failed(.noToken))
+            }
+            try await all.save(ProjectSettings(project: server.project), token: server.token, for: "one")
+            #expect(try await ended(all, "one").reading == .done)
+            #expect(try await ended(all, "two").reading == .done)
+            #expect(try await ended(all, "other").reading == .failed(.noToken), "the token is not for its server")
+        }
+    }
+
     private func path(_ tickets: SpaceTickets) -> [Int] { tickets.entries["one"]?.path.compactMap(\.ticket) ?? [] }
 
     @Test func ticketsOpenOverEachOtherAndCloseOneByOneOrAllAtOnce() async throws {
