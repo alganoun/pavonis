@@ -39,7 +39,7 @@ All need Command or the globe key, so no shell shortcut is lost. Those of the fi
 | ⇧⌘A | Show the [activity](#activity) of every space, or go back to the terminal |
 | ⇧⌘E | Show the [files](#files) of the shown session, or go back to its terminal |
 | ⇧⌘D | Show the [changes](#changes) of the shown session, or go back to its terminal |
-| ⇧⌘L | Show the shown session of Claude Code as a [conversation](#conversation), or go back to its terminal |
+| ⇧⌘L | Show the shown session of Claude Code, Codex or OpenCode as a [conversation](#conversation), or go back to its terminal |
 | ⇧⌘R | Show the next agent that waits for an answer, in any space, to watch it |
 | ⌥⌘↑, ⌥⌘↓ | Show the previous or next session of the space, to watch it. They go round at both ends |
 | ⌥⌘→ | Type in the shown session |
