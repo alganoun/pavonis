@@ -1,4 +1,4 @@
-import ClaudeCode
+import AgentConversation
 import SwiftUI
 
 /// What the agent waits for, with its answers. The terminal shows the same question, and the first answer counts.

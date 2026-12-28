@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import ClaudeCode
+@testable import AgentConversation
 
 @Suite struct JournalTests {
     @Test func aLineThatCannotBeReadOrAnUnknownEventIsLeftOut() {
