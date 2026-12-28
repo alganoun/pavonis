@@ -11,6 +11,8 @@ struct PerformanceCheck {
         case rest
         /// The shown session writes for `seconds`, then `keyCount` keys are typed while it goes on.
         case output
+        /// `keyCount` keys are typed in a session that only answers them.
+        case typing
         /// `switchCount` clicks on the rows in sight.
         case navigation
         /// The app is hidden for `seconds`, then shown again.
@@ -40,13 +42,17 @@ struct PerformanceCheck {
         window.orderFrontRegardless()
         await wait("covered by another window") { isSeen }
         if scenario != .background { failWhenCovered() }
-        TerminalView.onFramePresented = { [frames] in frames.add() }
+        TerminalView.onFramePresented = { [frames] in
+            frames.add()
+            Signposts.frameEnded()
+        }
         // What the launch started has ended by then.
         try? await Task.sleep(for: .seconds(5))
         var figures =
             switch scenario {
             case .rest: await rest()
             case .output: await output()
+            case .typing: await typing()
             case .navigation: await navigation()
             case .background: await background()
             }
@@ -90,32 +96,42 @@ struct PerformanceCheck {
         figures["gapP95"] = Self.part(95, of: gaps)
         figures["gapMax"] = gaps.max()
         figures["writes"] = writes
+        return figures.merging(await typing()) { $1 }
+    }
+
+    private func typing() async -> [String: Double] {
         let (taken, drawn) = await typeKeys()
-        figures["keyTakenP95"] = Self.part(95, of: taken)
-        figures["keyMedian"] = Self.part(50, of: drawn)
-        figures["keyP95"] = Self.part(95, of: drawn)
-        figures["keyMax"] = drawn.max()
-        return figures
+        return [
+            "keyTakenP95": Self.part(95, of: taken), "keyMedian": Self.part(50, of: drawn),
+            "keyP95": Self.part(95, of: drawn), "keyMax": drawn.max() ?? 0,
+        ]
     }
 
     /// From a real key event to the terminal that has its echo, and to the frame that surely shows it. The program
     /// says on each line how many keys it got, as `keys=12`.
     private func typeKeys() async -> (taken: [Double], drawn: [Double]) {
         var (taken, drawn): ([Double], [Double]) = ([], [])
-        guard var count = keysSaid else { fail("the program does not count the keys") }
+        // Nothing is said before the first key in a silent session.
+        var count = keysSaid ?? 0
         for number in 0..<Self.keyCount {
+            Signposts.pressed()
             let start = ContinuousClock.now
             pressKey()
             await wait("key \(number) did not come back", every: .microseconds(200)) { (keysSaid ?? 0) > count }
             let echoed = ContinuousClock.now
             count += 1
             guard keysSaid == count else { fail("\(keysSaid ?? 0) keys arrived, not \(count)") }
-            // The frame that ends first may have been started before the echo came. The one after it was not.
+            // The frame that ends first may have been started before the echo came. The one after it was not. When the
+            // first one had the echo, a session that says nothing more has no other: two refreshes are enough to know.
+            var shown = echoed
             await wait("key \(number) was not drawn", every: .microseconds(200)) {
-                frames.times(from: echoed).count > 1
+                let after = frames.times(from: echoed)
+                guard let last = after.prefix(2).last else { return false }
+                shown = last
+                return after.count > 1 || ContinuousClock.now - last > .seconds(2 / refreshRate)
             }
             taken.append((echoed - start) / .milliseconds(1))
-            drawn.append((frames.times(from: echoed)[1] - start) / .milliseconds(1))
+            drawn.append((shown - start) / .milliseconds(1))
             // Not a whole number of refreshes, so that keys fall anywhere between two of them.
             try? await Task.sleep(for: .milliseconds(Int.random(in: 40...60)))
         }
@@ -141,6 +157,7 @@ struct PerformanceCheck {
             let row = rows[place]
             guard let wanted = model.items[row.address]?.title, !wanted.isEmpty else { fail("a row has no title") }
             let others = rows.compactMap { model.items[$0.address]?.title }.filter { $0 != wanted }
+            Signposts.clicked()
             let start = ContinuousClock.now
             click(row)
             var isWrong = false
