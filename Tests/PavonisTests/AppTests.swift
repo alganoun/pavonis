@@ -173,7 +173,7 @@ private func record(
                 hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-        program.logo.draw(in: CGRect(x: 0, y: 0, width: 24, height: 24))
+        try #require(program.logo).draw(in: CGRect(x: 0, y: 0, width: 24, height: 24))
         NSGraphicsContext.restoreGraphicsState()
         return rep
     }
@@ -189,6 +189,12 @@ private func record(
         let (x, y) = (inked.map { $0 % 24 }, inked.map { $0 / 24 })
         #expect(x.min() == columns.lowerBound && x.max() == columns.upperBound)
         #expect(y.min() == rows.lowerBound && y.max() == rows.upperBound)
+    }
+
+    /// An app made to be shared has no file there, and shows the robot.
+    @Test func aLogoWithoutItsFileIsNil() {
+        #expect(AgentProgram.logos(in: nil).isEmpty)
+        #expect(AgentProgram.logos(in: FileManager.default.temporaryDirectory.appending(path: "no-logos")).isEmpty)
     }
 
     /// The lower half of its inner square is 40 % opaque, and must not vanish.
