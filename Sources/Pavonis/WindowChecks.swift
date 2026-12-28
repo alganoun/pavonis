@@ -30,6 +30,7 @@ enum WindowCapture {
 /// `Pavonis --select t7 --echo 200` types 200 letters in a session that echoes them, and measures each echo;
 /// `Pavonis --select t7 --search refund` opens the search, types a text and removes it, 20 times, and measures each answer.
 /// With `--image out.png`, it also saves a picture of what the text finds;
+/// `Pavonis --select t7 --measure rest --seconds 60` measures a scenario of `PerformanceCheck`;
 /// `Pavonis --select t7 --losses out.png` says what the window shows each time the core is back. `scripts/losses.py` runs it.
 struct LaunchOptions {
     var select: String?
@@ -39,8 +40,11 @@ struct LaunchOptions {
     var echo: Int?
     var search: String?
     var losses: String?
+    var measure: PerformanceCheck.Scenario?
+    var seconds: Double
     var isCheck: Bool {
         image != nil || switchWith != nil || firstLaunch != nil || echo != nil || search != nil || losses != nil
+            || measure != nil
     }
 
     init(_ arguments: [String] = CommandLine.arguments) {
@@ -54,6 +58,8 @@ struct LaunchOptions {
         echo = value("--echo").flatMap(Int.init)
         search = value("--search")
         losses = value("--losses")
+        measure = value("--measure").flatMap(PerformanceCheck.Scenario.init)
+        seconds = value("--seconds").flatMap(Double.init) ?? 60
     }
 
     @MainActor
@@ -66,6 +72,9 @@ struct LaunchOptions {
         }
         await wait { model.items[select] != nil }
         model.selection = select
+        if let measure {
+            await PerformanceCheck(measure, model: model, seconds: seconds, image: image).run()
+        }
         if let switchWith { return await measureSwitches(model, select, switchWith) }
         if let echo {
             // The tickets come after the session. A panel that is not there in time is said below.

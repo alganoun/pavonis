@@ -492,6 +492,8 @@ private final class HiddenWindow: NSWindow {
         let options = LaunchOptions(["Pavonis", "--select", "t7", "--image", "out.png"])
         #expect(options.select == "t7" && options.image == "out.png" && options.isCheck)
         #expect(LaunchOptions(["Pavonis", "--switch-with", "t8"]).isCheck)
+        let measure = LaunchOptions(["Pavonis", "--select", "t7", "--measure", "rest", "--seconds", "5"])
+        #expect(measure.measure == .rest && measure.seconds == 5 && measure.isCheck)
     }
 
     @Test func ignoresWhatItDoesNotKnow() {

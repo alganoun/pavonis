@@ -10,7 +10,6 @@ A picture of the window after the last round and the measures of each round are 
 import json
 import os
 import pathlib
-import plistlib
 import re
 import shutil
 import signal
@@ -18,9 +17,10 @@ import socket
 import struct
 import subprocess
 import sys
-import tempfile
 import threading
 import time
+
+from alone import Alone
 
 ROUNDS = ["cut"] * 10 + ["restart"] * 5 + ["stop"] * 5
 SESSION = "losses"
@@ -142,32 +142,9 @@ class Check:
         self.proof = pathlib.Path("build/losses").resolve()
         shutil.rmtree(self.proof, ignore_errors=True)
         self.proof.mkdir(parents=True)
-        # Short: the path of a socket must fit in 103 bytes.
-        self.home = pathlib.Path(tempfile.mkdtemp(prefix="pavonis-losses.", dir="/tmp")).resolve()
-        # macOS keeps the settings of an app by its identifier, whatever HOME says: see scripts/standalone.sh.
-        self.identifier = f"dev.pavonis.losses.{self.home.suffix[1:]}"
-        self.app = self.home / "Pavonis.app"
-        self.herdr = self.app / "Contents/Helpers/Herdr Core.app/Contents/MacOS/herdr-core"
         self.window = None
-        shutil.copytree(given, self.app, symlinks=True)
-
-    def environment(self, side):
-        kept = {name: os.environ[name] for name in ("USER", "LOGNAME", "TMPDIR") if name in os.environ}
-        return dict(
-            kept, HOME=str(self.home), SHELL="/bin/zsh", PATH="/usr/bin:/bin:/usr/sbin:/sbin", HC_SESSION=SESSION,
-            XDG_STATE_HOME=str(self.home / side),
-        )
-
-    def socket_path(self, side):
-        return self.home / side / "herdr-core" / SESSION / f"{SESSION}.sock"
-
-    def core(self, *arguments, told=None):
-        done = subprocess.run(
-            [self.herdr, *arguments], env=self.environment("core"), cwd=self.home, input=told, text=True,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
-        if done.returncode:
-            fail(f"herdr-core {' '.join(arguments)}: {done.stdout}{done.stderr}")
-        return done.stdout
+        self.alone = Alone(given, SESSION, fail)
+        self.core = self.alone.core
 
     def core_pid(self):
         return json.loads(self.core("server", "status", "--json"))["pid"]
@@ -176,13 +153,7 @@ class Check:
         return {one["address"]: one for one in json.loads(self.core("ls", "--all", "--json"))["terminals"]}
 
     def start(self):
-        info = self.app / "Contents/Info.plist"
-        info.write_bytes(plistlib.dumps(dict(plistlib.loads(info.read_bytes()), CFBundleIdentifier=self.identifier)))
-        subprocess.run(["codesign", "--force", "--sign", "-", self.app], check=True, stderr=subprocess.DEVNULL)
-        self.core("server", "start")
-        spaces = {"spaces": [{"id": name, "name": name, "folder": str(self.home)} for name in ("Un", "Deux")]}
-        request = {"name": "pavonis-spaces", "value": spaces, "version": 0}
-        self.core("connect", told=json.dumps({"jsonrpc": "2.0", "id": 1, "method": "doc.set", "params": request}) + "\n")
+        self.alone.start(["Un", "Deux"])
         # The shown one writes all along, so that a cut can fall anywhere in its output.
         writes = "i=0; while :; do i=$((i+1)); echo line $i; sleep 0.05; done"
         self.rows = {"Un": [], "Deux": [], "outside": []}
@@ -190,15 +161,13 @@ class Check:
             ("Un", writes, ["--keep"]), ("Un", "exec sleep 3600", ["--keep"]),
             ("Deux", "exec sleep 3600", []), ("outside", "exec sleep 3600", []),
         ):
-            label = [] if space == "outside" else ["--label", f"pavonis.space={space}"]
-            answer = self.core("run", "--bg", "--json", *options, *label, "--", "/bin/sh", "-c", script)
-            self.rows[space].append(json.loads(answer)["address"])
+            where = None if space == "outside" else space
+            self.rows[space].append(self.alone.run("/bin/sh", "-c", script, space=where, options=options))
         self.shown = self.rows["Un"][0]
-        self.relay = Relay(self.socket_path("window"), self.socket_path("core"))
+        self.relay = Relay(self.alone.socket_path("window"), self.alone.socket_path())
         errors = open(self.proof / "window.log", "w")
-        self.window = subprocess.Popen(
-            [self.app / "Contents/MacOS/Pavonis", "--select", self.shown, "--losses", self.proof / "window.png"],
-            env=self.environment("window"), cwd=self.home, stdout=subprocess.PIPE, stderr=errors, text=True)
+        self.window = self.alone.open(
+            "--select", self.shown, "--losses", self.proof / "window.png", side="window", errors=errors)
 
     def heard(self):
         """What the window says once it is back, has typed one letter and has settled."""
@@ -286,16 +255,7 @@ class Check:
         if self.window and self.window.poll() is None:
             self.window.kill()
             self.window.wait()
-        subprocess.run([self.herdr, "server", "stop"], env=self.environment("core"), stdout=subprocess.DEVNULL,
-                       stderr=subprocess.DEVNULL, timeout=60)
-        listed = subprocess.run(["ps", "-axo", "pid=,comm="], stdout=subprocess.PIPE, text=True).stdout
-        for line in listed.splitlines():
-            pid, _, program = line.strip().partition(" ")
-            if program.strip().startswith(f"{self.home}/"):
-                os.kill(int(pid), signal.SIGKILL)
-        subprocess.run(["defaults", "delete", self.identifier], stderr=subprocess.DEVNULL)
-        pathlib.Path.home().joinpath(f"Library/Preferences/{self.identifier}.plist").unlink(missing_ok=True)
-        shutil.rmtree(self.home, ignore_errors=True)
+        self.alone.clean()
 
 
 if __name__ == "__main__":

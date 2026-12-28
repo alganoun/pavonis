@@ -4,8 +4,9 @@ What was decided, when and why. A new decision is added here in the pull request
 is removed.
 
 - **Standalone, with its own Herdr Core**, in the session `pavonis`. See [the core](#the-core).
-- **Mac only, in Swift 6** with SwiftUI and AppKit. The first measures meet the targets, so Swift is kept, unless those of
-  #21 say otherwise. Windows or Linux would mean Rust.
+- **Mac only, in Swift 6** with SwiftUI and AppKit. Swift is kept after [the measures of #21](measurements.md#the-performance-scenarios).
+  They miss two targets, and nothing found so far points at the language: most of the memory over the target belongs to the graphics card, and a
+  click waits more than it computes. Windows or Linux would mean Rust.
 - **Spaces belong to Pavonis.** It neither reads nor writes those of Herdr. See [the spaces](#the-spaces).
 - **SwiftTerm with Metal is the terminal engine.** See [the reasons](#why-swiftterm).
 - **Read-only is enforced by the type** `ObservedStream`, which has no way to send keys or a size. The same idea holds for
