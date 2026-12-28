@@ -41,7 +41,7 @@ enum Signposts {
     }
 
     /// Ends at the first frame after the next output, which is the echo when the program says nothing else. About one
-    /// time in five, that frame was started just before the echo came, and the next one shows it: `scripts/latency.py`
+    /// time in four, that frame was started just before the echo came, and the next one shows it: `scripts/latency.py`
     /// finds the right one with the signposts of SwiftTerm.
     static func keySent() {
         waits.withLock { waits in

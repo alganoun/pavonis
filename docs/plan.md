@@ -62,6 +62,9 @@ with a real one.
 Ten cut connections and ten restarts of the core in a row (#22), [measured](measurements.md#losing-the-core-20-times) on the real window: the same
 session and rows each time, no channel left, no key sent and no memory kept.
 
+The time from a key to its echo and from a click to its session (#20), [measured](measurements.md#from-a-key-or-a-click-to-the-frame-that-shows-it) with
+signposts by `scripts/latency.py`. A key is well under its target. A click is over it, by more than #21 said.
+
 The performance scenarios, three times each (#21), [measured](measurements.md#the-performance-scenarios) by `scripts/performance.py`. Two targets
 are missed: the memory while the terminal draws, and the p95 of a click on a session. The CPU at rest is at its limit. See [the table](#6--solid-and-shareable).
 
@@ -107,7 +110,7 @@ All tickets are done. The user has yet to say if they read a session [as a conve
 
 ## 6 · Solid and shareable
 
-#20 measures, #25 sharing. #20 may come earlier if the app feels slow. The measures follow this protocol.
+#25 is left: sharing. The measures follow this protocol.
 
 Same Mac, screen, grid and font; one client at a time; each scenario three times.
 
@@ -124,6 +127,7 @@ with no render loop at rest. A lost key, a wrong session or a program closed by 
 rest, whatever the speed.
 
 The three runs of 28 December 2026, by `scripts/performance.py`. [All the figures](measurements.md#the-performance-scenarios) say how they were taken.
+The times of a click stop at an empty frame, about 10 ms too early. [The ones of #20](measurements.md#from-a-key-or-a-click-to-the-frame-that-shows-it) replace them.
 
 | Scenario | Measure | Target | Run 1 | Run 2 | Run 3 |
 |---|---|---|---|---|---|
