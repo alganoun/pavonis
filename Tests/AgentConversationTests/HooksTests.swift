@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import ClaudeCode
+@testable import AgentConversation
 
 @Suite struct HooksTests {
     private let settings = "/tmp/Pavonis/hooks.json"

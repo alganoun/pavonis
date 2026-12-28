@@ -1,8 +1,8 @@
-import ClaudeCode
+import AgentConversation
 import Files
 import SwiftUI
 
-/// A session of Claude Code as what was said and done in it, over its terminal. It is answered and written to here too.
+/// A session of an agent as what was said and done in it, over its terminal. It is answered and written to here too.
 struct ConversationPage: View {
     let model: AppModel
     let item: SessionItem
@@ -14,12 +14,25 @@ struct ConversationPage: View {
     @State private var root: String?
 
     var body: some View {
-        let conversation = feed.transcript.current
-        VStack(spacing: 0) {
-            ConversationColumn(
-                model: model, item: item, conversation: conversation, isRead: feed.isRead, root: root,
-                takesKeys: takesKeys)
-            if item.takesMessages { MessageField(model: model, item: item, takesKeys: takesKeys) }
+        let conversation = feed.state.conversation
+        Group {
+            if let problem = feed.state.problem {
+                WelcomeCard(title: "Conversation illisible ici", text: problem.words(for: name)) {
+                    Button {
+                        _ = model.toggleConversation()
+                    } label: {
+                        Label("Voir le terminal", systemImage: "apple.terminal")
+                    }
+                    .buttonStyle(CardButtonStyle(isMain: true))
+                    .keyboardShortcut(takesKeys ? .cancelAction : nil)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                VStack(spacing: 0) {
+                    ConversationColumn(model: model, item: item, feed: feed, root: root, takesKeys: takesKeys)
+                    if item.takesMessages { MessageField(model: model, item: item, takesKeys: takesKeys) }
+                }
+            }
         }
         // Each conversation from its end, with its rows closed.
         .id(conversation?.id)
@@ -31,6 +44,8 @@ struct ConversationPage: View {
         .task { await feed.follow() }
         .task(id: item.path) { root = await FileDisk.place(of: item.path).root }
     }
+
+    private var name: String { AgentProgram(feed.program).name }
 
     private func follow(_ url: URL) -> OpenURLAction.Result {
         switch ConversationLink(url, root: root) {
@@ -45,10 +60,10 @@ struct ConversationPage: View {
 private struct ConversationColumn: View {
     let model: AppModel
     let item: SessionItem
-    let conversation: Conversation?
-    let isRead: Bool
+    let feed: ConversationFeed
     let root: String?
     let takesKeys: Bool
+    private var conversation: Conversation? { feed.state.conversation }
     @State private var drawn = Theme.Conversation.blocks
     /// The rows that are open, by their item.
     @State private var open: Set<Int> = []
@@ -70,7 +85,7 @@ private struct ConversationColumn: View {
             note("Cette conversation a commencé avant son journal. Le début est dans le terminal.")
                 .padding(.bottom, Theme.Conversation.blockGap)
         }
-        if isRead, items.isEmpty, !asks { note("Rien n’a encore été dit.") }
+        if feed.state.isRead, items.isEmpty, !asks { note("Rien n’a encore été dit.") }
         if blocks.count > drawn {
             EarlierButton { drawn += Theme.Conversation.blocks }
                 .frame(maxWidth: .infinity)
@@ -82,10 +97,14 @@ private struct ConversationColumn: View {
         }
         if asks {
             Group {
-                if let asked = item.journal.flatMap({ model.conversations.question(in: $0, of: conversation?.id) }) {
-                    QuestionCard(asked: asked, conversations: model.conversations) { model.answer(item.address) }
-                        // Another question starts without the choices of this one.
-                        .id(asked.question.id)
+                if let journal = item.journal, let asked = model.conversations.pending(in: journal, feed) {
+                    QuestionCard(asked: asked) {
+                        model.conversations.answer(asked, in: journal, feed, $0)
+                    } openTerminal: {
+                        model.answer(item.address)
+                    }
+                    // Another question starts without the choices of this one.
+                    .id(asked.question.id)
                 } else {
                     RequestCard(request: conversation?.request) { model.answer(item.address) }
                 }
@@ -105,7 +124,7 @@ private struct ConversationColumn: View {
     @ViewBuilder private func view(of block: ConversationBlock) -> some View {
         switch block.content {
         case .prompt(let text, let images): Bubble(text: text, images: images)
-        case .agent(let at): AgentLine(at: at)
+        case .agent(let at): AgentLine(program: AgentProgram(feed.program), at: at)
         case .text(let message): MessageText(message: message)
         case .tools(let rows): ToolCard(rows: rows, isLive: item.isLive, open: $open)
         case .notice(let notice):
@@ -225,13 +244,14 @@ private struct AtTheRight: Layout {
 }
 
 private struct AgentLine: View {
+    let program: AgentProgram
     let at: Date
 
     var body: some View {
         HStack(spacing: 0) {
-            AgentLogo(program: .claudeCode, isSelected: false)
+            AgentLogo(program: program, isSelected: false)
                 .padding(.trailing, Theme.Conversation.nameGap)
-            Text(AgentProgram.claudeCode.name)
+            Text(verbatim: program.name)
                 .font(Typeface.text(Theme.TextSize.body, .semibold))
                 .padding(.trailing, Theme.Conversation.timeGap)
             Text(verbatim: at.clockTime)
