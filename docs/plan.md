@@ -110,7 +110,13 @@ All tickets are done. The user has yet to say if they read a session [as a conve
 
 ## 6 · Solid and shareable
 
-#25 is left: sharing. The measures follow this protocol.
+#25 is left: sharing. `scripts/release.sh` makes the app to give, and the README says how to install it. Still open:
+
+- The certificate of the user, then a first real notarization. The script was tried with stand-ins for the tools of Apple.
+- Another person who installs and uses Pavonis with the README only.
+- Whether the code is published. That is for the user to decide.
+
+The measures follow this protocol.
 
 Same Mac, screen, grid and font; one client at a time; each scenario three times.
 
