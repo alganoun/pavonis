@@ -69,8 +69,8 @@ HIDDEN = [
     ("shownAgain", "Until it is in sight again", "ms", 0, None), ("firstFrame", "Until its first new frame", "ms", 0, None),
 ]
 SWITCHES = [
-    ("openedP95", "Click to its text in the terminal, p95", "ms", 1, None), ("switchMedian", "Click to its frame, median", "ms", 1, None), ("switchP95", "Click to its frame, p95", "ms", 1, 50),
-    ("switchMax", "Click to its frame, slowest", "ms", 1, None), ("wrong", "Wrong selections of 100", "", 0, 0),
+    ("openedP95", "Click to its text in the terminal, p95", "ms", 1, None), ("switchMedian", "Click to a frame sure to show it, median", "ms", 1, None), ("switchP95", "Click to a frame sure to show it, p95", "ms", 1, 50),
+    ("switchMax", "Click to a frame sure to show it, slowest", "ms", 1, None), ("wrong", "Wrong selections of 100", "", 0, 0),
     ("memory", "Memory", "MB", 0, 100),
 ]
 SCENARIOS = {

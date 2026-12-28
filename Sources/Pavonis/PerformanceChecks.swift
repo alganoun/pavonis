@@ -123,21 +123,29 @@ struct PerformanceCheck {
             let echoed = ContinuousClock.now
             count += 1
             guard keysSaid == count else { fail("\(keysSaid ?? 0) keys arrived, not \(count)") }
-            // The frame that ends first may have been started before the echo came. The one after it was not. When the
-            // first one had the echo, a session that says nothing more has no other: two refreshes are enough to know.
-            var shown = echoed
-            await wait("key \(number) was not drawn", every: .microseconds(200)) {
-                let after = frames.times(from: echoed)
-                guard let last = after.prefix(2).last else { return false }
-                shown = last
-                return after.count > 1 || ContinuousClock.now - last > .seconds(2 / refreshRate)
-            }
+            let shown = await frame(showingWhatCameAt: echoed, "key \(number)")
             taken.append((echoed - start) / .milliseconds(1))
             drawn.append((shown - start) / .milliseconds(1))
             // Not a whole number of refreshes, so that keys fall anywhere between two of them.
             try? await Task.sleep(for: .milliseconds(Int.random(in: 40...60)))
         }
         return (taken, drawn)
+    }
+
+    /// When a frame that surely shows it ended. The first one that ends may have been started before, as a new terminal
+    /// also draws once while it is empty. The one after it was not. When the first one had it all, a session that says
+    /// nothing more has no other: a few refreshes are enough to know.
+    private func frame(showingWhatCameAt start: ContinuousClock.Instant, _ what: String) async
+        -> ContinuousClock.Instant
+    {
+        var shown = start
+        await wait("\(what) was not drawn", every: .microseconds(200)) {
+            let after = frames.times(from: start)
+            guard let last = after.prefix(2).last else { return false }
+            shown = last
+            return after.count > 1 || ContinuousClock.now - last > .seconds(4 / refreshRate)
+        }
+        return shown
     }
 
     /// Who has the keys, to explain one that is lost.
@@ -177,9 +185,8 @@ struct PerformanceCheck {
             }
             let taken = ContinuousClock.now
             opened.append((taken - start) / .milliseconds(1))
-            // The view is new, and draws nothing before it has the screen: its first frame shows it.
-            await wait("click \(turn) was not drawn") { !frames.times(from: taken).isEmpty }
-            times.append((frames.times(from: taken)[0] - start) / .milliseconds(1))
+            let shown = await frame(showingWhatCameAt: taken, "click \(turn)")
+            times.append((shown - start) / .milliseconds(1))
             try? await Task.sleep(for: .milliseconds(100))
             if isWrong || model.selection != row.address { wrong += 1 }
         }
