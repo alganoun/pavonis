@@ -43,8 +43,9 @@ public struct GitLabReader: Sendable {
         return try await labels(id)
     }
 
-    /// Every open ticket, the ones closed lately and all those of an open goal, with what goes with them.
-    public func tickets(now: Date = .now) async throws -> Tickets {
+    /// Every open ticket, the ones closed lately and all those of an open goal, with what goes with them. A list of the
+    /// inbox that the server fails to give stays as it is in `last`.
+    public func tickets(now: Date = .now, after last: Tickets? = nil) async throws -> Tickets {
         let facts = try await facts()
         let limit = Self.closedLimit(now)
         let recent = ["updated_after": limit]
@@ -60,7 +61,7 @@ public struct GitLabReader: Sendable {
             try await all("/projects/\(facts.id)/merge_requests", recent + ["state": "merged"], as: MergeRequest.self)
         }
         async let me = ifAny { try await user() }
-        async let expected = inbox(of: facts.id, now: now)
+        async let expected = inboxLists(of: facts.id, now: now)
         // One that is closed while it is read is in both lists: the closed one is newer.
         let issues = try await Self.latest(open + closed)
         let requests: [MergeRequest]? =
@@ -70,9 +71,13 @@ public struct GitLabReader: Sendable {
         var tickets = try await Tickets(
             project: connection.project, readAt: now, issues: issues, labels: labels, members: members, epics: epics,
             mergeRequests: requests, me: me)
-        tickets.inbox = try await expected
-        if tickets.inbox != nil, let username = tickets.me?.username {
-            tickets.inbox?.pipelines = try await passedPipelines(of: facts.id, by: username, now: now)
+        if var lists = try await expected {
+            if let username = tickets.me?.username {
+                lists.pipelines = try await passedPipelines(of: facts.id, by: username, now: now)
+            }
+            // The token can be the one of somebody else since.
+            let known = tickets.me.flatMap { $0.id == last?.me?.id ? last?.inbox : nil }
+            (tickets.inbox, tickets.inboxProblem) = lists.inbox(after: known)
         }
         // Old tickets can be in an epic that no newer one names, which then shows too.
         var asked: Set<String> = []
@@ -219,6 +224,14 @@ public struct GitLabReader: Sendable {
     /// Nil for what a project does not have, or does not show: GitLab answers both with 403 or 404.
     func ifAny<V>(_ read: () async throws -> V) async throws -> V? {
         do { return try await read() } catch GitLabProblem.notAllowed, GitLabProblem.projectNotFound { return nil }
+    }
+
+    /// The same for a list that the others can do without when the server fails on it. Any other problem, such as a lost
+    /// network, is one of the whole reading.
+    func ifServed<V>(_ read: () async throws -> V) async throws -> Result<V?, GitLabProblem> {
+        do { return .success(try await ifAny(read)) } catch GitLabProblem.serverFailed(let status) {
+            return .failure(.serverFailed(status: status))
+        }
     }
 
     static func latest<V: Identifiable>(_ items: [V]) -> [V] {

@@ -220,7 +220,7 @@ final class SpaceTickets {
             }
             let result: Result<Tickets, GitLabProblem>
             do {
-                let tickets = try await reader(of: project).tickets(now: now())
+                let tickets = try await reader(of: project).tickets(now: now(), after: entries[space]?.tickets)
                 // A cache that cannot be written only costs what is shown before the next reading.
                 if !Task.isCancelled { await Self.away { try? files?.save(tickets, of: space) } }
                 result = .success(tickets)
@@ -305,9 +305,11 @@ final class SpaceTickets {
         markInbox(entries[space]?.list?.inbox?.map(\.id) ?? [], read: true, in: space)
     }
 
-    /// An entry that is gone needs no mark. Nothing says which are gone while GitLab does not show the inbox.
+    /// An entry that is gone needs no mark. Nothing says which are gone while GitLab does not show the whole inbox.
     private func dropGoneMarks(_ space: String) {
-        guard let inbox = entries[space]?.list?.inbox else { return }
+        guard let entry = entries[space], entry.tickets?.inboxProblem == nil, let inbox = entry.list?.inbox else {
+            return
+        }
         let ids = Set(inbox.map(\.id))
         changeMarks(space) { marks in marks = marks.filter { ids.contains($0.key) } }
     }

@@ -166,6 +166,12 @@ import Testing
             #expect(entry.reading == .done && entry.list?.row(1842)?.issue.title == "Un autre titre")
             #expect(entry.list?.inbox?.map(\.id) == all?.map(\.id) && unread(tickets) == ["note 902", "todo 103"])
             #expect(files.inboxMarks()["one"] == ["todo 102": true])
+            #expect(entry.tickets?.inboxProblem == .serverFailed(status: 502))
+
+            server.answers { _ in .project }
+            tickets.read("one")
+            try await ended(tickets)
+            #expect(tickets.entries["one"]?.tickets?.inboxProblem == nil)
         }
     }
 

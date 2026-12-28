@@ -168,6 +168,12 @@ public struct Tickets: Codable, Equatable, Sendable {
     public var me: Person?
     /// Nil also in what was kept before Pavonis read it.
     public var inbox: Inbox?
+    /// Why a part of the inbox is not from this reading. Not kept on the disk: the next reading tells again.
+    public var inboxProblem: GitLabProblem? = nil
+
+    private enum CodingKeys: CodingKey {
+        case project, readAt, issues, labels, members, epics, mergeRequests, me, inbox
+    }
 }
 
 /// The JSON of GitLab, for its answers and for the cache.

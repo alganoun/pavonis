@@ -171,6 +171,8 @@ struct TicketComments: View {
 /// Why a part of a page could not be read.
 struct ReadProblem: View {
     let problem: GitLabProblem
+    /// What it means for what is shown anyway.
+    var effect: String?
     let retry: () -> Void
 
     var body: some View {
@@ -178,7 +180,7 @@ struct ReadProblem: View {
             Text(verbatim: "GitLab · \(problem.title)")
                 .font(Typeface.text(Theme.TextSize.body, .semibold))
                 .foregroundStyle(Theme.waiting)
-            Text(problem.advice)
+            Text([effect, problem.advice].compactMap(\.self).joined(separator: " "))
                 .font(Typeface.text(Theme.TextSize.body))
                 .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)

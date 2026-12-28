@@ -61,6 +61,30 @@ public struct Inbox: Codable, Equatable, Sendable {
     public var pipelines: [PassedPipeline]
 }
 
+/// The lists that make the inbox, each as the server answered. Nil for one that GitLab does not show.
+struct InboxLists: Sendable {
+    let todos: Result<[Todo]?, GitLabProblem>
+    let comments: Result<[CommentEvent]?, GitLabProblem>
+    var pipelines: Result<[PassedPipeline]?, GitLabProblem> = .success(nil)
+
+    /// A list that failed is the one of `last`, and the problem says so.
+    func inbox(after last: Inbox?) -> (Inbox, GitLabProblem?) {
+        var problem: GitLabProblem?
+        func items<Item>(_ list: Result<[Item]?, GitLabProblem>, or known: [Item]?) -> [Item] {
+            switch list {
+            case .success(let items): return items ?? []
+            case .failure(let failure):
+                problem = problem ?? failure
+                return known ?? []
+            }
+        }
+        let inbox = Inbox(
+            todos: items(todos, or: last?.todos), comments: items(comments, or: last?.comments),
+            pipelines: items(pipelines, or: last?.pipelines))
+        return (inbox, problem)
+    }
+}
+
 /// One line of the inbox.
 public struct InboxEntry: Identifiable, Equatable, Sendable {
     public enum Kind: Equatable, Sendable {
@@ -243,26 +267,29 @@ extension CommentEvent.Note {
 extension GitLabReader {
     /// The to-dos and the comments of a project. Nil when GitLab does not show the to-dos. The pipelines are asked
     /// apart, as they need the user.
-    func inbox(of project: Int, now: Date) async throws -> Inbox? {
+    func inboxLists(of project: Int, now: Date) async throws -> InboxLists? {
         let since = Self.inboxLimit(now)
-        async let todos = ifAny { try await todos(of: project, since: since) }
-        async let comments = ifAny {
+        async let todos = ifServed { try await todos(of: project, since: since) }
+        async let comments = ifServed {
             let day = since.formatted(.iso8601.year().month().day())
             return try await readable(
                 "/projects/\(project)/events", ["action": "commented", "target_type": "note", "after": day],
                 as: CommentEvent.self)
         }
-        guard let todos = try await todos else { return nil }
-        return try await Inbox(todos: todos, comments: comments ?? [], pipelines: [])
+        let shown = try await todos
+        if case .success(nil) = shown { return nil }
+        return InboxLists(todos: shown, comments: try await comments)
     }
 
-    func passedPipelines(of project: Int, by username: String, now: Date) async throws -> [PassedPipeline] {
+    func passedPipelines(
+        of project: Int, by username: String, now: Date
+    ) async throws -> Result<[PassedPipeline]?, GitLabProblem> {
         let query = [
             "status": "success", "username": username, "updated_after": Self.inboxLimit(now).ISO8601Format(),
         ]
-        return try await ifAny {
+        return try await ifServed {
             try await readable("/projects/\(project)/pipelines", query, as: PassedPipeline.self)
-        } ?? []
+        }
     }
 
     private static func inboxLimit(_ now: Date) -> Date {
