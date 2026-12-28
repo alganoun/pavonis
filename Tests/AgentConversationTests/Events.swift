@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import ClaudeCode
+@testable import AgentConversation
 
 /// A journal line, as the hooks write it: the time, then what Claude Code said.
 func line(_ event: String, _ at: Double, session: String = "a", _ said: [String: Any] = [:]) -> String {

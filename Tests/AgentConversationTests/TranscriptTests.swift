@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import ClaudeCode
+@testable import AgentConversation
 
 @Suite struct TranscriptTests {
     // MARK: The place and the batches of a text

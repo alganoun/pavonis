@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import ClaudeCode
+@testable import AgentConversation
 
 /// The hook that waits, run as Claude Code runs it, with a desk in a folder of its own.
 @Suite struct QuestionDeskTests {

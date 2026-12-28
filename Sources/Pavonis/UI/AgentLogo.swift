@@ -1,3 +1,4 @@
+import AgentConversation
 import AppKit
 import HerdrCore
 import SwiftUI
@@ -50,6 +51,14 @@ enum AgentProgram: String, CaseIterable, Codable {
             }
         }
         return nil
+    }
+
+    init(_ program: ConversationProgram) {
+        switch program {
+        case .claudeCode: self = .claudeCode
+        case .codex: self = .codex
+        case .openCode: self = .openCode
+        }
     }
 
     /// The arguments that give a program its first message. One that we do not know gets it as its last argument.

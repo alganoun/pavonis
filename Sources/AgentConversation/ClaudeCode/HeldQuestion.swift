@@ -43,14 +43,19 @@ public struct HeldQuestion: Equatable, Identifiable, Sendable {
             else { return nil }
             details = nil
         default:
-            let (text, isCut) = ToolResult.cut(Self.details(of: call.action, given))
-            guard !isCut else { return nil }
-            details = text
+            guard let whole = Self.whole(call.action, given) else { return nil }
+            details = whole
         }
         guard let input = try? JSONSerialization.data(withJSONObject: given) else { return nil }
         id = UUID()
         at = Date(timeIntervalSince1970: time)
         (journal, self.session, self.call, self.input) = (String(parts[1]), session, call, input)
+    }
+
+    /// All that a tool was given. Nil when it is too long to show whole.
+    static func whole(_ action: ToolCall.Action, _ given: [String: Any]) -> String? {
+        let (text, isCut) = ToolResult.cut(details(of: action, given))
+        return isCut ? nil : text
     }
 
     /// The part that matters most as it was written, then the rest, so that nothing is allowed unseen.
@@ -60,6 +65,13 @@ public struct HeldQuestion: Equatable, Identifiable, Sendable {
         func signed(_ text: String, _ sign: String) -> String {
             text.split(separator: "\n", omittingEmptySubsequences: false).map { sign + $0 }.joined(separator: "\n")
         }
+        /// OpenCode can name the same file twice.
+        func path() -> String? {
+            let (path, same) = (rest["path"] as? String, rest["filePath"] as? String)
+            guard path == nil || same == nil || path == same else { return nil }
+            (rest["path"], rest["filePath"]) = (nil, nil)
+            return path ?? same
+        }
         var parts: [String?] = []
         switch action {
         case .run:
@@ -67,11 +79,12 @@ public struct HeldQuestion: Equatable, Identifiable, Sendable {
             parts = [take("command")]
         case .edit:
             parts = [
-                take("file_path") ?? take("notebook_path"), take("old_string").map { signed($0, "- ") },
-                take("new_string").map { signed($0, "+ ") },
+                take("file_path") ?? take("notebook_path") ?? path(),
+                (take("old_string") ?? take("oldString")).map { signed($0, "- ") },
+                (take("new_string") ?? take("newString")).map { signed($0, "+ ") },
             ]
-            if rest["replace_all"] as? Bool == false { rest["replace_all"] = nil }
-        case .write: parts = [take("file_path"), take("content").map { signed($0, "+ ") }]
+            for key in ["replace_all", "replaceAll"] where rest[key] as? Bool == false { rest[key] = nil }
+        case .write: parts = [take("file_path") ?? path(), take("content").map { signed($0, "+ ") }]
         default: break
         }
         if !rest.isEmpty,

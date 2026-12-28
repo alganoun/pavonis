@@ -1,17 +1,17 @@
-import ClaudeCode
+import AgentConversation
 import SwiftUI
 
 /// What the agent waits for, with its answers. The terminal shows the same question, and the first answer counts.
 struct QuestionCard: View {
-    let asked: Conversations.Asked
-    let conversations: Conversations
+    let asked: Conversations.Pending
+    let answer: (HeldQuestion.Answer) -> Void
     let openTerminal: () -> Void
     /// The labels that are chosen, by the text of their question.
     @State private var chosen: [String: [String]] = [:]
     /// The second click of a double click on the card before must not answer this one.
     @State private var takesClicks = false
 
-    private var question: HeldQuestion { asked.question }
+    private var question: PendingQuestion { asked.question }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Conversation.requestGap) {
@@ -23,18 +23,23 @@ struct QuestionCard: View {
                 if let details = question.details, !details.isEmpty {
                     Detail(text: details)
                 }
+                if let reason = question.reason, !reason.isEmpty {
+                    Text(verbatim: "Sa raison : \(reason)")
+                        .foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             HStack(spacing: Theme.Conversation.buttonGap) {
                 Group {
                     if case .ask(let questions) = question.call.action {
-                        Button("Répondre") { conversations.answer(question, .choices(chosen)) }
+                        Button("Répondre") { answer(.choices(chosen)) }
                             .buttonStyle(CardButtonStyle(isMain: true))
                             .disabled(!questions.allSatisfy { chosen[$0.text]?.isEmpty == false })
                     } else {
-                        Button("Autoriser") { conversations.answer(question, .allow) }
+                        Button("Autoriser") { answer(.allow) }
                             .buttonStyle(CardButtonStyle(isMain: true))
                             .help("Autoriser cette fois seulement")
-                        Button("Refuser") { conversations.answer(question, .refuse) }
+                        Button("Refuser") { answer(.refuse) }
                             .buttonStyle(CardButtonStyle())
                             .help("Refuser et arrêter l’agent, qui attend la suite")
                     }
