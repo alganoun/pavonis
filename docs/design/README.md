@@ -556,7 +556,7 @@ The board is on the left, the window on the right. Sizes live in `Theme.Activity
 
 - No board shows these. A waiting agent that does not say its question has « Sa question est dans son terminal. »
 - In a narrow card, the space, the ticket and the duration go under the status.
-- When the core is stopped, it takes the statuses back before it goes, so every agent is in « Sans statut ».
+- When the core is stopped, every agent keeps its last status since #160. The picture is older, and has them in « Sans statut ».
 
 ## Conversation
 
@@ -621,6 +621,7 @@ The board is on the left, the window on the right. Sizes live in `Theme.Inbox`. 
 
 - No board shows these. In a small window, the list takes half of the room and the status of the agent goes under its name.
 - When a reading fails, the last list stays and the sidebar says why.
+- When only a list of the inbox fails, the problem is above the entries, and the sidebar says « inbox incomplète » (#160).
 
 ## Search
 
