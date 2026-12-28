@@ -140,7 +140,6 @@ enum Theme {
         static let chipRadius: CGFloat = 5
         static let chipText: CGFloat = 11
         static let chipIcon: CGFloat = 12
-        static let chipIconLine: CGFloat = 1.2
         static let chipSymbol: CGFloat = 10
         static let chipIconGap: CGFloat = 4
         static let projectGap: CGFloat = 8

@@ -39,11 +39,9 @@ let package = Package(
                 "HerdrCore",
                 .product(name: "SwiftTerm", package: "SwiftTerm"),
             ],
-            // The logos are in the binary, as they are small. The fonts are files: in the binary they took 110 s to compile.
-            // `Typeface` looks for their bundle itself, as `Bundle.module` does not find it in Contents/Resources.
-            exclude: ["Logos/LICENSE"],
-            resources: [.copy("Fonts")]
-                + ["claude", "codex", "opencode", "copilot"].map { .embedInCode("Logos/\($0).svg") },
+            // Files, and not in the binary: the fonts took 110 s to compile there, and scripts/release.sh takes the logos out.
+            // `ResourceFolder` finds them.
+            resources: [.copy("Fonts"), .copy("Logos")],
             swiftSettings: checked
         ),
         .executableTarget(

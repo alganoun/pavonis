@@ -165,11 +165,7 @@ private struct GuideText<Again: View>: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             HStack(spacing: 0) {
-                Image(nsImage: guide.agent.logo)
-                    .renderingMode(.template)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: Theme.Changes.guideLogo, height: Theme.Changes.guideLogo)
+                AgentGlyph(program: guide.agent, size: Theme.Changes.guideLogo)
                     .foregroundStyle(guide.agent.ink)
                     .padding(.trailing, Theme.Space.x2)
                     .accessibilityHidden(true)
