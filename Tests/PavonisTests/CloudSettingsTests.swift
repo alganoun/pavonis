@@ -45,6 +45,7 @@ import Testing
             let cloud = CloudFollowing(
                 file: file, tokens: tokens, keys: keys, session: server.session, pace: PollingPace(clock: clock),
                 now: { FakeGitLab.now })
+            cloud.tickets = tickets
             let window = Task {
                 while !Task.isCancelled {
                     let edition = cloud.edition
@@ -162,6 +163,23 @@ import Testing
             #expect(it.cloud.settings.map(\.repository) == [one, two])
             it.editor.choose(.repository(one))
             #expect(it.editor.draft.branch == "main" && it.editor.isChanged)
+        }
+    }
+
+    @Test func aTokenAddedForTheAgentsReadsTheTicketsThatWaitedForIt() async throws {
+        try await withSetup { it in
+            let elsewhere = try GitLabProject(host: "forge.test", path: "atelier/api")
+            for (space, project) in [("one", try it.server.project), ("other", elsewhere)] {
+                try await it.tickets.save(ProjectSettings(project: project), token: nil, for: space)
+                try await eventually("no token") { it.tickets.entries[space]?.reading == .failed(.noToken) }
+            }
+            it.editor.choose(try it.server.project)
+            it.editor.token = FakeGitLab.secret
+            await it.editor.save()
+            #expect(it.editor.problem == nil)
+            try await eventually("the tickets") { it.tickets.entries["one"]?.reading == .done }
+            #expect(it.tickets.entries["one"]?.tickets?.issues.count == 10)
+            #expect(it.tickets.entries["other"]?.reading == .failed(.noToken), "the token is not for its server")
         }
     }
 
