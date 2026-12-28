@@ -438,7 +438,10 @@ final class AppModel {
             switch event {
             case .heartbeat: break
             // It ends its programs one by one before it goes, which can take seconds.
-            case .change(_, _, .finished(CoreEvent.coreStops)): noteLoss()
+            case .change(_, let address?, .finished(CoreEvent.coreStops)):
+                noteLoss()
+                // Its last status is back.
+                refresh(address, after: .finished(reason: CoreEvent.coreStops))
             case .missed:
                 adopt(try await connection.spaces())
                 refreshAll()
@@ -474,8 +477,7 @@ final class AppModel {
             update(item, record)
             switch change {
             case .labels, .restarted: refreshSections()
-            case .status where wasAgent != item.isAgent: refreshSections()
-            default: break
+            default: if wasAgent != item.isAgent { refreshSections() }
             }
             // Not at each event: a title can change many times a second.
             if item.path != path { followBranches() }
