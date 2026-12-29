@@ -30,6 +30,7 @@ final class SpaceSelector {
     init(model: AppModel) {
         self.model = model
         model.host.holdsKey = { [weak self] in self?.hold($0) ?? false }
+        model.host.keepsKeyboard = { [weak self] in self?.keepFromNewTerminal() ?? false }
     }
 
     func toggle() {
@@ -51,6 +52,14 @@ final class SpaceSelector {
     private func hold(_ event: NSEvent) -> Bool {
         guard held != nil else { return false }
         held?.append(event)
+        return true
+    }
+
+    /// A session can open to type in under the panel, such as a new terminal that took a moment to start. What is being
+    /// typed is still for the panel. The session gets the keys when it closes, in place of what had them before.
+    private func keepFromNewTerminal() -> Bool {
+        guard isOpen else { return false }
+        origin = nil
         return true
     }
 
@@ -318,7 +327,7 @@ struct SpacePanel: View {
                     if let target = search.target(in: model.sections) { choose(target.id) }
                 },
                 onCancel: { selector.close() },
-                // Someone else took the keyboard, for instance a new terminal: it stays there.
+                // Someone else took the keyboard, for instance the list of the sessions with ⌥⌘←: it stays there.
                 // The search is another panel, which this must not close.
                 onLostKeyboard: { if selector.showsSpaces { selector.close(.taken) } },
                 takeKeyboard: { [opening = selector.opening] in selector.giveKeyboard(to: opening, take: $0) }
