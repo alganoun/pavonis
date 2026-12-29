@@ -4,8 +4,8 @@
 usage: texts.py [UI/Spaces.swift ...]
   With files of Sources/Pavonis, it only prints their texts that have no translation yet.
 
-A text is written `tr(fr: "…", en: "…")`: see Sources/Pavonis/Model/AppLanguage.swift. Any other string that reads as a text fails,
-unless scripts/untranslated.txt still counts it. That count must be exact, so each translation lowers it.
+A text is written `translated(french: "…", english: "…")`, in a file whose name ends with Texts.swift: see
+Sources/Pavonis/Model/AppLanguage.swift. Any other string that reads as a text fails, unless scripts/untranslated.txt still counts it. That count must be exact, so each translation lowers it.
 What the script cannot see: a word in lower case, without an accent, that is not given to a view at once. It looks like the
 name of a symbol.
 """
@@ -35,7 +35,10 @@ String = collections.namedtuple("String", "start end said values")
 VIEW = re.compile(
     r"(\b(Text|Label|Button|TextField|SecureField|Toggle|Picker|Menu|Section|Link)"
     r"|\.(help|accessibilityLabel|accessibilityValue|accessibilityHint))\(\s*$")
-TRANSLATED = re.compile(r"(?<![\w.])tr\(")
+TRANSLATED = re.compile(r"(?<!func )(?<![\w.])translated(Plural)?\(")
+# What is left of a call without its strings and blanks. A long text can be cut with `+`, in as many parts in both languages.
+SINGLE = re.compile(r"french:(\+*),english:\1,?\)")
+PLURAL = re.compile(r"count:.+,french:\((singular:)?,(plural:)?\),english:\((singular:)?,(plural:)?\),?\)")
 
 
 def end_of_group(code, start, found):
@@ -101,8 +104,8 @@ def check(code):
         half = len(outer) // 2
         labels = re.sub(r"\s+", "", "".join(
             code[a:b] for a, b in zip([call.end(), *(s.end for s in outer)], [*(s.start for s in outer), end])))
-        if not re.fullmatch(r"fr:,?en:,?\)|.+,fr:\((one:)?,(many:)?\),en:\((one:)?,(many:)?\),?\)", labels):
-            problems.append((call.start(), "each language takes one string, or one and many after a count"))
+        if not (PLURAL if call[1] else SINGLE).fullmatch(labels):
+            problems.append((call.start(), "each language takes one string, or a singular and a plural after a count"))
         elif any(not re.search(r"\w", string.said) and not string.values for string in outer):
             problems.append((call.start(), "a language has no text"))
         elif any(sorted(a.values) != sorted(b.values) for a, b in zip(outer[:half], outer[half:])):
@@ -113,18 +116,19 @@ def check(code):
 
 # What the check must say of a few lines, so that it cannot go blind without a word.
 EXAMPLES = [
-    ('Text(tr(fr: "Créer", en: "Create"))', 0, 0),
-    ('tr(fr: "Lu à \\(at.time)", en: "Read at \\(at.time)")', 0, 0),
-    ('tr(count, fr: ("\\(count) lu", "\\(count) lus"), en: ("\\(count) read", "\\(count) read"))', 0, 0),
+    ('Text(translated(french: "Créer", english: "Create"))', 0, 0),
+    ('translated(french: "Lu à \\(at.time)", english: "Read at \\(at.time)")', 0, 0),
+    ('translatedPlural(count: count, french: ("\\(count) lu", "\\(count) lus"), english: ("\\(count) read", "\\(count) read"))', 0, 0),
+    ('translated(french: "Lu. " + "Fini.", english: "Read. " + "Done.")', 0, 0),
     ('Image(systemName: "clock") // Text("Créer")', 0, 0),
     ('Text("Créer")', 1, 0),
     ('Text("manuel")', 1, 0),
     ('let title = isNew ? "Nouveau" : "x.circle"', 1, 0),
     ('"\\(isNew ? "Créé" : "x")"', 1, 0),
-    ('tr(fr: "Lu à \\(at.time)", en: "Read")', 0, 1),
-    ('tr(count, fr: ("\\(count) lu", "\\(count) lus"), en: ("One read", "\\(count) read"))', 0, 1),
-    ('tr(fr: "Créer", en: "")', 0, 1),
-    ('tr(fr: title, en: "Create")', 0, 1),
+    ('translated(french: "Lu à \\(at.time)", english: "Read")', 0, 1),
+    ('translatedPlural(count: count, french: ("\\(count) lu", "\\(count) lus"), english: ("One read", "\\(count) read"))', 0, 1),
+    ('translated(french: "Créer", english: "")', 0, 1),
+    ('translated(french: title, english: "Create")', 0, 1),
 ]
 
 
@@ -141,6 +145,8 @@ def main(files):
             continue
         code = path.read_text()
         left, problems = check(code)
+        if not name.endswith("Texts.swift"):
+            problems += [(call.start(), "a translated text goes in a file of UI/Texts") for call in TRANSLATED.finditer(code)]
         line = lambda place: f"Sources/Pavonis/{name}:{code.count(chr(10), 0, place) + 1}"
         for place, problem in problems:
             failed = True

@@ -13,7 +13,7 @@ struct SpaceDraft: Equatable {
 
     /// Ready to be saved as it is.
     static var first: SpaceDraft {
-        var draft = SpaceDraft(name: tr(fr: "Personnel", en: "Personal"))
+        var draft = SpaceDraft(name: SpaceFormTexts.firstSpaceName)
         draft.suggestion = draft.name
         return draft
     }
@@ -23,8 +23,8 @@ struct SpaceDraft: Equatable {
 
         var errorDescription: String? {
             switch self {
-            case .noName: tr(fr: "Donne un nom à l’espace.", en: "Give the space a name.")
-            case .notAFolder: tr(fr: "Ce dossier n’existe pas.", en: "This folder does not exist.")
+            case .noName: SpaceFormTexts.nameIsMissing
+            case .notAFolder: SpaceFormTexts.folderDoesNotExist
             }
         }
     }
@@ -349,10 +349,10 @@ struct SpaceForm: View {
     var body: some View {
         Group {
             Form {
-                TextField(tr(fr: "Nom", en: "Name"), text: $draft.name)
+                TextField(SpaceFormTexts.name, text: $draft.name)
                 HStack {
-                    TextField(tr(fr: "Dossier", en: "Folder"), text: $draft.folder)
-                    Button(tr(fr: "Choisir…", en: "Choose…")) { choosing = true }
+                    TextField(SpaceFormTexts.folder, text: $draft.folder)
+                    Button(CommonTexts.chooseFolder) { choosing = true }
                 }
             }
             .onSubmit { Task { await save() } }
@@ -363,12 +363,12 @@ struct SpaceForm: View {
             if let close {
                 HStack {
                     Spacer()
-                    Button(tr(fr: "Annuler", en: "Cancel"), role: .cancel) { close() }.keyboardShortcut(.cancelAction)
-                    saveButton(editing == nil ? tr(fr: "Créer", en: "Create") : tr(fr: "Enregistrer", en: "Save"))
+                    Button(CommonTexts.cancel, role: .cancel) { close() }.keyboardShortcut(.cancelAction)
+                    saveButton(editing == nil ? CommonTexts.create : CommonTexts.save)
                         .buttonStyle(PrimaryButtonStyle())
                 }
             } else {
-                saveButton(tr(fr: "Créer l’espace", en: "Create the space")).buttonStyle(CardButtonStyle(isMain: true))
+                saveButton(SpaceFormTexts.createSpace).buttonStyle(CardButtonStyle(isMain: true))
             }
         }
     }

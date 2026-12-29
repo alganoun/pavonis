@@ -252,7 +252,7 @@ extension Approvals {
     var words: String? {
         if left > 0 { return left == 1 ? "Une approbation requise" : "\(left) approbations requises" }
         return people.isEmpty
-            ? nil : "Approuvée par \(people.map(\.name).listed(.and))"
+            ? nil : "Approuvée par \(people.map(\.name).joinedAsList(.and))"
     }
 }
 
@@ -329,7 +329,7 @@ extension Date {
     /// The whole date and the time.
     var longDayAndTime: String {
         let day = formatted(.dateTime.day().month(.wide).year().locale(AppLanguage.current.locale))
-        return tr(fr: "\(day) à \(clockTime)", en: "\(day) at \(clockTime)")
+        return translated(french: "\(day) à \(clockTime)", english: "\(day) at \(clockTime)")
     }
 
     /// "14 h 32", as on board 03, or "2:32 PM".
@@ -344,7 +344,7 @@ extension Date {
     /// The time, with the day unless it is today.
     var dayAndTime: String {
         if Calendar.current.isDateInToday(self) { return clockTime }
-        return tr(fr: "\(shortDay) à \(clockTime)", en: "\(shortDay) at \(clockTime)")
+        return translated(french: "\(shortDay) à \(clockTime)", english: "\(shortDay) at \(clockTime)")
     }
 
     /// "2 déc." or "Dec 2".

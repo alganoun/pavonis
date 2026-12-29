@@ -37,7 +37,10 @@ import Testing
     @Test(arguments: [(0, "0 lu", "0 notes"), (1, "1 lu", "1 note"), (2, "2 lus", "2 notes")])
     func aCountHasThePluralOfItsLanguage(_ count: Int, _ french: String, _ english: String) {
         func words() -> String {
-            tr(count, fr: ("\(count) lu", "\(count) lus"), en: ("\(count) note", "\(count) notes"))
+            translatedPlural(
+                count: count,
+                french: (singular: "\(count) lu", plural: "\(count) lus"),
+                english: (singular: "\(count) note", plural: "\(count) notes"))
         }
         #expect(words() == french)
         #expect(inEnglish(words) == english)
@@ -45,15 +48,15 @@ import Testing
 
     @Test func aListHasTheWordsOfItsLanguage() {
         let names = ["Ada", "Jules", "Zoé"]
-        #expect(names.listed(.and) == "Ada, Jules et Zoé")
-        #expect(names.listed(.or) == "Ada, Jules ou Zoé")
-        #expect(inEnglish { names.listed(.and) } == "Ada, Jules, and Zoé")
-        #expect(inEnglish { names.listed(.or) } == "Ada, Jules, or Zoé")
+        #expect(names.joinedAsList(.and) == "Ada, Jules et Zoé")
+        #expect(names.joinedAsList(.or) == "Ada, Jules ou Zoé")
+        #expect(inEnglish { names.joinedAsList(.and) } == "Ada, Jules, and Zoé")
+        #expect(inEnglish { names.joinedAsList(.or) } == "Ada, Jules, or Zoé")
     }
 
     @Test func aSizeHasTheUnitsOfItsLanguage() {
-        #expect(1_500_000.byteWords == "1,5\u{202f}Mo")
-        #expect(inEnglish { 1_500_000.byteWords } == "1.5 MB")
+        #expect(1_500_000.formattedFileSize == "1,5\u{202f}Mo")
+        #expect(inEnglish { 1_500_000.formattedFileSize } == "1.5 MB")
     }
 
     @Test func aTimeIsWrittenAsInItsLanguage() throws {

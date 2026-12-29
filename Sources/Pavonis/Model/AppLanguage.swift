@@ -16,26 +16,29 @@ enum AppLanguage: String {
     /// For dates, times, sizes and lists. Never the one of the Mac, whose language can be another one.
     var locale: Locale { Locale(identifier: self == .french ? "fr_FR" : "en_US") }
 
-    /// Zero is one in French, and many in English.
-    fileprivate func isOne(_ count: Int) -> Bool { count == 1 || self == .french && count == 0 }
+    /// Zero is singular in French, and plural in English.
+    fileprivate func usesSingular(for count: Int) -> Bool { count == 1 || self == .french && count == 0 }
 }
 
-/// A text of the app, in the language of the app. `scripts/texts.py` checks that both have the same values.
+/// A text in the language of the app. Each screen has its texts, with their names, in a file of `UI/Texts`.
+/// `scripts/texts.py` checks that both languages have the same values.
 /// The English words for the terms of Pavonis are in `docs/words.md`.
-func tr(fr: @autoclosure () -> String, en: @autoclosure () -> String) -> String {
-    AppLanguage.current == .french ? fr() : en()
+func translated(french: @autoclosure () -> String, english: @autoclosure () -> String) -> String {
+    AppLanguage.current == .french ? french() : english()
 }
 
 /// A text that changes with a count.
-func tr(_ count: Int, fr: (one: String, many: String), en: (one: String, many: String)) -> String {
+func translatedPlural(
+    count: Int, french: (singular: String, plural: String), english: (singular: String, plural: String)
+) -> String {
     let language = AppLanguage.current
-    let words = language == .french ? fr : en
-    return language.isOne(count) ? words.one : words.many
+    let forms = language == .french ? french : english
+    return language.usesSingular(for: count) ? forms.singular : forms.plural
 }
 
 extension [String] {
     /// "a, b et c", or "a, b, and c".
-    func listed(_ type: ListFormatStyle<StringStyle, [String]>.ListType) -> String {
+    func joinedAsList(_ type: ListFormatStyle<StringStyle, [String]>.ListType) -> String {
         formatted(.list(type: type).locale(AppLanguage.current.locale))
     }
 }
