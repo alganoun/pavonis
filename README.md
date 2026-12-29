@@ -279,7 +279,9 @@ swift test --filter CoreConnectionTests       # the connection alone, without th
 swift test --filter 'IntegrationTests.*Paste' # every integration test with Paste in its name
 ```
 
-The linter comes with Swift; its rules are in `.swift-format`. Integration tests need the `hc`
+The linter comes with Swift; its rules are in `.swift-format`. `scripts/lint.sh` also runs `scripts/texts.py`, which wants each text of the
+app [in French and in English](docs/architecture.md#the-two-languages). `build/Pavonis.app/Contents/MacOS/Pavonis --language en` shows what is
+translated. Integration tests need the `hc`
 command and never touch the core you use. GitHub Actions runs all of this on every push
 (`.github/workflows/ci.yml`).
 
@@ -308,6 +310,7 @@ command and never touch the core you use. GitHub Actions runs all of this on eve
 | [docs/decisions.md](docs/decisions.md) | What was decided and why |
 | [docs/architecture.md](docs/architecture.md) | How it is made, what the core taught, the tests |
 | [docs/measurements.md](docs/measurements.md) | Speed, memory, typing |
+| [docs/words.md](docs/words.md) | The English of each term of the app |
 
 What each key does is in [docs/keyboard.md](docs/keyboard.md).
 The boards of the design and its rules are in [docs/design](docs/design/README.md).
