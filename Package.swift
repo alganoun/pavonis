@@ -8,7 +8,9 @@ let package = Package(
     name: "Pavonis",
     platforms: [.macOS(.v15)],
     dependencies: [
-        .package(url: "https://github.com/migueldeicaza/SwiftTerm.git", exact: "1.99.6")
+        .package(url: "https://github.com/migueldeicaza/SwiftTerm.git", exact: "1.99.6"),
+        // Finds, checks and installs the updates of the app. A framework that is already built, checked by its checksum.
+        .package(url: "https://github.com/sparkle-project/Sparkle.git", exact: "2.11.1"),
     ],
     targets: [
         // Runs another program and keeps what it says.
@@ -37,6 +39,7 @@ let package = Package(
                 "Git",
                 "GitLab",
                 "HerdrCore",
+                .product(name: "Sparkle", package: "Sparkle"),
                 .product(name: "SwiftTerm", package: "SwiftTerm"),
             ],
             // Files, and not in the binary: the fonts took 110 s to compile there, and scripts/release.sh takes the logos out.

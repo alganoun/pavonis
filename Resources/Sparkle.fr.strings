@@ -1,0 +1,35 @@
+/* Texts of Sparkle for the user. scripts/bundle.sh puts them in its French, which is not complete. */
+
+/* Not translated in Sparkle 2.11.1 */
+"The update is improperly signed and could not be validated. Please try again later or contact the app developer." = "La mise à jour est mal signée : elle n’a pas été installée. Réessaie plus tard.";
+"The update feed is improperly signed and could not be validated. Please try again later or contact the app developer." = "L’annonce des mises à jour est mal signée : rien n’a été installé. Réessaie plus tard.";
+"The release notes is improperly signed and could not be validated. Please contact the app developer for more information." = "Les nouveautés de cette version sont mal signées.";
+"An error occurred while downloading the release notes." = "Les nouveautés de cette version n’ont pas pu être lues.";
+"The installation failed due to not having permission to write the new update." = "Pavonis n’a pas le droit de se remplacer dans ce dossier.";
+"You may need to allow modifications from %1$@ in System Settings under Privacy & Security and App Management to install future updates." = "Autorise %1$@ dans Réglages Système > Confidentialité et sécurité > Gestion des apps, puis réessaie.";
+"An error occurred while running the updater. Please try again later." = "La mise à jour n’a pas pu être installée. Réessaie plus tard.";
+"An error occurred while starting the installer. Please try again later." = "L’installation n’a pas pu démarrer. Réessaie plus tard.";
+"An error occurred while connecting to the installer. Please try again later." = "L’installation n’a pas pu démarrer. Réessaie plus tard.";
+"An error occurred while launching the installer. Please try again later." = "L’installation n’a pas pu démarrer. Réessaie plus tard.";
+"Failed to resume installing update." = "L’installation n’a pas pu reprendre.";
+"Your Mac is too old" = "Ton Mac est trop ancien";
+"Your macOS version is too old" = "Ta version de macOS est trop ancienne";
+"Your macOS version is too new" = "Ta version de macOS est trop récente";
+"%1$@ %2$@ is available but your macOS version is too old to install it. At least macOS %3$@ is required." = "%1$@ %2$@ est disponible, mais demande au moins macOS %3$@.";
+"%1$@ %2$@ is available but your macOS version is too new for this update. This update only supports up to macOS %3$@." = "%1$@ %2$@ est disponible, mais ne va que jusqu’à macOS %3$@.";
+"%1$@ %2$@ is available but this update requires a new Apple silicon Mac." = "%1$@ %2$@ est disponible, mais demande un Mac avec une puce Apple.";
+
+/* In the words of Pavonis, which says « tu » */
+"%@ %@ is now available—you have %@. Would you like to download it now?" = "%1$@ %2$@ est disponible, et tu as la version %3$@. Tes programmes continuent pendant la mise à jour.";
+"%1$@ %2$@ has been downloaded and is ready to use! Would you like to install it and relaunch %1$@ now?" = "%1$@ %2$@ est prêt. L’installer et rouvrir %1$@ maintenant ? Tes programmes continuent.";
+"You’re up to date!" = "Pavonis est à jour";
+"Cancel Update" = "Fermer";
+"%@ %@ is currently the newest version available." = "%1$@ %2$@ est la dernière version.";
+"%@ %@ is currently the newest version available.\n(You are currently running version %@.)" = "%1$@ %2$@ est la dernière version publiée.\nTu as la version %3$@.";
+"%1$@ can’t be updated if it’s running from the location it was downloaded to." = "%1$@ ne peut pas se mettre à jour depuis le dossier où il a été téléchargé.";
+"%1$@ can’t be updated because it was opened from a read-only or a temporary location." = "%1$@ ne peut pas se mettre à jour depuis son image disque.";
+"Quit %1$@, move it into your Applications folder, relaunch it from there and try again." = "Quitte %1$@, glisse-le dans le dossier Applications, puis ouvre-le de là.";
+"Use Finder to copy %1$@ to the Applications folder, relaunch it from there, and try again." = "Glisse %1$@ dans le dossier Applications avec le Finder, puis ouvre-le de là.";
+"An error occurred in retrieving update information. Please try again later." = "Les mises à jour n’ont pas pu être lues. Réessaie plus tard.";
+"An error occurred while downloading the update. Please try again later." = "La mise à jour n’a pas pu être téléchargée. Réessaie plus tard.";
+"An error occurred while extracting the archive. Please try again later." = "La mise à jour n’a pas pu être ouverte. Réessaie plus tard.";

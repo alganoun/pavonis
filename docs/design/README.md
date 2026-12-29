@@ -623,6 +623,8 @@ The board is on the left, the window on the right. Sizes live in `Theme.Inbox`. 
 - When a reading fails, the last list stays and the sidebar says why.
 - When only a list of the inbox fails, the problem is above the entries, and the sidebar says « inbox incomplète » (#160).
 
+![A space before and after its token is added in another one, the activity while the core is stopped, a list of the inbox that fails](states-kept.png)
+
 ## Search
 
 ![Boards 02 and 04, then the window with the search open](search.png)
@@ -654,6 +656,13 @@ The board is on the left, the window on the right. Sizes live in `Theme.Settings
 ![Every setting changed, a terminal in Menlo at 16, the smallest window](appearance-states.png)
 
 - No board shows these. « Relecture du diff » is an idle sub-agent, which only the first and the last pictures show.
+
+## Updates
+
+![The disk image, the line of the sidebar, the update, the new version, a refused update](updates.png)
+
+No board shows these. Only the line of the sidebar is drawn by Pavonis. The other windows are those of the Finder, macOS and Sparkle. The daily check has
+its switch at the end of the [settings](#settings).
 
 ## GitLab connection
 

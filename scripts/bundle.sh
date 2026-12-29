@@ -1,8 +1,13 @@
 #!/bin/sh
-# Builds build/Pavonis.app, signed for this Mac only, with Herdr Core inside.
+# Builds build/Pavonis.app, signed for this Mac only, with Herdr Core inside. Its version is in the file VERSION.
+# With PAVONIS_FEED, the address of its updates, and PAVONIS_PUBLIC_KEY, the key that verifies them, it updates itself.
 set -eu
 cd "$(dirname "$0")/.."
 fail() { echo "bundle: $*" >&2; exit 1; }
+
+version="$(cat VERSION)"
+feed="${PAVONIS_FEED:-}"
+[ -z "$feed" ] || [ -n "${PAVONIS_PUBLIC_KEY:-}" ] || fail "PAVONIS_FEED needs PAVONIS_PUBLIC_KEY"
 
 # The version Pavonis was measured with. The checksum is the one of its release:
 # https://releases.herdr.dev/core/<version>/manifest.json
@@ -23,6 +28,18 @@ app="build/Pavonis.app"
 rm -rf "build/Pavonis.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$products/Pavonis" "$app/Contents/MacOS/"
+mkdir "$app/Contents/Frameworks"
+sparkle="$app/Contents/Frameworks/Sparkle.framework"
+ditto "$products/Sparkle.framework" "$sparkle"
+/usr/bin/python3 -I - Resources/Sparkle.fr.strings "$sparkle/Resources/fr.lproj/Sparkle.strings" <<'PY'
+import plistlib, subprocess, sys
+read = lambda path: plistlib.loads(subprocess.check_output(["plutil", "-convert", "xml1", "-o", "-", path]))
+texts = {**read(sys.argv[2]), **read(sys.argv[1])}
+with open(sys.argv[2], "wb") as file:
+    plistlib.dump(texts, file)
+PY
+codesign --force --options runtime --sign - "$sparkle"
+install_name_tool -add_rpath @executable_path/../Frameworks "$app/Contents/MacOS/Pavonis"
 for bundle in "$products"/*.bundle; do [ -d "$bundle" ] && cp -R "$bundle" "$app/Contents/Resources/"; done
 temporary="$(mktemp -d)"
 trap 'rm -rf "$temporary"' EXIT
@@ -43,14 +60,28 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
     <key>CFBundleIdentifier</key><string>dev.pavonis.app</string>
     <key>CFBundleName</key><string>Pavonis</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>0.1.0</string>
-    <key>CFBundleVersion</key><string>1</string>
     <key>CFBundleDevelopmentRegion</key><string>fr</string>
     <key>LSMinimumSystemVersion</key><string>15.0</string>
     <key>NSHighResolutionCapable</key><true/>
 </dict>
 </plist>
 PLIST
+info() { plutil -insert "$1" "-$2" "$3" "$app/Contents/Info.plist"; }
+info CFBundleShortVersionString string "$version"
+info CFBundleVersion string "$version"
+if [ -n "$feed" ]; then
+    info SUFeedURL string "$feed"
+    info SUPublicEDKey string "$PAVONIS_PUBLIC_KEY"
+    # The feed and its notes are signed too, and nothing is opened before its signature is verified.
+    info SURequireSignedFeed bool YES
+    info SUVerifyUpdateBeforeExtraction bool YES
+    # Else Sparkle reads a badly signed feed after 20 days, without its notes.
+    info SUSignedFeedFailureExpirationInterval integer 0
+    info SUEnableAutomaticChecks bool YES
+    info SUScheduledCheckInterval integer 86400
+    # No box to install without asking.
+    info SUAllowsAutomaticUpdates bool NO
+fi
 
 # As released: signing it again would take away Herdr's signature, which macOS ties permissions to.
 core="$app/Contents/Helpers/Herdr Core.app"
@@ -58,9 +89,11 @@ licences="$app/Contents/Resources/Licenses/Herdr Core"
 mkdir -p "$app/Contents/Helpers" "$licences"
 tar -xzf "$archive" -C "$app/Contents/Helpers" "Herdr Core.app"
 tar -xzf "$archive" -C "$licences" LICENSE THIRD-PARTY-NOTICES
-# The only package linked into the app on macOS.
-mkdir -p "$app/Contents/Resources/Licenses/SwiftTerm"
-cp .build/checkouts/SwiftTerm/LICENSE "$app/Contents/Resources/Licenses/SwiftTerm/"
+# The packages linked into the app on macOS.
+for package in SwiftTerm Sparkle; do
+    mkdir -p "$app/Contents/Resources/Licenses/$package"
+    cp ".build/checkouts/$package/LICENSE" "$app/Contents/Resources/Licenses/$package/"
+done
 # The logos of the agents, which are files of the resource bundle too.
 mkdir -p "$app/Contents/Resources/Licenses/Lobe Icons"
 cp Sources/Pavonis/Logos/LICENSE "$app/Contents/Resources/Licenses/Lobe Icons/LICENSE"

@@ -262,6 +262,31 @@ struct ConnectionMark: View {
     }
 }
 
+/// Above the bottom of the sidebar, once the check of the day has found a new version. It opens the window that installs it.
+struct UpdateLine: View {
+    let version: String
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: Theme.Activity.barGap) {
+                Image(systemName: "arrow.down.circle")
+                Text("Mise à jour \(version)…").lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .font(Typeface.text(Theme.TextSize.label))
+            .foregroundStyle(Theme.accent)
+            .padding(.leading, Theme.Quota.leading)
+            .frame(height: Theme.Activity.bar)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .overlay(alignment: .top) {
+            Theme.border.frame(height: Theme.Bar.line).padding(.horizontal, Theme.Row.margin)
+        }
+    }
+}
+
 /// The bottom of the sidebar: the settings, and the activity of every space.
 struct SidebarBar: View {
     let model: AppModel
