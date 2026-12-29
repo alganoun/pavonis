@@ -149,7 +149,7 @@ extension ReviewGuide.Line {
     var shown: String { isRemoved ? "-\(number)" : "L\(number)" }
 }
 
-/// A guide, as board 13 draws it.
+/// A guide, once it is written.
 private struct GuideText<Again: View>: View {
     let guide: ReviewGuide
     let balance: String?

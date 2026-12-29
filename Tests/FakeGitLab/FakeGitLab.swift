@@ -4,7 +4,7 @@ import GitLab
 import Synchronization
 import Testing
 
-/// A GitLab on a `FakeServer`, with the made-up project of the boards. It only takes requests that read, unless a test
+/// A GitLab on a `FakeServer`, with a made-up project. It only takes requests that read, unless a test
 /// says that it writes.
 public final class FakeGitLab: Sendable {
     public typealias Request = FakeServer.Request

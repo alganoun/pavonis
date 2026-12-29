@@ -6,7 +6,7 @@ tickets they work on, review what they changed, and follow the ones that run in 
 It is a **standalone app built on Herdr Core**, which it ships. It is not a theme or a mod of the Herdr app, and never
 needs it.
 
-It is first a personal tool, for one person on one Mac. It can be [shared](decisions.md#sharing) as an app.
+It is first a personal tool, for one person on one Mac. It can be [shared](../README.md#share-it) as an app.
 
 ## What matters most
 
@@ -20,17 +20,8 @@ It is first a personal tool, for one person on one Mac. It can be [shared](decis
 
 ## The design
 
-The reference is the mockup approved on 20 December 2026: [19 boards](design/README.md). A screen is finished when a
-picture of the real window beside its board shows no difference that is not explained. A button without a feature behind
-it is not shown.
-
-| Boards | Screens | Milestone |
-|---|---|---|
-| 01 to 04 | Foundations, components, states, agents | 1 · Workspace |
-| 07 to 10, 16 | Tickets, board, ticket, epic, ticket beside its terminal | 2 · GitLab tickets |
-| 12 to 14 | Files, code review, merge request | 3 · Code review |
-| 17 to 19 | Cloud agent, its settings, its states | 4 · Cloud agents |
-| 05, 06, 11, 15 | Conversation, activity, inbox, settings | 5 · Oversight |
+The [design guide](design/README.md) says how Pavonis looks. A screen is finished when it follows it, in a large window and in
+the smallest one. A button without a feature behind it is not shown.
 
 ## Not planned
 

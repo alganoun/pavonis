@@ -91,7 +91,7 @@ private struct BlockView: View {
     }
 }
 
-/// Text with the fonts of Pavonis, its lines as far apart as on the board.
+/// Text with the fonts of Pavonis, with room between its lines.
 private struct MarkdownText: View {
     let text: AttributedString
     /// Nil for the one of the text around.

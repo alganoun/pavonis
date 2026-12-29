@@ -1,7 +1,6 @@
 # Pavonis: the plan
 
-What Pavonis is: [product.md](product.md). Why things are as they are: [decisions.md](decisions.md). The issues hold the
-details; this page holds the state of each part.
+What Pavonis is: [product.md](product.md). The issues hold the details; this page holds the state of each part.
 
 ## What works
 

@@ -1,12 +1,12 @@
 import Files
 import SwiftUI
 
-/// The values of the design, defined here only. Boards and measures: docs/design.
+/// The values of the design, defined here only. The guide is docs/design.
 enum Theme {
     // Surfaces, from the back to the front.
     static let surface = color(0x101113)
     static let rail = color(0x191A1C)
-    /// Behind the sidebar and its title bar, measured on board 04. It is lighter at the top left corner.
+    /// Behind the sidebar and its title bar. It is lighter at the top left corner.
     static let sidebar = LinearGradient(
         stops: ([
             (0.05, 0x212224), (0.13, 0x1F2022), (0.21, 0x1C1D1F), (0.27, 0x1A1B1D), (0.42, 0x17181A),
@@ -94,7 +94,7 @@ enum Theme {
         static let window: CGFloat = 13
     }
 
-    /// The rows of the sidebar, in points, measured on board 04.
+    /// The rows of the sidebar, in points.
     enum Row {
         /// Between the edge of the sidebar and a row.
         static let margin: CGFloat = 10
@@ -130,7 +130,7 @@ enum Theme {
         static let hintHeight: CGFloat = 32
     }
 
-    /// The cloud agents: their rows and their page, in points, measured on boards 04 and 17.
+    /// The cloud agents: their rows and their page, in points.
     enum Cloud {
         /// What a row holds, from its edges. Its height and the centres of its lines are those of an agent row.
         static let leading: CGFloat = 10
@@ -204,7 +204,7 @@ enum Theme {
         static let chippedTitle: CGFloat = 230
     }
 
-    /// The settings of the cloud agents, in points, measured on board 18.
+    /// The settings of the cloud agents, in points.
     enum CloudSettings {
         /// Around the page, whose first centre is 40 under the line of the header.
         static let margin: CGFloat = 28
@@ -255,7 +255,7 @@ enum Theme {
         static let besideTitle: CGFloat = 190
     }
 
-    /// The card of a window without a session, in points, measured on board 03.
+    /// The card of a window without a session, in points.
     enum Card {
         static let width: CGFloat = 528
         static let padding: CGFloat = 17
@@ -269,7 +269,7 @@ enum Theme {
         static let choiceInset: CGFloat = 8
     }
 
-    /// Above and below the terminal, in points, measured on board 04.
+    /// Above and below the terminal, in points.
     enum Bar {
         static let line: CGFloat = 1
         /// The title bar already puts 4 before its first item.
@@ -289,7 +289,7 @@ enum Theme {
         static let branchGap: CGFloat = 9
     }
 
-    /// The activity page, its title bar and its button at the bottom of the sidebar, in points, measured on board 06.
+    /// The activity page, its title bar and its button at the bottom of the sidebar, in points.
     enum Activity {
         static let symbol = "square.3.layers.3d"
 
@@ -318,7 +318,7 @@ enum Theme {
         static let groupTop: CGFloat = 23.5
         static let groupHeader: CGFloat = 20
         static let groupBottom: CGFloat = 5
-        /// Where the board has a dot: its icon is centred in this.
+        /// The icon of the group is centred in this.
         static let dot: CGFloat = 7
         static let groupTextX: CGFloat = 16.5
         static let countGap: CGFloat = 10
@@ -346,7 +346,7 @@ enum Theme {
         static let barIcon: CGFloat = 12
     }
 
-    /// The settings of the look, in points, measured on board 15.
+    /// The settings of the look, in points.
     enum Settings {
         /// The column, centred, and around it. Under the line of the header, the centre of the title is at 40.
         static let column: CGFloat = 700
@@ -393,7 +393,7 @@ enum Theme {
         static let besideTitle: CGFloat = 270
     }
 
-    /// The quota of the agent programs, at the bottom of the sidebar, in points, measured on board 06.
+    /// The quota of the agent programs, at the bottom of the sidebar, in points.
     enum Quota {
         /// From the edges of the sidebar to what a block holds.
         static let leading: CGFloat = 18
@@ -410,7 +410,7 @@ enum Theme {
         static let window: CGFloat = 16
         static let windowGap: CGFloat = 9.5
         static let bottom: CGFloat = 15.5
-        /// The hour of the reset, under the label, which the board does not have.
+        /// The hour of the reset, under the label.
         static let resetText: CGFloat = 10.5
         static let reset: CGFloat = 14
         /// One line per agent when the sidebar is lower than this, plus so much for each agent shown.
@@ -421,7 +421,7 @@ enum Theme {
         static let close = color(0xF1CD83)
     }
 
-    /// The inbox, in points, measured on board 11. The margins of its detail are those of `Page`.
+    /// The inbox, in points. The margins of its detail are those of `Page`.
     enum Inbox {
         static let symbol = "tray"
         /// The count of unread beside its view, in the sidebar.
@@ -458,7 +458,7 @@ enum Theme {
         static let buttonTop: CGFloat = 16
     }
 
-    /// The line of GitLab at the bottom of the sidebar, in points, measured on board 07.
+    /// The line of GitLab at the bottom of the sidebar, in points.
     enum GitLab {
         static let height: CGFloat = 33
         static let dot: CGFloat = 7
@@ -470,7 +470,7 @@ enum Theme {
         static let meaningWidth: CGFloat = 140
     }
 
-    /// The tickets, in points, measured on board 07. Places across the list are from the edges of its area.
+    /// The tickets, in points. Places across the list are from the edges of its area.
     enum Tickets {
         /// The switch of the pages and the one of the stages: a track with its chosen part.
         static let switchHeight: CGFloat = 37
@@ -484,7 +484,7 @@ enum Theme {
         static let switchTop: CGFloat = 4
         static let lineTop: CGFloat = 12.5
         static let viewsTop: CGFloat = 9.5
-        /// Puts the title "Agents" 33 under the line, as on board 04.
+        /// Puts the title "Agents" 33 under the line.
         static let listTop: CGFloat = 22
         static let viewsTitle: CGFloat = 32
         static let viewsTitleBottom: CGFloat = 4
@@ -552,14 +552,14 @@ enum Theme {
         /// The room of the priority of a ticket, and of the chevron of a header.
         static let symbolWidth: CGFloat = 20
 
-        /// By the id of the person, modulo their number: 11 to 14 have the colors of the board.
+        /// By the id of the person, modulo their number.
         static let people = [
             color(0x98D5BD), marks[0], marks[5], marks[6], color(0xA3C6EC), color(0xF2B69A),
             color(0xBDAFE9),
         ]
     }
 
-    /// The board of the tickets, in points, measured on board 08.
+    /// The board of the tickets, in points.
     enum Board {
         /// A column, and the space around it: at the sides, between two and under them.
         static let column: CGFloat = 282.5
@@ -602,7 +602,7 @@ enum Theme {
         static let chipGap: CGFloat = 6
     }
 
-    /// The page of a ticket, in points, measured on board 09.
+    /// The page of a ticket, in points.
     enum Page {
         /// A narrower page puts the properties in the column, under the title.
         static let narrow: CGFloat = 620
@@ -686,7 +686,7 @@ enum Theme {
         /// What an arrow key scrolls.
         static let arrowStep: CGFloat = 40
 
-        /// A menu that changes a property, measured on board 09.
+        /// A menu that changes a property.
         static let menuWidth: CGFloat = 96
         static let menuHeight: CGFloat = 26
         static let menuInset: CGFloat = 11
@@ -699,7 +699,7 @@ enum Theme {
         static let editorInset: CGFloat = 5
     }
 
-    /// What makes a new ticket: its sheet, which no board shows, and its buttons, measured on boards 07, 08 and 10.
+    /// What makes a new ticket: its sheet and its buttons.
     enum NewTicket {
         static let width: CGFloat = 520
         static let description: CGFloat = 140
@@ -735,7 +735,7 @@ enum Theme {
         static let lines = 6
     }
 
-    /// The ticket beside its terminal, in points, measured on board 16. What it does not say is in `Page`.
+    /// The ticket beside its terminal, in points. What it does not say is in `Page`.
     enum Panel {
         /// Of what shows it, wherever its button is.
         static let symbol = "rectangle.split.2x1"
@@ -761,7 +761,7 @@ enum Theme {
         static let lineSpacing: CGFloat = 3.8
     }
 
-    /// What starts an agent on a ticket: the sheet, and the buttons of boards 09 and 16.
+    /// What starts an agent on a ticket: the sheet, and the buttons of a ticket.
     enum LaunchAgent {
         static let width: CGFloat = 520
         static let message: CGFloat = 150
@@ -813,7 +813,7 @@ enum Theme {
         static let message: CGFloat = 78
     }
 
-    /// The page of an epic or a milestone, in points, measured on board 10. What it does not say is in `Page`.
+    /// The page of an epic or a milestone, in points. What it does not say is in `Page`.
     enum Goal {
         static let top: CGFloat = 42
         /// Between the title, the line under it, the description, the card and the tickets.
@@ -848,7 +848,7 @@ enum Theme {
         static let dateRight: CGFloat = 16.5
     }
 
-    /// The merge requests, in points, measured on board 14. What it does not say is in `Page` and `Tickets`.
+    /// The merge requests, in points. What it does not say is in `Page` and `Tickets`.
     enum Request {
         /// The bar above the page: its switch, and the number after it.
         static let bar: CGFloat = 44.5
@@ -901,7 +901,7 @@ enum Theme {
         static let listIconCentre: CGFloat = 32
     }
 
-    /// The conversation of a session, in points, measured on board 05.
+    /// The conversation of a session, in points.
     enum Conversation {
         /// Around the column. The first bubble starts 26.5 under the line of the header.
         static let margin: CGFloat = 54
@@ -966,7 +966,7 @@ enum Theme {
         static let headerButton: CGFloat = 38
     }
 
-    /// The files page, in points, measured on board 12. Places across the page are from the sides of its parts.
+    /// The files page, in points. Places across the page are from the sides of its parts.
     enum Files {
         static let icon: CGFloat = 13
         static let branchBar: CGFloat = 52
@@ -1029,7 +1029,7 @@ enum Theme {
         static let besideTitle: CGFloat = 110
     }
 
-    /// The page of the changes, in points, measured on board 13. Places across the diff are from its left side.
+    /// The page of the changes, in points. Places across the diff are from its left side.
     enum Changes {
         /// The list, or this share of a narrower page, never under its smallest width.
         static let list: CGFloat = 402
@@ -1171,7 +1171,7 @@ enum Theme {
     /// The color of a label, as GitLab writes it: `#RRGGBB`.
     static func label(_ text: String) -> Color { UInt32(text.dropFirst(), radix: 16).map(color) ?? muted }
 
-    /// Between the terminal and the edges of its area, measured on board 04: the text starts 21 from the edge, and
+    /// Between the terminal and the edges of its area: the text starts 21 from the edge, and
     /// 20 under the line.
     static let terminalInsets = NSEdgeInsets(top: 20, left: 21, bottom: 10, right: 21)
 

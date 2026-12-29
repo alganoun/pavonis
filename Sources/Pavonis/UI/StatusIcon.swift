@@ -93,7 +93,7 @@ struct StatusPill: View {
 private struct StatusShape: Shape {
     let status: SessionStatus?
 
-    /// Drawn on the 16 x 16 grid of the mockup, then scaled.
+    /// Drawn on a 16 x 16 grid, then scaled.
     func path(in rect: CGRect) -> Path {
         var path = Path()
         func line(_ points: (CGFloat, CGFloat)...) { path.addLines(points.map { CGPoint(x: $0.0, y: $0.1) }) }

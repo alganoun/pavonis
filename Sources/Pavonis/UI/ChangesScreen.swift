@@ -508,7 +508,7 @@ extension BranchChanges {
 
 // MARK: The title bar
 
-/// The mark of the changes, as the boards draw it: that of a merge request.
+/// The mark of the changes: that of a merge request.
 struct ChangesIcon: View {
     var body: some View {
         MergeRequestShape()

@@ -332,7 +332,7 @@ extension Date {
         return translated(french: "\(day) à \(clockTime)", english: "\(day) at \(clockTime)")
     }
 
-    /// "14 h 32", as on board 03, or "2:32 PM".
+    /// "14 h 32" or "2:32 PM".
     var clockTime: String {
         guard AppLanguage.current == .french else {
             return formatted(.dateTime.hour().minute().locale(AppLanguage.current.locale))
@@ -401,7 +401,7 @@ extension InboxEntry {
         return kind == .pipelinePassed || kind == .buildFailed ? "CI" : "GitLab"
     }
 
-    /// The first name only, as on the board.
+    /// The first name only.
     var sender: String {
         person?.name.split(whereSeparator: \.isWhitespace).first.map(String.init) ?? senderName
     }
