@@ -33,7 +33,7 @@ struct TicketSheet: View {
         let found = found
         let target = found.flatMap { target(in: $0.rows) }
         VStack(alignment: .leading, spacing: Theme.Space.x3) {
-            Text("Choisir un ticket").sheetTitle()
+            Text(TicketChoiceTexts.title).sheetTitle()
             ScrollViewReader { scroller in
                 VStack(spacing: Theme.Space.x2) {
                     field(scroller)
@@ -48,9 +48,9 @@ struct TicketSheet: View {
             if let problem { Text(problem).foregroundStyle(Theme.error).fixedSize(horizontal: false, vertical: true) }
             HStack {
                 Spacer()
-                Button("Annuler", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(CommonTexts.cancel, role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 // Return is the field's, which an input method may need.
-                Button("Choisir") { takeTarget() }
+                Button(TicketChoiceTexts.choose) { takeTarget() }
                     .buttonStyle(PrimaryButtonStyle())
                     .disabled(target == nil || !model.isOnline)
             }
@@ -62,7 +62,7 @@ struct TicketSheet: View {
         HStack(spacing: Theme.Space.x2) {
             Image(systemName: "magnifyingglass").foregroundStyle(Theme.muted).accessibilityHidden(true)
             SearchField(
-                name: "Rechercher un ticket",
+                name: TicketChoiceTexts.search,
                 onChange: { (text, pointed) = ($0, nil) },
                 onMove: { move($0, scroller) },
                 onChoose: { takeTarget() },
@@ -86,9 +86,9 @@ struct TicketSheet: View {
                     }
                 }
             }
-            .accessibilityLabel("Tickets")
+            .accessibilityLabel(TicketsTexts.tickets)
         } else {
-            Text("Aucun ticket trouvé")
+            Text(TicketChoiceTexts.nothingFound)
                 .foregroundStyle(Theme.muted)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }

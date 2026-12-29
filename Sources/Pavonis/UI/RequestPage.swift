@@ -48,7 +48,10 @@ struct RequestPage: View {
     private var bar: some View {
         HStack(spacing: Theme.Request.barGap) {
             SegmentedSwitch(
-                choices: [.init(value: false, title: "Aperçu"), .init(value: true, title: "Diff")],
+                choices: [
+                    .init(value: false, title: MergeRequestTexts.overview),
+                    .init(value: true, title: MergeRequestTexts.diff),
+                ],
                 chosen: tab != .overview, height: Theme.Tickets.stagesHeight, chosenHeight: Theme.Tickets.stageChosen
             ) { isDiff in
                 if isDiff != (tab != .overview) { tab = isDiff ? .diff(from: 0) : .overview }
@@ -63,7 +66,7 @@ struct RequestPage: View {
             if let prepareMerge {
                 Button(action: prepareMerge) {
                     Label {
-                        Text("Préparer la fusion")
+                        Text(MergeTexts.prepare)
                     } icon: {
                         MergeRequestShape()
                             .stroke(style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
@@ -92,11 +95,11 @@ struct RequestPage: View {
     }
 
     private var noDiff: String {
-        if let problem = reading.problem { return "GitLab · \(problem.title)" }
-        guard reading.details != nil else { return "Lecture du diff…" }
+        if let problem = reading.problem { return GitLabTexts.problem(problem.title) }
+        guard reading.details != nil else { return MergeRequestTexts.readingDiff }
         return reading.files == nil
-            ? "GitLab ne donne pas les fichiers de cette merge request."
-            : "Cette merge request ne change aucun fichier."
+            ? MergeRequestTexts.filesNotGiven
+            : MergeRequestTexts.changesNoFile
     }
 
     // MARK: The overview
@@ -125,7 +128,7 @@ struct RequestPage: View {
         PageColumn(top: Theme.Request.top, takesKeys: takesKeys, back: back) {
             HStack(spacing: Theme.Request.stateGap) {
                 Tag(text: request.stateTitle)
-                Text(verbatim: "Demande de fusion  ·  !\(request.iid)")
+                Text(verbatim: MergeRequestTexts.kindAndNumber(request.iid))
                     .font(Typeface.text(Theme.Page.text))
                     .foregroundStyle(Theme.muted)
                     .lineLimit(1)
@@ -140,14 +143,14 @@ struct RequestPage: View {
             branches.padding(.top, Theme.Request.branchTop)
             if isNarrow { panel.padding(.top, Theme.Page.sectionTop) }
             if let description = request.description, !description.isEmpty {
-                heading("Résumé").padding(.top, Theme.Request.summaryTop)
+                heading(MergeRequestTexts.summary).padding(.top, Theme.Request.summaryTop)
                 MarkdownView(text: description, page: project).padding(.top, Theme.Page.textTop)
             }
             checks
             if let problem = reading.problem {
                 ReadProblem(problem: problem, retry: retry).padding(.top, Theme.Request.cardTop)
             } else if reading.details == nil {
-                note("Lecture du pipeline et des fichiers…").padding(.top, Theme.Request.cardTop)
+                note(MergeRequestTexts.readingDetails).padding(.top, Theme.Request.cardTop)
             }
             files
         }
@@ -166,7 +169,7 @@ struct RequestPage: View {
         }
         .foregroundStyle(Theme.muted)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("De \(request.sourceBranch) vers \(request.targetBranch)")
+        .accessibilityLabel(MergeRequestTexts.branches(from: request.sourceBranch, to: request.targetBranch))
     }
 
     /// The pipeline, then each thing that GitLab still asks for.
@@ -178,7 +181,7 @@ struct RequestPage: View {
             }
             VStack(alignment: .leading, spacing: Theme.Request.checkGap) {
                 if details.pipeline == nil, request.state == "opened" {
-                    CheckRow(words: "Aucun pipeline visible", isDone: false)
+                    CheckRow(words: PipelineTexts.noPipeline, isDone: false)
                 }
                 if let approvals = details.approvals, let words = approvals.words {
                     let isDone = approvals.left == 0
@@ -198,8 +201,8 @@ struct RequestPage: View {
 
     @ViewBuilder private var files: some View {
         if let files = reading.files {
-            heading("Fichiers modifiés").padding(.top, Theme.Request.filesTop)
-            if files.isEmpty { note("Aucun fichier.").padding(.top, Theme.Page.sectionGap) }
+            heading(MergeRequestTexts.changedFiles).padding(.top, Theme.Request.filesTop)
+            if files.isEmpty { note(MergeRequestTexts.noFile).padding(.top, Theme.Page.sectionGap) }
             LazyVStack(spacing: 0) {
                 ForEach(files) { file in
                     RequestFileRow(file: file, isLeftOut: reading.leftOut.contains(file.path)) {
@@ -209,7 +212,7 @@ struct RequestPage: View {
             }
             .padding(.top, Theme.Request.filesBottom)
         } else if reading.details != nil {
-            note("GitLab ne donne pas les fichiers de cette merge request.").padding(.top, Theme.Request.filesTop)
+            note(MergeRequestTexts.filesNotGiven).padding(.top, Theme.Request.filesTop)
         }
     }
 
@@ -225,12 +228,12 @@ struct RequestPage: View {
 
     private var panel: some View {
         VStack(alignment: .leading, spacing: 0) {
-            PanelTitle(text: "Participants").padding(.bottom, Theme.Page.panelTitleBottom)
-            PanelProperty(name: "Auteur") { people([request.author].compactMap(\.self)) }
-            PanelProperty(name: "Review") { people(request.reviewers ?? []) }
+            PanelTitle(text: MergeRequestTexts.participants).padding(.bottom, Theme.Page.panelTitleBottom)
+            PanelProperty(name: MergeRequestTexts.author) { people([request.author].compactMap(\.self)) }
+            PanelProperty(name: MergeRequestTexts.reviewers) { people(request.reviewers ?? []) }
             if !tickets.isEmpty {
                 Theme.border.frame(height: Theme.Bar.line).padding(.vertical, Theme.Page.panelGap)
-                PanelTitle(text: tickets.count == 1 ? "Ticket lié" : "Tickets liés")
+                PanelTitle(text: tickets.count == 1 ? MergeRequestTexts.linkedTicket : MergeRequestTexts.linkedTickets)
                 ForEach(tickets, id: \.row.id) { ticket in
                     linked(ticket.row, ticket.agents.first).padding(.top, Theme.Request.ticketTop)
                 }
@@ -242,7 +245,7 @@ struct RequestPage: View {
 
     private func people(_ people: [Person]) -> some View {
         VStack(alignment: .leading, spacing: Theme.Page.valueGap) {
-            if people.isEmpty { Text("Personne") }
+            if people.isEmpty { Text(GitLabTexts.nobody) }
             ForEach(people) { person in
                 HStack(spacing: Theme.Page.valueGap) {
                     Avatar(people: [person])
@@ -268,16 +271,16 @@ struct RequestPage: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .help(Text(verbatim: "Ouvrir le ticket #\(row.issue.iid)"))
-            .accessibilityLabel(Text(verbatim: "Ticket \(row.issue.iid), \(row.issue.title)"))
+            .help(Text(verbatim: MergeRequestTexts.openTicket(row.issue.iid)))
+            .accessibilityLabel(Text(verbatim: MergeRequestTexts.spokenTicket(row.issue.iid, row.issue.title)))
             if let agent {
                 Button {
                     show(agent.address)
                 } label: {
-                    Label("Reprendre", systemImage: "apple.terminal")
+                    Label(ActivityTexts.resume, systemImage: "apple.terminal")
                 }
                 .buttonStyle(CardButtonStyle())
-                .help("Afficher le terminal de « \(agent.title) »")
+                .help(MergeRequestTexts.showTerminal(of: agent.title))
                 .padding(.top, Theme.Request.resumeTop)
             }
         }
@@ -335,7 +338,8 @@ private struct RequestFileRow: View {
                     .help(file.shownPath)
                 Spacer(minLength: Theme.Space.x3)
                 if isLeftOut {
-                    Text("diff absent").font(Typeface.text(Theme.TextSize.label)).foregroundStyle(Theme.muted)
+                    Text(MergeRequestTexts.diffMissing)
+                        .font(Typeface.text(Theme.TextSize.label)).foregroundStyle(Theme.muted)
                 } else {
                     LineCounts(added: file.added, removed: file.removed)
                 }
@@ -375,8 +379,8 @@ struct RequestTitle: View {
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .help("Retour : \(behind) (Échap)")
-            .accessibilityLabel("Retour : \(behind)")
+            .help(MergeRequestTexts.backWithShortcut(to: behind))
+            .accessibilityLabel(GitLabTexts.back(to: behind))
             if let ticket {
                 TicketStatusIcon(group: ticket.group).help(ticket.group.title)
                 Text(verbatim: "#\(ticket.issue.iid)")

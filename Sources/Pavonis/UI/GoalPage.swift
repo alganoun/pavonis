@@ -33,11 +33,11 @@ struct GoalPage: View {
             }
             ProgressCard(progress: progress, project: project).padding(.top, Theme.Goal.cardTop)
             HStack {
-                Text("Tickets associés")
+                Text(GoalTexts.tickets)
                     .font(Typeface.text(Theme.TextSize.card, .semibold))
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                Button(action: list) { Label("Voir la liste", systemImage: TicketLayout.list.symbol) }
+                Button(action: list) { Label(GoalTexts.viewList, systemImage: TicketLayout.list.symbol) }
                     .buttonStyle(CardButtonStyle())
             }
             .padding(.top, Theme.Goal.ticketsTop)
@@ -46,7 +46,7 @@ struct GoalPage: View {
                 ForEach(progress.groups.flatMap(\.rows)) { row in
                     GoalTicket(row: row) { open(row.issue.iid) }
                         .contextMenu {
-                            if let page = row.issue.page { Button("Ouvrir dans GitLab") { openPage(page) } }
+                            if let page = row.issue.page { Button(GitLabTexts.openInGitLab) { openPage(page) } }
                         }
                 }
             }
@@ -62,7 +62,7 @@ struct GoalPage: View {
             if let day = goal.dueDate {
                 HStack(spacing: Theme.Goal.flagGap) {
                     Image(systemName: "flag")
-                    Text(verbatim: "Livraison le \(day.writtenDay(.wide))")
+                    Text(verbatim: GoalTexts.due(day.writtenDay(.wide)))
                 }
                 .frame(height: Theme.Page.stateHeight)
             }
@@ -72,9 +72,9 @@ struct GoalPage: View {
                     Text(verbatim: author.name)
                 }
                 .frame(height: Theme.Page.stateHeight)
-                .help("Créé par \(author.name)")
+                .help(GoalTexts.created(by: author.name))
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Créé par \(author.name)")
+                .accessibilityLabel(GoalTexts.created(by: author.name))
             }
             Tag(text: LabelMeaning.status(progress.status).title).foregroundStyle(Theme.rowText)
         }
@@ -91,7 +91,7 @@ private struct ProgressCard: View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.card)
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("Progression").font(Typeface.text(Theme.TextSize.body, .semibold))
+                Text(GoalTexts.progress).font(Typeface.text(Theme.TextSize.body, .semibold))
                 Spacer()
                 Text(verbatim: progress.doneText)
                     .font(Typeface.text(Theme.TextSize.label))
@@ -128,7 +128,7 @@ private struct ProgressCard: View {
         .padding(.vertical, Theme.Goal.cardPadding)
         .background(Theme.raised, in: shape)
         .overlay { shape.strokeBorder(Theme.border) }
-        .help("Seulement les tickets de \(project.path.dropFirst())")
+        .help(GoalTexts.onlyTickets(of: String(project.path.dropFirst())))
     }
 }
 
@@ -206,7 +206,7 @@ private struct GoalTicket: View {
             Text(row.issue.updatedAt.ticketDay())
                 .font(Typeface.text(Theme.TextSize.label))
                 .foregroundStyle(Theme.muted)
-                .help("Mis à jour le \(row.issue.updatedAt.longDayAndTime)")
+                .help(GitLabTexts.updated(row.issue.updatedAt.longDayAndTime))
         }
         .lineLimit(1)
         .fixedSize()

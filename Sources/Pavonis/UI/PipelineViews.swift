@@ -25,7 +25,7 @@ struct PipelineCard: View {
                 counts(PipelineStatus.counts(of: sorted))
             } else if jobs == nil {
                 line
-                Text("GitLab ne montre pas les jobs à ton compte.")
+                Text(PipelineTexts.jobsNotShown)
                     .foregroundStyle(Theme.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.leading, Theme.Request.jobIconCentre - Theme.Request.icon / 2)
@@ -56,14 +56,14 @@ struct PipelineCard: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .help("Ouvrir le pipeline dans GitLab")
+            .help(PipelineTexts.openInGitLab)
             Spacer(minLength: 0)
             if count > Theme.Request.jobsShown {
                 Button {
                     isOpen.toggle()
                 } label: {
                     HStack(spacing: Theme.Page.valueGap) {
-                        Text(verbatim: isOpen ? "Voir moins de jobs" : "Voir les \(count) jobs")
+                        Text(verbatim: isOpen ? PipelineTexts.viewFewerJobs : PipelineTexts.viewJobs(count))
                         Image(systemName: "chevron.right")
                             .font(.system(size: Theme.TextSize.secondary, weight: .semibold))
                             .rotationEffect(isOpen ? .degrees(90) : .zero)
@@ -83,7 +83,7 @@ struct PipelineCard: View {
     private var facts: String {
         let time =
             pipeline.duration.map(\.writtenDuration)
-            ?? (pipeline.state.isMoving ? pipeline.startedAt.map { "depuis \($0.dayAndTime)" } : nil)
+            ?? (pipeline.state.isMoving ? pipeline.startedAt.map { PipelineTexts.since($0.dayAndTime) } : nil)
         return ["#\(pipeline.id)", time].compactMap(\.self).joined(separator: " · ")
     }
 
@@ -150,7 +150,7 @@ private struct JobRow: View {
         .buttonStyle(.plain)
         .disabled(page == nil)
         .onHover { isHovered = $0 }
-        .help("\(job.name) · \(job.state.title(of: 1))\nOuvrir dans GitLab")
+        .help("\(job.name) · \(job.state.title(of: 1))\n\(GitLabTexts.openInGitLab)")
         .accessibilityLabel(
             [job.name, job.state.title(of: 1), job.stage, job.duration.map(\.writtenDuration)].compactMap(\.self)
                 .joined(separator: ", "))
@@ -214,15 +214,15 @@ struct RequestLink: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .help("Ouvrir la merge request « \(request.title) »")
+        .help(PipelineTexts.openRequest(request.title))
     }
 
     private var words: String {
         // What was read before is not said as if it were true now.
-        if let problem = reading?.problem { return "!\(request.iid) · GitLab · \(problem.title)" }
+        if let problem = reading?.problem { return "!\(request.iid) · \(GitLabTexts.problem(problem.title))" }
         let details = reading?.details
-        let jobs = details?.jobs.map { $0.count == 1 ? "1 job" : "\($0.count) jobs" }
-        let pipeline = details.map { $0.pipeline?.state.pipelineTitle ?? "Aucun pipeline visible" }
+        let jobs = details?.jobs.map { PipelineTexts.jobs($0.count) }
+        let pipeline = details.map { $0.pipeline?.state.pipelineTitle ?? PipelineTexts.noPipeline }
         return ["!\(request.iid)", pipeline, details?.pipeline == nil ? nil : jobs].compactMap(\.self)
             .joined(separator: " · ")
     }

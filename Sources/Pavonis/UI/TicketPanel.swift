@@ -38,7 +38,7 @@ struct TicketPanel: View {
                 if let description = issue.description, !description.isEmpty {
                     MarkdownView(text: description, page: project).padding(.top, Theme.Panel.textTop)
                 }
-                section("Agents liés") {
+                section(GitLabTexts.linkedAgents) {
                     CloudSettingsButton { model.openCloudSettings(on: entry?.settings.project) }
                 }
                 VStack(spacing: Theme.Panel.sectionGap) {
@@ -54,7 +54,7 @@ struct TicketPanel: View {
                     }
                 }
                 .padding(.top, Theme.Panel.sectionGap)
-                section("Commentaires")
+                section(CommentTexts.comments)
                 TicketComments(discussion: entry?.discussions[issue.iid], project: project, isCompact: true) {
                     model.tickets.readComments(of: issue.iid, in: space.id)
                 }
@@ -78,7 +78,7 @@ struct TicketPanel: View {
         // A text selected here had the keys. Under another page, the terminal must not take them.
         .onDisappear { DispatchQueue.main.async { if model.page == .agents { model.host.takeKeyboardIfFree() } } }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Ticket \(issue.iid)")
+        .accessibilityLabel(TicketPageTexts.ticket(issue.iid))
     }
 
     /// Where the ticket is on GitLab.
@@ -88,7 +88,7 @@ struct TicketPanel: View {
                 if let page = issue.page { openPage(page) }
             } label: {
                 HStack(spacing: Theme.Page.agentGap) {
-                    Text(verbatim: "GitLab · #\(issue.iid)")
+                    Text(verbatim: TicketPageTexts.reference(issue.iid))
                     Image(systemName: "arrow.up.right.square")
                 }
                 .contentShape(.rect)
@@ -96,8 +96,8 @@ struct TicketPanel: View {
             .buttonStyle(.plain)
             .disabled(issue.page == nil)
             .fixedSize()
-            .help("Ouvrir dans GitLab")
-            .accessibilityLabel("Ouvrir le ticket \(issue.iid) dans GitLab")
+            .help(GitLabTexts.openInGitLab)
+            .accessibilityLabel(TicketPageTexts.openTicketInGitLab(issue.iid))
             Spacer(minLength: 0)
             if let path = entry?.settings.project.path {
                 Text(verbatim: path).foregroundStyle(Theme.muted).lineLimit(1).truncationMode(.middle).help(path)
@@ -115,7 +115,7 @@ struct TicketPanel: View {
             .frame(minHeight: Theme.Page.stateHeight)
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: Theme.Page.valueGap) {
-                if issue.assignees.isEmpty { Text("Personne").foregroundStyle(Theme.muted) }
+                if issue.assignees.isEmpty { Text(GitLabTexts.nobody).foregroundStyle(Theme.muted) }
                 ForEach(issue.assignees) { person in
                     HStack(spacing: Theme.Page.valueGap) {
                         Avatar(people: [person])

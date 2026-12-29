@@ -36,7 +36,7 @@ struct MergeSheet: View {
         switch merge.state {
         case .reading:
             header(entry?.list?.request(merge.iid))
-            paragraph("Lecture de la merge request…", Theme.muted)
+            paragraph(MergeTexts.reading, Theme.muted)
         case .unread(let problem):
             header(entry?.list?.request(merge.iid))
             ReadProblem(problem: problem) { tickets.prepareMerge(merge.iid, in: space.id) }
@@ -53,7 +53,7 @@ struct MergeSheet: View {
 
     private func header(_ request: MergeRequest?) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.x1) {
-            Text("Préparer la fusion").sheetTitle()
+            Text(MergeTexts.prepare).sheetTitle()
             if let request {
                 line("!\(request.iid) · \(request.title)")
                 line("\(request.sourceBranch) → \(request.targetBranch)")
@@ -76,7 +76,7 @@ struct MergeSheet: View {
                     fields(draft)
                 }
                 if let problem = entry?.requests[request.iid]?.problem {
-                    paragraph("GitLab · \(problem.title)", Theme.muted)
+                    paragraph(GitLabTexts.problem(problem.title), Theme.muted)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -90,7 +90,7 @@ struct MergeSheet: View {
         // Once it is no longer open, it may be that Pavonis merged it: nothing is said of that here.
         case .changed(let since) where sight.request.state == "opened":
             VStack(alignment: .leading, spacing: Theme.Space.x1) {
-                paragraph("La merge request a changé. Rien n’a été fusionné.", Theme.waiting)
+                paragraph(MergeTexts.hasChanged, Theme.waiting)
                 ForEach(MergeDifference.between(since, sight), id: \.self) { difference in
                     paragraph("• \(difference.line(sight))", Theme.waiting)
                 }
@@ -106,7 +106,7 @@ struct MergeSheet: View {
         let approvals = entry?.requests[sight.request.iid]?.details?.approvals
         let pipeline = sight.pipeline?.state
         return VStack(alignment: .leading, spacing: Theme.Request.checkGap) {
-            CheckRow(words: pipeline?.pipelineTitle ?? "Aucun pipeline visible", isDone: pipeline == .passed)
+            CheckRow(words: pipeline?.pipelineTitle ?? PipelineTexts.noPipeline, isDone: pipeline == .passed)
             if let approvals, let words = approvals.words { CheckRow(words: words, isDone: approvals.left == 0) }
             ForEach(sight.words(approvals: approvals), id: \.self) { CheckRow(words: $0, isDone: sight.isMergeable) }
         }
@@ -116,26 +116,26 @@ struct MergeSheet: View {
         let request = draft.base.request
         // Before the messages, so that a warning does not push them out of sight.
         VStack(alignment: .leading, spacing: Theme.Space.x1) {
-            Toggle("Regrouper les commits en un seul", isOn: binding(\.squashes, draft.squashes))
+            Toggle(MergeTexts.squash, isOn: binding(\.squashes, draft.squashes))
                 .disabled(draft.rules.squash != .free)
             if draft.rules.squash != .free {
-                let words = draft.rules.squash == .always ? "l’impose" : "ne le permet pas"
-                paragraph("Le projet \(words).", Theme.muted)
+                paragraph(
+                    draft.rules.squash == .always ? MergeTexts.alwaysSquashes : MergeTexts.neverSquashes, Theme.muted)
             }
             Toggle(isOn: binding(\.removesSource, draft.removesSource)) {
-                line("Supprimer la branche \(request.sourceBranch) après la fusion")
+                line(MergeTexts.deleteBranch(request.sourceBranch))
             }
         }
         if draft.rules.makesMergeCommit {
             editor(
-                "Message du commit de fusion", binding(\.message, draft.message), .message,
+                MergeTexts.mergeMessage, binding(\.message, draft.message), .message,
                 height: Theme.Merge.message, isModelled: draft.rules.hasMergeTemplate)
         } else {
-            paragraph("Aucun commit de fusion : \(request.targetBranch) avance jusqu’au dernier commit.", Theme.muted)
+            paragraph(MergeTexts.noMergeCommit(target: request.targetBranch), Theme.muted)
         }
         if draft.squashes {
             editor(
-                "Message du commit regroupé", binding(\.squashMessage, draft.squashMessage), .squashMessage,
+                MergeTexts.squashMessage, binding(\.squashMessage, draft.squashMessage), .squashMessage,
                 height: Theme.Merge.squashMessage, isModelled: draft.rules.hasSquashTemplate)
         }
     }
@@ -157,7 +157,7 @@ struct MergeSheet: View {
                 .overlay { shape.strokeBorder(Theme.border) }
                 .overlay(alignment: .topLeading) {
                     if text.wrappedValue.isEmpty {
-                        Text(isModelled ? "GitLab l’écrit avec le modèle du projet" : "GitLab l’écrit")
+                        Text(isModelled ? MergeTexts.writtenWithTemplate : MergeTexts.writtenByGitLab)
                             .foregroundStyle(Theme.muted)
                             .padding(Theme.Space.x1)
                             .allowsHitTesting(false)
@@ -181,34 +181,37 @@ struct MergeSheet: View {
     /// What will be sent, in plain words. The messages come last, as they can be long.
     @ViewBuilder private func confirmation(_ draft: MergeDraft) -> some View {
         let request = draft.base.request
-        Text(verbatim: "Fusionner \(request.sourceBranch) dans \(request.targetBranch) ?")
+        Text(verbatim: MergeTexts.question(source: request.sourceBranch, target: request.targetBranch))
             .sheetTitle()
             .lineLimit(2)
             .truncationMode(.middle)
         line("!\(request.iid) · \(request.title)")
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.x3) {
-                line("La branche \(request.sourceBranch) sera \(draft.removesSource ? "supprimée" : "gardée").")
-                if !draft.squashes { paragraph("Les commits sont gardés tels quels.", Theme.text) }
+                line(
+                    draft.removesSource
+                        ? MergeTexts.branchWillBeDeleted(request.sourceBranch)
+                        : MergeTexts.branchWillBeKept(request.sourceBranch))
+                if !draft.squashes { paragraph(MergeTexts.commitsAreKept, Theme.text) }
                 if !draft.rules.makesMergeCommit {
-                    paragraph("Aucun commit de fusion ne sera créé.", Theme.text)
+                    paragraph(MergeTexts.noMergeCommit, Theme.text)
                 } else {
-                    written("Un commit de fusion, avec ce message :", draft.message)
+                    written(MergeTexts.mergeCommitWithMessage, draft.message)
                 }
                 if draft.squashes {
-                    written("Les commits sont regroupés en un seul, avec ce message :", draft.squashMessage)
+                    written(MergeTexts.squashedWithMessage, draft.squashMessage)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        paragraph("Pavonis ne peut pas annuler une fusion.", Theme.waiting)
+        paragraph(MergeTexts.cannotBeUndone, Theme.waiting)
     }
 
     private func written(_ title: String, _ message: String) -> some View {
         let isEmpty = message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         return VStack(alignment: .leading, spacing: Theme.Space.x1) {
             paragraph(title, Theme.text)
-            paragraph(isEmpty ? "Écrit par GitLab." : message, Theme.muted).textSelection(.enabled)
+            paragraph(isEmpty ? MergeTexts.messageByGitLab : message, Theme.muted).textSelection(.enabled)
         }
     }
 
@@ -218,23 +221,23 @@ struct MergeSheet: View {
         HStack(spacing: Theme.Space.x2) {
             switch merge?.step {
             case .sending:
-                Text("Fusion…").foregroundStyle(Theme.muted)
+                Text(MergeTexts.merging).foregroundStyle(Theme.muted)
                 Spacer()
             case .confirming:
-                button("Fusionner", isMain: true) { tickets.merge(in: space.id) }
+                button(MergeTexts.merge, isMain: true) { tickets.merge(in: space.id) }
                 Spacer()
-                button("Retour") { tickets.backToMerge(in: space.id) }
+                button(MergeTexts.back) { tickets.backToMerge(in: space.id) }
                     .keyboardShortcut(.cancelAction)
                     // With the keyboard navigation of macOS, a second press of Space must not reach « Fusionner ».
                     .focused($focus, equals: .back)
                     .onAppear { focus = .back }
             default:
                 if let draft = merge?.draft {
-                    button("Actualiser") { tickets.readRequest(draft.base.request.iid, in: space.id) }
+                    button(GitLabTexts.refresh) { tickets.readRequest(draft.base.request.iid, in: space.id) }
                 }
                 Spacer()
-                button("Annuler") { tickets.cancelMerge(in: space.id) }.keyboardShortcut(.cancelAction)
-                button("Continuer", isMain: true) { tickets.askMerge(in: space.id) }
+                button(CommonTexts.cancel) { tickets.cancelMerge(in: space.id) }.keyboardShortcut(.cancelAction)
+                button(MergeTexts.goOn, isMain: true) { tickets.askMerge(in: space.id) }
                     // In a message, Return is a new line.
                     .keyboardShortcut(focus == .message || focus == .squashMessage ? nil : .defaultAction)
                     .disabled(merge?.draft?.base.isMergeable != true)

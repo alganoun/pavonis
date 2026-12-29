@@ -16,13 +16,13 @@ struct InboxScreen: View {
 
     var body: some View {
         if entries.isEmpty {
-            FileMessage(text: "Rien ne t’attend.")
+            FileMessage(text: InboxTexts.nothingWaits)
         } else {
             GeometryReader { area in
                 HStack(spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
                         if let problem = entry.tickets?.inboxProblem {
-                            ReadProblem(problem: problem, effect: "Cette liste peut être incomplète.") {
+                            ReadProblem(problem: problem, effect: InboxTexts.mayBeIncomplete) {
                                 model.tickets.read(space.id)
                             }
                             .padding([.horizontal, .top], Theme.Inbox.margin + Theme.Inbox.rowInset)
@@ -74,12 +74,12 @@ struct InboxScreen: View {
 
     @ViewBuilder private func menu(of item: InboxEntry) -> some View {
         let isRead = entry.isRead(item)
-        Button(isRead ? "Marquer comme non lu" : "Marquer comme lu") {
+        Button(isRead ? InboxTexts.markAsUnread : InboxTexts.markAsRead) {
             model.tickets.markInbox([item.id], read: !isRead, in: space.id)
         }
-        Button("Tout marquer comme lu") { model.tickets.markAllInboxRead(in: space.id) }
+        Button(InboxTexts.markAllAsRead) { model.tickets.markAllInboxRead(in: space.id) }
             .disabled(entry.unread == 0)
-        if let page = item.page, page.isWebPage { Button("Ouvrir dans GitLab") { openPage(page) } }
+        if let page = item.page, page.isWebPage { Button(GitLabTexts.openInGitLab) { openPage(page) } }
     }
 
     private func open(_ id: String) {
@@ -147,7 +147,7 @@ private struct InboxRow: View {
 
     private func spoken(_ place: String) -> String {
         let words = [item.senderName, item.headline, place, Elapsed(since: item.date, at: .now).ago]
-        return ((isRead ? [] : ["Non lu"]) + words).joined(separator: ", ")
+        return ((isRead ? [] : [InboxTexts.unread]) + words).joined(separator: ", ")
     }
 }
 
@@ -285,10 +285,10 @@ private struct InboxDetail: View {
 
     @ViewBuilder private var way: some View {
         switch item.place {
-        case .ticket: button("Voir le ticket", "square.on.square")
-        case .request: button("Voir la merge request", "arrow.triangle.merge")
+        case .ticket: button(InboxTexts.viewTicket, "square.on.square")
+        case .request: button(InboxTexts.viewRequest, "arrow.triangle.merge")
         case .elsewhere:
-            if item.page?.isWebPage == true { button("Ouvrir dans GitLab", "arrow.up.right.square") }
+            if item.page?.isWebPage == true { button(GitLabTexts.openInGitLab, "arrow.up.right.square") }
         }
     }
 
@@ -320,7 +320,7 @@ private struct InboxAgentCard: View {
                 }
             }
             if isWaiting {
-                Text(verbatim: item.question ?? "Sa question est dans son terminal.")
+                Text(verbatim: item.question ?? ActivityTexts.questionIsInTerminal)
                     .foregroundStyle(item.question == nil ? Theme.muted : Theme.text)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
@@ -329,7 +329,7 @@ private struct InboxAgentCard: View {
                 if isWaiting { answer(item.address) } else { show(item.address) }
             } label: {
                 Label(
-                    isWaiting ? "Répondre à l’agent" : "Voir l’agent",
+                    isWaiting ? InboxTexts.answerAgent : InboxTexts.viewAgent,
                     systemImage: isWaiting ? "text.bubble" : "apple.terminal")
             }
             .buttonStyle(CardButtonStyle(isMain: isWaiting))
@@ -361,7 +361,7 @@ struct InboxTitle: View {
     var body: some View {
         HStack(spacing: Theme.Bar.titleGap) {
             Image(systemName: Theme.Inbox.symbol).foregroundStyle(Theme.muted).accessibilityHidden(true)
-            Text("Inbox")
+            Text(InboxTexts.inbox)
         }
         .font(Typeface.text(Theme.TextSize.body, .medium))
         .foregroundStyle(Theme.text)

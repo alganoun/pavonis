@@ -25,6 +25,16 @@ The English of each term that the app shows. Use these words in every part, and 
 | Barre latérale | Sidebar | |
 | Mise à jour | Update | A new version of Pavonis |
 | Lecture seule | Read-only | A session that is only watched |
+| Tableau | Board | The tickets in columns, by status |
+| Epic, milestone | Epic, milestone | |
+| Assigné à | Assignee | |
+| Personne | Nobody | For a ticket that nobody has |
+| Échéance | Due date | |
+| Brouillon | Draft | A merge request that is not ready |
+| Aperçu | Overview | |
+| Approbation | Approval | |
+| Regrouper les commits | Squash the commits | |
+| Droit d’un token | Scope of a token | |
 
 ## Statuses
 
@@ -36,6 +46,18 @@ The English of each term that the app shows. Use these words in every part, and 
 | Erreur | Error |
 | Inactif | Idle |
 | Session terminée | Session ended |
+
+## Tickets
+
+| French | English |
+|---|---|
+| Backlog | Backlog |
+| En cours | In progress |
+| En revue | In review |
+| Terminé | Done |
+| Statuts contradictoires | Conflicting statuses |
+| Urgente, haute, moyenne, basse | Urgent, high, medium, low |
+| Bug, tâche | Bug, task |
 
 ## Actions
 
@@ -60,6 +82,13 @@ The English of each term that the app shows. Use these words in every part, and 
 | Afficher | Show |
 | Masquer | Hide |
 | Changer d’espace | Change space |
+| Actualiser | Refresh |
+| Envoyer | Send |
+| Commenter | Comment |
+| Rétablir | Undo |
+| Retour | Back |
+| Continuer | Continue |
+| Régler le projet | Set up the project |
 
 ## How it is written
 

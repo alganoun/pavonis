@@ -69,7 +69,7 @@ struct TicketPage: View {
             }
             development
             Theme.border.frame(height: Theme.Bar.line).padding(.top, Theme.Page.lineTop)
-            heading("Activité").padding(.top, Theme.Page.activityTop)
+            heading(TicketPageTexts.activity).padding(.top, Theme.Page.activityTop)
             TicketComments(discussion: discussion, project: project, retry: retry)
             if let editing {
                 CommentField(editing: editing, iid: issue.iid, isRead: discussion?.comments != nil, focus: commentFocus)
@@ -112,7 +112,7 @@ struct TicketPage: View {
 
     @ViewBuilder private var development: some View {
         if !row.mergeRequests.isEmpty {
-            heading("Développement").padding(.top, Theme.Page.sectionTop)
+            heading(TicketPageTexts.development).padding(.top, Theme.Page.sectionTop)
             VStack(spacing: Theme.Page.sectionGap) {
                 ForEach(row.mergeRequests) { request in
                     MergeRequestCard(request: request) { openRequest(request.iid) }
@@ -142,20 +142,15 @@ struct TicketComments: View {
         }
         if let comments = discussion?.comments {
             if comments.unreadable > 0 {
-                note(
-                    comments.unreadable == 1
-                        ? "1 commentaire n’a pas pu être lu."
-                        : "\(comments.unreadable) commentaires n’ont pas pu être lus."
-                )
-                .padding(.top, Theme.Page.commentTop)
+                note(CommentTexts.unreadable(comments.unreadable)).padding(.top, Theme.Page.commentTop)
             } else if written.isEmpty, discussion?.problem == nil {
-                note("Aucun commentaire.").padding(.top, Theme.Page.commentTop)
+                note(CommentTexts.noComment).padding(.top, Theme.Page.commentTop)
             }
         }
         if let problem = discussion?.problem {
             ReadProblem(problem: problem, retry: retry).padding(.top, Theme.Page.commentTop)
         } else if discussion?.comments == nil {
-            note("Lecture des commentaires…").padding(.top, Theme.Page.commentTop)
+            note(CommentTexts.reading).padding(.top, Theme.Page.commentTop)
         }
     }
 
@@ -177,7 +172,7 @@ struct ReadProblem: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Card.spacing) {
-            Text(verbatim: "GitLab · \(problem.title)")
+            Text(verbatim: GitLabTexts.problem(problem.title))
                 .font(Typeface.text(Theme.TextSize.body, .semibold))
                 .foregroundStyle(Theme.waiting)
             Text([effect, problem.advice].compactMap(\.self).joined(separator: " "))
@@ -185,7 +180,7 @@ struct ReadProblem: View {
                 .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
-            Button(action: retry) { Label("Réessayer", systemImage: "arrow.clockwise") }
+            Button(action: retry) { Label(CommonTexts.tryAgain, systemImage: "arrow.clockwise") }
                 .buttonStyle(CardButtonStyle())
         }
     }
@@ -261,10 +256,11 @@ private struct MergeRequestCard: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
-        .help(Text(verbatim: "Ouvrir !\(request.iid)"))
+        .help(Text(verbatim: TicketPageTexts.openRequest(request.iid)))
         .accessibilityLabel(
-            "Merge request \(request.iid), \(request.title), \(request.stateTitle), de \(request.sourceBranch) "
-                + "vers \(request.targetBranch)")
+            TicketPageTexts.spokenRequest(
+                request.iid, request.title, state: request.stateTitle, from: request.sourceBranch,
+                to: request.targetBranch))
     }
 }
 
@@ -280,11 +276,11 @@ private struct TicketProperties: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            title("Propriétés").padding(.bottom, Theme.Page.panelTitleBottom)
-            property("Statut", isControl: editing != nil) {
+            title(TicketPageTexts.properties).padding(.bottom, Theme.Page.panelTitleBottom)
+            property(GitLabTexts.status, isControl: editing != nil) {
                 TicketStatusIcon(group: row.group)
                 if let editing {
-                    PillMenu(title: row.group.title, name: "Statut") {
+                    PillMenu(title: row.group.title, name: GitLabTexts.status, isAlwaysWhole: true) {
                         StatusChoices(issue: row.issue, editing: editing)
                     }
                 } else {
@@ -292,30 +288,30 @@ private struct TicketProperties: View {
                 }
             }
             if let priority = row.priority {
-                property("Priorité") {
+                property(GitLabTexts.priority) {
                     PriorityIcon(priority: priority)
                     Text(LabelMeaning.priority(priority).title)
                 }
             }
             if let type = row.type {
-                property("Type") {
+                property(GitLabTexts.type) {
                     Image(systemName: type == .bug ? "ladybug" : "checklist")
                         .foregroundStyle(type == .bug ? Theme.waiting : Theme.muted)
                     Text(LabelMeaning.type(type).title)
                 }
             }
-            property("Assigné à", isControl: editing != nil) {
+            property(GitLabTexts.assignee, isControl: editing != nil) {
                 if let editing {
                     assigneeMenu(editing)
                 } else {
                     VStack(alignment: .leading, spacing: Theme.Page.valueGap) {
-                        if row.issue.assignees.isEmpty { Text("Personne") }
+                        if row.issue.assignees.isEmpty { Text(GitLabTexts.nobody) }
                         ForEach(row.issue.assignees) { person($0) }
                     }
                 }
             }
             if !row.projects.isEmpty {
-                property("Projet") {
+                property(GitLabTexts.project) {
                     VStack(alignment: .leading, spacing: Theme.Page.valueGap) {
                         ForEach(row.projects) { project in
                             HStack(spacing: Theme.Page.valueGap) {
@@ -327,7 +323,7 @@ private struct TicketProperties: View {
                 }
             }
             if !row.labels.isEmpty || editing != nil {
-                property("Labels", isControl: editing != nil) {
+                property(GitLabTexts.labels, isControl: editing != nil) {
                     Wrapping(spacing: Theme.Tickets.chipIconGap) {
                         ForEach(row.labels) { label in
                             Tag(text: label.name)
@@ -338,7 +334,7 @@ private struct TicketProperties: View {
                 }
             }
             if let day = row.issue.dueDate {
-                property("Échéance") { Text(verbatim: day.writtenDay(.abbreviated)) }
+                property(TicketPageTexts.dueDate) { Text(verbatim: day.writtenDay(.abbreviated)) }
             }
             if !agents.isEmpty { linked }
             if let branch = row.mergeRequest?.sourceBranch { self.branch(branch) }
@@ -361,9 +357,9 @@ private struct TicketProperties: View {
         return VStack(alignment: .leading, spacing: Theme.Page.valueGap) {
             HStack(spacing: Theme.Page.valueGap) {
                 Avatar(people: assignees)
-                PillMenu(title: assignees.first?.name ?? "Personne", name: "Assigné à") {
+                PillMenu(title: assignees.first?.name ?? GitLabTexts.nobody, name: GitLabTexts.assignee) {
                     Toggle(
-                        "Personne",
+                        GitLabTexts.nobody,
                         isOn: Binding(get: { chosen.isEmpty }, set: { _ in editing.assign(nil, to: row.issue) }))
                     ForEach(editing.members) { member in
                         Toggle(
@@ -399,13 +395,13 @@ private struct TicketProperties: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .disabled(editing.labels.isEmpty)
-        .help("Changer les labels")
-        .accessibilityLabel("Changer les labels")
+        .help(TicketPageTexts.changeLabels)
+        .accessibilityLabel(TicketPageTexts.changeLabels)
     }
 
     @ViewBuilder private var linked: some View {
         Theme.border.frame(height: Theme.Bar.line).padding(.vertical, Theme.Page.panelGap)
-        title("Agents liés").padding(.bottom, Theme.Page.panelTitleBottom)
+        title(GitLabTexts.linkedAgents).padding(.bottom, Theme.Page.panelTitleBottom)
         VStack(spacing: Theme.Page.valueGap) {
             ForEach(agents) { agent in
                 AgentCard(item: agent) { show(agent.address) }
@@ -415,10 +411,10 @@ private struct TicketProperties: View {
             Button {
                 showBeside(beside.address)
             } label: {
-                Label("Ticket + terminal", systemImage: Theme.Panel.symbol).frame(maxWidth: .infinity)
+                Label(TicketPageTexts.ticketAndTerminal, systemImage: Theme.Panel.symbol).frame(maxWidth: .infinity)
             }
             .buttonStyle(CardButtonStyle())
-            .help("Afficher « \(beside.title) » avec ce ticket à côté")
+            .help(TicketPageTexts.showBeside(beside.title))
             .padding(.top, Theme.Page.besideTop)
         }
     }
@@ -427,7 +423,7 @@ private struct TicketProperties: View {
         // Under the agents, it is theirs.
         if agents.isEmpty {
             Theme.border.frame(height: Theme.Bar.line).padding(.vertical, Theme.Page.panelGap)
-            title("Branche").padding(.bottom, Theme.Page.panelTitleBottom)
+            title(TicketPageTexts.branch).padding(.bottom, Theme.Page.panelTitleBottom)
         } else {
             Spacer().frame(height: Theme.Page.panelGap)
         }
@@ -490,6 +486,8 @@ struct PanelProperty<Value: View>: View {
 private struct PillMenu<Items: View>: View {
     let title: String
     let name: String
+    /// Grows with its title. Otherwise a long title is cut.
+    var isAlwaysWhole = false
     @ViewBuilder let items: Items
 
     var body: some View {
@@ -505,7 +503,8 @@ private struct PillMenu<Items: View>: View {
             }
             .padding(.leading, Theme.Page.menuInset)
             .padding(.trailing, Theme.Page.menuTrailing)
-            .frame(width: Theme.Page.menuWidth, height: Theme.Page.menuHeight)
+            .frame(minWidth: Theme.Page.menuWidth, maxWidth: isAlwaysWhole ? nil : Theme.Page.menuWidth)
+            .frame(height: Theme.Page.menuHeight)
             .background(Theme.hover, in: shape)
             .overlay { shape.strokeBorder(Theme.edge) }
             .contentShape(.rect)
@@ -608,8 +607,8 @@ struct TicketPageTitle: View {
             }
             .buttonStyle(.plain)
             .fixedSize()
-            .help("Retour (Échap)")
-            .accessibilityLabel("Retour : \(behind)")
+            .help(TicketPageTexts.backWithShortcut)
+            .accessibilityLabel(GitLabTexts.back(to: behind))
             separator
             if let project = row.projects.first {
                 Text(verbatim: LabelRules.shortName(project.name)).foregroundStyle(Theme.muted)
@@ -638,8 +637,8 @@ enum TicketCopy: CaseIterable {
 
     var title: String {
         switch self {
-        case .link: "Copier le lien"
-        case .number: "Copier le numéro"
+        case .link: TicketPageTexts.copyLink
+        case .number: TicketPageTexts.copyNumber
         }
     }
 
@@ -662,8 +661,8 @@ struct TicketActions: View {
                     symbol("arrow.up.right.square")
                 }
                 .buttonStyle(.plain)
-                .help("Ouvrir dans GitLab")
-                .accessibilityLabel("Ouvrir dans GitLab")
+                .help(GitLabTexts.openInGitLab)
+                .accessibilityLabel(GitLabTexts.openInGitLab)
             }
             Menu {
                 ForEach(TicketCopy.allCases, id: \.self) { choice in
@@ -675,8 +674,8 @@ struct TicketActions: View {
             .menuStyle(.button)
             .buttonStyle(.plain)
             .menuIndicator(.hidden)
-            .help("Copier")
-            .accessibilityLabel("Copier")
+            .help(TicketPageTexts.copy)
+            .accessibilityLabel(TicketPageTexts.copy)
         }
         .font(Typeface.text(Theme.TextSize.body, .medium))
         .foregroundStyle(Theme.text)

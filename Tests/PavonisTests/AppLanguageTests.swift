@@ -1,4 +1,5 @@
 import Foundation
+import GitLab
 import Testing
 
 @testable import Pavonis
@@ -52,6 +53,12 @@ import Testing
         #expect(titles() == ["Erreurs", "En cours", "Terminés", "Inactifs", "Sans statut", "Sessions terminées"])
         #expect(inEnglish(titles) == ["Errors", "Working", "Done", "Idle", "No status", "Ended sessions"])
         #expect(titles().first == "Erreurs")
+    }
+
+    @Test func theMeaningsOfTheLabelsFollowTheLanguage() {
+        let titles = { LabelMeaning.groups.map(\.title) }
+        #expect(titles() == ["Statut", "Priorité", "Type", "Autre"])
+        #expect(inEnglish(titles) == ["Status", "Priority", "Type", "Other"])
     }
 
     @Test func aDurationIsWrittenAsInItsLanguage() {

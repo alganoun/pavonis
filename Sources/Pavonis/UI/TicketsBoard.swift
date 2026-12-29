@@ -317,7 +317,7 @@ private struct BoardColumn: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("\(group.id.title), \(group.rows.count)")
-            .accessibilityValue("déplié")
+            .accessibilityValue(TicketsTexts.unfolded)
             .accessibilityAddTraits(.isHeader)
             Button(action: hide) {
                 Image(systemName: "eye.slash")
@@ -327,8 +327,8 @@ private struct BoardColumn: View {
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .help("Masquer la colonne")
-            .accessibilityLabel("Masquer la colonne \(group.id.title)")
+            .help(TicketsTexts.hideColumn)
+            .accessibilityLabel(TicketsTexts.hideColumn(group.id.title))
             if let status = editing?.newStatus(in: group.id) {
                 AddTicketButton(group: group.id) { add(status) }
                     .padding(.leading, Theme.NewTicket.columnGap)
@@ -370,7 +370,7 @@ private struct FoldedColumn: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(group.id.title), \(group.rows.count)")
-        .accessibilityValue("replié")
+        .accessibilityValue(TicketsTexts.folded)
         .accessibilityAddTraits(.isHeader)
     }
 }
@@ -404,8 +404,8 @@ private struct BoardCard: View {
         .simultaneousGesture(TapGesture().onEnded { select(row.id) })
         .modifier(DraggableCard(address: editing == nil ? nil : issue.webUrl))
         .contextMenu {
-            if let editing { Menu("Statut") { StatusChoices(issue: issue, editing: editing) } }
-            if let page = issue.page { Button("Ouvrir dans GitLab") { openPage(page) } }
+            if let editing { Menu(GitLabTexts.status) { StatusChoices(issue: issue, editing: editing) } }
+            if let page = issue.page { Button(GitLabTexts.openInGitLab) { openPage(page) } }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(row.spoken)
@@ -443,7 +443,7 @@ private struct BoardCard: View {
             Text(issue.updatedAt.ticketDay())
                 .font(Typeface.text(Theme.TextSize.label))
                 .foregroundStyle(Theme.muted)
-                .help("Mis à jour le \(issue.updatedAt.longDayAndTime)")
+                .help(GitLabTexts.updated(issue.updatedAt.longDayAndTime))
             Avatar(people: issue.assignees)
         }
         .lineLimit(1)

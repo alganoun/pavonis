@@ -187,6 +187,20 @@ import Testing
         }
     }
 
+    @Test(arguments: [AppLanguage.french, .english])
+    func theMergeThatIsSentIsTheSameInBothLanguages(_ language: AppLanguage) async throws {
+        try await AppLanguage.$current.withValue(language) {
+            try await withProject { server, tickets in
+                try await prepare(tickets)
+                tickets.askMerge(in: "one")
+                let mark = server.requests.count
+                tickets.merge(in: "one")
+                try await sent(tickets)
+                #expect(requests(server, since: mark).filter { $0.hasPrefix("PUT") } == [put(sha)])
+            }
+        }
+    }
+
     @Test func theListAndThePageSayMergedAsSoonAsGitLabAnswers() async throws {
         try await withProject { server, tickets in
             try await prepare(tickets)
