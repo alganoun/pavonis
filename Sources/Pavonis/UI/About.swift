@@ -25,6 +25,10 @@ enum About {
                 .font: Typeface.nsText(Theme.TextSize.secondary), .foregroundColor: NSColor.labelColor,
                 .paragraphStyle: style,
             ])
-        NSApplication.shared.orderFrontStandardAboutPanel(options: [.credits: credits])
+        NSApplication.shared.orderFrontStandardAboutPanel(options: [
+            .credits: credits,
+            // Else the number of the build, which is the same, follows in brackets.
+            .version: "",
+        ])
     }
 }

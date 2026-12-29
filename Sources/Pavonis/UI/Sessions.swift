@@ -46,6 +46,9 @@ struct SessionCommands: Commands {
         }
         CommandGroup(replacing: .appInfo) {
             Button("À propos de Pavonis") { About.show(link: model.link, session: model.endpoint.session) }
+            if let updates = model.updates {
+                Button("Rechercher les mises à jour…") { updates.check() }.disabled(!updates.canCheck)
+            }
         }
         CommandMenu("Session") {
             // Not the one under the tickets: nobody must end a session that they do not see.
