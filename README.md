@@ -19,11 +19,12 @@ is needed.
 
 ## Install
 
-1. Open `Pavonis-<version>.dmg`, the disk image that you were given.
+1. Download `Pavonis-<version>.dmg` from the [last release](https://github.com/alganoun/pavonis/releases/latest) and open it.
 2. Drag **Pavonis** to **Applications**, beside it.
-3. Open it. macOS asks once whether to open an app that comes from the Internet.
+3. Open it. Pavonis is not notarized by Apple yet, so macOS refuses the first time: open **System Settings > Privacy & Security**, choose
+   **Open Anyway** beside Pavonis, and confirm.
 
-Without that file, [build it from the code](#build-it-from-the-code).
+You can also [build it from the code](#build-it-from-the-code).
 
 Pavonis looks for a new version once a day. When there is one, a line at the bottom of the sidebar says so: choose it, then
 **Installer**. **Rechercher les mises à jour…**, in the menu Pavonis, looks at once. To stop the daily check, turn it off in
@@ -64,7 +65,7 @@ Then put these in the Trash: Pavonis, `~/Library/Application Support/Pavonis` an
 
 ## Build it from the code
 
-You need access to the repository, which is private. Install Xcode 27 and select it. The command line tools alone cannot compile `@State`.
+Install Xcode 27 and select it. The command line tools alone cannot compile `@State`.
 
 ```sh
 sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
@@ -75,8 +76,7 @@ scripts/install.sh
 `scripts/install.sh` builds Pavonis and puts it in `/Applications`. To update, run `git pull` then `scripts/install.sh`
 again. If Pavonis is open, it is quit, then opened again.
 
-This build is signed for your Mac only. Do not send it to someone else: macOS would block it, and it holds
-[logos that cannot be shared](docs/design/README.md#terms-of-the-logos).
+This build is signed for your Mac only and has no updates. To give Pavonis to someone else, see [Share it](#share-it).
 
 ## Choose the look
 
@@ -202,11 +202,10 @@ change its version, change the version and the checksum at the top of that scrip
 
 ## Share it
 
-`scripts/release.sh` makes `build/Pavonis-<version>.dmg`. The version is in the file `VERSION`: raise it before each release. The logos of the
-agents are taken out, and a robot replaces them.
+`scripts/release.sh` makes `build/Pavonis-<version>.dmg`. The version is in the file `VERSION`: raise it before each release.
 
-Without a certificate of Apple, this image is for your own Mac only. For any other Mac, the script signs the app and has it notarized
-by Apple. It needs this, once:
+Without a certificate of Apple, macOS asks each user to allow the app in its settings. To avoid it, the script signs the app and has it
+notarized by Apple. It needs this, once:
 
 1. A membership of the [Apple Developer Program](https://developer.apple.com/programs/), which is paid every year.
 2. A certificate: in Xcode, **Settings > Accounts > Manage Certificates**, then **+** and **Developer ID Application**.
@@ -237,12 +236,16 @@ For each release:
 2. Run this. macOS may ask to let the tools of Sparkle use the key.
 
    ```sh
-   PAVONIS_FEED=https://<where updates will be>/appcast.xml scripts/release.sh
+   PAVONIS_FEED=https://github.com/alganoun/pavonis/releases/latest/download/appcast.xml scripts/release.sh
    ```
 
-   Without a certificate of Apple, add `--trial`: these updates are for your own Mac only.
+   Without a certificate of Apple, add `--trial`.
 
-3. Put the files of `build/updates/` at that address. The script publishes nothing.
+3. The script publishes nothing. Publish the files of `build/updates/` as a release of GitHub, whose last one is at that address:
+
+   ```sh
+   gh release create "v$(cat VERSION)" build/updates/* --title "Pavonis $(cat VERSION)" --notes-file "docs/releases/$(cat VERSION).md"
+   ```
 
 The address stays in each installed app, so it must not change. The script refuses a version that is not newer than what is there.
 
@@ -311,14 +314,16 @@ The boards of the design and its rules are in [docs/design](docs/design/README.m
 
 ## Licences and names
 
+Pavonis is under the [MIT licence](LICENSE).
+
 The licences of what Pavonis ships are in the app, in `Contents/Resources/Licenses`:
 
 | Shipped | Licence |
 |---|---|
 | Herdr Core, with its own notices | Apache 2.0 |
-| SwiftTerm | MIT |
+| SwiftTerm, Sparkle | MIT |
 | Geist, JetBrains Mono | SIL Open Font License 1.1 |
-| The drawings of the agents' logos, from Lobe Icons, in a build from the code only | MIT, for the drawings and not for the trademarks |
+| The drawings of the agents' logos, from Lobe Icons | MIT, for the drawings and not for the trademarks |
 
 GITLAB is a trademark of GitLab Inc. in the United States and other countries and regions. The other names belong to their owners. Pavonis
 is not affiliated with any of them, nor endorsed by them.

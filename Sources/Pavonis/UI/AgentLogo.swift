@@ -84,8 +84,8 @@ enum AgentProgram: String, CaseIterable, Codable {
 
     var ink: Color { Self.table[self]?.ink ?? Theme.muted }
 
-    /// A template image, made once: the ink is chosen where it is drawn. Nil when its file is not there: an app made to be
-    /// shared comes without the logos that their owners have not allowed.
+    /// A template image, made once: the ink is chosen where it is drawn. Nil when its file is not there: the
+    /// logo of an owner who asks is taken out.
     @MainActor var logo: NSImage? { Self.logos[self] }
 
     @MainActor private static let logos = logos(in: ResourceFolder.named("Logos"))

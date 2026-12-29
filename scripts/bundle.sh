@@ -94,6 +94,9 @@ for package in SwiftTerm Sparkle; do
     mkdir -p "$app/Contents/Resources/Licenses/$package"
     cp ".build/checkouts/$package/LICENSE" "$app/Contents/Resources/Licenses/$package/"
 done
+# The one of Pavonis itself.
+mkdir -p "$app/Contents/Resources/Licenses/Pavonis"
+cp LICENSE "$app/Contents/Resources/Licenses/Pavonis/"
 # The logos of the agents, which are files of the resource bundle too.
 mkdir -p "$app/Contents/Resources/Licenses/Lobe Icons"
 cp Sources/Pavonis/Logos/LICENSE "$app/Contents/Resources/Licenses/Lobe Icons/LICENSE"

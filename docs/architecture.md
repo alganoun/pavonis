@@ -91,7 +91,7 @@ is then looked for under that address in the Keychain, so the real one is not se
 - When the width of a grid changes, SwiftTerm keeps the number of the first row in view, which is then another line. Pavonis
   counts the lines under it and puts the same one back.
 - Without Xcode, SwiftUI's `@State` does not compile with the macOS 27 SDK (its macro plugin is
-  missing), and there is no Instruments. Pavonis is built with Xcode since #10.
+  missing), and there is no Instruments. Pavonis is built with Xcode.
 
 - SwiftTerm draws a new terminal once while it is empty, just before the first screen. The first frame that ends after the text came is that one,
   in every click looked at.
@@ -124,7 +124,7 @@ median and 16 s at worst, and some ran out of time. On 28 December 2026, on a Ma
 passed three times in a row in 55 to 57 s, with four busy loops beside them. What a new test has to respect:
 
 - **Never block the main actor.** Most tests share it, so one that waits for `hc` there stops all the others.
-  Until #56 this made the suite three times as long.
+  It once made the suite three times as long.
 - **Wait with a clock that stops while the Mac sleeps** (`eventually`). With the other one, a Mac that fell asleep during
   the tests failed 27 of them on waking.
 - **Wait until the program is ready before typing.** It prints `ready` once it has set its modes.

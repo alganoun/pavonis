@@ -15,12 +15,15 @@ enum About {
     }
 
     static let fontsLine = "Polices Geist et JetBrains Mono\nsous licence OFL"
+    /// The logos of the agents only say which program a session runs.
+    static let marksLine =
+        "Les noms et logos des agents appartiennent à leurs propriétaires.\nPavonis n’est affilié à aucun d’eux."
 
     @MainActor static func show(link: AppModel.Link, session: String) {
         let style = NSMutableParagraphStyle()
         style.alignment = .center
         let credits = NSAttributedString(
-            string: coreLine(link: link, session: session) + "\n" + fontsLine,
+            string: coreLine(link: link, session: session) + "\n" + fontsLine + "\n\n" + marksLine,
             attributes: [
                 .font: Typeface.nsText(Theme.TextSize.secondary), .foregroundColor: NSColor.labelColor,
                 .paragraphStyle: style,

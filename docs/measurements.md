@@ -1,6 +1,6 @@
 # Measurements
 
-The protocol of the next ones is in [plan.md](plan.md#6--solid-and-shareable).
+The protocol of the next ones is in [plan.md](plan.md#speed-and-memory).
 
 ## Speed and memory
 
@@ -18,7 +18,7 @@ SwiftTerm 1.99.6, libghostty-spm 2.2.2026121401.
 | CPU at rest, same 31 sessions | | | 2.7 % | 2.3 % |
 
 A switch is timed until the engine has taken the first screen, not until the pixels are shown.
-The [scenarios of #21](#the-performance-scenarios) measure more, with three runs of each.
+The [performance scenarios](#the-performance-scenarios) measure more, with three runs of each.
 
 ## The performance scenarios
 
@@ -100,7 +100,7 @@ How to read them:
   display has none. A few may come from the program, which can be late for a refresh.
 - **A key** is timed to the second frame that the graphics card ends after the echo came, since the first may have been started before. So it is up to
   one refresh too long, and the run at 25.7 ms does not prove a miss. The display then shows the frame at its next refresh, which is not counted.
-- **A click** is timed to the first frame that ends after the terminal has the screen. #20 found that this frame is empty, and that the session comes
+- **A click** is timed to the first frame that ends after the terminal has the screen. It was found later that this frame is empty, and that the session comes
   about 10 ms later: [its figures](#from-a-key-or-a-click-to-the-frame-that-shows-it) replace these. The older
   `--switch-with` starts later, once the session is asked for, and stops earlier, once the terminal has the screen. On this build it gives 24.4 to
   24.7 ms (p95 of three runs), against 15.8 ms on 18 December. Neither that growth nor the rest of the 55 ms was explained. In a profile, the main
@@ -169,7 +169,7 @@ Do the measures change the results?
   | Click to its session, p95 | 67.2 ms (62.7 to 69.8) | 60.2 ms (47.4 to 67.2) |
 
   Nothing for a key. For a click the runs differ more between them than the two sides do, so a few milliseconds cannot be ruled out.
-- **The signposts**, against the app of `main` without them, six runs of each in turn, without Instruments and with the clock of #21:
+- **The signposts**, against the app of `main` without them, six runs of each in turn, without Instruments and with the clock of the performance scenarios:
 
   | | Without signposts | With |
   |---|---|---|
@@ -193,11 +193,11 @@ Ten runs, seven of them with the shorter `rem`.
 |---|---|---|---|
 | The first letter after each opening | 26.0 to 35.5 ms | 38.9 ms | < 50 ms |
 | The other letters | 13.5 to 19.5 ms | 37.9 ms | < 50 ms |
-| The very first letter since Pavonis opened (#142), once for each run | 42.0 ms over the runs | 46.4 ms | < 50 ms |
+| The very first letter since Pavonis opened, once for each run | 42.0 ms over the runs | 46.4 ms | < 50 ms |
 
 The time goes from the key event to the moment when the window has drawn the results, not until the pixels show them.
 
-The very first letter was measured again for #142 on 25 December, on the same Mac, on battery and with the display on. Ten launches of each
+The very first letter was measured again on 25 December, on the same Mac, on battery and with the display on. Ten launches of each
 build, in turn:
 
 | | Median | Range | Launches over 50 ms |
@@ -289,7 +289,7 @@ build, and read the result from the core and from pictures of the window.
 | zsh: history, Ctrl+R, completion, a long line edited at both ends | works | works |
 | A paste of several lines waits as one block, in zsh and in Claude Code | works | works |
 | Copy: a word, a wrapped line, several lines, while output arrives | works | works |
-| End of a drag | leaves out the letter under the pointer (#39) | works |
+| End of a drag | leaves out the letter under the pointer | works |
 | `less`, `top`, `vim`: keys, wheel, click, drag, screen given back | works | works |
 | Claude Code: prompt, dead keys, question answered with the arrows, Escape | works | works |
 | Ctrl+C in Claude Code | works | first one lost after a selection, seen twice |
@@ -299,4 +299,4 @@ build, and read the result from the core and from pictures of the window.
 - `top` stood in for `htop`, and the wheel was a mouse's, not a trackpad.
 - The test app stayed in the background and was made to believe that it was active.
 - Claude Code takes the mouse and copies by itself what is selected in it. Hold Shift to select with Pavonis.
-- A watched session can be too small to read (#40).
+- A watched session can be too small to read.
