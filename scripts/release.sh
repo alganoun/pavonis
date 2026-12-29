@@ -46,7 +46,7 @@ if [ -n "$feed" ]; then
     version="$(cat VERSION)"
     case "$feed" in https://*/*.xml | http://127.0.0.1:*/*.xml) ;; *) fail "$feed is not the https address of an .xml file" ;; esac
     notes="docs/releases/$version.md"
-    [ -s "$notes" ] || fail "$notes is missing: it says to the user, in French, what is new"
+    [ -s "$notes" ] || fail "$notes is missing: it says to the user, in English, what is new"
 
     # The private key stays in the Keychain, where only the tools of Sparkle read it. A check gives a file of its own.
     swift package resolve >&2
