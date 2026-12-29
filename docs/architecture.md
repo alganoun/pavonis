@@ -93,8 +93,8 @@ is then looked for under that address in the Keychain, so the real one is not se
 - Without Xcode, SwiftUI's `@State` does not compile with the macOS 27 SDK (its macro plugin is
   missing), and there is no Instruments. Pavonis is built with Xcode.
 
-- SwiftTerm draws a new terminal once while it is empty, just before the first screen. The first frame that ends after the text came is that one,
-  in every click looked at.
+- SwiftTerm draws a new terminal at the first refresh after the window has computed its layout, empty or not. So a session to watch is asked for
+  before its terminal is made, and what came meanwhile is drawn at once.
 
 ## The tests
 
@@ -113,7 +113,7 @@ the sessions and writes the table. Leave its window in sight during the 30 minut
 `Signposts` marks the two waits that the user feels, in the subsystem `dev.pavonis`. `Switch` goes from the selection of a session to its image,
 with `First bytes` and `Decoding`. `Echo` goes from a key sent to the core to its echo, with `Echo bytes` and `Decoding`. `Frame` is each frame that the
 graphics card ended. Any Pavonis has them: record it with the instrument os_signpost. `scripts/latency.py` does it for 200 keys and 100 clicks, and
-makes figures of them. It turns on the signposts of SwiftTerm (`SWIFTTERM_PROFILE=1`), the only ones that say when a frame read the terminal.
+makes figures of them. A click ends there once the window has taken in the new terminal. It turns on the signposts of SwiftTerm (`SWIFTTERM_PROFILE=1`), the only ones that say when a frame read the terminal.
 
 Two traps of `xctrace`: given the program of an app, it opens the installed app of that name, and it passes on its own environment, `HC_` variables
 too. The script goes through `/usr/bin/env -i` to avoid both.

@@ -125,6 +125,24 @@ final class HiddenWindow: NSWindow {
         }
     }
 
+    /// After a click, the window computes its layout before the main thread runs anything else.
+    @Test func theScreenArrivesWhileTheMainThreadIsBusy() async throws {
+        try await TestCore.with { core in
+            let address = try await core.run("printf 'déjà vu'; read line")
+            try await withModel(of: core) { model in
+                // Shown once before, so that its text is surely in the core.
+                try await show(address, in: model)
+                try await eventually("the text") { screen(of: model).contains("déjà vu") }
+                model.selection = nil
+
+                model.selection = address
+                usleep(500_000)
+                await withCheckedContinuation { turn in DispatchQueue.main.async { turn.resume() } }
+                #expect(screen(of: model).contains("déjà vu"))
+            }
+        }
+    }
+
     @Test func showsTheSelectedSessionThenItsEnd() async throws {
         try await TestCore.with { core in
             let address = try await core.run("printf 'déjà vu'; read line; printf \"got $line\"; read line")

@@ -5,10 +5,12 @@ is removed.
 
 - **Standalone, with its own Herdr Core**, in the session `pavonis`. See [the core](#the-core).
 - **Mac only, in Swift 6** with SwiftUI and AppKit. Swift is kept after [the measures](measurements.md#the-performance-scenarios).
-  They miss two targets, and nothing found so far points at the language: most of the memory over the target belongs to the graphics card, and a
-  click waits more than it computes. Windows or Linux would mean Rust.
+  They miss one target, and nothing found so far points at the language: most of the memory over the target belongs to the graphics card.
+  Windows or Linux would mean Rust.
 - **Spaces belong to Pavonis.** It neither reads nor writes those of Herdr. See [the spaces](#the-spaces).
 - **SwiftTerm with Metal is the terminal engine.** See [the reasons](#why-swiftterm).
+- **Each session shown gets a new terminal.** One that is kept would open faster, but SwiftTerm does not reset all of it, and nothing of a session may
+  reach another. A click meets its target [without it](measurements.md#a-click-after-the-early-request).
 - **Read-only is enforced by the type** `ObservedStream`, which has no way to send keys or a size. The same idea holds for
   GitLab: the client that reads can only send a GET, and the one that writes does not exist while
   [changes are off](#changes-of-tickets).
