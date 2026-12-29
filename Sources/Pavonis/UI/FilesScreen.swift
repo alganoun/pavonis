@@ -14,9 +14,7 @@ struct FilesScreen: View {
         HStack(spacing: 0) {
             Group {
                 if let problem = browser.rootProblem, problem != .empty {
-                    FileMessage(
-                        text: problem == .gone
-                            ? "Ce dossier n’existe plus." : "Tu n’as pas le droit de lire ce dossier.")
+                    FileMessage(text: problem == .gone ? FilesTexts.folderIsGone : FilesTexts.folderNotAllowed)
                 } else {
                     file
                 }
@@ -48,26 +46,13 @@ struct FilesScreen: View {
 
     @ViewBuilder private var content: some View {
         switch browser.content {
-        case .none: FileMessage(text: "Choisis un fichier dans l’explorateur.")
+        case .none: FileMessage(text: FilesTexts.chooseInExplorer)
         case .reading: Color.clear
         case .text(let document):
             CodeView(
                 document: document, place: browser.textPlace, keep: { browser.textPlace = $0 }, copy: copy,
                 leave: { _ = model.toggleFiles() })
         case .problem(_, let problem): FileMessage(text: problem.words)
-        }
-    }
-}
-
-extension FileProblem {
-    /// What the page says in place of the text.
-    var words: String {
-        switch self {
-        case .gone, .isFolder: "Ce fichier a été supprimé."
-        case .notText(let size): "Ce fichier n’est pas du texte (\(size.formattedFileSize))."
-        case .refused(let reason):
-            [EACCES, EPERM].map { String(cString: strerror($0)) }.contains(reason)
-                ? "Tu n’as pas le droit de lire ce fichier." : "Ce fichier ne peut pas être lu (\(reason))."
         }
     }
 }
@@ -118,7 +103,7 @@ private struct BranchBar: View {
                 .truncationMode(.middle)
                 .padding(.leading, Theme.Files.branchX - Theme.Files.branchCentre - icon / 2)
                 .help(shown)
-                .accessibilityLabel(branch == nil ? "Dossier \(shown)" : "Branche \(shown)")
+                .accessibilityLabel(branch == nil ? FilesTexts.folder(shown) : SessionBarTexts.branch(shown))
             Spacer(minLength: Theme.Space.x2)
             if let language {
                 Text(language)
@@ -129,7 +114,7 @@ private struct BranchBar: View {
                     .background(Theme.raised, in: .rect(cornerRadius: Theme.Files.chipRadius))
                     .overlay { RoundedRectangle(cornerRadius: Theme.Files.chipRadius).strokeBorder(Theme.border) }
                     .fixedSize()
-                    .accessibilityLabel("Langage \(language)")
+                    .accessibilityLabel(FilesTexts.codeLanguage(language))
             }
         }
         .font(Typeface.code(Theme.TextSize.body))
@@ -152,8 +137,7 @@ private struct PathBar: View {
         let button = Theme.Space.x6
         let isPartial = document?.file.isWhole == false
         let text = document?.copyable
-        let help =
-            isPartial ? "Le fichier est trop long : seul son début est affiché, il n’est pas copié." : "Copier le texte"
+        let help = isPartial ? FilesTexts.tooLongToCopy : FilesTexts.copyText
         HStack(spacing: 0) {
             Image(systemName: "doc")
                 .font(.system(size: icon))
@@ -182,7 +166,7 @@ private struct PathBar: View {
             .buttonStyle(.plain)
             .disabled(text == nil)
             .help(help)
-            .accessibilityLabel(isCopied ? "Texte copié" : "Copier le texte")
+            .accessibilityLabel(isCopied ? FilesTexts.textCopied : FilesTexts.copyText)
         }
         .foregroundStyle(Theme.text)
         .padding(.trailing, Theme.Files.copyCentre - button / 2)
@@ -201,10 +185,12 @@ private struct FileFooter: View {
 
     private var told: String {
         guard file.isWhole else {
-            return "Début du fichier : \(file.text.utf8.count.formattedFileSize) sur \(file.size.formattedFileSize)"
+            return FilesTexts.startOfFile(
+                read: file.text.utf8.count.formattedFileSize, of: file.size.formattedFileSize)
         }
         let isToday = Calendar.current.isDateInToday(file.modifiedAt)
-        return "Modifié \(isToday ? "à" : "le") \(file.modifiedAt.dayAndTime)"
+        let when = file.modifiedAt.dayAndTime
+        return isToday ? FilesTexts.modifiedToday(at: when) : FilesTexts.modified(on: when)
     }
 
     private var lineEnding: String? {
@@ -213,7 +199,7 @@ private struct FileFooter: View {
             case .lf: "LF"
             case .crlf: "CRLF"
             case .cr: "CR"
-            case .mixed: "Fins mêlées"
+            case .mixed: FilesTexts.mixedLineEndings
             }
         }
     }
@@ -259,7 +245,7 @@ struct FilesTitle: View {
 
     var body: some View {
         let path = model.files(of: item.address).content.path
-        let name = path.map { ($0 as NSString).lastPathComponent } ?? "Fichiers"
+        let name = path.map { ($0 as NSString).lastPathComponent } ?? SidebarTexts.files
         HStack(spacing: Theme.Bar.titleGap) {
             Image(systemName: path == nil ? "folder" : "doc").foregroundStyle(Theme.muted).accessibilityHidden(true)
             Text(verbatim: name)

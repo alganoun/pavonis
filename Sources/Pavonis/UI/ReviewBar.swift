@@ -72,7 +72,8 @@ struct ReviewBar: View {
                 .fixedSize()
                 .padding(.horizontal, Theme.Changes.counterGap)
                 .accessibilityLabel(
-                    position.map { "Fichier \($0 + 1) sur \(readings.count)" } ?? "Aucun fichier affiché")
+                    position.map { ReviewBarTexts.spokenPosition($0 + 1, of: readings.count) }
+                        ?? ReviewBarTexts.noFileShown)
             step(1, from: position, of: readings.count, words: words)
             Theme.border.frame(width: Theme.Bar.line, height: Theme.Changes.separator)
                 .padding(.leading, Theme.Changes.beforeRead)
@@ -85,10 +86,9 @@ struct ReviewBar: View {
     /// « 1 sur 2 fichiers relus », then what has to be read again.
     private var told: AttributedString {
         let progress = review.progress
-        let many = progress.total > 1 ? "s" : ""
-        var told = AttributedString("\(progress.read) sur \(progress.total) fichier\(many) relu\(many)")
+        var told = AttributedString(ReviewBarTexts.reviewed(progress.read, of: progress.total))
         if progress.again > 0 {
-            var again = AttributedString(" · \(progress.again) à relire")
+            var again = AttributedString(ReviewBarTexts.toReviewAgain(progress.again))
             again.foregroundColor = Theme.waiting
             told += again
         }
@@ -97,7 +97,7 @@ struct ReviewBar: View {
 
     private func step(_ by: Int, from position: Int?, of count: Int, words: Bool) -> some View {
         let isNext = by > 0
-        let name = isNext ? "Fichier suivant" : "Fichier précédent"
+        let name = isNext ? ReviewBarTexts.nextFile : ReviewBarTexts.previousFile
         let key = isNext ? "J" : "K"
         let arrow = Image(systemName: isNext ? "chevron.right" : "chevron.left")
             .font(.system(size: Theme.Changes.arrow, weight: .semibold))
@@ -108,7 +108,8 @@ struct ReviewBar: View {
                 if !isNext { arrow }
                 HStack(spacing: Theme.Changes.keyGap) {
                     if words {
-                        Text(isNext ? "Suivant" : "Précédent").font(Typeface.text(Theme.TextSize.body))
+                        Text(isNext ? ReviewBarTexts.next : ReviewBarTexts.previous)
+                            .font(Typeface.text(Theme.TextSize.body))
                     }
                     KeyCap(key: key, fill: Theme.raised, edge: Theme.border)
                 }
@@ -129,7 +130,7 @@ struct ReviewBar: View {
         let isLeft = readings.indices.contains { $0 != position && readings[$0] != .read }
         let isRead = position.map { readings[$0] == .read } ?? false
         let isLast = position != nil && !isLeft
-        let title = isLast ? "Relu" : "Relu et suivant"
+        let title = isLast ? ReviewBarTexts.reviewedButton : ReviewBarTexts.reviewedAndNext
         return Button {
             review.readAndGoOn()
         } label: {
@@ -145,7 +146,7 @@ struct ReviewBar: View {
         .buttonStyle(PrimaryButtonStyle(height: Theme.Changes.readHeight, inset: Theme.Changes.readInset))
         .fixedSize()
         .disabled(position == nil || (isRead && !isLeft))
-        .help(isLast ? "Marquer comme relu (V)" : "Marquer comme relu et passer au suivant (V)")
+        .help(isLast ? ReviewBarTexts.markAsReviewed : ReviewBarTexts.markAsReviewedAndGoOn)
         .accessibilityLabel(title)
     }
 }

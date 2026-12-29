@@ -34,7 +34,7 @@ struct DiffText: Equatable, Sendable {
 
     init(
         _ files: [ChangedFile], headers: Bool = false, leftOut: Set<String> = [],
-        others: String = "choisis-les dans la liste", limit: Int = DiffText.patchLimit,
+        others: String = DiffTexts.chooseInList, limit: Int = DiffText.patchLimit,
         coloredLimit: Int = TextDocument.coloredLimit
     ) {
         var left = limit
@@ -49,21 +49,21 @@ struct DiffText: Equatable, Sendable {
             left -= min(left, file.patchSize)
             isCut = !patch.isWhole
             if headers { add(.file(file), file.path) }
-            if let modes = patch.modes { add(.note, "Droits : \(modes.old) → \(modes.new)") }
+            if let modes = patch.modes { add(.note, DiffTexts.permissions(old: modes.old, new: modes.new)) }
             if leftOut.contains(file.path) {
-                add(.note, "GitLab ne donne pas son diff")
+                add(.note, DiffTexts.notGivenByGitLab)
             } else if patch.isBinary {
-                add(.note, "Fichier binaire")
+                add(.note, DiffTexts.binaryFile)
             } else if patch.hunks.isEmpty, patch.isWhole {
-                if file.status == .renamed { add(.note, "Renommé, contenu identique") }
-                if file.status == .added || file.status == .deleted { add(.note, "Fichier vide") }
+                if file.status == .renamed { add(.note, DiffTexts.renamedSameContent) }
+                if file.status == .added || file.status == .deleted { add(.note, DiffTexts.emptyFile) }
             }
             for hunk in patch.hunks {
                 add(.hunk, Self.shownText(hunk.heading))
                 var lines: [(row: Int, text: String)] = []
                 for line in hunk.lines {
                     guard line.kind != .noNewline else {
-                        add(.note, "Pas de saut de ligne à la fin")
+                        add(.note, DiffTexts.noNewlineAtEnd)
                         continue
                     }
                     let text = Self.shownText(line.text)
@@ -81,12 +81,12 @@ struct DiffText: Equatable, Sendable {
         }
         if isCut || shown < files.count {
             let total = files.reduce(0) { $0 + $1.patchSize }
-            add(.note, "Début du diff : \(min(limit, total).formattedFileSize) sur \(total.formattedFileSize)")
+            add(
+                .note,
+                DiffTexts.startOfDiff(read: min(limit, total).formattedFileSize, of: total.formattedFileSize))
         }
         let more = files.count - shown
-        if more > 0 {
-            add(.note, "\(more) fichier\(more > 1 ? "s" : "") de plus : \(others)")
-        }
+        if more > 0 { add(.note, DiffTexts.moreFiles(more, others)) }
         digits = String(rows.reduce(1) { max($0, $1.old ?? 0, $1.new ?? 0) }).count
         if starts[rows.count] <= coloredLimit { color(hunks) }
     }

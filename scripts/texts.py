@@ -22,8 +22,8 @@ LEFT = ROOT / "scripts/untranslated.txt"
 FOR_DEVELOPERS = {"Bench.swift", "PerformanceChecks.swift", "Signposts.swift", "WindowChecks.swift"}
 # Written the same in every language.
 NAMES = {
-    "Claude", "Claude Code", "Codex", "Copilot", "Cursor", "Geist", "GitLab", "Herdr Core", "JetBrains Mono", "Menlo", "OpenCode", "Pavonis",
-    "San Francisco", "SF Mono"}
+    "Claude", "Claude Code", "Codex", "Copilot", "Cursor", "Geist", "GitLab", "Herdr Core", "JetBrains Mono", "Latin-1", "Menlo", "OpenCode",
+    "Pavonis", "San Francisco", "SF Mono"}
 # Never shown: folders, fonts, what other programs say, and lines of the log.
 NOT_SHOWN = {
     "Any-Latin; Latin-ASCII", "AppUsage", "Conversations", "Fonts", "Geist-Medium", "Geist-Regular", "Geist-SemiBold", "Guides",

@@ -27,7 +27,7 @@ struct RequestReading: Equatable {
         diff = files.map {
             BranchReview.Diff(
                 shown: .request(details.request.iid),
-                text: DiffText($0, headers: true, leftOut: leftOut, others: "ouvre-les dans GitLab"))
+                text: DiffText($0, headers: true, leftOut: leftOut, others: DiffTexts.openInGitLab))
         }
     }
 

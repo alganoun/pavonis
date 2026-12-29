@@ -21,7 +21,7 @@ final class ReviewGuides {
         let fingerprint: String
     }
 
-    /// By the real path of a worktree, then by the path of a file: one for each version that has one.
+    /// By the real path of a worktree, then by the path of a file: one for each version and language that has one.
     private var guides: [String: [String: [ReviewGuide]]] = [:]
     private var writing: [Version: AgentProgram] = [:]
     private var problems: [Version: GuideProblem] = [:]
@@ -43,14 +43,15 @@ final class ReviewGuides {
         guides[root] = store.read(root).flatMap { $0.folder == root ? $0.guides : nil } ?? [:]
     }
 
-    /// The guide of this very version of the file.
+    /// The guide of this very version of the file, in the language of the app.
     func guide(of file: ChangedFile, in root: String) -> ReviewGuide? {
-        guides[root]?[file.path]?.first { $0.version == file.fingerprint }
+        guides[root]?[file.path]?.first { $0.version == file.fingerprint && $0.language == AppLanguage.current }
     }
 
-    /// Whether another version of it has one.
+    /// Whether another version of it has one, and this one has none, in any language.
     func hasOther(than file: ChangedFile, in root: String) -> Bool {
-        guides[root]?[file.path]?.contains { $0.version != file.fingerprint } == true
+        let kept = guides[root]?[file.path] ?? []
+        return !kept.isEmpty && !kept.contains { $0.version == file.fingerprint }
     }
 
     /// Who writes the guide of this version now.
@@ -82,7 +83,8 @@ final class ReviewGuides {
     private func keep(_ guide: ReviewGuide, of version: Version) {
         load(version.root)
         var new = guides[version.root] ?? [:]
-        new[version.path] = (new[version.path] ?? []).filter { $0.version != guide.version } + [guide]
+        new[version.path] =
+            (new[version.path] ?? []).filter { $0.version != guide.version || $0.language != guide.language } + [guide]
         guides[version.root] = new
         store.write(Saved(folder: version.root, guides: new), of: version.root)
     }

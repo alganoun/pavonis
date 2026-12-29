@@ -26,12 +26,12 @@ struct GuideView: View {
                                 .map { page in { openPage(page) } }
                         ) { again(guide.agent) }
                     } else if review.diff?.text.rows.contains(where: { $0.kind.isCode }) != true {
-                        paragraph("Ce fichier n’a pas de ligne à expliquer.")
+                        paragraph(GuideTexts.noLineToExplain)
                     } else {
                         missing
                     }
                 } else if review.position == nil {
-                    paragraph("Un guide explique un seul fichier. Choisis-en un.")
+                    paragraph(GuideTexts.chooseOneFile)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -41,38 +41,33 @@ struct GuideView: View {
         }
         // A new file starts at its top.
         .id(review.shown)
-        .accessibilityLabel("Guide")
+        .accessibilityLabel(GuideTexts.guide)
         .task { await model.findAgents() }
     }
 
     /// Nil when the guide has none, and without what it would be checked against, such as tickets not read yet.
     private func balance(of guide: ReviewGuide) -> String? {
         guard let balance = guide.balance, let compared = review.guideRequest(for: ticket)?.compared else { return nil }
-        return compared == balance.compared
-            ? balance.text
-            : "Le ticket ou d’autres fichiers ont changé depuis. Régénère le guide pour un nouveau bilan."
+        return compared == balance.compared ? balance.text : GuideTexts.summaryIsOld
     }
 
     // MARK: Without a guide
 
     @ViewBuilder private var missing: some View {
         VStack(alignment: .leading, spacing: Theme.Space.x3) {
-            Text(review.hasGuideOfOtherVersion ? "Ce fichier a changé depuis son guide" : "Aucun guide pour ce fichier")
+            Text(review.hasGuideOfOtherVersion ? GuideTexts.fileChangedSinceGuide : GuideTexts.noGuide)
                 .font(Typeface.text(Theme.Changes.guideHeading, .semibold))
                 .accessibilityAddTraits(.isHeader)
             if let writer = review.guideWriter {
-                paragraph("\(writer.name) écrit le guide…")
+                paragraph(GuideTexts.isWriting(writer.name))
             } else if let agents {
                 if agents.isEmpty {
-                    paragraph("Aucun agent de ce Mac ne sait l’écrire. Installe Claude Code ou Codex.")
+                    paragraph(GuideTexts.noAgent)
                 } else {
-                    paragraph(
-                        "Un agent peut expliquer pourquoi il change et quoi vérifier. Il reçoit le diff de la branche"
-                            + (ticket.map { " et le ticket #\($0.iid)" } ?? "")
-                            + ", sans rien pouvoir modifier. Il utilise ton abonnement.")
+                    paragraph(GuideTexts.whatAnAgentCanDo(ticket: ticket?.iid))
                     problem
                     ForEach(agents, id: \.self) { agent in
-                        Button("Écrire avec \(agent.name)") { write(agent) }
+                        Button(GuideTexts.writeWith(agent.name)) { write(agent) }
                             .buttonStyle(CardButtonStyle())
                     }
                 }
@@ -87,11 +82,11 @@ struct GuideView: View {
     /// « Régénérer », with the same agent or, when there are several, the one that is chosen.
     @ViewBuilder private func again(_ writer: AgentProgram) -> some View {
         if review.guideWriter != nil {
-            Text("Écriture…").foregroundStyle(Theme.muted).fixedSize()
+            Text(GuideTexts.writing).foregroundStyle(Theme.muted).fixedSize()
         } else if let agents, !agents.isEmpty {
             let label = HStack(spacing: Theme.Space.x2) {
                 Image(systemName: "arrow.clockwise").font(.system(size: Theme.TextSize.label, weight: .medium))
-                Text("Régénérer")
+                Text(GuideTexts.writeAgain)
             }
             .foregroundStyle(Theme.muted)
             .contentShape(.rect)
@@ -104,7 +99,7 @@ struct GuideView: View {
                     }
                 } else {
                     Menu {
-                        ForEach(agents, id: \.self) { agent in Button("Avec \(agent.name)") { write(agent) } }
+                        ForEach(agents, id: \.self) { agent in Button(GuideTexts.with(agent.name)) { write(agent) } }
                     } label: {
                         label
                     }
@@ -114,7 +109,7 @@ struct GuideView: View {
             }
             .buttonStyle(.plain)
             .fixedSize()
-            .help("Écrire un nouveau guide de cette version du fichier")
+            .help(GuideTexts.writeNewGuide)
         }
     }
 
@@ -129,18 +124,6 @@ struct GuideView: View {
             .lineSpacing(Theme.Changes.guideLeading)
             .foregroundStyle(color)
             .fixedSize(horizontal: false, vertical: true)
-    }
-}
-
-extension GuideProblem {
-    var words: String {
-        switch self {
-        case .noProgram(let agent): "« \(agent.command) » est introuvable dans le PATH de ton shell."
-        case .tooLong: "Le diff de ce fichier est trop long pour un guide."
-        case .tooSlow: "L’agent n’a pas répondu en cinq minutes."
-        case .unreadable: "La réponse de l’agent n’est pas un guide."
-        case .refused(let words): "L’agent a échoué. Il dit : \(words)"
-        }
     }
 }
 
@@ -169,13 +152,13 @@ private struct GuideText<Again: View>: View {
                     .foregroundStyle(guide.agent.ink)
                     .padding(.trailing, Theme.Space.x2)
                     .accessibilityHidden(true)
-                Text("\(guide.agent.name)  ·  Analyse du fichier").foregroundStyle(Theme.muted).lineLimit(1)
+                Text(GuideTexts.fileAnalysis(by: guide.agent.name)).foregroundStyle(Theme.muted).lineLimit(1)
                 Spacer(minLength: Theme.Space.x2)
                 again
             }
             .padding(.top, Theme.Space.x1)
-            section("Pourquoi ce fichier change", guide.why)
-            section("Ce qui change", guide.changes)
+            section(GuideTexts.why, guide.why)
+            section(GuideTexts.whatChanges, guide.changes)
             if !guide.example.isEmpty {
                 GuideExample(terms: guide.example).padding(.top, Theme.Space.x2)
             }
@@ -207,7 +190,7 @@ private struct GuideText<Again: View>: View {
             Circle().fill(Theme.Changes.point)
                 .frame(width: Theme.Changes.pointDot, height: Theme.Changes.pointDot)
                 .accessibilityHidden(true)
-            heading("Points d’attention")
+            heading(GuideTexts.pointsToCheck)
             Text(verbatim: "\(guide.points.count)").foregroundStyle(Theme.muted)
         }
         .padding(.top, Theme.Changes.guideSection)
@@ -229,21 +212,17 @@ private struct GuideText<Again: View>: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .help(point.line.isRemoved ? "Montrer cette ligne supprimée" : "Montrer cette ligne")
+            .help(point.line.isRemoved ? GuideTexts.showDeletedLine : GuideTexts.showLine)
             .accessibilityLabel(
                 Text(
-                    verbatim:
-                        "\(point.line.isRemoved ? "Ligne supprimée" : "Ligne") \(point.line.number) : \(point.text)")
+                    verbatim: GuideTexts.spokenPoint(
+                        line: point.line.number, isRemoved: point.line.isRemoved, point.text))
             )
             .padding(.top, Theme.Space.x2)
         }
         if guide.lostPoints > 0 {
-            let many = guide.lostPoints > 1
-            text(
-                "\(guide.lostPoints) point\(many ? "s" : "") sans ligne dans ce diff \(many ? "ne sont" : "n’est") pas "
-                    + "montré\(many ? "s" : "").", Theme.muted
-            )
-            .padding(.top, Theme.Space.x2)
+            text(GuideTexts.lostPoints(guide.lostPoints), Theme.muted)
+                .padding(.top, Theme.Space.x2)
         }
     }
 
@@ -251,7 +230,7 @@ private struct GuideText<Again: View>: View {
         Theme.border.frame(height: Theme.Bar.line).padding(.top, Theme.Space.x4)
         HStack(spacing: Theme.Space.x2) {
             Image(systemName: "square.on.square").font(.system(size: Theme.TextSize.label)).accessibilityHidden(true)
-            heading("Bilan du ticket")
+            heading(GuideTexts.ticketSummary)
             Button {
                 openTicket?()
             } label: {
@@ -264,9 +243,9 @@ private struct GuideText<Again: View>: View {
             }
             .buttonStyle(.plain)
             .disabled(openTicket == nil)
-            .help("Ouvrir dans GitLab")
+            .help(GitLabTexts.openInGitLab)
             // Verbatim: else the number is read « 1 842 ».
-            .accessibilityLabel(Text(verbatim: "Ouvrir le ticket \(ticket) dans GitLab"))
+            .accessibilityLabel(Text(verbatim: GuideTexts.openTicket(ticket)))
         }
         .padding(.top, Theme.Space.x3)
         text(words, Theme.muted).padding(.top, Theme.Space.x2)

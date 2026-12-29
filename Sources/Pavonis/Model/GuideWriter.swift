@@ -96,7 +96,7 @@ enum GuideWriter {
         struct Server: Decodable { let name: String }
         let names = try JSONDecoder().decode([Server].self, from: Data(list.utf8)).map(\.name)
         if let odd = names.first(where: { $0.wholeMatch(of: /[A-Za-z0-9_-]+/) == nil }) {
-            throw GuideProblem.refused("Le serveur MCP « \(odd) » ne peut pas être coupé.")
+            throw GuideProblem.refused(GuideTexts.serverCannotBeTurnedOff(odd))
         }
         return names
     }

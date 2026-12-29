@@ -90,6 +90,27 @@ The English of each term that the app shows. Use these words in every part, and 
 | Continuer | Continue |
 | Régler le projet | Set up the project |
 
+## Review
+
+| French | English |
+|---|---|
+| Relecture, review | Review |
+| Relu et suivant | Reviewed, next |
+| À relire | To review again |
+| Note | Note |
+| Points d’attention | Points to check |
+| Bilan du ticket | Ticket summary |
+| Écrire (un guide) | Write |
+| Régénérer | Write again |
+| Explorateur | Explorer |
+| Modifié, ajouté, supprimé, renommé, en conflit | Modified, added, deleted, renamed, in conflict |
+| Binaire | Binary |
+| Agrandir le diff | Expand the diff |
+| Droits (d’un fichier) | Permissions |
+| git a refusé. Il dit : | git refused. It says: |
+| Rien n’a été lancé. | Nothing was started. |
+| Continuer avec | Continue with |
+
 ## How it is written
 
 - Short sentences in simple English, and “you” for the user.
