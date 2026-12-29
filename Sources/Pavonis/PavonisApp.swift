@@ -55,7 +55,7 @@ struct PavonisApp: App {
         .windowToolbarStyle(.unified)
         .defaultSize(width: 1180, height: 760)
         .commands {
-            SessionCommands(model: model, dialogs: dialogs)
+            SessionCommands(model: model, dialogs: dialogs, selector: sidebar.selector)
             NavigationCommands(model: model, dialogs: dialogs, sidebar: sidebar)
         }
     }

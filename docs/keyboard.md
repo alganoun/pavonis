@@ -87,13 +87,16 @@ selector, and none of them reaches the terminal.
 | ↵ | Show the chosen space |
 | Esc | Close it |
 
+A terminal that opens meanwhile, as after ⌘T then ⇧⌘S, leaves the keys to the selector and gets them when it closes.
+
 Closing it without a choice gives the keys back to where they were, such as a comment being written. A choice gives them to the session that it
 shows. Keys of an input method stay with the method.
 
 ## Search
 
 ⇧⌘P or the magnifier at the top of the sidebar opens it from any page, with the keyboard on its field. It finds a session, a space, a ticket
-or a file of the shown session. While it is open, no key reaches a session. Keys typed before its field is drawn wait for it.
+or a file of the shown session. While it is open, no key reaches a session. Keys typed before its field is drawn wait for it, and a new
+terminal waits for it to close.
 
 | Key | Action |
 |---|---|
