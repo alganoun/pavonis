@@ -1,0 +1,80 @@
+import Foundation
+import Testing
+
+@testable import Pavonis
+
+@Suite struct AppLanguageTests {
+    private func inEnglish<Value>(_ read: () -> Value) -> Value {
+        AppLanguage.$current.withValue(.english, operation: read)
+    }
+
+    private func date(_ year: Int, _ month: Int, _ day: Int, at hour: Int = 0, _ minute: Int = 0) throws -> Date {
+        try #require(
+            Calendar.current.date(
+                from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute)))
+    }
+
+    /// macOS puts a narrow space before "PM".
+    private func plain(_ text: String) -> String { text.replacing("\u{202f}", with: " ") }
+
+    @Test(arguments: [[], ["--language"], ["--language", "de"], ["--image", "en"], ["--language", "fr"]])
+    func isFrenchUnlessAskedOtherwise(_ options: [String]) {
+        #expect(AppLanguage(arguments: ["Pavonis"] + options) == .french)
+        #expect(AppLanguage.current == .french)
+    }
+
+    @Test func theOptionOfDevelopersGivesEnglish() {
+        #expect(AppLanguage(arguments: ["Pavonis", "--language", "en"]) == .english)
+    }
+
+    @Test func aTextFollowsTheLanguage() {
+        #expect(SpaceDraft.first.name == "Personnel")
+        #expect(inEnglish { SpaceDraft.first.name } == "Personal")
+        #expect(SpaceDraft.Problem.notAFolder.localizedDescription == "Ce dossier n’existe pas.")
+        #expect(inEnglish { SpaceDraft.Problem.notAFolder.localizedDescription } == "This folder does not exist.")
+    }
+
+    @Test(arguments: [(0, "0 lu", "0 notes"), (1, "1 lu", "1 note"), (2, "2 lus", "2 notes")])
+    func aCountHasThePluralOfItsLanguage(_ count: Int, _ french: String, _ english: String) {
+        func words() -> String {
+            tr(count, fr: ("\(count) lu", "\(count) lus"), en: ("\(count) note", "\(count) notes"))
+        }
+        #expect(words() == french)
+        #expect(inEnglish(words) == english)
+    }
+
+    @Test func aListHasTheWordsOfItsLanguage() {
+        let names = ["Ada", "Jules", "Zoé"]
+        #expect(names.listed(.and) == "Ada, Jules et Zoé")
+        #expect(names.listed(.or) == "Ada, Jules ou Zoé")
+        #expect(inEnglish { names.listed(.and) } == "Ada, Jules, and Zoé")
+        #expect(inEnglish { names.listed(.or) } == "Ada, Jules, or Zoé")
+    }
+
+    @Test func aSizeHasTheUnitsOfItsLanguage() {
+        #expect(1_500_000.byteWords == "1,5\u{202f}Mo")
+        #expect(inEnglish { 1_500_000.byteWords } == "1.5 MB")
+    }
+
+    @Test func aTimeIsWrittenAsInItsLanguage() throws {
+        let (morning, afternoon) = (try date(2025, 12, 4, at: 0, 5), try date(2025, 12, 4, at: 14, 32))
+        #expect(morning.clockTime == "0 h 05" && afternoon.clockTime == "14 h 32")
+        #expect(afternoon.dayAndTime == "4 déc. à 14 h 32")
+        #expect(afternoon.longDayAndTime == "4 décembre 2025 à 14 h 32")
+        inEnglish {
+            #expect(plain(morning.clockTime) == "12:05 AM" && plain(afternoon.clockTime) == "2:32 PM")
+            #expect(plain(afternoon.dayAndTime) == "Dec 4 at 2:32 PM")
+            #expect(plain(afternoon.longDayAndTime) == "December 4, 2025 at 2:32 PM")
+        }
+    }
+
+    @Test func aDayIsWrittenAsInItsLanguage() throws {
+        let (now, lastYear) = (try date(2026, 12, 21), try date(2025, 12, 4))
+        inEnglish {
+            #expect("2026-12-18".writtenDay(.wide, seenAt: now) == "December 18")
+            #expect("2027-01-29".writtenDay(.abbreviated, seenAt: now) == "Jan 29, 2027")
+            #expect(now.ticketDay(seenAt: now) == "Dec 21")
+            #expect(lastYear.ticketDay(seenAt: now) == "Dec 2025")
+        }
+    }
+}

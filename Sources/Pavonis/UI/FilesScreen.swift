@@ -73,9 +73,9 @@ extension FileProblem {
 }
 
 extension Int {
-    /// "14 Mo".
+    /// "14 Mo" or "14 MB".
     var byteWords: String {
-        Int64(self).formatted(.byteCount(style: .file).locale(Locale(identifier: "fr_FR")))
+        Int64(self).formatted(.byteCount(style: .file).locale(AppLanguage.current.locale))
     }
 }
 

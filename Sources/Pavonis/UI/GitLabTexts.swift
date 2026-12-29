@@ -252,10 +252,8 @@ extension Approvals {
     var words: String? {
         if left > 0 { return left == 1 ? "Une approbation requise" : "\(left) approbations requises" }
         return people.isEmpty
-            ? nil : "Approuvée par \(people.map(\.name).formatted(.list(type: .and).locale(Self.french)))"
+            ? nil : "Approuvée par \(people.map(\.name).listed(.and))"
     }
-
-    private static let french = Locale(identifier: "fr_FR")
 }
 
 extension PipelineStatus {
@@ -308,34 +306,37 @@ extension GoalProgress {
 }
 
 extension String {
-    /// "18 déc." of `2026-12-18`, with the year when it is another one. GitLab gives a day without a time zone.
+    /// "18 déc." or "Dec 18" of `2026-12-18`, with the year when it is another one. GitLab gives a day without a time zone.
     func writtenDay(_ month: Date.FormatStyle.Symbol.Month, seenAt now: Date = .now) -> String {
         let parts = split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3,
             let date = Calendar.current.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
         else { return self }
-        let french = Date.FormatStyle(locale: Locale(identifier: "fr_FR")).day().month(month)
+        let day = Date.FormatStyle(locale: AppLanguage.current.locale).day().month(month)
         let isThisYear = Calendar.current.isDate(date, equalTo: now, toGranularity: .year)
-        return date.formatted(isThisYear ? french : french.year())
+        return date.formatted(isThisYear ? day : day.year())
     }
 }
 
 extension Date {
-    /// "4 déc.", and "déc. 2025" for another year.
+    /// "4 déc." or "Dec 4", and "déc. 2025" or "Dec 2025" for another year.
     func ticketDay(seenAt now: Date = .now) -> String {
-        let french = Date.FormatStyle(locale: Locale(identifier: "fr_FR"))
+        let style = Date.FormatStyle(locale: AppLanguage.current.locale)
         let isThisYear = Calendar.current.isDate(self, equalTo: now, toGranularity: .year)
-        return formatted(isThisYear ? french.day().month(.abbreviated) : french.month(.abbreviated).year())
+        return formatted(isThisYear ? style.day().month(.abbreviated) : style.month(.abbreviated).year())
     }
 
     /// The whole date and the time.
     var longDayAndTime: String {
-        let french = Date.FormatStyle(locale: Locale(identifier: "fr_FR"))
-        return "\(formatted(french.day().month(.wide).year())) à \(clockTime)"
+        let day = formatted(.dateTime.day().month(.wide).year().locale(AppLanguage.current.locale))
+        return tr(fr: "\(day) à \(clockTime)", en: "\(day) at \(clockTime)")
     }
 
-    /// "14 h 32", as on board 03.
+    /// "14 h 32", as on board 03, or "2:32 PM".
     var clockTime: String {
+        guard AppLanguage.current == .french else {
+            return formatted(.dateTime.hour().minute().locale(AppLanguage.current.locale))
+        }
         let clock = Calendar.current.dateComponents([.hour, .minute], from: self)
         return String(format: "%d h %02d", clock.hour ?? 0, clock.minute ?? 0)
     }
@@ -343,12 +344,12 @@ extension Date {
     /// The time, with the day unless it is today.
     var dayAndTime: String {
         if Calendar.current.isDateInToday(self) { return clockTime }
-        return "\(shortDay) à \(clockTime)"
+        return tr(fr: "\(shortDay) à \(clockTime)", en: "\(shortDay) at \(clockTime)")
     }
 
-    /// "2 déc."
+    /// "2 déc." or "Dec 2".
     var shortDay: String {
-        formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "fr_FR")))
+        formatted(.dateTime.day().month(.abbreviated).locale(AppLanguage.current.locale))
     }
 }
 

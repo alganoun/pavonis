@@ -70,7 +70,10 @@ struct FirstSpace: View {
 
     var body: some View {
         WelcomeCard(
-            title: "Crée ton premier espace", text: "Un espace réunit les sessions d’un projet, avec son dossier."
+            title: tr(fr: "Crée ton premier espace", en: "Create your first space"),
+            text: tr(
+                fr: "Un espace réunit les sessions d’un projet, avec son dossier.",
+                en: "A space holds the sessions of a project, with its folder.")
         ) {
             SpaceForm(model: model, draft: .first, takesReturn: takesKeys)
         }
@@ -95,15 +98,14 @@ struct EmptySpace: View {
     }
 
     var body: some View {
-        // Closing the last session of a space is no first launch.
-        WelcomeCard(title: model.items.isEmpty ? "Premier lancement" : "Aucune session", text: text) {
+        WelcomeCard(title: title, text: text) {
             if !agents.isEmpty { choices }
             HStack(spacing: Theme.Card.spacing) {
                 if model.installedAgents?.isEmpty != true {
                     Button {
                         if let chosen { start([chosen.command]) }
                     } label: {
-                        Label("Lancer un agent", systemImage: "plus")
+                        Label(tr(fr: "Lancer un agent", en: "Start an agent"), systemImage: "plus")
                     }
                     .buttonStyle(CardButtonStyle(isMain: true))
                     .keyboardShortcut(takesKeys ? .defaultAction : nil)
@@ -113,11 +115,11 @@ struct EmptySpace: View {
                 Button {
                     start([])
                 } label: {
-                    Label("Terminal seul", systemImage: "apple.terminal")
+                    Label(tr(fr: "Terminal seul", en: "Terminal only"), systemImage: "apple.terminal")
                 }
                 .buttonStyle(CardButtonStyle(isMain: isOnlyChoice))
                 .keyboardShortcut(takesKeys && isOnlyChoice ? .defaultAction : nil)
-                .help("Terminal seul (⌘T)")
+                .help(tr(fr: "Terminal seul (⌘T)", en: "Terminal only (⌘T)"))
             }
             .disabled(starting)
         }
@@ -128,14 +130,26 @@ struct EmptySpace: View {
         }
     }
 
+    private var title: String {
+        // Closing the last session of a space is no first launch.
+        model.items.isEmpty
+            ? tr(fr: "Premier lancement", en: "First launch") : tr(fr: "Aucune session", en: "No session")
+    }
+
     private var text: String {
-        guard let found = model.installedAgents else { return "Recherche des agents de ce Mac…" }
-        if found.isEmpty {
-            let names = AgentProgram.allCases.map(\.name).formatted(
-                .list(type: .or).locale(Locale(identifier: "fr_FR")))
-            return "Aucun agent trouvé sur ce Mac. Installe \(names), puis reviens ici. Le terminal reste accessible."
+        guard let found = model.installedAgents else {
+            return tr(fr: "Recherche des agents de ce Mac…", en: "Looking for the agents on this Mac…")
         }
-        return "Aucun agent dans cet espace. Le terminal reste accessible."
+        if found.isEmpty {
+            let names = AgentProgram.allCases.map(\.name).listed(.or)
+            return tr(
+                fr: "Aucun agent trouvé sur ce Mac. Installe \(names), puis reviens ici. Le terminal reste accessible.",
+                en: "No agent found on this Mac. Install \(names), then come back here. You can still use the terminal."
+            )
+        }
+        return tr(
+            fr: "Aucun agent dans cet espace. Le terminal reste accessible.",
+            en: "No agent in this space. You can still use the terminal.")
     }
 
     private var choices: some View {
@@ -165,8 +179,10 @@ struct EmptySpace: View {
         .background {
             // Without the "Full Keyboard Access" of macOS, buttons never get the focus: the keys are for the window.
             Group {
-                Button("Agent précédent") { move(-1) }.keyboardShortcut(.leftArrow, modifiers: [])
-                Button("Agent suivant") { move(1) }.keyboardShortcut(.rightArrow, modifiers: [])
+                Button(tr(fr: "Agent précédent", en: "Previous agent")) { move(-1) }
+                    .keyboardShortcut(.leftArrow, modifiers: [])
+                Button(tr(fr: "Agent suivant", en: "Next agent")) { move(1) }
+                    .keyboardShortcut(.rightArrow, modifiers: [])
             }
             .disabled(!takesKeys)
             .opacity(0)
