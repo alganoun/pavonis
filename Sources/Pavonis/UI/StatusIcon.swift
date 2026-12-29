@@ -27,12 +27,12 @@ enum SessionStatus: CaseIterable {
 
     var label: String {
         switch self {
-        case .waiting: "Réponse attendue"
-        case .working: "Actif"
-        case .done: "Terminé"
-        case .error: "Erreur"
-        case .idle: "Inactif"
-        case .ended: "Session terminée"
+        case .waiting: StatusTexts.waiting
+        case .working: StatusTexts.working
+        case .done: StatusTexts.done
+        case .error: StatusTexts.error
+        case .idle: StatusTexts.idle
+        case .ended: StatusTexts.ended
         }
     }
 

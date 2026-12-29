@@ -36,9 +36,9 @@ struct SessionHeader: ToolbarContent {
     private func behind(_ entry: SpaceTickets.Entry) -> String {
         if let page = entry.path.dropLast().last { return page.name }
         switch entry.base {
-        case .requests: return "Merge requests"
-        case .inbox: return "Inbox"
-        case .tickets, .goal: return entry.openedGoal?.goal.kind.title ?? "Tickets"
+        case .requests: return SessionBarTexts.mergeRequests
+        case .inbox: return SessionBarTexts.inbox
+        case .tickets, .goal: return entry.openedGoal?.goal.kind.title ?? SessionBarTexts.tickets
         }
     }
 
@@ -200,8 +200,8 @@ struct SessionHeader: ToolbarContent {
                     .buttonStyle(PrimaryButtonStyle(height: Theme.Page.backHeight, inset: Theme.Page.backInset))
                     .fixedSize()
                     .disabled(!model.isOnline)
-                    .help("Lancer un agent")
-                    .accessibilityLabel("Lancer un agent")
+                    .help(SessionBarTexts.startAgent)
+                    .accessibilityLabel(SessionBarTexts.startAgent)
                     .padding(.leading, Theme.LaunchAgent.gap)
                 }
                 .withoutGlass()
@@ -225,9 +225,9 @@ struct SessionHeader: ToolbarContent {
                     model.showChanges(of: changedFile)
                 } label: {
                     ChangesIcon()
-                    Text("Voir le diff")
+                    Text(SessionBarTexts.viewDiff)
                 }
-                .help("Voir le diff de ce fichier")
+                .help(SessionBarTexts.viewDiffOfFile)
             }
             .withoutGlass()
         }
@@ -245,10 +245,10 @@ struct SessionHeader: ToolbarContent {
                         _ = model.toggleChanges()
                     } label: {
                         ChangesIcon()
-                        if changesRoom == Theme.Changes.button { Text("Modifications") }
+                        if changesRoom == Theme.Changes.button { Text(SessionBarTexts.changes) }
                     }
-                    .help("Modifications (⇧⌘D)")
-                    .accessibilityLabel("Modifications")
+                    .help(SessionBarTexts.changesWithShortcut)
+                    .accessibilityLabel(SessionBarTexts.changes)
                     .padding(.trailing, Theme.Changes.itemGap)
                 }
                 .withoutGlass()
@@ -262,9 +262,9 @@ struct SessionHeader: ToolbarContent {
                         _ = dialogs.toggleTicketPanel(in: model)
                     } label: {
                         Image(systemName: Theme.Panel.symbol)
-                        Text("Masquer le ticket")
+                        Text(SessionBarTexts.hideTicket)
                     }
-                    .help("Masquer le ticket (⌃⌘T)")
+                    .help(SessionBarTexts.hideTicketWithShortcut)
                     .padding(.leading, Theme.Panel.hideGap)
                 }
                 .withoutGlass()
@@ -293,9 +293,9 @@ struct SessionHeader: ToolbarContent {
                 HeaderButton {
                     model.closeSettings()
                 } label: {
-                    Text("Fermer")
+                    Text(CommonTexts.close)
                 }
-                .help("Fermer les réglages (Esc)")
+                .help(SessionBarTexts.closeSettingsWithShortcut)
                 .padding(.trailing, Theme.Changes.itemGap)
             }
             .withoutGlass()
@@ -306,9 +306,9 @@ struct SessionHeader: ToolbarContent {
                     model.openCloudSettings()
                 } label: {
                     Image(systemName: "cloud")
-                    Text("Agents cloud")
+                    Text(SessionBarTexts.cloudAgents)
                 }
-                .help("Réglages des agents cloud")
+                .help(SessionBarTexts.cloudAgentSettings)
                 .padding(.trailing, Theme.Changes.itemGap)
             }
             .withoutGlass()
@@ -318,8 +318,8 @@ struct SessionHeader: ToolbarContent {
                 } label: {
                     SidebarButtonIcon(name: "xmark")
                 }
-                .help("Fermer les réglages (Esc)")
-                .accessibilityLabel("Fermer les réglages")
+                .help(SessionBarTexts.closeSettingsWithShortcut)
+                .accessibilityLabel(SessionBarTexts.closeSettings)
             }
             .withoutGlass()
         }
@@ -354,7 +354,7 @@ private struct AddToTitleBar: View {
     let isShort: Bool
     let action: () -> Void
 
-    private var title: String { isOfGoal ? "Ajouter un ticket" : "Nouveau ticket" }
+    private var title: String { isOfGoal ? SessionBarTexts.addTicket : SessionBarTexts.newTicket }
 
     var body: some View {
         Group {
@@ -425,8 +425,8 @@ private struct SessionTitle: View {
             Text(verbatim: "#\(row.issue.iid)").font(Typeface.code(Theme.TextSize.label))
             Image(systemName: Theme.Panel.symbol)
         }
-        .help("\(row.issue.title)\nAfficher à côté du terminal (⌃⌘T)")
-        .accessibilityLabel(Text(verbatim: "Afficher le ticket \(row.issue.iid), \(row.issue.title)"))
+        .help(SessionBarTexts.showTicketBeside(row.issue.title))
+        .accessibilityLabel(Text(verbatim: SessionBarTexts.showTicket(row.issue.iid, row.issue.title)))
     }
 }
 
@@ -465,13 +465,13 @@ private struct ConversationButton: View {
 
     var body: some View {
         let isRead = model.page == .conversation
-        let label = isRead ? "Terminal" : "Conversation"
+        let label = isRead ? SessionBarTexts.terminal : SessionBarTexts.conversation
         Button {
             _ = model.toggleConversation()
         } label: {
             SidebarButtonIcon(name: isRead ? "apple.terminal" : "text.bubble")
         }
-        .help("\(label) (⇧⌘L)")
+        .help(isRead ? SessionBarTexts.terminalWithShortcut : SessionBarTexts.conversationWithShortcut)
         .accessibilityLabel(label)
     }
 }
@@ -481,7 +481,7 @@ private struct FullScreenButton: View {
     @State private var isFull = false
 
     var body: some View {
-        let label = isFull ? "Quitter le plein écran" : "Plein écran"
+        let label = isFull ? SessionBarTexts.leaveFullScreen : SessionBarTexts.fullScreen
         Button {
             window()?.toggleFullScreen(nil)
         } label: {
@@ -521,7 +521,7 @@ struct SessionFooter: View {
                         }
                         .help(branch)
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("Branche \(branch)")
+                        .accessibilityLabel(SessionBarTexts.branch(branch))
                     }
                     Spacer(minLength: 0)
                     HStack(spacing: Theme.Space.x3) {
@@ -548,7 +548,7 @@ struct SessionFooter: View {
     /// Nil when keys go to the session, and when it has ended.
     private func access(to item: SessionItem) -> String? {
         guard item.isLive, !model.host.takesKeys else { return nil }
-        return model.host.access == .typing ? "Ouverture de la saisie…" : "Lecture seule"
+        return model.host.access == .typing ? SessionBarTexts.openingToType : SessionBarTexts.readOnly
     }
 }
 

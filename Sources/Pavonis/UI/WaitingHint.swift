@@ -100,7 +100,8 @@ struct WaitingHint: View {
             }
             .buttonStyle(.plain)
             .padding(Theme.Row.margin)
-            .accessibilityLabel("Réponse attendue plus \(edge == .top ? "haut" : "bas") : \(item.title)")
+            .accessibilityLabel(
+                edge == .top ? SidebarTexts.waitingAbove(item.title) : SidebarTexts.waitingBelow(item.title))
         }
     }
 }

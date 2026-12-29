@@ -9,7 +9,7 @@ struct AppearancePage: View {
         @Bindable var appearance = model.appearance
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text("Apparence")
+                Text(AppearanceTexts.title)
                     .font(Typeface.text(Theme.TextSize.section, .semibold))
                     .frame(height: Theme.Settings.titleLine)
                     .accessibilityAddTraits(.isHeader)
@@ -20,7 +20,7 @@ struct AppearancePage: View {
                 }
                 .padding(.top, Theme.Settings.cardsTop)
                 .padding(.bottom, Theme.Settings.rowsGap)
-                SettingRow("Accent") {
+                SettingRow(AppearanceTexts.accent) {
                     HStack(spacing: Theme.Settings.dotGap) {
                         Circle().fill(Theme.accent(appearance.accent))
                             .frame(width: Theme.Settings.dot, height: Theme.Settings.dot)
@@ -30,40 +30,42 @@ struct AppearancePage: View {
                             .foregroundStyle(Theme.muted)
                     }
                 }
-                SettingRow("Police de l’interface") {
-                    SettingMenu(name: "Police de l’interface", value: appearance.textFont.words) {
-                        Picker("Police", selection: $appearance.textFont) {
+                SettingRow(AppearanceTexts.interfaceFont) {
+                    SettingMenu(name: AppearanceTexts.interfaceFont, value: appearance.textFont.words) {
+                        Picker(AppearanceTexts.font, selection: $appearance.textFont) {
                             ForEach(Appearance.TextFont.allCases, id: \.self) { Text($0.words) }
                         }
                     }
                 }
-                SettingRow("Police du terminal") {
+                SettingRow(AppearanceTexts.terminalFont) {
                     SettingMenu(
-                        name: "Police du terminal",
-                        value: "\(appearance.terminalFont.face.words) · \(Int(appearance.terminalFont.size)) px",
+                        name: AppearanceTexts.terminalFont,
+                        value:
+                            "\(appearance.terminalFont.face.words) · \(AppearanceTexts.pixels(Int(appearance.terminalFont.size)))",
                         isCode: true
                     ) {
-                        Picker("Police", selection: $appearance.terminalFont.face) {
+                        Picker(AppearanceTexts.font, selection: $appearance.terminalFont.face) {
                             ForEach(TerminalFont.Face.allCases, id: \.self) { Text($0.words) }
                         }
-                        Picker("Taille", selection: $appearance.terminalFont.size) {
-                            ForEach(TerminalFont.sizes, id: \.self) { Text("\(Int($0)) px") }
+                        Picker(AppearanceTexts.size, selection: $appearance.terminalFont.size) {
+                            ForEach(TerminalFont.sizes, id: \.self) { Text(AppearanceTexts.pixels(Int($0))) }
                         }
                     }
                 }
-                SettingRow("Largeur de la barre latérale") {
+                SettingRow(AppearanceTexts.sidebarWidth) {
                     let width = sidebar.width.rounded()
-                    SettingMenu(name: "Largeur de la barre latérale", value: "\(Int(width)) px") {
-                        Picker("Largeur", selection: Binding(get: { width }, set: { sidebar.setWidth($0) })) {
-                            ForEach(Theme.sidebarWidths, id: \.self) { Text("\(Int($0)) px") }
+                    SettingMenu(name: AppearanceTexts.sidebarWidth, value: AppearanceTexts.pixels(Int(width))) {
+                        Picker(AppearanceTexts.width, selection: Binding(get: { width }, set: { sidebar.setWidth($0) }))
+                        {
+                            ForEach(Theme.sidebarWidths, id: \.self) { Text(AppearanceTexts.pixels(Int($0))) }
                         }
                     }
                 }
-                SettingToggle(name: "Afficher le fournisseur", isOn: $appearance.showsProgram)
-                SettingToggle(name: "Afficher les sous-agents inactifs", isOn: $appearance.showsIdleSubagents)
+                SettingToggle(name: AppearanceTexts.showsProgram, isOn: $appearance.showsProgram)
+                SettingToggle(name: AppearanceTexts.showsIdleSubagents, isOn: $appearance.showsIdleSubagents)
                 if let updates = model.updates {
                     @Bindable var updates = updates
-                    SettingToggle(name: "Rechercher les mises à jour chaque jour", isOn: $updates.checksEachDay)
+                    SettingToggle(name: AppearanceTexts.checksForUpdatesEachDay, isOn: $updates.checksEachDay)
                 }
             }
             .font(Typeface.text(Theme.TextSize.body))
@@ -84,9 +86,9 @@ struct AppearancePage: View {
 extension Appearance.Accent {
     var words: String {
         switch self {
-        case .pierre: "Pierre"
-        case .iris: "Iris"
-        case .sauge: "Sauge"
+        case .pierre: AppearanceTexts.stone
+        case .iris: AppearanceTexts.iris
+        case .sauge: AppearanceTexts.sage
         }
     }
 }
@@ -262,8 +264,8 @@ struct AppearanceTitle: View {
                 .font(.system(size: Theme.iconSize, weight: .medium))
                 .foregroundStyle(Theme.muted)
                 .accessibilityHidden(true)
-            Text("Réglages").fixedSize()
-            Text("/ Apparence").foregroundStyle(Theme.muted)
+            Text(AppearanceTexts.settings).fixedSize()
+            Text(AppearanceTexts.pageAfterSettings).foregroundStyle(Theme.muted)
         }
         .font(Typeface.text(Theme.TextSize.body, .medium))
         .foregroundStyle(Theme.text)

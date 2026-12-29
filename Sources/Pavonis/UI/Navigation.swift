@@ -113,62 +113,66 @@ struct NavigationCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .appSettings) {
-            Button("Réglages…") {
+            Button(MenuBarTexts.settings) {
                 sidebar.selector.close()
                 model.openSettings(.appearance)
             }
             .keyboardShortcut(",")
             .disabled(dialogs.isAsking)
         }
-        CommandMenu("Aller") {
+        CommandMenu(MenuBarTexts.go) {
             Group {
-                Button("Rechercher") { sidebar.selector.toggleSearch() }
+                Button(MenuBarTexts.search) { sidebar.selector.toggleSearch() }
                     .keyboardShortcut("p", modifiers: [.command, .shift])
-                Button("Changer d’espace") { sidebar.toggleSelector() }
+                Button(MenuBarTexts.changeSpace) { sidebar.toggleSelector() }
                     .keyboardShortcut("s", modifiers: [.command, .shift])
-                Button(model.page == .tickets ? "Agents" : "Tickets") {
+                Button(model.page == .tickets ? MenuBarTexts.agents : MenuBarTexts.tickets) {
                     sidebar.selector.close()
                     model.page = model.page == .tickets ? .agents : .tickets
                 }
                 .keyboardShortcut("t", modifiers: [.command, .shift])
-                Button("Inbox") { go { model.toggleInbox() } }
+                Button(MenuBarTexts.inbox) { go { model.toggleInbox() } }
                     .keyboardShortcut("i", modifiers: [.command, .shift])
-                Button(model.page == .files ? "Terminal" : "Fichiers") { go { model.toggleFiles() } }
+                Button(model.page == .files ? MenuBarTexts.terminal : MenuBarTexts.files) { go { model.toggleFiles() } }
                     .keyboardShortcut("e", modifiers: [.command, .shift])
-                Button(model.page == .activity ? "Terminal" : "Activité") {
+                Button(model.page == .activity ? MenuBarTexts.terminal : MenuBarTexts.activity) {
                     sidebar.selector.close()
                     model.toggleActivity()
                 }
                 .keyboardShortcut("a", modifiers: [.command, .shift])
-                Button(model.page == .changes ? "Terminal" : "Modifications") { go { model.toggleChanges() } }
-                    .keyboardShortcut("d", modifiers: [.command, .shift])
-                Button(model.page == .conversation ? "Terminal" : "Conversation") { go { model.toggleConversation() } }
-                    .keyboardShortcut("l", modifiers: [.command, .shift])
-                Button("Prochaine réponse attendue") { go { model.showNextWaiting() } }
+                Button(model.page == .changes ? MenuBarTexts.terminal : MenuBarTexts.changes) {
+                    go { model.toggleChanges() }
+                }
+                .keyboardShortcut("d", modifiers: [.command, .shift])
+                Button(model.page == .conversation ? MenuBarTexts.terminal : MenuBarTexts.conversation) {
+                    go { model.toggleConversation() }
+                }
+                .keyboardShortcut("l", modifiers: [.command, .shift])
+                Button(MenuBarTexts.nextWaiting) { go { model.showNextWaiting() } }
                     .keyboardShortcut("r", modifiers: [.command, .shift])
                 Divider()
-                Button("Session précédente") { go { model.showSession(-1) } }
+                Button(MenuBarTexts.previousSession) { go { model.showSession(-1) } }
                     .keyboardShortcut(.upArrow, modifiers: [.command, .option])
-                Button("Session suivante") { go { model.showSession(1) } }
+                Button(MenuBarTexts.nextSession) { go { model.showSession(1) } }
                     .keyboardShortcut(.downArrow, modifiers: [.command, .option])
                 Divider()
-                Button(model.ticketBeside == nil ? "Afficher le ticket" : "Masquer le ticket") {
+                Button(model.ticketBeside == nil ? MenuBarTexts.showTicket : MenuBarTexts.hideTicket) {
                     go { dialogs.toggleTicketPanel(in: model) }
                 }
                 .keyboardShortcut("t", modifiers: [.command, .control])
-                Button("Liste des sessions") { sidebar.takeKeyboard() }
+                Button(MenuBarTexts.sessionList) { sidebar.takeKeyboard() }
                     .keyboardShortcut(.leftArrow, modifiers: [.command, .option])
-                Button("Écrire dans la session") { go { model.typeInShown() } }
+                Button(MenuBarTexts.typeInSession) { go { model.typeInShown() } }
                     .keyboardShortcut(.rightArrow, modifiers: [.command, .option])
             }
             .disabled(dialogs.isAsking)
         }
-        CommandMenu("Espace") {
+        CommandMenu(MenuBarTexts.space) {
             if let space = model.currentSpace {
                 SpaceActions(space: space, model: model, dialogs: dialogs, leaving: { sidebar.selector.close() })
                     .disabled(dialogs.isAsking)
             } else {
-                Button("Aucun espace") {}.disabled(true)
+                Button(MenuBarTexts.noSpace) {}.disabled(true)
             }
         }
     }

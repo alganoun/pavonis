@@ -23,8 +23,7 @@ struct AgentCommand: Equatable {
         guard case CoreError.remote("spawn_failed", _) = error, let program = argv.first else {
             return error.localizedDescription
         }
-        return
-            "La commande « \(program) » est introuvable. Vérifie son nom, ou que son dossier est dans le PATH de ton shell."
+        return SessionTexts.commandNotFound(program)
     }
 }
 
@@ -36,40 +35,40 @@ struct SessionCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("Nouveau terminal") {
+            Button(CommonTexts.newTerminal) {
                 selector.close()
                 dialogs.newTerminal(in: model.currentSpace, model: model)
             }
             .keyboardShortcut("t")
             .disabled(!model.isOnline)
-            Button("Nouvel agent…") { dialogs.sheet = .agent(in: model.currentSpace) }
+            Button(CommonTexts.newAgentWithMore) { dialogs.sheet = .agent(in: model.currentSpace) }
                 .disabled(!model.isOnline)
             Divider()
-            Button("Nouvel espace…") { dialogs.sheet = .create }
+            Button(MenuBarTexts.newSpace) { dialogs.sheet = .create }
                 .disabled(!model.isOnline)
         }
         CommandGroup(replacing: .appInfo) {
-            Button("À propos de Pavonis") { About.show(link: model.link, session: model.endpoint.session) }
+            Button(MenuBarTexts.aboutPavonis) { About.show(link: model.link, session: model.endpoint.session) }
             if let updates = model.updates {
-                Button("Rechercher les mises à jour…") { updates.check() }.disabled(!updates.canCheck)
+                Button(MenuBarTexts.checkForUpdates) { updates.check() }.disabled(!updates.canCheck)
             }
         }
-        CommandMenu("Session") {
+        CommandMenu(MenuBarTexts.session) {
             // Not the one under the tickets: nobody must end a session that they do not see.
             if model.page.showsSession, let item = model.selection.flatMap({ model.items[$0] }) {
                 Group { SessionActions(item: item, model: model, dialogs: dialogs) }.disabled(dialogs.sheet != nil)
             } else {
-                Button("Aucune session") {}.disabled(true)
+                Button(CommonTexts.noSession) {}.disabled(true)
             }
         }
-        CommandMenu("Terminaux") {
+        CommandMenu(MenuBarTexts.terminals) {
             let terminals = model.shortcutTerminals
             ForEach(Array(terminals.enumerated()), id: \.element) { index, address in
                 Button(model.items[address]?.title ?? address) { model.show(session: address) }
                     .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
                     .disabled(dialogs.sheet != nil)
             }
-            if terminals.isEmpty { Button("Aucun terminal") {}.disabled(true) }
+            if terminals.isEmpty { Button(MenuBarTexts.noTerminal) {}.disabled(true) }
         }
     }
 }
@@ -83,43 +82,49 @@ struct SessionActions: View {
     var body: some View {
         if item.isLive {
             if model.isWriting(in: item.address) {
-                Button("Repasser en lecture") { model.setAccess(.watching) }
+                Button(SessionTexts.backToReading) { model.setAccess(.watching) }
             } else {
-                Button("Écrire") { model.write(in: item.address) }.disabled(!model.canWrite(in: item.address))
+                Button(SessionTexts.write) { model.write(in: item.address) }.disabled(!model.canWrite(in: item.address))
             }
             Divider()
         }
-        Button("Renommer…") { dialogs.sheet = .rename(item) }
-        Menu("Déplacer vers") {
+        Button(SessionTexts.rename) { dialogs.sheet = .rename(item) }
+        Menu(SessionTexts.moveTo) {
             ForEach(model.spaces) { space in
                 Button(space.name) { dialogs.run { try await model.move(item.address, to: space) } }
             }
             Divider()
-            Button("Hors espace") { dialogs.run { try await model.move(item.address, to: nil) } }
+            Button(CommonTexts.outsideSpaces) { dialogs.run { try await model.move(item.address, to: nil) } }
         }
         // A ticket is one of the project of the space.
         if let space = model.space(of: item.address), let entry = model.tickets.entries[space.id] {
-            Menu("Ticket") {
+            Menu(SessionTexts.ticket) {
                 let row = model.ticket(of: item.address)
-                Button("Ouvrir la page du ticket") {
+                Button(SessionTexts.openTicketPage) {
                     if let row { model.show(.ticket(row.issue.iid), in: space) }
                 }
                 .disabled(row == nil)
                 Divider()
-                Button("Choisir un ticket…") { dialogs.sheet = .ticket(item) }.disabled(entry.list == nil)
-                Button("Retirer le ticket") { dialogs.run { try await model.choose(.none, for: item.address) } }
+                Button(SessionTexts.chooseTicket) { dialogs.sheet = .ticket(item) }.disabled(entry.list == nil)
+                Button(SessionTexts.removeTicket) { dialogs.run { try await model.choose(.none, for: item.address) } }
                     .disabled(row == nil)
                 Divider()
-                Button("Suivre la branche") { dialogs.run { try await model.choose(.byBranch, for: item.address) } }
-                    .disabled(item.ticketChoice == .byBranch)
+                Button(SessionTexts.followBranch) {
+                    dialogs.run { try await model.choose(.byBranch, for: item.address) }
+                }
+                .disabled(item.ticketChoice == .byBranch)
             }
         }
         Divider()
         if item.isLive {
-            Button(item.isBusy || item.worktree != nil ? "Fermer…" : "Fermer") { dialogs.close(item, model: model) }
+            Button(item.isBusy || item.worktree != nil ? SessionTexts.closeWithQuestion : CommonTexts.close) {
+                dialogs.close(item, model: model)
+            }
         } else {
-            Button("Relancer") { dialogs.run { try await model.startAgain(item.address) } }
-            Button(item.worktree != nil ? "Supprimer…" : "Supprimer") { dialogs.close(item, model: model) }
+            Button(CommonTexts.startAgain) { dialogs.run { try await model.startAgain(item.address) } }
+            Button(item.worktree != nil ? SessionTexts.deleteWithQuestion : CommonTexts.delete) {
+                dialogs.close(item, model: model)
+            }
         }
     }
 }
@@ -137,17 +142,17 @@ struct AgentSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.x3) {
-            Text("Nouvel agent").sheetTitle()
+            Text(CommonTexts.newAgent).sheetTitle()
             Text(place).foregroundStyle(Theme.muted).lineLimit(2).truncationMode(.middle)
             Form {
-                TextField("Commande", text: $command.text, prompt: Text(AgentCommand.claudeCode))
+                TextField(SessionTexts.command, text: $command.text, prompt: Text(AgentCommand.claudeCode))
                     .onSubmit { Task { await start() } }
             }
             if let problem { Text(problem).foregroundStyle(Theme.error).fixedSize(horizontal: false, vertical: true) }
             HStack {
                 Spacer()
-                Button("Annuler", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Démarrer") { Task { await start() } }
+                Button(CommonTexts.cancel, role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(SessionTexts.start) { Task { await start() } }
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(PrimaryButtonStyle())
                     .disabled(!canStart)
@@ -159,7 +164,8 @@ struct AgentSheet: View {
 
     private var place: String {
         let folder = ((space?.folder ?? NSHomeDirectory()) as NSString).abbreviatingWithTildeInPath
-        return space.map { "Dans « \($0.name) », \(folder)" } ?? "Hors espace, \(folder)"
+        return space.map { SessionTexts.place(inSpace: $0.name, folder: folder) }
+            ?? SessionTexts.placeOutsideSpaces(folder: folder)
     }
 
     private func start() async {
@@ -191,16 +197,16 @@ struct RenameSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.x3) {
-            Text("Renommer la session").sheetTitle()
+            Text(SessionTexts.renameTitle).sheetTitle()
             Form {
-                TextField("Nom", text: $name, prompt: Text("Le titre du programme"))
+                TextField(SessionTexts.name, text: $name, prompt: Text(SessionTexts.titleOfProgram))
                     .onSubmit { Task { await save() } }
             }
             if let problem { Text(problem).foregroundStyle(Theme.error).fixedSize(horizontal: false, vertical: true) }
             HStack {
                 Spacer()
-                Button("Annuler", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Renommer") { Task { await save() } }
+                Button(CommonTexts.cancel, role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(SessionTexts.saveName) { Task { await save() } }
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(PrimaryButtonStyle())
                     .disabled(!model.isOnline)

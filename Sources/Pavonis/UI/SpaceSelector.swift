@@ -247,9 +247,9 @@ struct SpaceButton: View {
         } action: {
             selector.anchor = $0
         }
-        .help("Changer d’espace (⇧⌘S)")
+        .help(SpaceTexts.changeSpaceWithShortcut)
         .accessibilityLabel(
-            ["Changer d’espace", name, activity.waitingText].compactMap(\.self).joined(separator: ", ")
+            [SpaceTexts.changeSpace, name, activity.waitingText].compactMap(\.self).joined(separator: ", ")
         )
         .contextMenu {
             if let space = section.space { SpaceActions(space: space, model: model, dialogs: dialogs) }
@@ -298,7 +298,7 @@ struct SpacePanel: View {
                 searchRow(scroller)
                 line
                 HStack(spacing: 7) {
-                    Text("Espaces")
+                    Text(SpaceTexts.spaces)
                     Text("\(results.count)").foregroundStyle(Theme.idle).monospacedDigit()
                 }
                 .font(Typeface.text(Theme.TextSize.secondary, .medium))
@@ -320,7 +320,7 @@ struct SpacePanel: View {
     private func searchRow(_ scroller: ScrollViewProxy) -> some View {
         PanelSearchRow {
             SearchField(
-                name: "Rechercher un espace",
+                name: SpaceTexts.searchSpace,
                 onChange: { search.search($0, in: model.sections) },
                 onMove: { move($0, scroller) },
                 onChoose: {
@@ -337,7 +337,7 @@ struct SpacePanel: View {
 
     @ViewBuilder private func list(room: CGFloat) -> some View {
         if results.isEmpty {
-            Text("Aucun espace trouvé")
+            Text(SpaceTexts.noSpaceFound)
                 .foregroundStyle(Theme.muted)
                 .frame(maxWidth: .infinity)
                 .padding(.top, 28)
@@ -362,7 +362,7 @@ struct SpacePanel: View {
                 .padding(Measure.listPadding)
             }
             .frame(height: max(0, min(content, Measure.listMaxHeight, room)))
-            .accessibilityLabel("Espaces")
+            .accessibilityLabel(SpaceTexts.spaces)
         }
     }
 
@@ -372,7 +372,7 @@ struct SpacePanel: View {
                 selector.close()
                 dialogs.sheet = .create
             } label: {
-                Label("Nouvel espace", systemImage: "plus")
+                Label(SpaceTexts.newSpace, systemImage: "plus")
                     .font(Typeface.text(Theme.TextSize.label + 0.5))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
@@ -423,7 +423,7 @@ struct PanelSearchRow<Field: View>: View {
                 .font(.system(size: Theme.TextSize.body + 2))
                 .foregroundStyle(Theme.muted)
             field.frame(maxWidth: .infinity)
-            Text("Échap")
+            Text(SpaceTexts.escapeKey)
                 .font(Typeface.text(Theme.TextSize.secondary))
                 .foregroundStyle(Theme.muted)
                 .padding(.horizontal, 6)
@@ -522,7 +522,7 @@ private struct SpaceRow: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .disabled(!model.isOnline)
-        .accessibilityLabel("Actions de l’espace « \(space.name) »")
+        .accessibilityLabel(SpaceTexts.actions(of: space.name))
     }
 
     private func actions(_ space: Space) -> some View {

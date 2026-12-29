@@ -13,26 +13,43 @@ struct Activity {
     }
 
     /// What the button of a row does.
-    enum Action: String {
-        case watch = "Voir"
-        case examine = "Examiner"
-        case resume = "Reprendre"
+    enum Action {
+        case watch, examine, resume
+
+        var words: String {
+            switch self {
+            case .watch: ActivityTexts.watch
+            case .examine: ActivityTexts.examine
+            case .resume: ActivityTexts.resume
+            }
+        }
     }
 
     /// One of the groups of those that wait for no answer.
     struct Kind {
         let status: SessionStatus?
-        let title: String
         let action: Action
+
+        var title: String {
+            switch status {
+            case .waiting: StatusTexts.waiting
+            case .error: ActivityTexts.errors
+            case .working: ActivityTexts.working
+            case .done: ActivityTexts.done
+            case .idle: ActivityTexts.idle
+            case nil: ActivityTexts.withoutStatus
+            case .ended: ActivityTexts.ended
+            }
+        }
 
         /// In the order of the page.
         static let all = [
-            Kind(status: .error, title: "Erreurs", action: .watch),
-            Kind(status: .working, title: "En cours", action: .watch),
-            Kind(status: .done, title: "Terminés", action: .examine),
-            Kind(status: .idle, title: "Inactifs", action: .resume),
-            Kind(status: nil, title: "Sans statut", action: .watch),
-            Kind(status: .ended, title: "Sessions terminées", action: .watch),
+            Kind(status: .error, action: .watch),
+            Kind(status: .working, action: .watch),
+            Kind(status: .done, action: .examine),
+            Kind(status: .idle, action: .resume),
+            Kind(status: nil, action: .watch),
+            Kind(status: .ended, action: .watch),
         ]
 
         /// There is nothing to examine where no line count is known.
@@ -101,10 +118,10 @@ struct Elapsed {
     var short: String { minutes < 1 ? "< 1 min" : amount }
 
     /// « à l’instant », « il y a 2 min ».
-    var ago: String { minutes < 1 ? "à l’instant" : "il y a \(amount)" }
+    var ago: String { minutes < 1 ? ActivityTexts.justNow : ActivityTexts.ago(amount) }
 
     private var amount: String {
-        if minutes < 60 { return "\(minutes) min" }
-        return minutes < 24 * 60 ? "\(minutes / 60) h" : "\(minutes / (24 * 60)) j"
+        if minutes < 60 { return ActivityTexts.minutes(minutes) }
+        return minutes < 24 * 60 ? ActivityTexts.hours(minutes / 60) : ActivityTexts.days(minutes / (24 * 60))
     }
 }

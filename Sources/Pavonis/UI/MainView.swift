@@ -236,13 +236,13 @@ private struct Sidebar: View {
         List(selection: $model.listed) {
             if let section = model.current.map(model.listed) {
                 // Both sections are always there, so that their button is.
-                rows(section.agents, "Agents", add: "Nouvel agent") {
+                rows(section.agents, SidebarTexts.agents, add: CommonTexts.newAgent) {
                     dialogs.sheet = .agent(in: section.space)
                 } row: { item, isSelected in
                     AgentRow(item: item, isSelected: isSelected, showsProgram: model.appearance.showsProgram)
                 }
                 let shortcuts = model.shortcutTerminals
-                rows(section.terminals, "Sessions", add: "Nouveau terminal") {
+                rows(section.terminals, SidebarTexts.sessions, add: CommonTexts.newTerminal) {
                     dialogs.newTerminal(in: section.space, model: model)
                 } row: { item, isSelected in
                     TerminalRow(
@@ -339,8 +339,8 @@ private struct SearchButton: View {
         } label: {
             SidebarButtonIcon(name: "magnifyingglass")
         }
-        .help("Rechercher (⇧⌘P)")
-        .accessibilityLabel("Rechercher")
+        .help(SidebarTexts.searchWithShortcut)
+        .accessibilityLabel(SidebarTexts.search)
     }
 }
 
@@ -367,8 +367,8 @@ private struct FilesButton: View {
             SidebarButtonIcon(name: "folder")
         }
         .disabled(model.selection == nil)
-        .help("Fichiers (⇧⌘E)")
-        .accessibilityLabel("Fichiers")
+        .help(SidebarTexts.filesWithShortcut)
+        .accessibilityLabel(SidebarTexts.files)
     }
 }
 
@@ -499,7 +499,7 @@ private struct TerminalRow: View {
                 .padding(.leading, Theme.Row.terminalTextX - Theme.Row.iconCentre - Theme.Row.terminalIcon / 2)
             Spacer(minLength: Theme.Space.x2)
             if !item.isLive {
-                Text("Session terminée").font(Typeface.text(Theme.TextSize.secondary)).foregroundStyle(Theme.muted)
+                Text(StatusTexts.ended).font(Typeface.text(Theme.TextSize.secondary)).foregroundStyle(Theme.muted)
                     .lineLimit(1).layoutPriority(1)
             } else if let number {
                 Text("⌘\(number)").font(Typeface.code(Theme.TextSize.secondary))
@@ -589,10 +589,10 @@ struct TerminalScreen: View {
             OutageCard(title: outage.title, text: outage.text, model: model, takesKeys: takesKeys)
         } else if model.isOnline, let address = model.selection, model.items[address]?.isLive == false {
             note(
-                "Session terminée", "stop.circle",
+                StatusTexts.ended, "stop.circle",
                 actions: [
-                    ("Relancer", { dialogs.run { try await model.startAgain(address) } }),
-                    ("Supprimer", { if let item = model.items[address] { dialogs.close(item, model: model) } }),
+                    (CommonTexts.startAgain, { dialogs.run { try await model.startAgain(address) } }),
+                    (CommonTexts.delete, { if let item = model.items[address] { dialogs.close(item, model: model) } }),
                 ])
         } else {
             phaseMessage
@@ -618,7 +618,7 @@ struct TerminalScreen: View {
             // The outage card above says these.
             case .offline, .cannotStart: EmptyView()
             }
-        case .ended: note("Session terminée", "stop.circle")
+        case .ended: note(StatusTexts.ended, "stop.circle")
         case .failed(let reason): note(reason, "exclamationmark.triangle")
         case .opening, .live, .disconnected: EmptyView()
         }

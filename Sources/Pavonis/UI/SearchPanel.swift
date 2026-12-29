@@ -29,7 +29,7 @@ struct SearchPanel: View {
             VStack(spacing: 0) {
                 PanelSearchRow {
                     SearchField(
-                        name: "Rechercher une session, un espace, un ticket ou un fichier",
+                        name: SearchTexts.searchEverything,
                         onChange: { search.type($0) },
                         onMove: { step in
                             guard let result = search.move(step) else { return }
@@ -47,7 +47,7 @@ struct SearchPanel: View {
                 let isPartial = search.isPartial && !search.answered.isEmpty
                 list(room: room - (isPartial ? Theme.Search.header : 0))
                 if isPartial {
-                    Text("Seuls les 20 000 premiers fichiers sont cherchés.")
+                    Text(SearchTexts.onlyFirstFiles)
                         .font(Typeface.text(Theme.TextSize.secondary))
                         .foregroundStyle(Theme.muted)
                         .frame(height: Theme.Search.header)
@@ -63,7 +63,7 @@ struct SearchPanel: View {
 
     @ViewBuilder private func list(room: CGFloat) -> some View {
         if search.groups.isEmpty {
-            Text(search.answered.isEmpty ? "Aucune session" : "Aucun résultat")
+            Text(search.answered.isEmpty ? CommonTexts.noSession : SearchTexts.noResult)
                 .foregroundStyle(Theme.muted)
                 .frame(maxWidth: .infinity)
                 .frame(height: min(Theme.Search.message, max(0, room)))
@@ -89,14 +89,14 @@ struct SearchPanel: View {
                 .padding(.bottom, Theme.Search.inset)
             }
             .frame(height: max(0, min(content, Theme.Search.list, room)))
-            .accessibilityLabel("Résultats")
+            .accessibilityLabel(SearchTexts.results)
         }
     }
 
     private func header(_ group: SearchGroup) -> some View {
         HStack(spacing: Theme.Space.x2) {
             Text(group.id.title)
-            Text(group.count > group.results.count ? "\(group.results.count) sur \(group.count)" : "\(group.count)")
+            Text(SearchTexts.shown(group.results.count, of: group.count))
                 .foregroundStyle(Theme.idle).monospacedDigit()
         }
         .font(Typeface.text(Theme.TextSize.secondary, .medium))
@@ -131,10 +131,10 @@ private struct FirstLetter: View {
 extension SearchGroup.Kind {
     fileprivate var title: String {
         switch self {
-        case .sessions: "Sessions"
-        case .spaces: "Espaces"
-        case .tickets: "Tickets"
-        case .files: "Fichiers"
+        case .sessions: SearchTexts.sessions
+        case .spaces: SearchTexts.spaces
+        case .tickets: SearchTexts.tickets
+        case .files: SearchTexts.files
         }
     }
 }
