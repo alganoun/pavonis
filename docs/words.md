@@ -21,6 +21,10 @@ The English of each term that the app shows. Use these words in every part, and 
 | Activité | Activity | The page with the agents of every space |
 | Réglages | Settings | |
 | Trousseau | Keychain | |
+| Apparence | Appearance | The settings of the look |
+| Barre latérale | Sidebar | |
+| Mise à jour | Update | A new version of Pavonis |
+| Lecture seule | Read-only | A session that is only watched |
 
 ## Statuses
 
@@ -38,6 +42,7 @@ The English of each term that the app shows. Use these words in every part, and 
 | French | English |
 |---|---|
 | Lancer | Start |
+| Démarrer | Start |
 | Relancer | Start again |
 | Réessayer | Try again |
 | Choisir… | Choose… |
@@ -46,6 +51,15 @@ The English of each term that the app shows. Use these words in every part, and 
 | Fermer | Close |
 | Supprimer | Delete |
 | Retirer | Remove |
+| Modifier | Edit |
+| Renommer | Rename |
+| Rechercher | Search |
+| Répondre | Answer |
+| Écrire | Type |
+| Voir | View |
+| Afficher | Show |
+| Masquer | Hide |
+| Changer d’espace | Change space |
 
 ## How it is written
 

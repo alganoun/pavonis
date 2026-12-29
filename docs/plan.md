@@ -16,8 +16,8 @@ details; this page holds the state of each part.
 
 ## What is left
 
-- **English.** The first launch and the cards of a lost connection have it, behind `--language en`. `scripts/untranslated.txt` counts what is
-  still only in French.
+- **English.** The main window, the menus, the settings of the look and the first launch have it, behind `--language en`. The pages of GitLab, the
+  code review, the cloud agents and the conversations wait: `scripts/untranslated.txt` counts what is still only in French.
 - **The memory** while the terminal draws is over 100 MB. See [the figures](measurements.md#a-click-after-the-early-request).
 - **A certificate of Apple.** Without it, macOS asks for a confirmation in its settings at the first opening of a download.
 - **A try on a real GitLab project**, with real bots and a real key of Cursor.
