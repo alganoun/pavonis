@@ -41,7 +41,7 @@ enum MergeTexts {
     static var writtenWithTemplate: String {
         translated(
             french: "GitLab l’écrit avec le modèle du projet",
-            english: "GitLab writes it with the template of the project")
+            english: "GitLab writes it with the project template")
     }
 
     // The question before the merge.

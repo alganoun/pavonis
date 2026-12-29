@@ -47,7 +47,7 @@ extension PipelineStatus {
         case .tolerated:
             translatedPlural(
                 count: count, french: ("échoué sans bloquer", "échoués sans bloquer"),
-                english: ("failed without blocking", "failed without blocking"))
+                english: ("failed, allowed", "failed, allowed"))
         case .running: translated(french: "en cours", english: "running")
         case .waiting: translated(french: "en attente", english: "pending")
         case .manual: translatedPlural(count: count, french: ("manuel", "manuels"), english: ("manual", "manual"))

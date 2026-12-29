@@ -280,7 +280,7 @@ private struct TicketProperties: View {
             property(GitLabTexts.status, isControl: editing != nil) {
                 TicketStatusIcon(group: row.group)
                 if let editing {
-                    PillMenu(title: row.group.title, name: GitLabTexts.status) {
+                    PillMenu(title: row.group.title, name: GitLabTexts.status, isAlwaysWhole: true) {
                         StatusChoices(issue: row.issue, editing: editing)
                     }
                 } else {
@@ -486,6 +486,8 @@ struct PanelProperty<Value: View>: View {
 private struct PillMenu<Items: View>: View {
     let title: String
     let name: String
+    /// Grows with its title. Otherwise a long title is cut.
+    var isAlwaysWhole = false
     @ViewBuilder let items: Items
 
     var body: some View {
@@ -501,7 +503,8 @@ private struct PillMenu<Items: View>: View {
             }
             .padding(.leading, Theme.Page.menuInset)
             .padding(.trailing, Theme.Page.menuTrailing)
-            .frame(width: Theme.Page.menuWidth, height: Theme.Page.menuHeight)
+            .frame(minWidth: Theme.Page.menuWidth, maxWidth: isAlwaysWhole ? nil : Theme.Page.menuWidth)
+            .frame(height: Theme.Page.menuHeight)
             .background(Theme.hover, in: shape)
             .overlay { shape.strokeBorder(Theme.edge) }
             .contentShape(.rect)
