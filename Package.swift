@@ -42,7 +42,7 @@ let package = Package(
                 .product(name: "Sparkle", package: "Sparkle"),
                 .product(name: "SwiftTerm", package: "SwiftTerm"),
             ],
-            // Files, and not in the binary: the fonts took 110 s to compile there, and scripts/release.sh takes the logos out.
+            // Files, and not in the binary: the fonts took 110 s to compile there.
             // `ResourceFolder` finds them.
             resources: [.copy("Fonts"), .copy("Logos")],
             swiftSettings: checked
