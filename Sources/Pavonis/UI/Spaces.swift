@@ -83,7 +83,7 @@ final class Dialogs {
             case .rename(let item): "rename " + item.address
             case .ticket(let item): "ticket " + item.address
             case .launch(let row, let space): "launch \(space.id) \(row.issue.iid)"
-            case .newTicket(let space, _, _): "new ticket " + space.id
+            case .newTicket(let space, _, _): "newTicket " + space.id
             case .merge(let space): "merge " + space.id
             }
         }
@@ -170,22 +170,22 @@ private struct DialogsModifier: ViewModifier {
                 }
             }
             .alert(
-                "Supprimer l’espace « \(dialogs.deleting?.name ?? "") » ?",
+                SpaceTexts.deleteQuestion(dialogs.deleting?.name ?? ""),
                 isPresented: Binding(get: { dialogs.deleting != nil }, set: { if !$0 { dialogs.deleting = nil } }),
                 presenting: dialogs.deleting
             ) { space in
-                Button("Supprimer", role: .destructive) { dialogs.delete(space, in: model) }
-                Button("Annuler", role: .cancel) {}
+                Button(CommonTexts.delete, role: .destructive) { dialogs.delete(space, in: model) }
+                Button(CommonTexts.cancel, role: .cancel) {}
             } message: { space in
                 let count = model.sections.first { $0.space?.id == space.id }?.sessions.count ?? 0
                 if count == 1 {
-                    Text("Sa session continue de tourner et sera dans « Hors espace ».")
+                    Text(SpaceTexts.itsSessionGoesOn)
                 } else if count > 1 {
-                    Text("Ses \(count) sessions continuent de tourner et seront dans « Hors espace ».")
+                    Text(SpaceTexts.itsSessionsGoOn(count))
                 }
             }
             .alert(
-                "\(dialogs.closing?.verb ?? "") « \(dialogs.closing?.item.title ?? "") » ?",
+                dialogs.closing?.question ?? "",
                 isPresented: Binding(get: { dialogs.closing != nil }, set: { if !$0 { dialogs.closing = nil } }),
                 presenting: dialogs.closing
             ) { closing in
@@ -194,10 +194,10 @@ private struct DialogsModifier: ViewModifier {
                 Text(closing.message)
             }
             .alert(
-                "Le changement a échoué",
+                SpaceTexts.changeFailed,
                 isPresented: Binding(get: { dialogs.failure != nil }, set: { if !$0 { dialogs.failure = nil } })
             ) {
-                Button("OK") {}
+                Button(CommonTexts.understood) {}
             } message: {
                 Text(dialogs.failure ?? "")
             }
@@ -210,15 +210,15 @@ private struct DialogsModifier: ViewModifier {
         if case .removable = closing.folder {
             let isLive = closing.item.isLive
             Button(
-                isLive ? "Fermer et supprimer le dossier" : "Supprimer la session et son dossier", role: .destructive
+                isLive ? ClosingTexts.closeAndDeleteFolder : ClosingTexts.deleteWithFolder, role: .destructive
             ) {
                 close(true)
             }
-            Button(isLive ? "Fermer et garder le dossier" : "Supprimer la session, garder le dossier") { close(false) }
+            Button(isLive ? ClosingTexts.closeAndKeepFolder : ClosingTexts.deleteAndKeepFolder) { close(false) }
         } else {
             Button(closing.verb, role: .destructive) { close(false) }
         }
-        Button("Annuler", role: .cancel) {}
+        Button(CommonTexts.cancel, role: .cancel) {}
     }
 }
 
@@ -262,28 +262,28 @@ struct SpaceActions: View {
 
     var body: some View {
         Group {
-            Button("Nouveau terminal") {
+            Button(CommonTexts.newTerminal) {
                 leaving()
                 dialogs.newTerminal(in: space, model: model)
             }
-            Button("Nouvel agent…") {
+            Button(CommonTexts.newAgentWithMore) {
                 leaving()
                 dialogs.sheet = .agent(in: space)
             }
             Divider()
-            Button("Modifier…") {
+            Button(SpaceTexts.edit) {
                 leaving()
                 dialogs.sheet = .edit(space)
             }
-            Button("Projet GitLab…") {
+            Button(SpaceTexts.gitLabProject) {
                 leaving()
                 dialogs.sheet = .project(of: space)
             }
-            Button("Monter") {
+            Button(SpaceTexts.moveUp) {
                 if let index { dialogs.move(space, before: model.spaces[index - 1].id, in: model) }
             }
             .disabled(index == 0)
-            Button("Descendre") {
+            Button(SpaceTexts.moveDown) {
                 if let index {
                     let after = index + 2 < model.spaces.count ? model.spaces[index + 2].id : nil
                     dialogs.move(space, before: after, in: model)
@@ -291,7 +291,7 @@ struct SpaceActions: View {
             }
             .disabled(index == model.spaces.count - 1)
             Divider()
-            Button("Supprimer…", role: .destructive) {
+            Button(SpaceTexts.deleteWithQuestion, role: .destructive) {
                 leaving()
                 dialogs.deleting = space
             }
@@ -308,7 +308,7 @@ private struct SpaceSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.x3) {
-            Text(editing == nil ? "Nouvel espace" : "Modifier l’espace").sheetTitle()
+            Text(editing == nil ? SpaceTexts.newSpace : SpaceTexts.editTitle).sheetTitle()
             SpaceForm(
                 editing: editing, model: model,
                 draft: editing.map { SpaceDraft(name: $0.name, folder: $0.folder) } ?? SpaceDraft(),

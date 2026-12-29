@@ -19,18 +19,14 @@ struct SpaceActivity: Equatable {
     }
 
     var text: String {
-        if !hasSession { return "Aucune session" }
-        if working > 0 { return working == 1 ? "1 agent actif" : "\(working) agents actifs" }
-        return hasAgent ? "Aucun agent actif" : "Terminal seul"
+        if !hasSession { return CommonTexts.noSession }
+        if working > 0 { return SpaceTexts.agentsWorking(working) }
+        return hasAgent ? SpaceTexts.noAgentWorking : SpaceTexts.terminalOnly
     }
 
     /// Nil when no answer is expected.
     var waitingText: String? {
-        switch waiting {
-        case 0: nil
-        case 1: "1 réponse attendue"
-        default: "\(waiting) réponses attendues"
-        }
+        waiting == 0 ? nil : SpaceTexts.waiting(waiting)
     }
 }
 
@@ -48,7 +44,7 @@ struct SpaceSearch: Equatable {
         pointed = current
     }
 
-    static func name(of section: SpaceList.Section) -> String { section.space?.name ?? "Hors espace" }
+    static func name(of section: SpaceList.Section) -> String { section.space?.name ?? CommonTexts.outsideSpaces }
 
     /// Every section when nothing is typed. The case and the accents do not count.
     func results(in sections: [SpaceList.Section]) -> [SpaceList.Section] {

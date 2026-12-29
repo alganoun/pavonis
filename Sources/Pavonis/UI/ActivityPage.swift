@@ -29,16 +29,16 @@ struct ActivityPage: View {
     @ViewBuilder private func content(_ activity: Activity, at now: Date) -> some View {
         let spaces = model.spaces.count
         HStack(spacing: Theme.Space.x3) {
-            Text("Activité des agents")
+            Text(ActivityTexts.agentActivity)
                 .font(Typeface.text(Theme.TextSize.section, .semibold))
                 .lineLimit(1)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
-            Tag(text: "\(spaces) espace\(spaces > 1 ? "s" : "")")
+            Tag(text: ActivityTexts.spaces(spaces))
         }
         .frame(height: Theme.Activity.titleLine)
         if activity.waiting.isEmpty && activity.groups.isEmpty {
-            Text("Aucun agent dans tes espaces.")
+            Text(ActivityTexts.noAgent)
                 .foregroundStyle(Theme.muted)
                 .padding(.top, Theme.Activity.cardTop)
         }
@@ -92,11 +92,11 @@ struct ActivityPage: View {
                 Button {
                     model.answer(item.address)
                 } label: {
-                    Label("Répondre", systemImage: "text.bubble")
+                    Label(ActivityTexts.answer, systemImage: "text.bubble")
                 }
                 .buttonStyle(CardButtonStyle(isMain: true))
                 .fixedSize()
-                .accessibilityLabel("Répondre à \(item.title)")
+                .accessibilityLabel(ActivityTexts.answer(item.title))
             }
             .padding(.top, Theme.Activity.cardTitleTop)
         }
@@ -140,7 +140,7 @@ struct ActivityPage: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .help(question)
         } else {
-            Text("Sa question est dans son terminal.").foregroundStyle(Theme.muted)
+            Text(ActivityTexts.questionIsInTerminal).foregroundStyle(Theme.muted)
         }
     }
 
@@ -204,7 +204,7 @@ struct ActivityPage: View {
     }
 
     private func button(_ action: Activity.Action, for item: SessionItem) -> some View {
-        Button(action.rawValue) {
+        Button(action.words) {
             switch action {
             case .watch: model.show(session: item.address)
             case .examine: model.showChanges(ofSession: item.address)
@@ -213,10 +213,10 @@ struct ActivityPage: View {
         }
         .buttonStyle(CardButtonStyle())
         .fixedSize()
-        .accessibilityLabel("\(action.rawValue) \(item.title)")
+        .accessibilityLabel("\(action.words) \(item.title)")
     }
 
-    private func name(of space: Space?) -> String { space?.name ?? "Hors espace" }
+    private func name(of space: Space?) -> String { space?.name ?? CommonTexts.outsideSpaces }
 }
 
 /// What the activity page is of, in place of the title of a session.
@@ -226,8 +226,8 @@ struct ActivityTitle: View {
     var body: some View {
         HStack(spacing: Theme.Bar.titleGap) {
             Image(systemName: Theme.Activity.symbol).foregroundStyle(Theme.muted).accessibilityHidden(true)
-            Text("Activité").fixedSize()
-            Text("/ Tous les espaces").foregroundStyle(Theme.muted)
+            Text(ActivityTexts.title).fixedSize()
+            Text(ActivityTexts.allSpaces).foregroundStyle(Theme.muted)
         }
         .font(Typeface.text(Theme.TextSize.body, .medium))
         .foregroundStyle(Theme.text)
@@ -247,11 +247,11 @@ struct ConnectionMark: View {
             if model.isOnline {
                 Circle().fill(Theme.working).frame(width: Theme.Activity.liveDot, height: Theme.Activity.liveDot)
                     .accessibilityHidden(true)
-                Text("En direct")
+                Text(ActivityTexts.live)
             } else if let lostAt = model.lostAt {
-                Text("Dernier état reçu à \(lostAt.clockTime)")
+                Text(ActivityTexts.lastState(at: lostAt.clockTime))
             } else {
-                Text("Connexion…")
+                Text(ActivityTexts.connecting)
             }
         }
         .font(Typeface.text(Theme.TextSize.label))
@@ -271,7 +271,7 @@ struct UpdateLine: View {
         Button(action: open) {
             HStack(spacing: Theme.Activity.barGap) {
                 Image(systemName: "arrow.down.circle")
-                Text("Mise à jour \(version)…").lineLimit(1)
+                Text(SidebarTexts.update(to: version)).lineLimit(1)
                 Spacer(minLength: 0)
             }
             .font(Typeface.text(Theme.TextSize.label))
@@ -303,8 +303,8 @@ struct SidebarBar: View {
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .help("Réglages (⌘,)")
-            .accessibilityLabel("Réglages")
+            .help(SidebarTexts.settingsWithShortcut)
+            .accessibilityLabel(SidebarTexts.settings)
             .padding(.leading, Theme.Settings.gearCentre - Theme.Activity.barButton / 2)
             Spacer(minLength: 0)
             ActivityButton(model: model).padding(.trailing, Theme.Activity.barTrailing)
@@ -328,7 +328,7 @@ private struct ActivityButton: View {
         } label: {
             HStack(spacing: Theme.Activity.barGap) {
                 Image(systemName: Theme.Activity.symbol)
-                Text("Activité")
+                Text(SidebarTexts.activity)
                 if waiting > 0 { StatusIcon(status: .waiting, size: Theme.Activity.barIcon) }
             }
             .font(Typeface.text(Theme.TextSize.label))
@@ -338,12 +338,12 @@ private struct ActivityButton: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .help("Activité (⇧⌘A)")
+        .help(SidebarTexts.activityWithShortcut)
         .accessibilityLabel(spoken(waiting))
     }
 
     private func spoken(_ waiting: Int) -> String {
-        guard waiting > 0 else { return "Activité" }
-        return "Activité, \(waiting) " + (waiting > 1 ? "réponses attendues" : "réponse attendue")
+        guard waiting > 0 else { return SidebarTexts.activity }
+        return SidebarTexts.activity(waiting: waiting)
     }
 }

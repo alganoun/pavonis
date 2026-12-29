@@ -28,7 +28,7 @@ private struct QuotaBlock: View {
 
     private var name: String { agent == .claudeCode ? "Claude" : agent.name }
     /// Says that the figures are not those of the last try.
-    private var stale: String? { reading.hasFailed ? reading.readAt.map { "lu \($0.when)" } : nil }
+    private var stale: String? { reading.hasFailed ? reading.readAt.map { QuotaTexts.lastRead($0.when) } : nil }
 
     var body: some View {
         Group {
@@ -96,13 +96,16 @@ private struct QuotaBlock: View {
     }
 
     private var unreadable: some View {
-        Text("Quota illisible").help("\(agent.name) n’a pas répondu.")
+        Text(QuotaTexts.unreadable).help(QuotaTexts.noAnswer(from: agent.name))
     }
 
     private func spoken(_ window: QuotaWindow) -> String {
         let label = window.label
-        let reset = window.resetsAt.map { ", retour \($0.when)" } ?? ""
-        return "\(name), \(label.prefix(1).lowercased())\(label.dropFirst()), \(window.usedPercent) % utilisés\(reset)"
+        let lowered = "\(label.prefix(1).lowercased())\(label.dropFirst())"
+        guard let moment = window.resetsAt?.when else {
+            return QuotaTexts.spoken(program: name, window: lowered, percent: window.usedPercent)
+        }
+        return QuotaTexts.spoken(program: name, window: lowered, percent: window.usedPercent, reset: moment)
     }
 }
 
@@ -149,28 +152,29 @@ private struct QuotaRow: View {
 extension QuotaWindow {
     var label: String {
         switch kind {
-        case .fiveHours: "Fenêtre de 5 h"
-        case .week: "Hebdomadaire"
-        case .weekOf(let model): "Hebdo. \(model)"
-        case .other(let minutes?): "Fenêtre de \(Self.length(minutes))"
-        case .other(nil): "Fenêtre"
+        case .fiveHours: QuotaTexts.fiveHours
+        case .week: QuotaTexts.week
+        case .weekOf(let model): QuotaTexts.week(of: model)
+        case .other(let minutes?): QuotaTexts.window(of: Self.length(minutes))
+        case .other(nil): QuotaTexts.window
         }
     }
 
     fileprivate var shortLabel: String {
         switch kind {
-        case .fiveHours: "5 h"
-        case .week: "Hebdo"
+        case .fiveHours: QuotaTexts.fiveHoursShort
+        case .week: QuotaTexts.weekShort
         case .weekOf: label
         case .other(let minutes): minutes.map(Self.length) ?? label
         }
     }
 
-    fileprivate var reset: String? { resetsAt.map { "Retour \($0.when)" } }
+    fileprivate var reset: String? { resetsAt.map { QuotaTexts.reset($0.when) } }
 
     private static func length(_ minutes: Int) -> String {
         minutes.isMultiple(of: 1440)
-            ? "\(minutes / 1440) j" : minutes.isMultiple(of: 60) ? "\(minutes / 60) h" : "\(minutes) min"
+            ? ActivityTexts.days(minutes / 1440)
+            : minutes.isMultiple(of: 60) ? ActivityTexts.hours(minutes / 60) : ActivityTexts.minutes(minutes)
     }
 }
 
@@ -187,5 +191,7 @@ extension QuotaWindow.Level {
 
 extension Date {
     /// "à 14 h 30", or "le 31 déc. à 18 h 00" on another day.
-    fileprivate var when: String { (Calendar.current.isDateInToday(self) ? "à " : "le ") + dayAndTime }
+    fileprivate var when: String {
+        Calendar.current.isDateInToday(self) ? QuotaTexts.today(at: dayAndTime) : QuotaTexts.anotherDay(dayAndTime)
+    }
 }

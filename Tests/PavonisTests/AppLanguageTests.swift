@@ -46,6 +46,28 @@ import Testing
         #expect(inEnglish(words) == english)
     }
 
+    /// The list of the groups is made once, and must not keep the language of its first reader.
+    @Test func theGroupsOfTheActivityFollowTheLanguage() {
+        let titles = { Activity.Kind.all.map(\.title) }
+        #expect(titles() == ["Erreurs", "En cours", "Terminés", "Inactifs", "Sans statut", "Sessions terminées"])
+        #expect(inEnglish(titles) == ["Errors", "Working", "Done", "Idle", "No status", "Ended sessions"])
+        #expect(titles().first == "Erreurs")
+    }
+
+    @Test func aDurationIsWrittenAsInItsLanguage() {
+        let ago = { (minutes: Double) in
+            Elapsed(since: Date(timeIntervalSince1970: 0), at: Date(timeIntervalSince1970: minutes * 60)).ago
+        }
+        #expect([0, 5, 120, 2880].map(ago) == ["à l’instant", "il y a 5 min", "il y a 2 h", "il y a 2 j"])
+        #expect(inEnglish { [0, 5, 120, 2880].map(ago) } == ["just now", "5 min ago", "2 h ago", "2 d ago"])
+    }
+
+    @Test func aLongListOfResultsHasTheNumbersOfItsLanguage() {
+        #expect(SearchTexts.shown(8, of: 12_345) == "8 sur 12\u{202f}345")
+        #expect(inEnglish { SearchTexts.shown(8, of: 12_345) } == "8 of 12,345")
+        #expect(SearchTexts.shown(8, of: 8) == "8")
+    }
+
     @Test func aListHasTheWordsOfItsLanguage() {
         let names = ["Ada", "Jules", "Zoé"]
         #expect(names.joinedAsList(.and) == "Ada, Jules et Zoé")

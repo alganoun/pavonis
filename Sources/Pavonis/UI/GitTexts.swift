@@ -41,7 +41,7 @@ extension TicketAgentProblem: LocalizedError {
             "Herdr Core n’a pas répondu : l’agent a peut-être démarré. Le dossier « \(shown(folder)) » et la branche "
                 + "« \(branch) » ont été créés et sont gardés."
         case .folderKept(let folder, let reason):
-            "La session est terminée, et le dossier « \(shown(folder)) » est gardé : \(reason.text)."
+            ClosingTexts.endedWithFolderKept(shown(folder), because: reason.text)
         }
     }
 }
@@ -49,28 +49,30 @@ extension TicketAgentProblem: LocalizedError {
 extension Closing.Reason {
     var text: String {
         switch self {
-        case .hasWork: "il contient du travail non commité, ou des commits sans branche"
-        case .shared: "une autre session y travaille"
-        case .unreadable(let words): "git ne peut pas dire ce qu’il contient (\(words))"
+        case .hasWork: ClosingTexts.holdsWork
+        case .shared: ClosingTexts.isShared
+        case .unreadable(let words): ClosingTexts.isUnreadable(words)
         }
     }
 }
 
 extension Closing {
     /// An ended session is only removed from the list.
-    @MainActor var verb: String { item.isLive ? "Fermer" : "Supprimer" }
+    @MainActor var verb: String { item.isLive ? CommonTexts.close : CommonTexts.delete }
+
+    @MainActor var question: String {
+        item.isLive ? ClosingTexts.closeQuestion(item.title) : ClosingTexts.deleteQuestion(item.title)
+    }
 
     @MainActor var message: String {
         var lines: [String] = []
         switch folder {
         case .removable(let path):
-            lines.append(
-                "Son dossier « \(shown(path)) » n’a aucun travail à garder. Sa branche reste, avec ses commits. "
-                    + "Les fichiers que git ignore partent avec le dossier.")
-        case .kept(let path, let reason): lines.append("Le dossier « \(shown(path)) » est gardé : \(reason.text).")
+            lines.append(ClosingTexts.folderCanGo(shown(path)))
+        case .kept(let path, let reason): lines.append(ClosingTexts.folderIsKept(shown(path), because: reason.text))
         case nil: break
         }
-        if item.isBusy { lines.append("Son programme travaille encore et sera arrêté.") }
+        if item.isBusy { lines.append(ClosingTexts.programStillWorks) }
         return lines.joined(separator: "\n\n")
     }
 }
