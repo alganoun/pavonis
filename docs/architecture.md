@@ -80,6 +80,22 @@ is then looked for under that address in the Keychain, so the real one is not se
 `Tests/FakeServer` is the HTTP server of the tests, for GitLab and for cloud agents. It answers in the process, through
 `URLProtocol`, and nothing reaches the network.
 
+## The two languages
+
+![The first launch and the cards of a lost connection, in French and in English](design/languages.png)
+
+- **A text is written `tr(fr: "…", en: "…")`**, in the view or in the code that makes it. The compiler refuses a text with one language. It
+  needs no file beside the program, so `swift run`, the tests and the app read the same texts.
+- **Not a String Catalog of Apple.** A translation that is missing there is only seen when the app runs, in the other language. What is
+  lost: a third language would mean changing every call.
+- **`scripts/lint.sh` finds what the compiler cannot see**: a text without `tr`, and two languages that do not have the same values.
+  `scripts/untranslated.txt` counts the texts that still wait in each file. A count must be exact, so it goes down with each translation.
+- **The language is read once, when Pavonis opens.** It is French on any Mac until everything is translated. `--language en` is for developers.
+- **Dates, times, sizes and lists follow the language of Pavonis**, not the one of the Mac. English is the one of the United States.
+- **A plural has two forms**, `one` and `many`, given with the count. Zero is `one` in French and `many` in English.
+- **The reason that Herdr Core gives stays as it is**, in English, as it is where to look.
+- **The same term has the same word everywhere**: [the list](words.md).
+
 ## What the core taught
 
 - Events arrive on a channel of their own in framed mode, one JSON message per line, and that
