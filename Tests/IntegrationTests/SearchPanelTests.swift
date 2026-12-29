@@ -198,6 +198,83 @@ extension AppModelTests {
         }
     }
 
+    /// Repeats each line that it gets.
+    private static let echo = "stty -echo; echo ready; while read line; do printf \"<<$line>>\"; done"
+
+    @Test func noKeyTypedForTheSpacesReachesASession() async throws {
+        try await withFiles(["a.ts": "\n"], program: Self.echo) { files in
+            let (model, selector) = (files.model, files.sidebar.selector)
+            giveKeys(to: files.window, of: model)
+            @MainActor func type(_ text: String) throws {
+                for letter in text.unicodeScalars { try press(letter, in: files.window) }
+            }
+            @MainActor func expectTerminal(_ what: Testing.Comment) async throws {
+                try await files.expect(what) {
+                    model.host.takesKeys && files.window.firstResponder === view(of: model)
+                }
+            }
+            try await startTyping(in: model)
+            for round in 0..<60 {
+                try await expectTerminal("round \(round): the terminal has the keys")
+                // Every other time, the session is still being opened to type in when the panel is asked for.
+                let isOpening = !round.isMultiple(of: 2)
+                if isOpening {
+                    model.setAccess(.watching)
+                    try await files.expect("only watched") { model.host.phase == .live }
+                    model.setAccess(.typing)
+                    #expect(model.host.phase == .opening)
+                }
+                selector.toggle()
+                try type("lo")
+                // In a third of the rounds, Esc comes before the field too.
+                if !round.isMultiple(of: 3) {
+                    try await files.expect("round \(round): the field has the first keys") {
+                        (files.window.firstResponder as? NSTextView)?.string == "lo"
+                    }
+                }
+                try type("st")
+                try press("\u{1b}", code: kVK_Escape, in: files.window)
+                try await files.expect("round \(round): closed") { !selector.isOpen }
+                try await expectTerminal("round \(round): the terminal has the keys again")
+                try type("k")
+            }
+            try press("\r", code: kVK_Return, in: files.window)
+            try await eventually("what the session got") { files.screen.contains(">>") }
+            let got = files.screen.replacing("\n", with: "").replacing("\0", with: "")
+            #expect(got.contains("<<" + String(repeating: "k", count: 60) + ">>"), "\(got)")
+        }
+    }
+
+    /// As with ⌘T, then the shortcut of a panel before the terminal is there.
+    @Test func aNewTerminalLeavesTheKeysToAnOpenPanel() async throws {
+        try await withFiles(["a.ts": "\n"]) { files in
+            let (model, selector) = (files.model, files.sidebar.selector)
+            try await startTyping(in: model)
+            for toggle in [selector.toggle, selector.toggleSearch] {
+                // The keys come back to the new terminal, not to the list that had them.
+                files.sidebar.takeKeyboard()
+                try await files.expect("the list") { files.window.firstResponder is NSTableView }
+                toggle()
+                try await files.expect("the field") { files.window.firstResponder is NSTextView }
+                try files.type("ab")
+                let before = model.selection
+                try await model.start(["/bin/sh", "-c", Self.echo], in: nil)
+                try await files.expect("the new terminal") {
+                    model.selection != before && model.host.takesKeys && files.screen.contains("ready")
+                }
+                try files.type("cd")
+                #expect(selector.isOpen)
+                #expect((files.window.firstResponder as? NSTextView)?.string == "abcd")
+                try files.escape()
+                #expect(!selector.isOpen && files.window.firstResponder === view(of: model))
+                try files.type("k")
+                try files.enter()
+                try await eventually("what the new terminal got") { files.screen.contains(">>") }
+                #expect(files.screen.contains("<<k>>"), "\(files.screen)")
+            }
+        }
+    }
+
     @Test func aPanelOpenedAgainAtOnceHasAnEmptyFieldWithTheKeys() async throws {
         try await withFiles(["a.ts": "\n"]) { files in
             try await startTyping(in: files.model)
