@@ -7,7 +7,6 @@
 #                                      silicon. Without one, for this Mac only. README.md says what it needs, under "Share it".
 #        scripts/release.sh --trial    as without a Developer ID, and leaves the app in build/release/Pavonis.app
 #        scripts/release.sh --trial --app <Pavonis.app>    of this app, not of a new build, for scripts/updates.sh
-# The logos of the agents are taken out: their owners have not allowed them in another app.
 set -eu
 cd "$(dirname "$0")/.."
 fail() { echo "release: $*" >&2; exit 1; }
@@ -88,9 +87,6 @@ app=build/release/Pavonis.app
 rm -rf build/release
 mkdir -p build/release/image
 ditto "$given" "$app"
-rm -rf "$app/Contents/Resources/Pavonis_Pavonis.bundle/Contents/Resources/Logos" "$app/Contents/Resources/Licenses/Lobe Icons"
-left="$(find "$app" -name '*.svg')"
-[ -z "$left" ] || fail "a logo is still in the app: $left"
 
 # Sends a file to Apple. A refusal is not an error for notarytool, so its answer is read.
 notarize() {

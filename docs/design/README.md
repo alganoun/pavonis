@@ -83,19 +83,19 @@ names them. Both are under the SIL Open Font License 1.1, which lets an app ship
 
 The picture above shows them, in a session open to type in. What still differs:
 
-- The button of the [conversation](#conversation) came with #146. The picture was taken before « Modifications », which is [below](#code-review).
+- The button of the [conversation](#conversation) came later. The picture was taken before « Modifications », which is [below](#code-review).
 - « Contexte 61 % » and « Mode plan » are left out: Claude Code does not say them. See
   [decisions.md](../decisions.md#header-and-footer).
 - « Lecture seule » is not on the board, which shows a session to type in.
 - The header is 52 high, as macOS makes it, and not 44.
 - A status icon replaces the dot.
-- The picture was taken before the ticket number (#18), which is [below](#ticket-of-a-session).
+- The picture was taken before the ticket number, which is [below](#ticket-of-a-session).
 
 Sizes in points, measured on board 04. They live in `Theme.Bar`. The footer is 44 high, with a line 21 from each side.
 
 ## Large grids
 
-A grid too large for the window is shown at 10 points and scrolled, with the cursor in view (#40). No board shows one. This
+A grid too large for the window is shown at 10 points and scrolled, with the cursor in view. No board shows one. This
 is a watched session of 200 x 120 in a window of the default size:
 
 ![A watched session of 200 x 120, at the end of its output](large-grid.png)
@@ -126,7 +126,7 @@ that is not shown.
 
 - A row is 10 from each edge. An agent row is 50.5 high and a terminal row 32, 4 apart. Corners are 10.
 - A section title is 16 above its first row and 24 under the last row of the section before.
-- A program that is not one of the four with a logo gets a small robot. So does every agent in an app [made to be shared](#terms-of-the-logos).
+- A program that is not one of the four with a logo gets a small robot.
 - A terminal has ⌘1 to ⌘9 on the right, for the first nine of the space. An ended one says « Session terminée » instead.
 - An answer that waits in a row out of sight is shown by a hint over the top or bottom edge of the list. It never moves a row.
 
@@ -134,9 +134,9 @@ that is not shown.
 
 ### Terms of the logos
 
-Read on 21 December 2026, for #25. The files come from [Lobe Icons](https://github.com/lobehub/lobe-icons), under the MIT
+Read on 21 December 2026. The files come from [Lobe Icons](https://github.com/lobehub/lobe-icons), under the MIT
 licence, which is shipped in `Licenses/Lobe Icons`. That licence covers the drawings, not the trademarks. **No owner
-plainly allows a bare logo in another app**, so `scripts/release.sh` takes them out and the robot replaces them. See
+plainly allows a bare logo in another app**. Pavonis shows them all the same, only to name the program of a session. See
 [Sharing](../decisions.md#sharing).
 
 | Logo | What its owner says |
@@ -165,7 +165,7 @@ plainly allows a bare logo in another app**, so `scripts/release.sh` takes them 
 - The boards write ⇧S for the spaces. It is ⇧⌘S: a terminal needs the letter.
 - The menus, the alerts and « À propos de Pavonis » keep the look of macOS.
 - Only the pictures of [agents and sessions](#agents-and-sessions) and of the [terminal](#fonts) have the fonts of the boards. The
-  others were taken before #63.
+  others were taken before the fonts of the boards.
 - Status icons replace the colored dots.
 - The space selector says « 2 réponses attendues », like the rows, instead of « 2 en attente ».
 - The mockup has no color for an error among its foundations: `#ED9399` is the red of its code review.
@@ -177,11 +177,11 @@ plainly allows a bare logo in another app**, so `scripts/release.sh` takes them 
 
 The board is on the left, the window on the right. Sizes live in `Theme.Tickets`. What still differs:
 
-- Other tickets bring the inbox (#82) and the [search](#search). The [merge requests](#merge-request) came with #77. « Nouveau ticket » and the `+` of a group
+- Other tickets bring the inbox and the [search](#search). The [merge requests](#merge-request) came later. « Nouveau ticket » and the `+` of a group
   show once [changes are allowed](#changes-in-gitlab). The star, the bell, the display options of the list and « Brief » have no feature yet.
 - Without them, « Vues » is higher in the sidebar and the buttons of the bar are more to the right.
-- The picture was taken before the board (#67), which added « Tableau » and the button beside the filters, and before the
-  epics (#69).
+- The picture was taken before the board, which added « Tableau » and the button beside the filters, and before the
+  epics.
 - The header is 52 high, as macOS makes it, and not 44. The top of the sidebar is 6 lower, and the bar is closer to the line.
 - Icons are those of macOS, except the statuses and the merge request, which are drawn as on the board.
 - The lit row, #1842, is under the mouse.
@@ -220,7 +220,7 @@ too, and:
 
 - The menu that changes the status shows once [changes are allowed](#changes-in-gitlab). The picture was taken before « Lancer un agent », which is
   [below](#an-agent-started-from-a-ticket).
-- The branch has a title of its own when no agent is above it. The picture was taken before « Agents liés » (#18), which is
+- The branch has a title of its own when no agent is above it. The picture was taken before « Agents liés », which is
   [below](#ticket-of-a-session).
 - The button beside the one that copies opens the ticket on GitLab.
 - « Type » is not on the board. « Échéance » shows when the ticket has one.
@@ -237,7 +237,7 @@ too, and:
 
 ![Boards 04 and 09, and the window](session-ticket.png)
 
-The boards are on the left, the window on the right. The picture was taken before the ticket beside its terminal (#19), which
+The boards are on the left, the window on the right. The picture was taken before the ticket beside its terminal, which
 added the icon beside `#1842` and « Ticket + terminal ». What still differs:
 
 - The labels had no meaning in this project, so the ticket is in « Backlog » and shows all of them.
@@ -272,7 +272,7 @@ The board is on the left, the window on the right. Sizes live in `Theme.Panel`. 
 
 The boards are on the left, the window on the right. Sizes live in `Theme.LaunchAgent`.
 
-- The gear beside « Agents liés » comes with the cloud agents (#79).
+- The gear beside « Agents liés » comes with the cloud agents.
 - The tickets differ, and the agent of the window is a script that prints what it was given.
 
 ![The sheet, a branch that exists, a folder that can be removed, a folder that is kept](ticket-agent-states.png)
@@ -340,8 +340,8 @@ The board is on the left, the window on the right. Sizes live in `Theme.Files`. 
 
 The board is on the left, the window on the right. Sizes live in `Theme.Changes`. What differs:
 
-- The picture was taken before the guide (#75), which is [below](#guide). No board shows the list of the files.
-- The notes, the « + » beside a line and « Continuer avec » came with #76. They are [below](#notes).
+- The picture was taken before the guide, which is [below](#guide). No board shows the list of the files.
+- The notes, the « + » beside a line and « Continuer avec » came later. They are [below](#notes).
 - « Aperçu » and the number of the merge request are on [its page](#merge-request), and so is
   [« Préparer la fusion »](#merge): what is on this page may not be pushed yet, so it is not what GitLab would merge.
 - So the second bar of the board has nothing left to hold. The base branch is beside the branch: « → main ».
@@ -362,7 +362,7 @@ The board is on the left, the window on the right. Sizes live in `Theme.Changes`
 The pictures above were taken before this bar. What differs from the board, besides the list above:
 
 - The texts of the bar are in the font of the app, a little wider than on the board, so the main button is 164 wide and not 160.
-- « Pipeline réussi », over the bar, came with [#77](#merge-request). « Continuer avec Codex » is [below](#notes).
+- « Pipeline réussi », over the bar, came [later](#merge-request). « Continuer avec Codex » is [below](#notes).
 
 ![After a restart, after a commit that changed one file, all read, all the files, nine files, the smallest window](review-progress-states.png)
 
@@ -394,7 +394,7 @@ The board is on the left, the window on the right. A script plays Codex. What di
 The board is on the left, the window on the right. A script plays Codex. What differs, besides the lists above:
 
 - « Notes » is beside « Tous les fichiers », as the second bar of the board is not there yet.
-- The left side of the bar of « Continuer avec Codex » is empty. The [pipeline](#merge-request) came with #77.
+- The left side of the bar of « Continuer avec Codex » is empty. The [pipeline](#merge-request) came later.
 - The icon of the ticket is that of an open one: the made-up project gives no meaning to its labels here.
 
 ![A note being written, the list, while sending, after sending, a note on another file, the smallest window](notes-states.png)
@@ -410,7 +410,7 @@ The board is on the left, the window on the right. A script plays Codex. What di
 
 The board is on the left, the window on the right. Sizes live in `Theme.Request`. What differs:
 
-- « Préparer la fusion » came with #78 and is [below](#merge). The inbox comes with #82. « Brief » has no feature yet.
+- « Préparer la fusion » came later and is [below](#merge). The inbox comes later. « Brief » has no feature yet.
 - « Closes #1842 » is in the description: it is how GitLab links the ticket. What follows is lower by one line.
 - People have their whole name, as on the page of a ticket.
 - The header is 52 high, as macOS makes it, and not 44. It has the arrow that goes back. The two buttons of a ticket, which open and
@@ -556,7 +556,7 @@ The board is on the left, the window on the right. Sizes live in `Theme.Activity
 
 - No board shows these. A waiting agent that does not say its question has « Sa question est dans son terminal. »
 - In a narrow card, the space, the ticket and the duration go under the status.
-- When the core is stopped, every agent keeps its last status since #160. The picture is older, and has them in « Sans statut ».
+- When the core is stopped, every agent keeps its last status now. The picture is older, and has them in « Sans statut ».
 
 ## Conversation
 
@@ -565,8 +565,8 @@ The board is on the left, the window on the right. Sizes live in `Theme.Activity
 The board is on the left, the window on the right. Sizes live in `Theme.Conversation`. What differs in
 [agents and sessions](#agents-and-sessions) differs here too, and:
 
-- The agent is Claude Code. Codex comes with #148.
-- The field at the bottom came with #147. It has no attachment, no model and no effort: they are chosen in the terminal. « Envoyer »
+- The agent is Claude Code.
+- The field at the bottom came later. It has no attachment, no model and no effort: they are chosen in the terminal. « Envoyer »
   joins « Arrêter » once something is written, and takes its place when the agent does not work.
 - « Contexte 27 % » is left out: Claude Code gives it to its status line only. See [decisions.md](../decisions.md#header-and-footer).
 - The header is 52 high, as macOS makes it, and not 44. A status icon replaces the dot. The session has no ticket, so no number.
@@ -621,7 +621,7 @@ The board is on the left, the window on the right. Sizes live in `Theme.Inbox`. 
 
 - No board shows these. In a small window, the list takes half of the room and the status of the agent goes under its name.
 - When a reading fails, the last list stays and the sidebar says why.
-- When only a list of the inbox fails, the problem is above the entries, and the sidebar says « inbox incomplète » (#160).
+- When only a list of the inbox fails, the problem is above the entries, and the sidebar says « inbox incomplète ».
 
 ![A space before and after its token is added in another one, the activity while the core is stopped, a list of the inbox that fails](states-kept.png)
 
