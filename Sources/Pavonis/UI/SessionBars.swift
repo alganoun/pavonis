@@ -453,7 +453,7 @@ struct HeaderButton<Label: View>: View {
 }
 
 extension ToolbarContent {
-    /// macOS 26 puts glass behind each item, which the boards do not have.
+    /// macOS 26 puts glass behind each item, which Pavonis does not want.
     @ToolbarContentBuilder func withoutGlass() -> some ToolbarContent {
         if #available(macOS 26, *) { sharedBackgroundVisibility(.hidden) } else { self }
     }
@@ -552,7 +552,7 @@ struct SessionFooter: View {
     }
 }
 
-/// The branch of board 04, on the same 16 x 16 grid as `StatusShape`.
+/// A branch, on the same 16 x 16 grid as `StatusShape`.
 struct BranchShape: Shape {
     func path(in rect: CGRect) -> Path {
         var path = Path()

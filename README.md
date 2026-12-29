@@ -309,10 +309,11 @@ command and never touch the core you use. GitHub Actions runs all of this on eve
 | [docs/plan.md](docs/plan.md) | The milestones and the order of the tickets |
 | [docs/architecture.md](docs/architecture.md) | How it is made, what the core taught, the tests |
 | [docs/measurements.md](docs/measurements.md) | Speed, memory, typing |
+| [docs/logos.md](docs/logos.md) | The terms of the agents' logos |
 | [docs/words.md](docs/words.md) | The English of each term of the app |
 
 What each key does is in [docs/keyboard.md](docs/keyboard.md).
-The boards of the design and its rules are in [docs/design](docs/design/README.md).
+How Pavonis looks, and why, is in the [design guide](docs/design/README.md).
 
 ## Licences and names
 

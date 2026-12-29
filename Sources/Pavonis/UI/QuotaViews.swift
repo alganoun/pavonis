@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// At the bottom of the sidebar: what each program with a live agent has used of its quota, board 06.
+/// At the bottom of the sidebar: what each program with a live agent has used of its quota.
 struct QuotaBlocks: View {
     let model: AppModel
     /// Of the sidebar.

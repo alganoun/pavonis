@@ -9,7 +9,7 @@ import Testing
 
 @testable import Pavonis
 
-/// What the window says of each problem of a cloud agent: the cases of board 19, on the fake servers.
+/// What the window says of each problem of a cloud agent, on the fake servers.
 @MainActor
 @Suite(.timeLimit(.minutes(1))) struct CloudAdviceTests {
     private let space = Space(id: "one", name: "Atelier", folder: "/tmp")
@@ -98,7 +98,7 @@ import Testing
                 + "S’il ne vient pas, vérifie que le bot du projet fonctionne.", isProblem: false)
     }
 
-    // MARK: The cases of the board
+    // MARK: Each case
 
     @Test func anAgentStartedFromATicketSaysThatTheBotHasNotAnswered() async throws {
         try await FakeGitLab.with(writes: true, agents: true) { server in

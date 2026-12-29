@@ -131,7 +131,7 @@ extension CloudSettingsEditor {
 private struct LabelsCard: View {
     @Binding var draft: CloudDraft
 
-    /// In the order of the board. Pavonis finds the others by itself.
+    /// In the order of the page. Pavonis finds the others by itself.
     private static let statuses: [CloudAgentStatus] = [.queued, .running, .finished, .needsInput, .error, .cancelled]
 
     var body: some View {

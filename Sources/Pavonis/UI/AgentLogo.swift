@@ -150,7 +150,7 @@ struct BotIcon: View {
     }
 }
 
-/// The first icon of the navigation icons of board 02, on the same 16 x 16 grid as `StatusShape`.
+/// A prompt in a window, on the same 16 x 16 grid as `StatusShape`.
 private struct BotShape: Shape {
     func path(in rect: CGRect) -> Path {
         var path = Path()

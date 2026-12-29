@@ -486,7 +486,7 @@ struct PanelProperty<Value: View>: View {
     }
 }
 
-/// The value of a property with its menu, as on board 09.
+/// The value of a property with its menu.
 private struct PillMenu<Items: View>: View {
     let title: String
     let name: String

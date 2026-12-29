@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The card of board 03, for a window that has no session to show.
+/// The card of a window that has no session to show.
 struct WelcomeCard<Content: View>: View {
     /// Nil for a card that says one sentence.
     var title: String?
@@ -52,7 +52,7 @@ struct CardButtonStyle: ButtonStyle {
     }
 }
 
-/// The system puts more room after an icon than the board.
+/// The system puts more room after an icon than this card.
 private struct CardLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: Theme.Card.iconGap) {

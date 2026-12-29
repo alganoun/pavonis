@@ -88,7 +88,7 @@ struct PipelineCard: View {
     }
 
     private func counts(_ counts: [(status: PipelineStatus, count: Int)]) -> some View {
-        // As many columns as on the board, or more when there are more kinds of jobs.
+        // A fixed number of columns, or more when there are more kinds of jobs.
         let empty = max(Theme.Request.countColumns - counts.count, 0)
         return HStack(spacing: 0) {
             ForEach(counts, id: \.status) { status, count in

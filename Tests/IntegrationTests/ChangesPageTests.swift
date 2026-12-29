@@ -99,7 +99,7 @@ extension AppModelTests {
             #expect(files.review.changes?.base.name == "main")
             #expect(files.review.changes?.commits.map(\.subject) == ["Raise the fee"])
             #expect(files.diff?.text.accessibilityLabel() == "Diff de README.md")
-            // The board has no sidebar.
+            // The page has the whole window.
             #expect(files.sidebar.columns == .detailOnly && files.model.listed == nil)
 
             try files.down()
