@@ -32,12 +32,16 @@ struct AgentCommand: Equatable {
 struct SessionCommands: Commands {
     let model: AppModel
     let dialogs: Dialogs
+    let selector: SpaceSelector
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("Nouveau terminal") { dialogs.newTerminal(in: model.currentSpace, model: model) }
-                .keyboardShortcut("t")
-                .disabled(!model.isOnline)
+            Button("Nouveau terminal") {
+                selector.close()
+                dialogs.newTerminal(in: model.currentSpace, model: model)
+            }
+            .keyboardShortcut("t")
+            .disabled(!model.isOnline)
             Button("Nouvel agent…") { dialogs.sheet = .agent(in: model.currentSpace) }
                 .disabled(!model.isOnline)
             Divider()

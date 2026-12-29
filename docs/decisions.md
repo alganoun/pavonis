@@ -253,6 +253,8 @@ Decided on 24 December 2026.
 - **Return takes what is on screen, or nothing.** When the chosen session has just been closed, the next one does not take its place. One that has only ended stays, with its
   status, as in the sidebar.
 - **A key typed before the field is drawn waits for it**, in this panel and in the one of the spaces. Else it would go to the session.
+- **A terminal that opens under a panel waits for the keys** until it closes. It takes a moment to start: when it took them on arrival, the end
+  of a search went to its program. ⌘T with a panel open closes the panel first.
 - **⇧⌘P is from board 02**, which also names commands. The menu bar has them, and ⌘? searches it.
 
 ### Activity
