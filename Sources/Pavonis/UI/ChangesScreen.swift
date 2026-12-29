@@ -181,14 +181,21 @@ private struct ChangesList<Guide: View>: View {
         {
             .init(value: tab, title: title, icon: icons ? icon : nil)
         }
+        let choices = [
+            choice(.guide, GuideTexts.guide, "book"),
+            choice(.files, ChangesTexts.filesTab(changes.files.count), "list.bullet"),
+            choice(.commits, ChangesTexts.commitsTab(changes.commits.count), "circle.and.line.horizontal"),
+        ]
+        let words = choices.map { ChangesTitle.textWidth($0.title, medium: true) }.max() ?? 0
+        let icon = icons ? Theme.Changes.tabIcon + Theme.Tickets.switchIconGap : 0
         return SegmentedSwitch(
-            choices: [
-                choice(.guide, GuideTexts.guide, "book"),
-                choice(.files, ChangesTexts.filesTab(changes.files.count), "list.bullet"),
-                choice(.commits, ChangesTexts.commitsTab(changes.commits.count), "circle.and.line.horizontal"),
-            ],
-            chosen: review.tab, height: Theme.Tickets.stagesHeight, chosenHeight: Theme.Tickets.stageChosen
+            choices: choices, chosen: review.tab, height: Theme.Tickets.stagesHeight,
+            chosenHeight: Theme.Tickets.stageChosen
         ) { review.open($0) }
+        // The tabs have the same width, so the longest one says how much they need.
+        .frame(
+            idealWidth: CGFloat(choices.count) * (words + icon) + Theme.Tickets.stagesHeight - Theme.Tickets.stageChosen
+        )
     }
 
     /// The chosen one, by the id of its row.
