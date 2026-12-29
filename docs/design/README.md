@@ -657,6 +657,13 @@ The board is on the left, the window on the right. Sizes live in `Theme.Settings
 
 - No board shows these. « Relecture du diff » is an idle sub-agent, which only the first and the last pictures show.
 
+## Updates
+
+![The disk image, the line of the sidebar, the update, the new version, a refused update](updates.png)
+
+No board shows these. Only the line of the sidebar is drawn by Pavonis. The other windows are those of the Finder, macOS and Sparkle. The daily check has
+its switch at the end of the [settings](#settings).
+
 ## GitLab connection
 
 | Board | Pavonis with the fake project |
