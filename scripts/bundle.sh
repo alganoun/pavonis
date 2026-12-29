@@ -28,6 +28,8 @@ app="build/Pavonis.app"
 rm -rf "build/Pavonis.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$products/Pavonis" "$app/Contents/MacOS/"
+# The debug map holds the path of each file on the Mac that built it.
+strip -S "$app/Contents/MacOS/Pavonis"
 mkdir "$app/Contents/Frameworks"
 sparkle="$app/Contents/Frameworks/Sparkle.framework"
 ditto "$products/Sparkle.framework" "$sparkle"
