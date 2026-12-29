@@ -50,16 +50,34 @@ Decided on 20 December 2026, after trying each case on core 0.1.23.
 
 Decided on 28 December 2026 (#25).
 
-- **What is given is a zip**, made by `scripts/release.sh`: signed with a Developer ID, with the hardened runtime, notarized, and with
-  the ticket of Apple inside, so that it opens without a connection too. The user's own build stays signed for their Mac only.
-- **The app has no exception to the hardened runtime.** The programs in its terminals belong to the core, which has exceptions of its own for the
-  microphone, the camera and Apple events. That part was not tried. The pipeline runs the whole demo on that app (`--trial`), signed
-  without a certificate.
+- **What is given is a disk image**, made by `scripts/release.sh`: signed with a Developer ID, with the hardened runtime, notarized, and with
+  the ticket of Apple inside, as the app in it, so that it opens without a connection too. Without a Developer ID, it is for the user's own Mac.
+- **The shared app has no exception to the hardened runtime.** The programs in its terminals belong to the core, which has exceptions of its own
+  for the microphone, the camera and Apple events. That part was not tried. Signed without a certificate, the app has one exception: it
+  has no team in common with Sparkle, and macOS would refuse to load it. The pipeline runs the whole demo on that app (`--trial`).
 - **The core keeps the signature of Herdr.** It is notarized on its own, and its licence, Apache 2.0, lets an app ship it.
 - **No logo of an agent is shared.** [No owner plainly allows it](design/README.md#terms-of-the-logos). The script takes the files
   out, and the robot keeps the color of each agent, beside its name. Once an owner agrees, keep their file in the script.
 - **The logo of GitLab is in no build.** GitLab says that it will generally refuse it in the interface of a product. A tag takes its
   place, since these agents start with a label.
+
+## Updates
+
+Decided on 29 December 2026 (#164), tried by `scripts/updates.sh`.
+
+- **Sparkle 2 does it.** It is the usual way for a Mac app that is not in the App Store, and no update is ours to verify or install.
+- **Nothing is installed without being asked, and the daily check opens no window.** Sparkle would show its window when the user comes back to
+  Pavonis, with the keys on « Installer »: the Return meant for an agent would press it. A line in the sidebar says it instead.
+- **The feed, its notes and the image are signed with the same key**, and verified before anything is opened. A build without an address
+  has no updates at all: no menu item, no setting. Sparkle would accept a badly signed feed after 20 days, without its notes: not here.
+- **A feed without a Developer ID must be asked for**, with `--trial`. Else a certificate that expired would replace a notarized app by one that is not.
+- **An update ends no program.** The core runs from its own copy. When the update has a newer core, Pavonis restarts the core as it opens,
+  as [said above](#the-core). Tried from core 0.1.22 to 0.1.23: the program kept its process and went on writing.
+- **One version number**, in the file `VERSION`, for the user and for Sparkle, which offers only a higher one.
+- **No signing identity of our own when there is no Developer ID.** It would not keep the permissions of the Keychain. macOS gives an item to
+  a team of Apple or to one exact build: a second build with the same certificate of ours was refused, in a keychain of the format of
+  the login one. So macOS asks once for each token after each update. Only a Developer ID avoids it.
+- **`bundle.sh` completes the French of Sparkle**, which lacks the messages of a refused update, with `Resources/Sparkle.fr.strings`.
 
 ## The spaces
 

@@ -19,14 +19,20 @@ is needed.
 
 ## Install
 
-1. Open `Pavonis-<version>.zip`, the file that you were given.
-2. Drag **Pavonis** to the **Applications** folder.
+1. Open `Pavonis-<version>.dmg`, the disk image that you were given.
+2. Drag **Pavonis** to **Applications**, beside it.
 3. Open it. macOS asks once whether to open an app that comes from the Internet.
 
 Without that file, [build it from the code](#build-it-from-the-code).
 
-To update, quit Pavonis, then put the new one in place of the old one. The programs started in Pavonis keep running: they
-belong to its core, which does not run from the app.
+Pavonis looks for a new version once a day. When there is one, a line at the bottom of the sidebar says so: choose it, then
+**Installer**. **Rechercher les mises à jour…**, in the menu Pavonis, looks at once. To stop the daily check, turn it off in
+**Réglages…**. If these are not there, your Pavonis was built without updates: quit it, then put the new one in its place.
+
+Either way, the programs started in Pavonis keep running: they belong to its core, which does not run from the app.
+
+If your Pavonis is not signed with a certificate of Apple, macOS asks again, after each update, before it gives Pavonis a token from
+the Keychain. Type the password of your Mac and choose **Toujours autoriser**, once for each token.
 
 ## Start
 
@@ -196,8 +202,11 @@ change its version, change the version and the checksum at the top of that scrip
 
 ## Share it
 
-`scripts/release.sh` makes `build/Pavonis-<version>.zip`, which opens on another Mac. It signs the app, has it notarized by Apple,
-and takes out the logos of the agents, which a robot replaces. It needs this, once:
+`scripts/release.sh` makes `build/Pavonis-<version>.dmg`. The version is in the file `VERSION`: raise it before each release. The logos of the
+agents are taken out, and a robot replaces them.
+
+Without a certificate of Apple, this image is for your own Mac only. For any other Mac, the script signs the app and has it notarized
+by Apple. It needs this, once:
 
 1. A membership of the [Apple Developer Program](https://developer.apple.com/programs/), which is paid every year.
 2. A certificate: in Xcode, **Settings > Accounts > Manage Certificates**, then **+** and **Developer ID Application**.
@@ -208,7 +217,34 @@ and takes out the logos of the agents, which a robot replaces. It needs this, on
    xcrun notarytool store-credentials pavonis --apple-id <your Apple account> --team-id <your team>
    ```
 
-`scripts/release.sh --trial` needs none of it and sends nothing. It makes the same app in `build/release/`, signed for this Mac only.
+`scripts/release.sh --trial` needs none of it and sends nothing. It also leaves the app in `build/release/`.
+
+### Updates
+
+Pavonis updates itself with [Sparkle](https://sparkle-project.org) when it is built with the address of its updates. Each update is
+signed with a key of yours. Make it once, with this command, which keeps it in your Keychain:
+
+```sh
+swift package resolve && .build/artifacts/sparkle/Sparkle/bin/generate_keys --account pavonis
+```
+
+Keep a copy of the key in a safe place: `generate_keys --account pavonis -x <file>` writes it. Without the key, no installed Pavonis can be
+updated again.
+
+For each release:
+
+1. Raise `VERSION`, and write what is new in `docs/releases/<version>.md`, in French: the user reads it before they install.
+2. Run this. macOS may ask to let the tools of Sparkle use the key.
+
+   ```sh
+   PAVONIS_FEED=https://<where updates will be>/appcast.xml scripts/release.sh
+   ```
+
+   Without a certificate of Apple, add `--trial`: these updates are for your own Mac only.
+
+3. Put the files of `build/updates/` at that address. The script publishes nothing.
+
+The address stays in each installed app, so it must not change. The script refuses a version that is not newer than what is there.
 
 ## Check
 
@@ -218,6 +254,7 @@ swift test --filter IntegrationTests          # each test starts an isolated cor
 scripts/lint.sh                               # add --fix to put the code in shape
 scripts/standalone.sh                         # the demo on a home folder of its own, as without Herdr
 scripts/standalone.sh build/release/Pavonis.app # the same with the app of scripts/release.sh --trial
+scripts/updates.sh                            # an older version updates itself to this one, in 2 minutes
 scripts/performance.py                        # the performance scenarios, three times each, in 30 minutes
 scripts/latency.py                            # from a key to its echo and from a click to its session, in 3 minutes
 ```
@@ -228,6 +265,9 @@ and the p95 of both waits, with each step. Its recordings are in `build/latency/
 `scripts/standalone.sh` opens `build/Pavonis.app` with an empty home folder, lets it start its core, then follows an
 agent that waits for an answer through a quit of the app, a restart of the core and the end of every process. It fails
 if Pavonis runs or opens anything that Herdr installs. The pipeline runs it before it installs Herdr Core.
+
+`scripts/updates.sh` installs an older Pavonis from its disk image, on a home folder and a core of its own. It refuses three updates that
+were changed or not signed, then installs the good one from a local server, while a program runs. Its windows show for a moment.
 
 All integration tests take about 7 s. To run a part of them, give `--filter` a suite or a piece of a test's name:
 

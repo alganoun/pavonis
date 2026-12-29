@@ -221,6 +221,9 @@ private struct Sidebar: View {
             }
             if let space = model.currentSpace { GitLabLine(space: space, tickets: model.tickets, dialogs: dialogs) }
             QuotaBlocks(model: model, height: height)
+            if let updates = model.updates, let version = updates.found {
+                UpdateLine(version: version, open: updates.check)
+            }
             SidebarBar(model: model)
         }
     }
