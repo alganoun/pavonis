@@ -61,6 +61,10 @@ struct AppearancePage: View {
                 }
                 SettingToggle(name: "Afficher le fournisseur", isOn: $appearance.showsProgram)
                 SettingToggle(name: "Afficher les sous-agents inactifs", isOn: $appearance.showsIdleSubagents)
+                if let updates = model.updates {
+                    @Bindable var updates = updates
+                    SettingToggle(name: "Rechercher les mises à jour chaque jour", isOn: $updates.checksEachDay)
+                }
             }
             .font(Typeface.text(Theme.TextSize.body))
             .frame(maxWidth: Theme.Settings.column)

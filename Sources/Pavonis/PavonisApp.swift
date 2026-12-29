@@ -32,7 +32,8 @@ struct PavonisApp: App {
             notes: ReviewNotes(folder: ReviewNotes.folder(for: .current())),
             cloud: CloudFollowing(
                 file: cloudSettings, cursor: environment["PAVONIS_CURSOR_API"].flatMap(URL.init(string:))),
-            appearance: .shared, conversations: Conversations(folder: Conversations.folder(for: .current())))
+            appearance: .shared, conversations: Conversations(folder: Conversations.folder(for: .current())),
+            updates: AppUpdates())
         _model = State(initialValue: model)
         _sidebar = State(initialValue: SidebarState(model: model))
         // Needed when the program runs outside its .app bundle (`swift run`).
@@ -48,6 +49,7 @@ struct PavonisApp: App {
                 .task(id: model.cloud.edition) { await model.cloud.follow() }
                 // Here only, so that no test starts a real agent.
                 .task(id: model.quotaAgents) { await model.followQuotas() }
+                .task { if !options.isCheck { model.updates?.start() } }
                 .task { await options.apply(to: model, sidebar) }
         }
         .windowToolbarStyle(.unified)

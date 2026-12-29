@@ -31,7 +31,9 @@ enum WindowCapture {
 /// `Pavonis --select t7 --search refund` opens the search, types a text and removes it, 20 times, and measures each answer.
 /// With `--image out.png`, it also saves a picture of what the text finds;
 /// `Pavonis --select t7 --measure rest --seconds 60` measures a scenario of `PerformanceCheck`;
-/// `Pavonis --select t7 --losses out.png` says what the window shows each time the core is back. `scripts/losses.py` runs it.
+/// `Pavonis --select t7 --losses out.png` says what the window shows each time the core is back. `scripts/losses.py` runs it;
+/// `Pavonis --update folder` looks for an update, says what each window of it holds, saves it and presses its first button.
+/// `scripts/updates.sh` runs it.
 struct LaunchOptions {
     var select: String?
     var image: String?
@@ -40,11 +42,12 @@ struct LaunchOptions {
     var echo: Int?
     var search: String?
     var losses: String?
+    var update: String?
     var measure: PerformanceCheck.Scenario?
     var seconds: Double
     var isCheck: Bool {
         image != nil || switchWith != nil || firstLaunch != nil || echo != nil || search != nil || losses != nil
-            || measure != nil
+            || measure != nil || update != nil
     }
 
     init(_ arguments: [String] = CommandLine.arguments) {
@@ -58,6 +61,7 @@ struct LaunchOptions {
         echo = value("--echo").flatMap(Int.init)
         search = value("--search")
         losses = value("--losses")
+        update = value("--update")
         measure = value("--measure").flatMap(PerformanceCheck.Scenario.init)
         seconds = value("--seconds").flatMap(Double.init) ?? 60
     }
@@ -65,6 +69,7 @@ struct LaunchOptions {
     @MainActor
     func apply(to model: AppModel, _ sidebar: SidebarState) async {
         if let firstLaunch { return await startFirstAgent(model, firstLaunch) }
+        if let update { return await followUpdate(model, update) }
         guard let select else { return }
         let deadline = ContinuousClock.now + .seconds(10)
         func wait(_ condition: () -> Bool) async {
@@ -185,6 +190,85 @@ struct LaunchOptions {
             await wait("no loss") { !model.isOnline }
             press("x")
         }
+    }
+
+    /// First as the check of the day does, then as the user who asks. Ends with the app when it is replaced, or once
+    /// nothing is left to press.
+    @MainActor
+    private func followUpdate(_ model: AppModel, _ folder: String) async {
+        @Sendable func fail(_ what: String) -> Never { print("update: \(what)"); exit(1) }
+        @Sendable func say(_ what: String) { FileHandle.standardOutput.write(Data((what + "\n").utf8)) }
+        @MainActor func wait(_ seconds: Int, _ condition: () -> Bool) async -> Bool {
+            let deadline = ContinuousClock.now + .seconds(seconds)
+            while !condition() {
+                guard ContinuousClock.now < deadline else { return false }
+                try? await Task.sleep(for: .milliseconds(20))
+            }
+            return true
+        }
+        @MainActor func save(_ window: NSWindow?, _ name: String) async {
+            // Leaves the window server the time to show the last frames.
+            try? await Task.sleep(for: .milliseconds(700))
+            guard let window, WindowCapture.save(window, to: "\(folder)/\(name).png") else {
+                fail("no picture: \(name)")
+            }
+        }
+        guard await wait(40, { model.isOnline }) else { fail("no core: \(model.link)") }
+        guard let updates = model.updates else { fail("no address for the updates") }
+        let app = NSApplication.shared
+        let before = app.windows.filter(\.isVisible)
+        About.show(link: model.link, session: model.endpoint.session)
+        let about = app.windows.first { $0.isVisible && !before.contains($0) }
+        await save(about, "about")
+        about?.close()
+
+        updates.start()
+        if await wait(10, { updates.found != nil }), let found = updates.found {
+            await save(before.first, "found")
+            guard app.windows.allSatisfy({ !$0.isVisible || before.contains($0) }) else {
+                fail("a window opened by itself")
+            }
+            say("found \(found)")
+            model.openSettings(.appearance)
+            await save(before.first, "settings")
+        }
+        guard await wait(10, { updates.canCheck }) else { fail("cannot check") }
+        updates.check()
+        // A timer, as an error of Sparkle is a modal alert: it stops the main queue, and every task with it.
+        var (pressed, seen, last) = (0, nil as NSButtonCell?, ContinuousClock.now)
+        let timer = Timer(timeInterval: 0.7, repeats: true) { _ in
+            MainActor.assumeIsolated {
+                guard let next = Self.button(besides: before) else {
+                    if ContinuousClock.now - last > .seconds(pressed == 0 ? 30 : 5) { exit(pressed == 0 ? 1 : 0) }
+                    return
+                }
+                guard seen === next.button else { return seen = next.button }
+                // macOS 27 draws an alert in another window than the one that has its buttons.
+                let windows = [next.window] + app.windows.filter { $0.isVisible && !before.contains($0) }
+                guard windows.contains(where: { WindowCapture.save($0, to: "\(folder)/update-\(pressed + 1).png") })
+                else { return }
+                (pressed, seen, last) = (pressed + 1, nil, .now)
+                say("window \(pressed): \((next.window.contentView.map(Self.texts) ?? []).joined(separator: " | "))")
+                next.button.performClick(nil)
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    @MainActor
+    private static func texts(in view: NSView) -> [String] {
+        guard !view.isHidden else { return [] }
+        let own = (view as? NSButton)?.title ?? (view as? NSTextField)?.stringValue ?? (view as? NSTextView)?.string
+        return (own.map { [$0] } ?? []).filter { !$0.isEmpty } + view.subviews.flatMap(texts)
+    }
+
+    /// The button that Return presses in a window that is not one of these.
+    @MainActor
+    private static func button(besides known: [NSWindow]) -> (window: NSWindow, button: NSButtonCell)? {
+        for window in NSApplication.shared.windows where window.isVisible && !known.contains(window) {
+            if let button = window.defaultButtonCell, button.isEnabled { return (window, button) }
+        }
+        return nil
     }
 
     /// From a real key event to the moment when the terminal has the letter that came back, not until the pixels show it.

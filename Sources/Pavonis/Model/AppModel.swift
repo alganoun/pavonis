@@ -259,6 +259,8 @@ final class AppModel {
     let quotas: AgentQuotas
     let appearance: Appearance
     let conversations: Conversations
+    /// Nil when the app was built without an address for its updates.
+    let updates: AppUpdates?
     /// Where closing the settings goes back to.
     @ObservationIgnored private var behindSettings = Page.agents
     /// What was read of the changes, for every session.
@@ -306,11 +308,11 @@ final class AppModel {
         guides: ReviewGuides = ReviewGuides(), notes: ReviewNotes = ReviewNotes(),
         cloud: CloudFollowing = CloudFollowing(), quotas: AgentQuotas = AgentQuotas(),
         appearance: Appearance = Appearance(), conversations: Conversations = Conversations(),
-        metal: Bool = true
+        updates: AppUpdates? = nil, metal: Bool = true
     ) {
         (self.tickets, self.marks, self.guides, self.notes) = (tickets, marks, guides, notes)
         (self.cloud, self.quotas, self.appearance) = (cloud, quotas, appearance)
-        self.conversations = conversations
+        (self.conversations, self.updates) = (conversations, updates)
         cloudSettings = CloudSettingsEditor(cloud: cloud, tickets: tickets)
         cloud.tickets = tickets
         self.endpoint = endpoint
