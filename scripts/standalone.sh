@@ -107,7 +107,7 @@ check_theirs() {
 cp -R "$given" "$app"
 plutil -replace CFBundleIdentifier -string "$settings" "$app/Contents/Info.plist"
 # With the restrictions of an app made to be shared, if it has them.
-codesign --force --preserve-metadata=flags --sign - "$app" 2>/dev/null || fail "the copy of the app cannot be signed"
+codesign --force --preserve-metadata=flags,entitlements --sign - "$app" 2>/dev/null || fail "the copy of the app cannot be signed"
 say "home $home, settings $settings"
 open_app
 wait_for "Pavonis did not start its core" 40 socket_up
