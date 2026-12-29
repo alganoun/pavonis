@@ -27,6 +27,7 @@ Pavonis.app ── HerdrCore (Swift) ── socket ── Herdr Core, session "p
 - **`Sources/Pavonis/Terminal`** draws one session with SwiftTerm. The bytes go straight from the connection to it, never
   through the model.
 - **`Sources/Pavonis/UI`** is SwiftUI. Every color, size and spacing comes from `Theme.swift`.
+- **`AppLanguage`** is the language of the texts. `translated(french:english:)` gives a text in it, and dates, sizes and lists use its `locale`.
 - **`Activity`** sorts the agents of every space for the activity page. It is made from the sections and the items each time and keeps nothing.
 - **`Appearance`** is the look that the user chose. `Theme` and `Typeface` read the shared one, so a view that uses them is drawn again when it changes.
 - **`Search`** is the search over everything, for as long as its panel is open. `SearchSource` is a copy of what it looks in, so that each letter is
@@ -78,6 +79,25 @@ is then looked for under that address in the Keychain, so the real one is not se
 
 `Tests/FakeServer` is the HTTP server of the tests, for GitLab and for cloud agents. It answers in the process, through
 `URLProtocol`, and nothing reaches the network.
+
+## The two languages
+
+![The first launch and the cards of a lost connection, in French and in English](design/languages.png)
+
+- **A text is written `translated(french: "…", english: "…")`.** The compiler refuses a text with one language.
+- **Each screen has its texts in a file of `Sources/Pavonis/UI/Texts`**, such as `FirstLaunchTexts`, and each text has a name. A view says
+  `FirstLaunchTexts.createSpaceTitle`: it reads without its sentences, and a translation is reviewed in one place. What several screens share
+  is in `CommonTexts`.
+- **Not a String Catalog of Apple.** A translation that is missing there is only seen when the app runs, in the other language. What is
+  lost: a third language would mean changing every text.
+- **`scripts/lint.sh` finds what the compiler cannot see**: a text without its translation, a translated text outside
+  of these files, and two languages that do not have the same values.
+  `scripts/untranslated.txt` counts the texts that still wait in each file. A count must be exact, so it goes down with each translation.
+- **The language is read once, when Pavonis opens.** It is French on any Mac until everything is translated. `--language en` is for developers.
+- **Dates, times, sizes and lists follow the language of Pavonis**, not the one of the Mac. English is the one of the United States.
+- **A text that changes with a count is written `translatedPlural`**, with a singular and a plural. Zero is singular in French, and plural in English.
+- **The reason that Herdr Core gives stays as it is**, in English, as it is where to look.
+- **The same term has the same word everywhere**: [the list](words.md).
 
 ## What the core taught
 

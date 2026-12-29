@@ -13,7 +13,7 @@ struct SpaceDraft: Equatable {
 
     /// Ready to be saved as it is.
     static var first: SpaceDraft {
-        var draft = SpaceDraft(name: "Personnel")
+        var draft = SpaceDraft(name: SpaceFormTexts.firstSpaceName)
         draft.suggestion = draft.name
         return draft
     }
@@ -23,8 +23,8 @@ struct SpaceDraft: Equatable {
 
         var errorDescription: String? {
             switch self {
-            case .noName: "Donne un nom à l’espace."
-            case .notAFolder: "Ce dossier n’existe pas."
+            case .noName: SpaceFormTexts.nameIsMissing
+            case .notAFolder: SpaceFormTexts.folderDoesNotExist
             }
         }
     }
@@ -349,10 +349,10 @@ struct SpaceForm: View {
     var body: some View {
         Group {
             Form {
-                TextField("Nom", text: $draft.name)
+                TextField(SpaceFormTexts.name, text: $draft.name)
                 HStack {
-                    TextField("Dossier", text: $draft.folder)
-                    Button("Choisir…") { choosing = true }
+                    TextField(SpaceFormTexts.folder, text: $draft.folder)
+                    Button(CommonTexts.chooseFolder) { choosing = true }
                 }
             }
             .onSubmit { Task { await save() } }
@@ -363,11 +363,12 @@ struct SpaceForm: View {
             if let close {
                 HStack {
                     Spacer()
-                    Button("Annuler", role: .cancel) { close() }.keyboardShortcut(.cancelAction)
-                    saveButton(editing == nil ? "Créer" : "Enregistrer").buttonStyle(PrimaryButtonStyle())
+                    Button(CommonTexts.cancel, role: .cancel) { close() }.keyboardShortcut(.cancelAction)
+                    saveButton(editing == nil ? CommonTexts.create : CommonTexts.save)
+                        .buttonStyle(PrimaryButtonStyle())
                 }
             } else {
-                saveButton("Créer l’espace").buttonStyle(CardButtonStyle(isMain: true))
+                saveButton(SpaceFormTexts.createSpace).buttonStyle(CardButtonStyle(isMain: true))
             }
         }
     }

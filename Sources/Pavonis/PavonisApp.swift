@@ -45,6 +45,8 @@ struct PavonisApp: App {
         Window("Pavonis", id: "main") {
             MainView(model: model, dialogs: dialogs, sidebar: sidebar)
                 .preferredColorScheme(.dark)
+                // The numbers that a view writes by itself.
+                .environment(\.locale, AppLanguage.current.locale)
                 .task { await model.run() }
                 .task(id: model.cloud.edition) { await model.cloud.follow() }
                 // Here only, so that no test starts a real agent.

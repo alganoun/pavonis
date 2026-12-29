@@ -64,7 +64,7 @@ extension FileProblem {
     var words: String {
         switch self {
         case .gone, .isFolder: "Ce fichier a été supprimé."
-        case .notText(let size): "Ce fichier n’est pas du texte (\(size.byteWords))."
+        case .notText(let size): "Ce fichier n’est pas du texte (\(size.formattedFileSize))."
         case .refused(let reason):
             [EACCES, EPERM].map { String(cString: strerror($0)) }.contains(reason)
                 ? "Tu n’as pas le droit de lire ce fichier." : "Ce fichier ne peut pas être lu (\(reason))."
@@ -73,9 +73,9 @@ extension FileProblem {
 }
 
 extension Int {
-    /// "14 Mo".
-    var byteWords: String {
-        Int64(self).formatted(.byteCount(style: .file).locale(Locale(identifier: "fr_FR")))
+    /// "14 Mo" or "14 MB".
+    var formattedFileSize: String {
+        Int64(self).formatted(.byteCount(style: .file).locale(AppLanguage.current.locale))
     }
 }
 
@@ -201,7 +201,7 @@ private struct FileFooter: View {
 
     private var told: String {
         guard file.isWhole else {
-            return "Début du fichier : \(file.text.utf8.count.byteWords) sur \(file.size.byteWords)"
+            return "Début du fichier : \(file.text.utf8.count.formattedFileSize) sur \(file.size.formattedFileSize)"
         }
         let isToday = Calendar.current.isDateInToday(file.modifiedAt)
         return "Modifié \(isToday ? "à" : "le") \(file.modifiedAt.dayAndTime)"

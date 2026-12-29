@@ -81,7 +81,7 @@ struct DiffText: Equatable, Sendable {
         }
         if isCut || shown < files.count {
             let total = files.reduce(0) { $0 + $1.patchSize }
-            add(.note, "Début du diff : \(min(limit, total).byteWords) sur \(total.byteWords)")
+            add(.note, "Début du diff : \(min(limit, total).formattedFileSize) sur \(total.formattedFileSize)")
         }
         let more = files.count - shown
         if more > 0 {

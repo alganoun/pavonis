@@ -570,19 +570,17 @@ struct TerminalScreen: View {
 
     /// Before anything about the session: what is known of it is what the core said last.
     private var outage: (title: String, text: String)? {
-        if case .cannotStart(let reason) = model.link { return ("Herdr Core ne démarre pas", reason) }
+        if case .cannotStart(let reason) = model.link {
+            return (ConnectionTexts.coreCannotStartTitle, reason)
+        }
         if let lostAt = model.lostAt {
             return (
-                "Connexion interrompue",
-                "Dernier état reçu à \(lostAt.clockTime). Pavonis se reconnecte tout seul."
-                    + " D’ici là, rien de ce que tu tapes n’est envoyé."
+                ConnectionTexts.connectionLostTitle,
+                ConnectionTexts.connectionLostExplanation(lastStateAt: lostAt.clockTime)
             )
         }
         guard case .offline = model.link else { return nil }
-        return (
-            "Herdr Core ne répond pas",
-            "Pavonis réessaie tout seul. Tes sessions s’afficheront dès qu’il répondra."
-        )
+        return (ConnectionTexts.coreDoesNotAnswerTitle, ConnectionTexts.coreDoesNotAnswerExplanation)
     }
 
     /// Also for a session that had ended before it was shown, which Core refuses to open.
@@ -605,15 +603,18 @@ struct TerminalScreen: View {
         switch host.phase {
         case .empty:
             switch model.link {
-            case .starting: note("Démarrage de Herdr Core…", "hourglass")
+            case .starting: note(ConnectionTexts.coreIsStarting, "hourglass")
             case .online where model.spaces.isEmpty:
                 FirstSpace(model: model, takesKeys: takesKeys)
             case .online where model.current.map(model.listed)?.sessions.isEmpty ?? true:
                 // Another space is another choice.
                 EmptySpace(model: model, dialogs: dialogs, takesKeys: takesKeys).id(model.current?.id)
             case .online:
-                WelcomeCard(title: "Aucune session affichée", text: "Choisis une session dans la barre latérale.") {}
-            case .connecting: AfterAWhile { note("Connexion à Herdr Core…", "hourglass") }
+                WelcomeCard(
+                    title: ConnectionTexts.noSessionShownTitle, text: ConnectionTexts.noSessionShownExplanation
+                ) {}
+            case .connecting:
+                AfterAWhile { note(ConnectionTexts.connectingToCore, "hourglass") }
             // The outage card above says these.
             case .offline, .cannotStart: EmptyView()
             }
@@ -673,7 +674,7 @@ private struct OutageCard: View {
             Button {
                 model.retry()
             } label: {
-                Label("Réessayer", systemImage: "arrow.clockwise")
+                Label(CommonTexts.tryAgain, systemImage: "arrow.clockwise")
             }
             .buttonStyle(CardButtonStyle())
             .keyboardShortcut(takesKeys ? .defaultAction : nil)
