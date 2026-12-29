@@ -16,8 +16,7 @@ details; this page holds the state of each part.
 
 ## What is left
 
-- **A click on a session** takes more than its target of 50 ms, and **the memory** while the terminal draws is over 100 MB. See
-  [the figures](#speed-and-memory).
+- **The memory** while the terminal draws is over 100 MB. See [the figures](measurements.md#a-click-after-the-early-request).
 - **A certificate of Apple.** Without it, macOS asks for a confirmation in its settings at the first opening of a download.
 - **A try on a real GitLab project**, with real bots and a real key of Cursor.
 - **Checks by hand**: the mouse in the folder picker and the space menus, full screen, the shortcuts on a physical AZERTY keyboard, a
@@ -42,7 +41,8 @@ with no render loop at rest. A lost key, a wrong session or a program closed by 
 rest, whatever the speed.
 
 The three runs of 28 December 2026, by `scripts/performance.py`. [All the figures](measurements.md#the-performance-scenarios) say how they were taken.
-The times of a click stop at an empty frame, about 10 ms too early. [The later ones](measurements.md#from-a-key-or-a-click-to-the-frame-that-shows-it) replace them.
+The times of a click stop at an empty frame, about 10 ms too early. [The later ones](measurements.md#a-click-after-the-early-request) replace them: a p95
+of 22 to 46 ms.
 
 | Scenario | Measure | Target | Run 1 | Run 2 | Run 3 |
 |---|---|---|---|---|---|
