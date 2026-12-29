@@ -4,7 +4,7 @@ What was decided, when and why. A new decision is added here in the pull request
 is removed.
 
 - **Standalone, with its own Herdr Core**, in the session `pavonis`. See [the core](#the-core).
-- **Mac only, in Swift 6** with SwiftUI and AppKit. Swift is kept after [the measures of #21](measurements.md#the-performance-scenarios).
+- **Mac only, in Swift 6** with SwiftUI and AppKit. Swift is kept after [the measures](measurements.md#the-performance-scenarios).
   They miss two targets, and nothing found so far points at the language: most of the memory over the target belongs to the graphics card, and a
   click waits more than it computes. Windows or Linux would mean Rust.
 - **Spaces belong to Pavonis.** It neither reads nor writes those of Herdr. See [the spaces](#the-spaces).
@@ -48,22 +48,25 @@ Decided on 20 December 2026, after trying each case on core 0.1.23.
 
 ## Sharing
 
-Decided on 28 December 2026 (#25).
+Decided on 28 December 2026.
 
 - **What is given is a disk image**, made by `scripts/release.sh`: signed with a Developer ID, with the hardened runtime, notarized, and with
-  the ticket of Apple inside, as the app in it, so that it opens without a connection too. Without a Developer ID, it is for the user's own Mac.
+  the ticket of Apple inside, as the app in it, so that it opens without a connection too. Without a Developer ID, macOS
+  asks the user to allow the app in its settings.
 - **The shared app has no exception to the hardened runtime.** The programs in its terminals belong to the core, which has exceptions of its own
   for the microphone, the camera and Apple events. That part was not tried. Signed without a certificate, the app has one exception: it
   has no team in common with Sparkle, and macOS would refuse to load it. The pipeline runs the whole demo on that app (`--trial`).
 - **The core keeps the signature of Herdr.** It is notarized on its own, and its licence, Apache 2.0, lets an app ship it.
-- **No logo of an agent is shared.** [No owner plainly allows it](design/README.md#terms-of-the-logos). The script takes the files
-  out, and the robot keeps the color of each agent, beside its name. Once an owner agrees, keep their file in the script.
+- **The logos of the agents are shared**, decided on 29 December 2026. They only say which program a session runs, beside its name, as many
+  editors do, and « À propos » says that Pavonis is not affiliated. [No owner plainly allows it](design/README.md#terms-of-the-logos): the
+  logo of one who asks is taken out, by removing its file, and a robot takes its place.
+- **The code is open source, under the MIT licence**, decided on 29 December 2026.
 - **The logo of GitLab is in no build.** GitLab says that it will generally refuse it in the interface of a product. A tag takes its
   place, since these agents start with a label.
 
 ## Updates
 
-Decided on 29 December 2026 (#164), tried by `scripts/updates.sh`.
+Decided on 29 December 2026, tried by `scripts/updates.sh`.
 
 - **Sparkle 2 does it.** It is the usual way for a Mac app that is not in the App Store, and no update is ours to verify or install.
 - **Nothing is installed without being asked, and the daily check opens no window.** Sparkle would show its window when the user comes back to
@@ -167,7 +170,7 @@ Decided on 21 December 2026, after the board of the agents.
 
 - **A program is known by what it says, then by what runs, then by how it was started**, from a table of four:
   Claude Code, Codex, OpenCode and Copilot (`AgentProgram`). Any other keeps the name the core gives, and a robot.
-- **Logos are files**, as the fonts are, so that an app [made to be shared](#sharing) comes without them. A robot takes their place.
+- **Logos are files**, as the fonts are, so that one can be taken out [if its owner asks](#sharing). A robot takes its place.
 - **⌘1 to ⌘9 show the first nine terminals of the space**, to watch them, from a menu "Terminaux". A program that asked for
   every key of the kitty protocol gets them while the user types in it.
 - **A waiting answer out of sight is hinted, never scrolled to.** Rows in sight are read from the table of the list, since
@@ -182,7 +185,7 @@ Decided on 21 December 2026, on core 0.1.23 and Claude Code 2.1.353.
   neither the status nor the title that Claude Code sends holds it. To get it, Pavonis would have to replace the user's own
   status line, and only for the agents it starts.
 - **« Mode plan » is left out** too. Claude Code draws it on its screen, and its hooks give the mode only with their next event:
-  Shift+Tab sends none (#146). The footer would go on saying a mode that the user has just left. Codex and the others were not
+  Shift+Tab sends none. The footer would go on saying a mode that the user has just left. Codex and the others were not
   watched for this.
 - **The branch is read from `HEAD`**, away from the main thread, for the sessions of the space on screen: the page of a ticket lists
   its agents. Pavonis watches each git folder once, or the folder itself while it has no git. Without a branch, the footer shows the start of the commit, as git does. A repository
@@ -252,7 +255,7 @@ Decided on 24 December 2026.
 
 ### Activity
 
-Decided on 24 December 2026 (#81), on core 0.1.23.
+Decided on 24 December 2026, on core 0.1.23.
 
 - **Every agent of every space is there**, with those of "Hors espace", those that failed, those that say nothing and those that ended. A plain
   terminal is not. Leaving some out would make the page say less than it knows.
@@ -275,7 +278,7 @@ Decided on 21 December 2026, on core 0.1.23.
 - **A core that stops is a lost connection, not the end of the sessions.** It ends its programs one by one before it goes,
   with the reason `server_stop`, for a second or more when one of them resists. Pavonis does not believe these ends: the
   sidebar stays as it was last seen, and the next connection tells which programs ended.
-- **Each agent keeps its last status then** (#160). The core takes the status of a program back just before it says that the program is gone,
+- **Each agent keeps its last status then**. The core takes the status of a program back just before it says that the program is gone,
   so Pavonis puts back what the program said last. A status taken back earlier, as by an agent that quit in its shell, does not come back.
 - **Three cards, in the tone of board 03.** « Aucune session affichée » when nothing is chosen, « Herdr Core ne répond pas » when
   it has not answered since Pavonis opened, « Connexion interrompue » with the time when it was lost. « Herdr Core ne
@@ -299,8 +302,8 @@ Decided on 21 December 2026.
 
 ## Cloud agents
 
-Decided on 19 December 2026. The model and the protocol are built (#26), and the GitLab
-provider reads (#27), starts and answers (#30). So does the one of Cursor (#31).
+Decided on 19 December 2026. The model and the protocol are built, and the GitLab
+provider reads, starts and answers. So does the one of Cursor.
 
 - **Read through providers, and only the user's own agents.** One protocol for all, in a target without UI.
 - **Forges driven by labels first**, GitLab then GitHub. An agent is an issue where the user added the trigger label, which
@@ -318,7 +321,7 @@ provider reads (#27), starts and answers (#30). So does the one of Cursor (#31).
   bot. Nothing is hard-coded. It is one file for each core, `Cloud agents/<session>.json`, which the [settings](#their-settings) write.
 - **To start one, add the trigger label. To answer one, comment, then add the label again.** The window says these steps before
   they are sent.
-- **Starting one also adds the follow label** when the settings have one and the ticket does not (#30). Without it, the agent
+- **Starting one also adds the follow label** when the settings have one and the ticket does not. Without it, the agent
   leaves the list if the bot replaces the trigger label with a label that the settings do not know.
 - **Starting and answering use the writing client of the tickets**, so nothing is sent while the changes of the project are off.
   The first agent of a project is confirmed, with the name of the project.
@@ -335,16 +338,16 @@ provider reads (#27), starts and answers (#30). So does the one of Cursor (#31).
 - **A provider sends its whole list, not what changed**, and a forge sends it at each poll: the answer says when it was last
   heard. A failure is an event of its own, which leaves the last list as it was, so a lost connection never passes for the
   end of an agent.
-- **A forge is asked every minute, and every five while no window is seen** (#28). A window that is seen again asks at once if
+- **A forge is asked every minute, and every five while no window is seen**. A window that is seen again asks at once if
   the last answer is more than a minute old. A server that asks to wait is waited for, one hour at most.
 - **A poll where nothing changed costs only the searches.** An issue is read again when GitLab lists it differently. So
   an edited comment, or a merge request that only names the issue, may show late if GitLab does not mark the issue as updated.
-- **Opening the page of an agent reads that agent again** (#29), so an edited comment or a new merge request shows then. A poll
+- **Opening the page of an agent reads that agent again**, so an edited comment or a new merge request shows then. A poll
   makes no more requests than before.
 - **The history is the label events played again.** Labels of one instant count together, and a scoped label replaces the
   others of its scope, as on GitLab. A moment between two known statuses whose labels say nothing is left out.
 - **Agents that wait for an answer come first in « Cloud ».** The number beside the space and ⇧⌘R still count local agents only.
-  Pavonis can answer the others since #30, so this can be looked at again.
+  Pavonis can answer the others now, so this can be looked at again.
 - **« Ticket lié » opens the ticket in Pavonis when the space has that project**, else in the browser. The links of the page
   always open the browser.
 - **Tokens and keys are in the macOS Keychain**, with the server as the account, so that a key never goes to another one.
@@ -352,7 +355,7 @@ provider reads (#27), starts and answers (#30). So does the one of Cursor (#31).
 
 ### Their settings
 
-Decided on 24 December 2026 (#79).
+Decided on 24 December 2026.
 
 - **The window writes the file that was written by hand.** One source, and the old files still work. Saving one repository reads the
   file again and leaves the others as they are.
@@ -369,7 +372,7 @@ Decided on 24 December 2026 (#79).
 
 ### When something is wrong
 
-Decided on 24 December 2026 (#80).
+Decided on 24 December 2026.
 
 - **Each problem says what happens, then what to do**, with a button when Pavonis can open the place or ask again. The sidebar, the page
   of an agent and the sheet that starts one say it with the same words, from `CloudAdvice`.
@@ -384,7 +387,7 @@ Decided on 24 December 2026 (#80).
 
 ### With Cursor
 
-Decided on 24 December 2026 (#31), on a fake server written from the documentation of its API v1, a public beta. No real key was used.
+Decided on 24 December 2026, on a fake server written from the documentation of its API v1, a public beta. No real key was used.
 
 - **One provider for all the repositories**, as one key lists every agent. Those on a repository that is not in the settings are not
   shown, and nothing more than their repository is read.
@@ -466,7 +469,7 @@ Decided on 22 December 2026.
 
 ### Inbox
 
-Decided on 24 December 2026 (#82), on a fake server and the documentation of GitLab.
+Decided on 24 December 2026, on a fake server and the documentation of GitLab.
 
 - **The to-dos of GitLab come first**: mentions, reviews, assignments, failed pipelines. GitLab makes none for a plain comment or for a
   pipeline that passed, so Pavonis reads these in the events and the pipelines of the project.
@@ -479,7 +482,7 @@ Decided on 24 December 2026 (#82), on a fake server and the documentation of Git
 - **Every pending to-do shows, whatever its age.** The rest goes back 14 days.
 - **A merge request leads to the ticket that it closes**, else to its own page. What Pavonis does not list opens in the browser.
 - **It is read with the tickets**, at the same pace, and kept with them. A token that may not read the to-dos still shows the tickets.
-- **When the server fails on one of its lists, the rest shows** (#160). That list stays as it was last read, the inbox says that it may be
+- **When the server fails on one of its lists, the rest shows**. That list stays as it was last read, the inbox says that it may be
   incomplete, and the bottom of the sidebar too. A refused token, a rate limit or a lost network still stops the whole reading, as it is not
   about one list. So does a failure of the lists of the tickets, the merge requests or the epics.
 - **Pavonis sends no notification of macOS.**
@@ -650,14 +653,14 @@ Decided on 27 December 2026.
 
 ## The conversation of an agent
 
-Studied and decided on 27 December 2026 (#86), with Claude Code 2.1.358, Codex 0.179.0, OpenCode 2.6.6 and core 0.1.23. The three
+Studied and decided on 27 December 2026, with Claude Code 2.1.358, Codex 0.179.0, OpenCode 2.6.6 and core 0.1.23. The three
 programs were real and the models were made up, so no quota was used. The user has yet to say if they want to read this way.
 
 - **Yes, as a second way to read a session, never in place of its terminal.** The agent runs in its terminal as today, and the page shows
   the same session. So nothing is lost: what the page does not have is one click away. The terminal stays the first thing shown.
-- **Claude Code first**, as it is the agent that Pavonis proposes, then answering from the page (#147), then Codex and
-  OpenCode (#148). Each step waits until the one before has been used: if the user stays in the terminal, the rest is not made.
-- **Claude Code is read through its hooks**, which Pavonis gives it with `--settings` when it starts it (#146). They are documented, add to
+- **Claude Code first**, as it is the agent that Pavonis proposes, then answering from the page, then Codex and
+  OpenCode. Each step waits until the one before has been used: if the user stays in the terminal, the rest is not made.
+- **Claude Code is read through its hooks**, which Pavonis gives it with `--settings` when it starts it. They are documented, add to
   those of the user, and change no file of theirs. A session started by hand has no hooks, so it has only its terminal.
 - **Neither the transcript files nor the screen are read.** Claude Code calls the format of its transcripts internal, and says that it changes
   between versions.
@@ -695,7 +698,7 @@ The terminal is a picture of Pavonis. The conversation is a throwaway page of th
 
 ### Its page
 
-Decided on 27 December 2026 (#146), with Claude Code 2.1.358.
+Decided on 27 December 2026, with Claude Code 2.1.358.
 
 - **A button of the header goes from the terminal to the conversation and back**, and ⇧⌘L does too. A session opens on its terminal.
 - **The page only read at first.** It is now [answered and written to](#answering-from-its-page) too.
@@ -727,7 +730,7 @@ Decided on 27 December 2026 (#146), with Claude Code 2.1.358.
 
 ### Answering from its page
 
-Decided on 27 December 2026 (#147), with Claude Code 2.1.358 and core 0.1.23. What it does was seen with the real program and a made-up
+Decided on 27 December 2026, with Claude Code 2.1.358 and core 0.1.23. What it does was seen with the real program and a made-up
 model. Its documentation does not say that the terminal asks while a hook runs, so a new version can change it.
 
 - **The hook of a permission waits for the page.** The terminal asks the same thing meanwhile, and the first answer counts. After an answer
@@ -754,7 +757,7 @@ model. Its documentation does not say that the terminal asks while a hook runs, 
 
 ### Codex and OpenCode
 
-Decided on 28 December 2026 (#148), with Codex 0.179.0 and 0.180.0, OpenCode 2.6.6 and core 0.1.23. The programs were real and the model made up.
+Decided on 28 December 2026, with Codex 0.179.0 and 0.180.0, OpenCode 2.6.6 and core 0.1.23. The programs were real and the model made up.
 
 They are read in the same page, with the same buttons. What Pavonis adds is for the sessions that it starts: it changes no file of the user, and
 one started by hand has only its terminal.
@@ -812,7 +815,7 @@ These are the views of the app, drawn in a window that was not shown, with the r
 
 ## The settings
 
-Decided on 27 December 2026 (#85).
+Decided on 27 December 2026.
 
 - **Each choice applies at once and is kept at once**, without « Enregistrer ». They are in the settings that macOS keeps for the app, for every
   core, as they are about the app and not about its sessions.
@@ -840,7 +843,7 @@ Decided on 23 December 2026, on core 0.1.23.
   each line of them.
 - **The core delivers the message**, with its `terminal.send`: it pastes the text in one piece, then presses Enter. It waits for the
   end of what the user is typing there, 60 s at most.
-- **They follow the rule of a message** ([Claude Code](#the-conversation-of-an-agent), [Codex and OpenCode](#codex-and-opencode)), since #159. One
+- **They follow the rule of a message** ([Claude Code](#the-conversation-of-an-agent), [Codex and OpenCode](#codex-and-opencode)). One
   function, `AppModel.deliver`, gives both, so they cannot differ. Notes never go with a half-typed text: Claude Code and OpenCode get
   them only when their field is empty, and Codex gets them through its server, which leaves its field alone. Else the notes stay, and
   the bar says why.
