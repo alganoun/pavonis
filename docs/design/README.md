@@ -35,8 +35,8 @@ to the mockup, not to the app.
 ![Board 03, then the window in color and in grey](statuses.png)
 
 Each status has its words and an icon with its own outline, so that it can be told without its color. The icons are drawn
-in [`StatusIcon.swift`](../../Sources/Pavonis/UI/StatusIcon.swift) on a 16 x 16 grid. The rule that chooses a status is in
-[decisions.md](../decisions.md#statuses).
+in [`StatusIcon.swift`](../../Sources/Pavonis/UI/StatusIcon.swift) on a 16 x 16 grid. `SessionStatus`, in the same file,
+chooses the status.
 
 - In a row, only waiting, done and error have words in color. In the header, all have.
 - « Session terminée » is not on the board: the program itself has ended. A plain terminal has no words.
@@ -84,8 +84,8 @@ names them. Both are under the SIL Open Font License 1.1, which lets an app ship
 The picture above shows them, in a session open to type in. What still differs:
 
 - The button of the [conversation](#conversation) came later. The picture was taken before « Modifications », which is [below](#code-review).
-- « Contexte 61 % » and « Mode plan » are left out: Claude Code does not say them. See
-  [decisions.md](../decisions.md#header-and-footer).
+- « Contexte 61 % » and « Mode plan » are left out: Claude Code gives the first one to its status line
+  only, and does not say when the mode changes.
 - « Lecture seule » is not on the board, which shows a session to type in.
 - The header is 52 high, as macOS makes it, and not 44.
 - A status icon replaces the dot.
@@ -116,8 +116,8 @@ The board is on the left, the window on the right. Sizes live in `Theme.Card`. W
 ![Board 03, then the window: no session shown, core that does not answer, lost connection](lost-connection.png)
 
 The board is on the left, the window on the right. The last screen stays under « Connexion interrompue ». « Ouvrir les
-réglages » is left out: no setting is about the connection. When each card shows is in
-[decisions.md](../decisions.md#lost-connection).
+réglages » is left out: no setting is about the connection. « Connexion interrompue » shows when
+the connection was lost, and « Herdr Core ne répond pas » when there was none since Pavonis opened.
 
 ## Rows of the sidebar
 
@@ -136,8 +136,8 @@ that is not shown.
 
 Read on 21 December 2026. The files come from [Lobe Icons](https://github.com/lobehub/lobe-icons), under the MIT
 licence, which is shipped in `Licenses/Lobe Icons`. That licence covers the drawings, not the trademarks. **No owner
-plainly allows a bare logo in another app**. Pavonis shows them all the same, only to name the program of a session. See
-[Sharing](../decisions.md#sharing).
+plainly allows a bare logo in another app**. Pavonis shows them all the same, only to name the program of a session, and
+« À propos » says that it is not affiliated. The logo of an owner who asks is taken out.
 
 | Logo | What its owner says |
 |---|---|
@@ -568,7 +568,7 @@ The board is on the left, the window on the right. Sizes live in `Theme.Conversa
 - The agent is Claude Code.
 - The field at the bottom came later. It has no attachment, no model and no effort: they are chosen in the terminal. « Envoyer »
   joins « Arrêter » once something is written, and takes its place when the agent does not work.
-- « Contexte 27 % » is left out: Claude Code gives it to its status line only. See [decisions.md](../decisions.md#header-and-footer).
+- « Contexte 27 % » is left out: Claude Code gives it to its status line only.
 - The header is 52 high, as macOS makes it, and not 44. A status icon replaces the dot. The session has no ticket, so no number.
 - A row says the tool and its file, such as « Modifier refund.ts ». The board has a sentence for each step, which Claude Code only gives
   for a command.

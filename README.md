@@ -305,7 +305,6 @@ command and never touch the core you use. GitHub Actions runs all of this on eve
 |---|---|
 | [docs/product.md](docs/product.md) | What Pavonis is and what matters most |
 | [docs/plan.md](docs/plan.md) | The milestones and the order of the tickets |
-| [docs/decisions.md](docs/decisions.md) | What was decided and why |
 | [docs/architecture.md](docs/architecture.md) | How it is made, what the core taught, the tests |
 | [docs/measurements.md](docs/measurements.md) | Speed, memory, typing |
 
