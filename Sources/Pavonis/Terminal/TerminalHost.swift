@@ -81,49 +81,66 @@ final class TerminalHost {
         clear()
         phase = .opening
         self.access = access
-        let engine = TerminalEngine(metal: metal, font: font)
-        self.engine = engine
-        container.show(engine.view)
-
         let start = ContinuousClock.now
         let attachment = Attachment { [weak self] attachment, events in
             self?.receive(events, from: attachment, start: start)
         }
         self.attachment = attachment
-        if access == .typing {
-            engine.onInput = { attachment.send($0) }
-            if let window = container.window, !isCovered,
-                !resumed || window.firstResponder == nil || window.firstResponder === window
-            {
-                window.makeFirstResponder(engine.view)
-            }
+        // Core mostly answers before the new terminal is ready.
+        if access == .watching { watch(record.address, on: connection, with: attachment) }
+        let engine = TerminalEngine(metal: metal, font: font)
+        self.engine = engine
+        container.show(engine.view)
+        // The window then shows the new terminal with its text, never empty.
+        attachment.deliver()
+        if grid != nil { engine.drawNow() }
+        guard access == .typing else { return }
+
+        engine.onInput = { attachment.send($0) }
+        if let window = container.window, !isCovered,
+            !resumed || window.firstResponder == nil || window.firstResponder === window
+        {
+            window.makeFirstResponder(engine.view)
         }
         Task {
             // Already closed: to type in it, even for a moment, would change its size.
             guard self.attachment === attachment else { return }
             do {
                 // First, so that the screen comes with the size of the window, and that answers find their way out.
-                if access == .typing {
-                    let size = windowGrid ?? Grid(cols: record.cols, rows: record.rows)
-                    // Its output is not read: without credit Core stops sending it, which holds up nothing else.
-                    let input = try await connection.attach(record.address, size: size, resumed: resumed) {
-                        switch $0 {
-                        case .closed, .disconnected: attachment.push($0)
-                        case .output, .resize: break
-                        }
+                let size = windowGrid ?? Grid(cols: record.cols, rows: record.rows)
+                // Its output is not read: without credit Core stops sending it, which holds up nothing else.
+                let input = try await connection.attach(record.address, size: size, resumed: resumed) {
+                    switch $0 {
+                    case .closed, .disconnected: attachment.push($0)
+                    case .output, .resize: break
                     }
-                    attachment.opened(input)
-                    guard self.attachment === attachment else { return }
-                    if container.isFocused { attachment.focus(true) }
-                    if let now = windowGrid, now != size { attachment.resize(to: now) }
                 }
-                // The user may have moved on while Core was answering.
-                attachment.opened(try await connection.observe(record.address) { attachment.push($0) })
-            } catch {
+                attachment.opened(input)
                 guard self.attachment === attachment else { return }
-                end(error as? CoreError == .disconnected ? .disconnected : .failed(error.localizedDescription))
+                if container.isFocused { attachment.focus(true) }
+                if let now = windowGrid, now != size { attachment.resize(to: now) }
+                watch(record.address, on: connection, with: attachment)
+            } catch {
+                failed(attachment, error)
             }
         }
+    }
+
+    /// Asks away from the main thread, which first computes the layout of the window after a click. The user may have
+    /// moved on when Core answers: the stream is then closed.
+    private func watch(_ address: String, on connection: CoreConnection, with attachment: Attachment) {
+        Task.detached(priority: .userInitiated) { [weak self] in
+            do {
+                attachment.opened(try await connection.observe(address) { attachment.push($0) })
+            } catch {
+                await self?.failed(attachment, error)
+            }
+        }
+    }
+
+    private func failed(_ attachment: Attachment, _ error: any Error) {
+        guard self.attachment === attachment else { return }
+        end(error as? CoreError == .disconnected ? .disconnected : .failed(error.localizedDescription))
     }
 
     /// Sends the keys of the window here, if a session is shown. Only the user can ask for typing.
@@ -251,9 +268,9 @@ private final class Attachment: Sendable {
     }
 
     private let state = Mutex(State())
-    private let deliver: @MainActor @Sendable (Attachment, [StreamEvent]) -> Void
+    private let receive: @MainActor @Sendable (Attachment, [StreamEvent]) -> Void
 
-    init(deliver: @escaping @MainActor @Sendable (Attachment, [StreamEvent]) -> Void) { self.deliver = deliver }
+    init(receive: @escaping @MainActor @Sendable (Attachment, [StreamEvent]) -> Void) { self.receive = receive }
 
     func push(_ event: StreamEvent) {
         let schedule = state.withLock { state -> Bool in
@@ -265,13 +282,18 @@ private final class Attachment: Sendable {
         }
         guard schedule else { return }
         DispatchQueue.main.async { [self] in
-            let events = state.withLock { state in
-                state.scheduled = false
-                defer { state.events = [] }
-                return state.events
-            }
-            deliver(self, events)
+            state.withLock { $0.scheduled = false }
+            deliver()
         }
+    }
+
+    /// Hands over what came so far, if anything did.
+    @MainActor func deliver() {
+        let events = state.withLock { state in
+            defer { state.events = [] }
+            return state.events
+        }
+        if !events.isEmpty { receive(self, events) }
     }
 
     func opened(_ input: InteractiveStream) {

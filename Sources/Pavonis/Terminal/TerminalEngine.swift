@@ -157,6 +157,9 @@ final class TerminalEngine {
     func prepare(_ event: NSEvent) -> NSEvent? { terminal.prepare(event) }
     func takesCommandNumber(_ event: NSEvent) -> Bool { terminal.takesCommandNumber(event) }
 
+    /// Without waiting for the first refresh after the window has computed its layout.
+    func drawNow() { terminal.drawMetalFrameNow() }
+
     /// Takes raw program output. `done` runs once the bytes are taken, so that Core may send more.
     func feed(_ data: Data, done: @escaping @Sendable (Int) -> Void) {
         terminal.isAnswering = true

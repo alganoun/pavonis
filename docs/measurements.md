@@ -149,7 +149,7 @@ trackpad, battery power, another display, and what the graphics card does for th
 How to read them:
 
 - **A key** is under its target in each run. Most of the time is spent waiting for the next refresh of the display.
-- **A click** is over its target in each run. The first bytes take the most: that step has the new view, its Metal layer and the answer of the core,
+- **A click** is over its target in each run, which [was fixed later](#a-click-after-the-early-request). The first bytes take the most: that step has the new view, its Metal layer and the answer of the core,
   which were not told apart. Then the terminal draws once while it is empty, the frame with the text is refused while the graphics card has that one, and it
   waits for a later refresh.
 - **The median of a click moves** from 36 to 60 ms between runs. This was not explained.
@@ -182,6 +182,64 @@ Do the measures change the results?
 
 **One key was lost**, in about 10,000 typed for this ticket. The window got it, and it never left for the core. The recording does not say why. The window was
 not the active app, and other windows were opening over it. The check now says who had the keys when it happens. It did not happen again.
+
+## A click after the early request
+
+29 December 2026, MacBook Pro M5 Pro on mains, macOS 27.3, release build, core 0.1.23, SwiftTerm 1.99.6, 120 Hz.
+`scripts/latency.py --runs 5 --control`, 100 clicks among 30 silent sessions in each run, 0 wrong sessions of 1,000 with the control runs.
+
+| Wait | Measure | Target | Run 1 | Run 2 | Run 3 | Run 4 | Run 5 |
+|---|---|---|---|---|---|---|---|
+| **Key to its echo** | median |  | 7.4 ms | 6.6 ms | 7.4 ms | 7.1 ms | 7.9 ms |
+|  | p95 | < 25 ms | 11.5 ms | 11.1 ms | 11.3 ms | 10.9 ms | 11.4 ms |
+| **Click to its session** | median |  | 42.0 ms | 19.5 ms | 27.3 ms | 21.9 ms | 30.2 ms |
+|  | p95 | < 50 ms | 46.4 ms | 22.2 ms | 31.7 ms | 26.7 ms | 33.7 ms |
+| Click to the selection | median |  | 2.4 ms | 0.8 ms | 1.3 ms | 1.2 ms | 1.5 ms |
+|  | p95 |  | 4.2 ms | 3.1 ms | 2.9 ms | 2.9 ms | 3.2 ms |
+| Until the first bytes | median |  | 1.6 ms | 0.6 ms | 1.0 ms | 0.8 ms | 1.1 ms |
+|  | p95 |  | 1.8 ms | 0.7 ms | 1.3 ms | 1.2 ms | 1.3 ms |
+| Until the terminal takes them | median |  | 4.7 ms | 1.4 ms | 2.3 ms | 2.5 ms | 2.5 ms |
+|  | p95 |  | 5.0 ms | 1.7 ms | 3.2 ms | 3.2 ms | 3.6 ms |
+| Decoding | median |  | 0.1 ms | 0.0 ms | 0.1 ms | 0.1 ms | 0.1 ms |
+|  | p95 |  | 0.1 ms | 0.0 ms | 0.1 ms | 0.1 ms | 0.1 ms |
+| Until a frame starts | median |  | 0.0 ms | 0.0 ms | 0.0 ms | 0.0 ms | 0.0 ms |
+|  | p95 |  | 0.0 ms | 0.0 ms | 0.0 ms | 0.0 ms | 0.0 ms |
+| Drawing it | median |  | 12.9 ms | 4.9 ms | 8.2 ms | 6.8 ms | 8.8 ms |
+|  | p95 |  | 14.6 ms | 5.4 ms | 9.4 ms | 8.3 ms | 9.5 ms |
+| Until the window has it | median |  | 20.0 ms | 11.4 ms | 14.5 ms | 10.2 ms | 16.1 ms |
+|  | p95 |  | 22.4 ms | 12.9 ms | 16.5 ms | 14.6 ms | 17.2 ms |
+
+**Where the time went.** The core answers in 0.6 ms (p95 of 100, asked over its socket without a window). But the request waited for the main thread,
+which first computes the layout of the window: it left about 24 ms after the click. By then the display clock of the new terminal had started an empty
+frame, and the one with the text had to wait for it. Now the request leaves at once from another thread, the answer comes while the terminal is made, and
+the terminal draws it before the window computes its layout.
+
+How to read them:
+
+- **The end is a later one than before**: also when the window has taken in the new terminal, by the first tick of its display clock, which is up to one
+  refresh too late. A frame that the graphics card has ended is not on screen before that.
+- **Against the build before**, one run of each in turn, three times, both with this end: p95 of 62.5, 65.1 and 58.6 ms before, 45.0, 40.1 and 34.4 ms after.
+- **On the pixels**, by pictures of the window taken without a pause during each click, about 8 ms each: with the early request, p95 went from 62 to 65 ms
+  down to 50 to 53 ms, in three runs of each. These pictures slow the Mac and end late, so only the difference counts. The terminal was seen empty in 21 to
+  29 pictures of a run, and never once it also drew early.
+- **The runs still differ**, from 22 to 46 ms. Every step on the main thread is up to three times slower in the slow ones, also those that did not change,
+  so it is the speed that macOS gives to the app. This was not looked into. What is left is work of the main thread: the list, SwiftUI, the layout.
+- **`scripts/performance.py`** still gives a p95 of 56 to 66 ms. Its clock waits for a frame that starts after the window is ready, and the first one,
+  which already has the text, comes before. Use `scripts/latency.py` for a click.
+
+**Memory**, three runs of each build in turn, by `scripts/performance.py`:
+
+| | Before | After |
+|---|---|---|
+| Rest, 1 session | 157 MB | 159 MB |
+| Output, the shown session | 169 to 170 MB | 170 to 171 MB |
+| Navigation, 30 sessions | 197 to 198 MB | 225 to 256 MB |
+
+A terminal keeps up to three images. In the navigation, a grid of 200 x 120 that is larger than the window makes each one 32 MB. Before, the first image was
+the small empty one. Now all have the full size, and a third one is often there when the memory is read.
+
+The target of 100 MB is not met. The hidden window has 71 MB, and two images of that size take 63 MB more, so that grid cannot fit. Two images in place of
+three were tried: 7 MB less while a session writes, nothing at rest nor in the navigation, and the median of a key about 1 ms longer. It was not kept.
 
 ## Search
 
