@@ -11,8 +11,6 @@ enum Signposts {
         enum Step { case asked, arrived, taken }
         let name: StaticString
         var step = Step.asked
-        /// How many frames end after the output was taken, up to the one that shows it.
-        var frames: Int
         let interval: OSSignpostIntervalState
     }
 
@@ -31,12 +29,13 @@ enum Signposts {
 
     // MARK: What the app does
 
-    /// Ends at the second frame after the first output: the new terminal draws once while it is empty, just before.
+    /// Ends at the first frame after the first output, which the terminal mostly has before it draws at all. When it comes
+    /// later, that frame can be an empty one. The window can also show it later: `scripts/latency.py` finds the right moment.
     static func opens() {
         waits.withLock { waits in
             end(&waits.key)
             end(&waits.opening)
-            waits.opening = begin("Switch", frames: 2)
+            waits.opening = begin("Switch")
         }
     }
 
@@ -46,7 +45,7 @@ enum Signposts {
     static func keySent() {
         waits.withLock { waits in
             end(&waits.key)
-            waits.key = begin("Echo", frames: 1)
+            waits.key = begin("Echo")
         }
     }
 
@@ -79,21 +78,13 @@ enum Signposts {
     static func frameEnded() {
         signposter.emitEvent("Frame")
         waits.withLock { waits in
-            countFrame(of: &waits.opening)
-            countFrame(of: &waits.key)
+            if waits.opening?.step == .taken { end(&waits.opening) }
+            if waits.key?.step == .taken { end(&waits.key) }
         }
     }
 
-    private static func countFrame(of wait: inout Wait?) {
-        guard wait?.step == .taken else { return }
-        wait?.frames -= 1
-        if wait?.frames == 0 { end(&wait) }
-    }
-
-    private static func begin(_ name: StaticString, frames: Int) -> Wait {
-        Wait(
-            name: name, frames: frames,
-            interval: signposter.beginInterval(name, id: signposter.makeSignpostID()))
+    private static func begin(_ name: StaticString) -> Wait {
+        Wait(name: name, interval: signposter.beginInterval(name, id: signposter.makeSignpostID()))
     }
 
     /// Also a wait that nothing ended, when the user went on without it.

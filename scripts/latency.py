@@ -29,8 +29,11 @@ SIGNPOSTS = '/trace-toc/run[@number="1"]/data/table[@schema="os-signpost"]'
 class Wait:
     """What the user waits for: from `start` to the frame that shows it, through signposts that come in this order."""
 
-    def __init__(self, title, target, start, count, steps, clock):
+    def __init__(self, title, target, start, count, steps, clock, in_window=None):
         self.title, self.target, self.start, self.count, self.steps, self.clock = title, target, start, count, steps, clock
+        # The signpost that only comes once the window has what was drawn. Without one, it was there before.
+        self.in_window = in_window
+        self.titles = [*(title for title, _ in steps), "Drawing it", *(["Until the window has it"] if in_window else [])]
 
 
 # Each step ends at a signpost, by its name and its kind. This one is of SwiftTerm: a frame that reads the terminal after
@@ -44,7 +47,8 @@ WAITS = {
     "navigation": Wait("Click to its session", 50, "Click", 100, [
         ("Click to the selection", ("Switch", "Begin")), ("Until the first bytes", ("First bytes", "Event")),
         ("Until the terminal takes them", ("Decoding", "Begin")), ("Decoding", ("Decoding", "End")), FRAME,
-    ], ("switchMedian", "switchP95")),
+        # The clock of a new terminal starts when the window has taken it in.
+    ], ("switchMedian", "switchP95"), in_window=("Frame.Tick", "Begin")),
 }
 
 
@@ -112,7 +116,13 @@ def measure(found, wait):
         shown = next((after for before, after in zip(given, ended) if before >= last), None)
         if shown is None:
             fail(f"no frame after « {wait.start} » {len(times)}")
-        times.append([shown - found[place][0], *steps, shown - last])
+        steps.append(shown - last)
+        if wait.in_window:
+            moment = next((time for time, *what in found[place:end] if tuple(what) == wait.in_window), None)
+            if moment is None:
+                fail(f"the window did not take what « {wait.start} » {len(times)} shows")
+            steps.append(max(0, moment - shown))
+        times.append([sum(steps), *steps])
     return times
 
 
@@ -126,7 +136,7 @@ def table(measures):
     for name, runs in measures.items():
         wait = WAITS[name]
         rows = [(f"**{wait.title}**", 0)]
-        rows += [(title, place + 1) for place, title in enumerate([*(title for title, _ in wait.steps), "Drawing it"])]
+        rows += [(title, place + 1) for place, title in enumerate(wait.titles)]
         for title, column in rows:
             for words, percent in (("median", 50), ("p95", 95)):
                 goal = f"< {wait.target} ms" if column == 0 and percent == 95 else ""
