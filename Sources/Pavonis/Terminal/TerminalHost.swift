@@ -47,6 +47,9 @@ final class TerminalHost {
     @ObservationIgnored private var keyMonitor: Any?
     /// Says whether it kept a key of the window, which then goes nowhere else.
     @ObservationIgnored var holdsKey: ((NSEvent) -> Bool)?
+    /// Asked when a session opened to type in is about to take the keys. True when a panel keeps them: it gives them to
+    /// the terminal when it closes.
+    @ObservationIgnored var keepsKeyboard: (() -> Bool)?
     /// Says whether there is a terminal with this number, once it is shown.
     @ObservationIgnored var onCommandNumber: ((Int) -> Bool)?
 
@@ -98,7 +101,7 @@ final class TerminalHost {
 
         engine.onInput = { attachment.send($0) }
         if let window = container.window, !isCovered,
-            !resumed || window.firstResponder == nil || window.firstResponder === window
+            !resumed || window.firstResponder == nil || window.firstResponder === window, keepsKeyboard?() != true
         {
             window.makeFirstResponder(engine.view)
         }
