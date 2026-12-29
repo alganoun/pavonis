@@ -47,10 +47,10 @@ struct NewTicketSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.x3) {
-            Text("Nouveau ticket").sheetTitle()
+            Text(NewTicketTexts.newTicket).sheetTitle()
             if let editing = TicketEditing(tickets, space: space.id) { fields(editing).disabled(isSending) }
             if let labels = ticket?.labels, !labels.isEmpty {
-                paragraph("Labels envoyés : \(labels.joined(separator: ", "))", Theme.muted)
+                paragraph(NewTicketTexts.labelsToSend(labels.joined(separator: ", ")), Theme.muted)
             }
             if let problem { paragraph(problem, Theme.error).textSelection(.enabled) }
             buttons
@@ -62,20 +62,20 @@ struct NewTicketSheet: View {
 
     private func fields(_ editing: TicketEditing) -> some View {
         Form {
-            TextField("Titre", text: $draft.title)
+            TextField(NewTicketTexts.title, text: $draft.title)
                 .focused($focus, equals: .title)
                 .onSubmit { Task { await create() } }
-            LabeledContent("Description") { description }
-            Picker("Statut", selection: $draft.status) {
+            LabeledContent(NewTicketTexts.description) { description }
+            Picker(GitLabTexts.status, selection: $draft.status) {
                 ForEach(editing.newStatuses, id: \.self) { Text(LabelMeaning.status($0).title).tag($0) }
             }
-            Picker("Assigné à", selection: $draft.assignee) {
-                Text("Personne").tag(Int?.none)
+            Picker(GitLabTexts.assignee, selection: $draft.assignee) {
+                Text(GitLabTexts.nobody).tag(Int?.none)
                 ForEach(editing.members) { Text(verbatim: $0.name).tag(Int?.some($0.id)) }
             }
-            LabeledContent("Labels") { labels(editing.labels) }
-            Picker("Epic ou milestone", selection: $draft.goal) {
-                Text("Aucun").tag(String?.none)
+            LabeledContent(GitLabTexts.labels) { labels(editing.labels) }
+            Picker(NewTicketTexts.goal, selection: $draft.goal) {
+                Text(NewTicketTexts.none).tag(String?.none)
                 ForEach(entry?.list?.goals ?? []) { progress in
                     Text(verbatim: "\(progress.goal.kind.title) · \(progress.goal.title)").tag(
                         String?.some(progress.id))
@@ -96,14 +96,14 @@ struct NewTicketSheet: View {
             .background(Theme.hover, in: shape)
             .overlay { shape.strokeBorder(Theme.border) }
             .focused($focus, equals: .description)
-            .accessibilityLabel("Description")
+            .accessibilityLabel(NewTicketTexts.description)
             // Else its label is above it.
             .alignmentGuide(.firstTextBaseline) { _ in Theme.LaunchAgent.firstLine }
     }
 
     private func labels(_ all: [String]) -> some View {
         let chosen = draft.labels.sorted().joined(separator: ", ")
-        return Menu(chosen.isEmpty ? "Aucun" : chosen) {
+        return Menu(chosen.isEmpty ? NewTicketTexts.none : chosen) {
             ForEach(all, id: \.self) { label in
                 Toggle(
                     label,
@@ -117,10 +117,10 @@ struct NewTicketSheet: View {
 
     private var buttons: some View {
         HStack {
-            if isSending { Text("Création du ticket…").foregroundStyle(Theme.muted) }
+            if isSending { Text(NewTicketTexts.creating).foregroundStyle(Theme.muted) }
             Spacer()
-            if !isSending { Button("Annuler", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction) }
-            Button("Créer le ticket") { Task { await create() } }
+            if !isSending { Button(CommonTexts.cancel, role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction) }
+            Button(NewTicketTexts.create) { Task { await create() } }
                 // In the description, Return is a new line.
                 .keyboardShortcut(focus == .description ? nil : .defaultAction)
                 .buttonStyle(PrimaryButtonStyle())

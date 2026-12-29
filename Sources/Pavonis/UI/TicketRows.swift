@@ -63,8 +63,8 @@ struct TicketRows: View {
         // A double click, and Return.
         .contextMenu(forSelectionType: TicketItem.ID.self) { ids in
             if let issue = issue(of: ids) {
-                if let editing { Menu("Statut") { StatusChoices(issue: issue, editing: editing) } }
-                if let page = issue.page { Button("Ouvrir dans GitLab") { openPage(page) } }
+                if let editing { Menu(GitLabTexts.status) { StatusChoices(issue: issue, editing: editing) } }
+                if let page = issue.page { Button(GitLabTexts.openInGitLab) { openPage(page) } }
             }
         } primaryAction: { ids in
             if let issue = issue(of: ids) { open(issue.iid) }
@@ -126,8 +126,8 @@ struct AddTicketButton: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .help("Nouveau ticket · \(group.title)")
-        .accessibilityLabel("Nouveau ticket \(group.title)")
+        .help(TicketsTexts.newTicket(in: group.title))
+        .accessibilityLabel(TicketsTexts.spokenNewTicket(in: group.title))
     }
 }
 
@@ -175,7 +175,7 @@ private struct TicketHeader: View {
         .buttonStyle(.plain)
         .background(SystemHighlightRemover())
         .accessibilityLabel("\(group.id.title), \(group.rows.count)")
-        .accessibilityValue(isFolded ? "replié" : "déplié")
+        .accessibilityValue(isFolded ? TicketsTexts.folded : TicketsTexts.unfolded)
         .accessibilityAddTraits(.isHeader)
     }
 }
@@ -267,7 +267,7 @@ private struct TicketRow: View {
             .lineLimit(1)
             .fixedSize()
             .frame(width: Theme.Tickets.dateWidth, alignment: .trailing)
-            .help("Mis à jour le \(issue.updatedAt.longDayAndTime)")
+            .help(GitLabTexts.updated(issue.updatedAt.longDayAndTime))
             .padding(.trailing, Theme.Tickets.dateRight - Theme.Tickets.margin)
     }
 }
@@ -275,10 +275,10 @@ private struct TicketRow: View {
 extension TicketList.Row {
     /// What VoiceOver says of a ticket, in the list and on the board.
     var spoken: String {
-        let said = priority.map { "priorité \(LabelMeaning.priority($0).title.lowercased())" }
+        let said = priority.map { TicketsTexts.spokenPriority(LabelMeaning.priority($0).title.lowercased()) }
         let kind = type.map { LabelMeaning.type($0).title }
         let names = projects.map { LabelRules.shortName($0.name) }
-        let request = mergeRequest.map { "merge request \($0.iid)" }
+        let request = mergeRequest.map { TicketsTexts.spokenRequest($0.iid) }
         let parts: [String?] =
             ["#\(issue.iid)", issue.title, group.title, said, kind] + names + [request]
             + issue.assignees.map(\.name) + [issue.updatedAt.ticketDay()]
@@ -292,7 +292,7 @@ struct PriorityIcon: View {
     var body: some View {
         Image(systemName: symbol)
             .foregroundStyle(priority == .urgent ? Theme.waiting : Theme.muted)
-            .help("Priorité : \(LabelMeaning.priority(priority).title)")
+            .help(TicketsTexts.priority(LabelMeaning.priority(priority).title))
     }
 
     private var symbol: String {
@@ -407,7 +407,7 @@ struct Avatar: View {
             }
         }
         .frame(width: Theme.Tickets.avatar, height: Theme.Tickets.avatar)
-        .help(people.isEmpty ? "Sans personne" : people.map(\.name).joined(separator: ", "))
+        .help(people.isEmpty ? TicketsTexts.unassigned : people.map(\.name).joined(separator: ", "))
     }
 }
 

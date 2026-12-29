@@ -40,7 +40,7 @@ struct CommentField: View {
         .overlay { shape.strokeBorder(focus.wrappedValue ? Theme.edge : Theme.border) }
         .overlay(alignment: .topLeading) {
             if draft.text.isEmpty {
-                Text("Ajouter un commentaire…")
+                Text(CommentTexts.placeholder)
                     .font(Typeface.text(Theme.Page.text))
                     .foregroundStyle(Theme.muted)
                     .padding(.leading, Theme.Page.fieldInset + Theme.Page.editorInset)
@@ -49,43 +49,43 @@ struct CommentField: View {
                     .accessibilityHidden(true)
             }
         }
-        .accessibilityLabel("Commentaire")
+        .accessibilityLabel(CommentTexts.comment)
     }
 
     private var send: some View {
-        var title = "Commenter"
-        if case .changed = draft.step { title = "Commenter quand même" }
+        var title = CommentTexts.send
+        if case .changed = draft.step { title = CommentTexts.sendAnyway }
         return Button(title) { editing.tickets.sendComment(of: iid, in: editing.space) }
             .buttonStyle(CardButtonStyle())
             .keyboardShortcut(focus.wrappedValue ? .init(.return, modifiers: .command) : nil)
-            .help("\(title) (⌘↩)")
+            .help(CommentTexts.withShortcut(title))
             .disabled(!isRead || draft.isBusy || draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
 
     @ViewBuilder private var status: some View {
         switch draft.step {
         case .ready: EmptyView()
-        case .running: note("Envoi…", Theme.muted)
+        case .running: note(GitLabTexts.sending, Theme.muted)
         case .changed:
-            note("De nouveaux commentaires sont arrivés, peut-être le tien. Relis avant de renvoyer.", Theme.waiting)
-        case .failed(let problem): note("\(problem.writeMessage) Ton texte est gardé.", Theme.error)
+            note(CommentTexts.newOnesArrived, Theme.waiting)
+        case .failed(let problem): note(CommentTexts.notSent(because: problem.writeMessage), Theme.error)
         case .sent(let posted):
             switch posted.removal {
-            case .running: note("Suppression…", Theme.muted)
+            case .running: note(CommentTexts.deleting, Theme.muted)
             case .no:
-                note("Envoyé", Theme.muted)
+                note(CommentTexts.sent, Theme.muted)
                 undo
             case .failed(let problem):
-                note("Pas supprimé. \(problem.writeMessage)", Theme.error)
+                note(CommentTexts.notDeleted(because: problem.writeMessage), Theme.error)
                 undo
             }
         }
     }
 
     private var undo: some View {
-        Button("Rétablir") { editing.tickets.undoComment(of: iid, in: editing.space) }
+        Button(GitLabTexts.undo) { editing.tickets.undoComment(of: iid, in: editing.space) }
             .buttonStyle(CardButtonStyle())
-            .help("Supprimer ce commentaire et reprendre son texte")
+            .help(CommentTexts.undoExplanation)
     }
 
     private func note(_ text: String, _ color: Color) -> some View {

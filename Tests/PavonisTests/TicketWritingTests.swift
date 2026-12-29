@@ -468,6 +468,51 @@ import Testing
         #expect(GitLabProblem.notAllowed.writeMessage.contains("« api »"))
     }
 
+    @Test func aLostAnswerNeverSaysInEnglishThatNothingChanged() {
+        AppLanguage.$current.withValue(.english) {
+            for problem in [GitLabProblem.noNetwork, .unreachable, .notUnderstood, .serverFailed(status: 503)] {
+                let said = [
+                    problem.writeMessage, problem.creationMessage, CommentTexts.notSent(because: problem.writeMessage),
+                    CommentTexts.notDeleted(because: problem.writeMessage),
+                ]
+                for words in said {
+                    #expect(words.contains("may have received it"))
+                    #expect(!words.contains("Nothing was changed") && !words.contains("Not deleted"), "\(words)")
+                }
+            }
+            #expect(GitLabProblem.notAllowed.writeMessage.hasSuffix("Nothing was changed."))
+        }
+    }
+
+    /// The change of a ticket, a comment and a new ticket.
+    private func everythingSent(in language: AppLanguage) async throws -> [String] {
+        try await AppLanguage.$current.withValue(language) {
+            var all: [String] = []
+            try await withProject { server, tickets in
+                try await opened(tickets, 1842)
+                tickets.move(1842, to: .inReview, in: "one")
+                tickets.edit(1842, in: "one") { $0.assignees = [] }
+                tickets.toggleBox(line: 7, of: 1842, in: "one")
+                tickets.sendChange(in: "one")
+                await sent(tickets)
+                tickets.type("Vu avec le support.", on: 1842, in: "one")
+                tickets.sendComment(of: 1842, in: "one")
+                await sent(tickets)
+                var draft = NewTicketDraft(status: .inReview, goal: "epic 61")
+                (draft.title, draft.labels) = ("Exporter les reçus", ["urgent"])
+                _ = try await tickets.create(try #require(try draft.ticket(in: entry(tickets))), in: "one")
+                all = server.writes.map { "\($0.method) \($0.path) \(String(decoding: $0.body, as: UTF8.self))" }
+            }
+            return all
+        }
+    }
+
+    @Test func whatIsSentIsTheSameInBothLanguages() async throws {
+        let french = try await everythingSent(in: .french)
+        #expect(french.count == 3)
+        #expect(try await everythingSent(in: .english) == french)
+    }
+
     // MARK: The board
 
     @Test func aCardLeftOnAColumnPreparesAStatus() async throws {

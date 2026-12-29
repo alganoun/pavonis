@@ -336,7 +336,7 @@ struct SessionHeader: ToolbarContent {
         }
         if let unread = inbox?.unread, unread > 0 {
             ToolbarItem(placement: .primaryAction) {
-                Tag(text: InboxEntry.unreadWords(unread)).fixedSize().padding(.trailing, Theme.Changes.itemGap)
+                Tag(text: InboxTexts.unread(unread)).fixedSize().padding(.trailing, Theme.Changes.itemGap)
             }
             .withoutGlass()
         }

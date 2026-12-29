@@ -11,7 +11,7 @@ struct ChangeWords {
             rules.status(of: issue).map { LabelMeaning.status($0).title } ?? TicketGroup.contradictory.title
         }
         let (before, after) = (status(old), status(new))
-        var lines = before == after ? [] : ["Statut : \(before) → \(after)"]
+        var lines = before == after ? [] : [TicketChangeTexts.status(from: before, to: after)]
         // Said by the line of the status.
         let isShown = { (label: String) in
             if before != after, case .status = rules.meanings[label] { false } else { true }
@@ -21,22 +21,25 @@ struct ChangeWords {
             case .state: break
             case .labels(let added, let removed):
                 lines += added.filter(isShown).map { "+ \($0)" } + removed.filter(isShown).map { "− \($0)" }
-            case .assignees(let from, let to): lines.append("Assigné à : \(names(from)) → \(names(to))")
+            case .assignees(let from, let to):
+                lines.append(TicketChangeTexts.assignee(from: names(from), to: names(to)))
             case .description(let removed, let added): lines += description(removed: removed, added: added)
-            case .title(_, let to): lines.append("Titre : « \(to) »")
-            case .milestone(let from, let to): lines.append("Milestone : \(from ?? "aucun") → \(to ?? "aucun")")
-            case .epic(let from, let to): lines.append("Epic : \(from ?? "aucun") → \(to ?? "aucun")")
-            case .dueDate(let from, let to): lines.append("Échéance : \(day(from)) → \(day(to))")
+            case .title(_, let to): lines.append(TicketChangeTexts.title(to))
+            case .milestone(let from, let to): lines.append(TicketChangeTexts.milestone(from: goal(from), to: goal(to)))
+            case .epic(let from, let to): lines.append(TicketChangeTexts.epic(from: goal(from), to: goal(to)))
+            case .dueDate(let from, let to): lines.append(TicketChangeTexts.dueDate(from: day(from), to: day(to)))
             }
         }
         return lines
     }
 
     private func names(_ people: [Person]) -> String {
-        people.isEmpty ? "Personne" : people.map(\.name).joined(separator: ", ")
+        people.isEmpty ? GitLabTexts.nobody : people.map(\.name).joined(separator: ", ")
     }
 
-    private func day(_ text: String?) -> String { text?.writtenDay(.abbreviated) ?? "aucune" }
+    private func goal(_ title: String?) -> String { title ?? TicketChangeTexts.noGoal }
+
+    private func day(_ text: String?) -> String { text?.writtenDay(.abbreviated) ?? TicketChangeTexts.noDate }
 
     /// The boxes when only boxes were ticked, else the fact that the text changed.
     private func description(removed: [String], added: [String]) -> [String] {
@@ -48,7 +51,7 @@ struct ChangeWords {
         let (before, after) = (removed.compactMap(box), added.compactMap(box))
         guard !added.isEmpty, after.count == added.count, before.count == removed.count,
             before.map(\.text).sorted() == after.map(\.text).sorted()
-        else { return ["Description modifiée"] }
+        else { return [TicketChangeTexts.descriptionChanged] }
         return after.map { "\($0.isDone ? "☑" : "☐") \($0.text)" }
     }
 }
@@ -91,7 +94,7 @@ struct ChangeBar: View {
         .background(Theme.raised)
         .overlay(alignment: .top) { Theme.border.frame(height: Theme.Bar.line) }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Changement du ticket \(issue.iid)")
+        .accessibilityLabel(TicketChangeTexts.change(ofTicket: issue.iid))
     }
 
     private var isWarning: Bool { if case .changed = change.step { true } else { false } }
@@ -99,8 +102,8 @@ struct ChangeBar: View {
     private var title: String {
         switch change.step {
         case .ready, .running, .failed: "#\(issue.iid) · \(issue.title)"
-        case .changed: "#\(issue.iid) a changé dans GitLab"
-        case .sent: "#\(issue.iid) · Envoyé"
+        case .changed: TicketChangeTexts.changedInGitLab(issue.iid)
+        case .sent: TicketChangeTexts.sent(issue.iid)
         }
     }
 
@@ -115,17 +118,17 @@ struct ChangeBar: View {
                 words.lines(
                     TicketDifference.between(meanwhile.seen, issue), from: meanwhile.seen, to: issue))
             if meanwhile.dropsText {
-                note("La description a changé : tes cases cochées ne seront pas envoyées.", Theme.waiting)
+                note(TicketChangeTexts.droppedBoxes, Theme.waiting)
             }
             if change.draft.isEmpty {
-                note("Il n’y a plus rien à envoyer.", Theme.muted)
+                note(TicketChangeTexts.nothingToSend, Theme.muted)
             } else {
-                note("À envoyer :", Theme.muted)
+                note(TicketChangeTexts.toSend, Theme.muted)
                 lines(toSend)
             }
         case .sent(let receipt):
             if !receipt.missing.isEmpty {
-                note("GitLab n’a pas pris :", Theme.waiting)
+                note(TicketChangeTexts.notTaken, Theme.waiting)
                 lines(words.lines(receipt.missing, from: change.draft.base, to: change.draft.wanted))
             }
         }
@@ -134,27 +137,27 @@ struct ChangeBar: View {
     @ViewBuilder private var buttons: some View {
         switch change.step {
         case .ready, .failed:
-            Button("Annuler", action: cancel)
-            Button(change.step == .ready ? "Envoyer" : "Réessayer", action: send)
+            Button(CommonTexts.cancel, action: cancel)
+            Button(change.step == .ready ? GitLabTexts.send : CommonTexts.tryAgain, action: send)
                 .buttonStyle(CardButtonStyle(isMain: true))
                 // Trying again after a failure is chosen with the mouse, once its reason is read.
                 .keyboardShortcut(takesReturn && change.step == .ready ? .init(.return, modifiers: .command) : nil)
-                .help(change.step == .ready ? "Envoyer (⌘↩)" : "Réessayer")
+                .help(change.step == .ready ? TicketChangeTexts.sendWithShortcut : CommonTexts.tryAgain)
         case .running:
             ProgressView().controlSize(.small)
-            Text("Envoi…").foregroundStyle(Theme.muted)
+            Text(GitLabTexts.sending).foregroundStyle(Theme.muted)
         case .changed:
-            Button("Annuler", action: cancel)
+            Button(CommonTexts.cancel, action: cancel)
             if !change.draft.isEmpty {
-                Button("Envoyer quand même", action: send).buttonStyle(CardButtonStyle(isMain: true))
+                Button(TicketChangeTexts.sendAnyway, action: send).buttonStyle(CardButtonStyle(isMain: true))
             }
         case .sent(let receipt):
-            if !receipt.undo.isEmpty { Button("Rétablir", action: undo) }
+            if !receipt.undo.isEmpty { Button(GitLabTexts.undo, action: undo) }
             Button(action: cancel) {
                 Image(systemName: "xmark")
             }
-            .help("Fermer")
-            .accessibilityLabel("Fermer")
+            .help(CommonTexts.close)
+            .accessibilityLabel(CommonTexts.close)
         }
     }
 
@@ -164,7 +167,7 @@ struct ChangeBar: View {
         return Wrapping(spacing: Theme.Space.x4) {
             ForEach(shown.indices, id: \.self) { Text(verbatim: shown[$0]).lineLimit(1).help(shown[$0]) }
             if all.count > shown.count {
-                Text(verbatim: "et \(all.count - shown.count) de plus").foregroundStyle(Theme.muted)
+                Text(verbatim: TicketChangeTexts.more(all.count - shown.count)).foregroundStyle(Theme.muted)
             }
         }
     }

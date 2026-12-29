@@ -15,8 +15,8 @@ struct RequestsList: View {
         // One that was closed while its page was open is still among them.
         if let requests = requests?.filter({ $0.state != "closed" }), !requests.isEmpty {
             List(selection: $selection) {
-                section("Ouvertes", requests.filter { $0.state == "opened" })
-                section("Fusionnées", requests.filter { $0.state == "merged" })
+                section(MergeRequestTexts.open, requests.filter { $0.state == "opened" })
+                section(MergeRequestTexts.merged, requests.filter { $0.state == "merged" })
             }
             .listStyle(.plain)
             .environment(\.defaultMinListRowHeight, 0)
@@ -24,7 +24,7 @@ struct RequestsList: View {
             // A double click, and Return.
             .contextMenu(forSelectionType: Int.self) { iids in
                 if let page = requests.first(where: { iids.contains($0.iid) })?.webUrl, page.isWebPage {
-                    Button("Ouvrir dans GitLab") { openPage(page) }
+                    Button(GitLabTexts.openInGitLab) { openPage(page) }
                 }
             } primaryAction: { iids in
                 if let iid = iids.first { open(iid) }
@@ -33,8 +33,8 @@ struct RequestsList: View {
         } else {
             FileMessage(
                 text: requests == nil
-                    ? "GitLab ne montre pas les merge requests de ce projet à ton compte."
-                    : "Aucune merge request ouverte, ni fusionnée récemment.")
+                    ? MergeRequestTexts.notShown
+                    : MergeRequestTexts.noRequest)
         }
     }
 
@@ -102,7 +102,7 @@ private struct RequestRow: View {
                 .foregroundStyle(Theme.muted)
                 .fixedSize()
                 .frame(width: Theme.Tickets.dateWidth, alignment: .trailing)
-                .help("Mise à jour le \(request.updatedAt.longDayAndTime)")
+                .help(MergeRequestTexts.updated(request.updatedAt.longDayAndTime))
                 .padding(.trailing, Theme.Tickets.dateRight - Theme.Tickets.margin)
         }
         .font(Typeface.text(Theme.TextSize.body))
@@ -117,7 +117,7 @@ private struct RequestRow: View {
 
     private var spoken: String {
         [
-            "Merge request \(request.iid)", request.title, request.readiness?.title ?? request.stateTitle,
+            MergeRequestTexts.spokenNumber(request.iid), request.title, request.readiness?.title ?? request.stateTitle,
             request.author?.name, request.updatedAt.ticketDay(),
         ].compactMap(\.self).joined(separator: ", ")
     }

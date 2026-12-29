@@ -163,13 +163,13 @@ private struct ItemView: View {
                     box(isDone).contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .help(isDone ? "Décocher" : "Cocher")
-                .accessibilityLabel(isDone ? "Fait" : "À faire")
+                .help(isDone ? MarkdownTexts.uncheck : MarkdownTexts.check)
+                .accessibilityLabel(isDone ? MarkdownTexts.done : MarkdownTexts.toDo)
                 .accessibilityAddTraits(.isToggle)
             } else {
                 box(isDone)
                     .accessibilityElement()
-                    .accessibilityLabel(isDone ? "Fait" : "À faire")
+                    .accessibilityLabel(isDone ? MarkdownTexts.done : MarkdownTexts.toDo)
             }
         }
     }
@@ -280,12 +280,12 @@ private struct UploadImage: View {
                     .aspectRatio(contentMode: .fit)
                     .frame(maxWidth: image.size.width)
                     .clipShape(.rect(cornerRadius: Theme.Radius.button))
-                    .accessibilityLabel(alt.isEmpty ? "Image" : alt)
+                    .accessibilityLabel(alt.isEmpty ? MarkdownTexts.image : alt)
             } else {
                 VStack(spacing: Theme.Space.x2) {
                     if hasFailed {
                         Image(systemName: "photo.badge.exclamationmark")
-                        Text("Image illisible")
+                        Text(MarkdownTexts.unreadableImage)
                         if !alt.isEmpty { Text(verbatim: alt).lineLimit(2).textSelection(.enabled) }
                     } else {
                         ProgressView().controlSize(.small)
@@ -323,7 +323,7 @@ private struct WebImage: View {
     var body: some View {
         Link(destination: url) {
             Label {
-                Text(verbatim: alt.isEmpty ? "Image" : alt).underline()
+                Text(verbatim: alt.isEmpty ? MarkdownTexts.image : alt).underline()
             } icon: {
                 Image(systemName: "photo")
             }

@@ -9,8 +9,8 @@ struct PageSwitch: View {
     var body: some View {
         SegmentedSwitch(
             choices: [
-                .init(value: Page.agents, title: "Agents", icon: "apple.terminal"),
-                .init(value: .tickets, title: "Tickets", icon: "ticket"),
+                .init(value: Page.agents, title: TicketsTexts.agents, icon: "apple.terminal"),
+                .init(value: .tickets, title: TicketsTexts.tickets, icon: "ticket"),
             ],
             chosen: model.page.isUnderAgents ? .agents : model.page, height: Theme.Tickets.switchHeight,
             chosenHeight: Theme.Tickets.switchChosen
@@ -89,12 +89,12 @@ struct TicketViews: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Row.spacing) {
                 ViewRow(
-                    title: "Inbox", icon: Theme.Inbox.symbol, isSelected: entry?.base == .inbox,
+                    title: InboxTexts.inbox, icon: Theme.Inbox.symbol, isSelected: entry?.base == .inbox,
                     unread: entry?.unread ?? 0
                 ) {
                     if let space { model.tickets.openInbox(in: space.id) }
                 }
-                ViewRow(title: "Mes tickets", icon: "person", isSelected: isMine && isList) {
+                ViewRow(title: TicketsTexts.myTickets, icon: "person", isSelected: isMine && isList) {
                     choose { $0.isMine = true }
                 }
                 if let first = goals.first {
@@ -107,19 +107,19 @@ struct TicketViews: View {
                         }
                     }
                 }
-                title("Vues")
+                title(TicketsTexts.views)
                 ViewRow(
-                    title: "Tous les tickets", icon: "square.on.square",
+                    title: TicketsTexts.allTickets, icon: "square.on.square",
                     isSelected: !isMine && !isBoard && isList
                 ) {
                     choose { ($0.isMine, $0.stage, $0.layout) = (false, .all, .list) }
                 }
                 ViewRow(
-                    title: "Tableau", icon: TicketLayout.board.symbol, isSelected: !isMine && isBoard && isList
+                    title: TicketsTexts.board, icon: TicketLayout.board.symbol, isSelected: !isMine && isBoard && isList
                 ) {
                     choose { ($0.isMine, $0.layout) = (false, .board) }
                 }
-                ViewRow(title: "Merge requests", icon: nil, isSelected: entry?.base == .requests) {
+                ViewRow(title: TicketsTexts.mergeRequests, icon: nil, isSelected: entry?.base == .requests) {
                     if let space { model.tickets.openRequests(in: space.id) }
                 }
             }
@@ -182,14 +182,14 @@ private struct ViewRow: View {
                         .foregroundStyle(Theme.muted)
                         .fixedSize()
                         .padding(.trailing, Theme.Row.shortcutTrailing)
-                        .accessibilityLabel(count == 1 ? "1 ticket" : "\(count) tickets")
+                        .accessibilityLabel(TicketsTexts.count(count))
                 }
                 if unread > 0 {
                     Tag(text: "\(unread)", height: Theme.Inbox.badge)
                         .monospacedDigit()
                         .fixedSize()
                         .padding(.trailing, Theme.Row.shortcutTrailing)
-                        .accessibilityLabel(InboxEntry.unreadWords(unread))
+                        .accessibilityLabel(InboxTexts.unread(unread))
                 }
             }
             .foregroundStyle(isSelected ? Theme.text : Theme.rowText)
@@ -220,8 +220,12 @@ struct TicketsTitle: View {
                     .foregroundStyle(Theme.muted)
                     .accessibilityHidden(true)
             }
-            Text(entry?.base == .requests ? "Merge requests" : entry?.view.isMine == true ? "Mes tickets" : "Tickets")
-                .layoutPriority(1)
+            Text(
+                entry?.base == .requests
+                    ? TicketsTexts.mergeRequests
+                    : entry?.view.isMine == true ? TicketsTexts.myTickets : TicketsTexts.tickets
+            )
+            .layoutPriority(1)
         }
         .font(Typeface.text(Theme.TextSize.body, .medium))
         .foregroundStyle(Theme.text)
@@ -276,22 +280,22 @@ enum NoTickets: Equatable {
     }
 
     var title: String? {
-        if case .failed(let problem) = self { "GitLab · \(problem.title)" } else { nil }
+        if case .failed(let problem) = self { GitLabTexts.problem(problem.title) } else { nil }
     }
 
     var text: String {
         switch self {
-        case .noSpace: "Choisis un espace pour voir ses tickets."
-        case .noProject: "Cet espace n’a pas encore de projet GitLab."
-        case .reading: "Lecture des tickets…"
+        case .noSpace: TicketsTexts.noSpace
+        case .noProject: TicketsTexts.noProject
+        case .reading: TicketsTexts.reading
         case .failed(let problem): problem.advice
-        case .noTicket: "Ce projet n’a aucun ticket ouvert, ni fermé depuis \(GitLabReader.closedFor) jours."
-        case .unknownAccount: "GitLab n’a pas dit quel compte est le tien. Actualise les tickets."
-        case .filtered: "Aucun ticket ne correspond aux filtres."
-        case .noActive: "Aucun ticket actif."
-        case .emptyBacklog: "Le backlog est vide."
-        case .noneMine: "Aucun ticket ne t’est attribué."
-        case .allHidden: "Toutes les colonnes sont masquées."
+        case .noTicket: TicketsTexts.noTicket(closedForDays: GitLabReader.closedFor)
+        case .unknownAccount: TicketsTexts.unknownAccount
+        case .filtered: TicketsTexts.noMatch
+        case .noActive: TicketsTexts.noActive
+        case .emptyBacklog: TicketsTexts.emptyBacklog
+        case .noneMine: TicketsTexts.noneMine
+        case .allHidden: TicketsTexts.allColumnsHidden
         }
     }
 }
@@ -387,7 +391,7 @@ struct TicketsScreen: View {
         } else if case .failed(let problem) = entry.reading {
             Color.clear.overlay { card(.failed(problem), space) }
         } else if entry.hasEnded {
-            FileMessage(text: "GitLab ne montre pas tes notifications à ce token.")
+            FileMessage(text: InboxTexts.notShown)
         } else {
             // What this Mac kept may be from before Pavonis read them.
             Color.clear.overlay { card(.reading, space) }
@@ -491,23 +495,23 @@ struct TicketsScreen: View {
             if let space {
                 switch reason {
                 case .noProject:
-                    Button("Choisir le projet…") { dialogs.sheet = .project(of: space) }
+                    Button(TicketsTexts.chooseProject) { dialogs.sheet = .project(of: space) }
                         .buttonStyle(CardButtonStyle(isMain: true))
                 case .failed(let problem) where problem.isInSettings:
-                    Button("Régler le projet…") { dialogs.sheet = .project(of: space) }
+                    Button(GitLabProjectTexts.setUpProject) { dialogs.sheet = .project(of: space) }
                         .buttonStyle(CardButtonStyle(isMain: true))
                 case .failed, .unknownAccount:
                     Button {
                         model.tickets.read(space.id)
                     } label: {
-                        Label("Réessayer", systemImage: "arrow.clockwise")
+                        Label(CommonTexts.tryAgain, systemImage: "arrow.clockwise")
                     }
                     .buttonStyle(CardButtonStyle())
                 case .allHidden:
-                    Button("Afficher les colonnes") { model.tickets.change(space.id) { $0.hidden = [] } }
+                    Button(TicketsTexts.showColumns) { model.tickets.change(space.id) { $0.hidden = [] } }
                         .buttonStyle(CardButtonStyle())
                 case .filtered:
-                    Button("Effacer les filtres") { model.tickets.change(space.id) { $0.clearFilters() } }
+                    Button(TicketsTexts.clearFilters) { model.tickets.change(space.id) { $0.clearFilters() } }
                         .buttonStyle(CardButtonStyle())
                 default: EmptyView()
                 }
@@ -561,7 +565,7 @@ private struct TicketsBar: View {
                 .foregroundStyle(Theme.muted)
                 .padding(.leading, Theme.Tickets.totalGap)
                 .fixedSize()
-                .accessibilityLabel(total == 1 ? "1 ticket" : "\(total) tickets")
+                .accessibilityLabel(TicketsTexts.count(total))
             Spacer(minLength: Theme.Space.x3)
             if view.hasFilters { chosen }
             HStack(spacing: Theme.Tickets.buttonGap) {
@@ -599,8 +603,8 @@ private struct TicketsBar: View {
             }
             .buttonStyle(.plain)
             .padding(.trailing, Theme.Space.x1)
-            .help("Effacer les filtres")
-            .accessibilityLabel("Effacer les filtres")
+            .help(TicketsTexts.clearFilters)
+            .accessibilityLabel(TicketsTexts.clearFilters)
         }
     }
 
@@ -618,13 +622,13 @@ private struct TicketsBar: View {
                 }
             }
             Divider()
-            Button("Effacer les filtres") { view.clearFilters() }.disabled(!view.hasFilters)
+            Button(TicketsTexts.clearFilters) { view.clearFilters() }.disabled(!view.hasFilters)
         } label: {
             CircleSymbol(name: "line.3.horizontal.decrease", isLit: view.hasFilters)
         }
         .modifier(CircleMenu())
-        .help("Filtrer les tickets")
-        .accessibilityLabel("Filtres")
+        .help(TicketsTexts.filterTickets)
+        .accessibilityLabel(TicketsTexts.filters)
     }
 
     private var columnMenu: some View {
@@ -633,20 +637,20 @@ private struct TicketsBar: View {
                 Toggle(column.id.title, isOn: isShown(column.id))
             }
             Divider()
-            Button("Afficher toutes les colonnes") { view.hidden = [] }.disabled(view.hidden.isEmpty)
+            Button(TicketsTexts.showAllColumns) { view.hidden = [] }.disabled(view.hidden.isEmpty)
         } label: {
             CircleSymbol(name: "slider.horizontal.3", isLit: columns.contains { view.hidden.contains($0.id) })
         }
         .modifier(CircleMenu())
-        .help("Colonnes")
-        .accessibilityLabel("Colonnes")
+        .help(TicketsTexts.columns)
+        .accessibilityLabel(TicketsTexts.columns)
     }
 
     private var scrollButtons: some View {
         HStack(spacing: Theme.Tickets.scrollGap) {
-            scrollButton("chevron.left", "Colonnes précédentes", forward: false)
+            scrollButton("chevron.left", TicketsTexts.previousColumns, forward: false)
                 .disabled(!canScroll || !scroll.canGoBack)
-            scrollButton("chevron.right", "Colonnes suivantes", forward: true)
+            scrollButton("chevron.right", TicketsTexts.nextColumns, forward: true)
                 .disabled(!canScroll || !scroll.canGoForward)
         }
     }
@@ -665,7 +669,7 @@ private struct TicketsBar: View {
     /// It shows the layout that it goes to.
     private var layoutButton: some View {
         let other: TicketLayout = view.layout == .list ? .board : .list
-        let label = other == .board ? "Afficher en tableau" : "Afficher en liste"
+        let label = other == .board ? TicketsTexts.showAsBoard : TicketsTexts.showAsList
         return Button {
             view.layout = other
         } label: {

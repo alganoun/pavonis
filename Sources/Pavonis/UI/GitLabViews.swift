@@ -14,7 +14,7 @@ struct GitLabLine: View {
                 HStack(spacing: 0) {
                     Circle().fill(color(of: entry)).frame(width: Theme.GitLab.dot, height: Theme.GitLab.dot)
                         .padding(.trailing, Theme.GitLab.textX - Theme.GitLab.inset - Theme.GitLab.dot)
-                    Text("GitLab · \(state(of: entry))").lineLimit(1)
+                    Text(GitLabTexts.problem(state(of: entry))).lineLimit(1)
                     Spacer(minLength: Theme.Space.x2)
                     refresh(entry)
                 }
@@ -41,16 +41,16 @@ struct GitLabLine: View {
         }
         .buttonStyle(.plain)
         .disabled(entry.reading == .running)
-        .help("Actualiser les tickets")
-        .accessibilityLabel("Actualiser les tickets")
+        .help(GitLabProjectTexts.refreshTickets)
+        .accessibilityLabel(GitLabProjectTexts.refreshTickets)
     }
 
     private func explanation(of problem: GitLabProblem, _ entry: SpaceTickets.Entry) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.x1) {
             Text(problem.advice).foregroundStyle(Theme.text)
-            if let kept = entry.tickets { Text("Derniers tickets lus : \(kept.readAt.dayAndTime).") }
+            if let kept = entry.tickets { Text(GitLabProjectTexts.lastRead(kept.readAt.dayAndTime)) }
             if problem.isInSettings {
-                Button("Régler le projet…") { dialogs.sheet = .project(of: space) }
+                Button(GitLabProjectTexts.setUpProject) { dialogs.sheet = .project(of: space) }
                     .buttonStyle(.plain)
                     .foregroundStyle(Theme.accent)
                     .underline()
@@ -71,9 +71,10 @@ struct GitLabLine: View {
 
     private func state(of entry: SpaceTickets.Entry) -> String {
         switch entry.reading {
-        case .notYet: "pas encore lu"
-        case .running: "lecture…"
-        case .done: entry.tickets?.inboxProblem == nil ? "à jour" : "inbox incomplète"
+        case .notYet: GitLabProjectTexts.notReadYet
+        case .running: GitLabProjectTexts.reading
+        case .done:
+            entry.tickets?.inboxProblem == nil ? GitLabProjectTexts.upToDate : GitLabProjectTexts.inboxIncomplete
         case .failed(let problem): problem.title
         }
     }
@@ -81,7 +82,7 @@ struct GitLabLine: View {
     private func help(of entry: SpaceTickets.Entry) -> String {
         let project = "\(entry.settings.project.host)/\(entry.settings.project.path)"
         guard let kept = entry.tickets else { return project }
-        return "\(project)\n\(kept.issues.count) tickets, lus : \(kept.readAt.dayAndTime)"
+        return project + "\n" + GitLabProjectTexts.ticketsRead(kept.issues.count, kept.readAt.dayAndTime)
     }
 }
 
@@ -97,7 +98,7 @@ struct ProjectDraft: Equatable {
         var errorDescription: String? {
             switch self {
             case .project(let mistake): mistake.advice
-            case .token: "Ce texte ne peut pas être un token GitLab."
+            case .token: GitLabProjectTexts.notAToken
             }
         }
     }
@@ -163,22 +164,21 @@ struct ProjectSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.x3) {
-            Text("Projet GitLab de « \(space.name) »").sheetTitle()
+            Text(GitLabProjectTexts.title(space: space.name)).sheetTitle()
             Form {
-                TextField("Hôte GitLab", text: $draft.host, prompt: Text("gitlab.com"))
-                TextField("Chemin du projet", text: $draft.path, prompt: Text("groupe/projet"))
+                TextField(GitLabProjectTexts.host, text: $draft.host, prompt: Text(GitLabProjectTexts.hostExample))
+                TextField(GitLabProjectTexts.path, text: $draft.path, prompt: Text(GitLabProjectTexts.pathExample))
                 HStack {
-                    SecureField("Token", text: $draft.token, prompt: Text(hasToken ? "Dans le Trousseau" : "glpat-…"))
-                    if hasToken { Button("Retirer") { run { try await removeToken() } } }
+                    SecureField(
+                        GitLabProjectTexts.token, text: $draft.token,
+                        prompt: Text(hasToken ? GitLabProjectTexts.tokenIsInKeychain : GitLabProjectTexts.tokenExample))
+                    if hasToken { Button(GitLabProjectTexts.removeToken) { run { try await removeToken() } } }
                 }
             }
             .onSubmit { run(next) }
-            Text(
-                "Pour lire les tickets, le droit « read_api » suffit. Pour les changer, il faut « api ». "
-                    + "Le token va dans le Trousseau de ce Mac."
-            )
-            .font(Typeface.text(Theme.TextSize.secondary)).foregroundStyle(Theme.muted)
-            .fixedSize(horizontal: false, vertical: true)
+            Text(GitLabProjectTexts.tokenExplanation)
+                .font(Typeface.text(Theme.TextSize.secondary)).foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
             if isVerified, let verified = checked {
                 LabelList(
                     labels: verified.labels,
@@ -186,7 +186,7 @@ struct ProjectSheet: View {
                         get: { checked?.settings.labels ?? verified.settings.labels },
                         set: { checked?.settings.labels = $0 }))
                 Toggle(
-                    "Autoriser les changements dans GitLab",
+                    GitLabProjectTexts.allowChanges,
                     isOn: Binding(
                         get: { checked?.settings.allowsWriting ?? false },
                         set: { checked?.settings.allowsWriting = $0 })
@@ -197,7 +197,7 @@ struct ProjectSheet: View {
             if let problem { Text(problem).foregroundStyle(Theme.error).fixedSize(horizontal: false, vertical: true) }
             HStack {
                 if tickets.entries[space.id] != nil {
-                    Button("Retirer le projet", role: .destructive) {
+                    Button(GitLabProjectTexts.removeProject, role: .destructive) {
                         run {
                             try await tickets.remove(space.id)
                             dismiss()
@@ -206,8 +206,8 @@ struct ProjectSheet: View {
                 }
                 Spacer()
                 if working { ProgressView().controlSize(.small) }
-                Button("Annuler", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button(isVerified ? "Enregistrer" : "Vérifier") { run(next) }
+                Button(CommonTexts.cancel, role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(isVerified ? CommonTexts.save : GitLabProjectTexts.check) { run(next) }
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(PrimaryButtonStyle())
                     .disabled(draft.host.isEmpty || draft.path.isEmpty)
@@ -251,7 +251,7 @@ struct ProjectSheet: View {
         Task {
             defer { working = false }
             do { try await action() } catch let error as GitLabProblem {
-                problem = "GitLab · \(error.title). \(error.advice)"
+                problem = GitLabTexts.problem(error.title) + ". " + error.advice
             } catch { problem = error.localizedDescription }
         }
     }
@@ -268,10 +268,10 @@ private struct LabelList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.x2) {
-            Text(labels.isEmpty ? "Projet trouvé, sans label." : "Projet trouvé. Que veulent dire ses labels ?")
+            Text(labels.isEmpty ? GitLabProjectTexts.foundWithoutLabel : GitLabProjectTexts.foundWithLabels)
                 .font(Typeface.text(Theme.TextSize.body, .medium))
             if !labels.isEmpty {
-                TextField("Chercher un label", text: $search)
+                TextField(GitLabProjectTexts.searchLabel, text: $search)
                 ScrollView {
                     LazyVStack(spacing: Theme.Space.x1) { ForEach(shown) { row($0) } }
                         .padding(Theme.Space.x2)
@@ -288,7 +288,7 @@ private struct LabelList: View {
             Text(label.name).font(Typeface.code(Theme.TextSize.label)).lineLimit(1).truncationMode(.middle)
             Spacer(minLength: 0)
             Picker(label.name, selection: $rules.meanings[label.name]) {
-                Text("Simple label").tag(LabelMeaning?.none)
+                Text(GitLabProjectTexts.plainLabel).tag(LabelMeaning?.none)
                 ForEach(LabelMeaning.groups, id: \.title) { group in
                     Section(group.title) {
                         ForEach(group.meanings, id: \.self) { Text($0.title).tag(LabelMeaning?.some($0)) }
