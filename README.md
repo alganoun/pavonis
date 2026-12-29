@@ -232,7 +232,7 @@ updated again.
 
 For each release:
 
-1. Raise `VERSION`, and write what is new in `docs/releases/<version>.md`, in French: the user reads it before they install.
+1. Raise `VERSION`, and write what is new in `docs/releases/<version>.md`, in English: the user reads it before they install.
 2. Run this. macOS may ask to let the tools of Sparkle use the key.
 
    ```sh
