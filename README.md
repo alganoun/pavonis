@@ -19,7 +19,7 @@ is needed.
 
 ## Install
 
-1. Download `Pavonis-<version>.dmg` from the [last release](https://github.com/alganoun/pavonis/releases/latest) and open it.
+1. Download `Pavonis-<version>.dmg` from the [last release](https://github.com/samkincaid/pavonis/releases/latest) and open it.
 2. Drag **Pavonis** to **Applications**, beside it.
 3. Open it. Pavonis is not notarized by Apple yet, so macOS refuses the first time: open **System Settings > Privacy & Security**, choose
    **Open Anyway** beside Pavonis, and confirm.
@@ -69,7 +69,7 @@ Install Xcode 27 and select it. The command line tools alone cannot compile `@St
 
 ```sh
 sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
-git clone https://github.com/alganoun/pavonis.git && cd pavonis
+git clone https://github.com/samkincaid/pavonis.git && cd pavonis
 scripts/install.sh
 ```
 
@@ -236,7 +236,7 @@ For each release:
 2. Run this. macOS may ask to let the tools of Sparkle use the key.
 
    ```sh
-   PAVONIS_FEED=https://github.com/alganoun/pavonis/releases/latest/download/appcast.xml scripts/release.sh
+   PAVONIS_FEED=https://github.com/samkincaid/pavonis/releases/latest/download/appcast.xml scripts/release.sh
    ```
 
    Without a certificate of Apple, add `--trial`.
