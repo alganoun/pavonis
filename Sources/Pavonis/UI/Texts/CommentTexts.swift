@@ -30,7 +30,7 @@ enum CommentTexts {
     static var deleting: String { translated(french: "Suppression…", english: "Deleting…") }
     /// The answer may be lost, so the English does not say that the comment is still there.
     static func notDeleted(because reason: String) -> String {
-        translated(french: "Pas supprimé. \(reason)", english: "Deletion not confirmed. \(reason)")
+        translated(french: "Suppression non confirmée. \(reason)", english: "Deletion not confirmed. \(reason)")
     }
     static var undoExplanation: String {
         translated(
