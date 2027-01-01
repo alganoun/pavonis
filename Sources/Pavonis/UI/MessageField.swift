@@ -35,7 +35,7 @@ struct MessageField: View {
         .background {
             // The same key goes to the field, then sends.
             if takesKeys {
-                Button("Écrire à l’agent") { if isFocused { sendDraft() } else { isFocused = true } }
+                Button(MessageTexts.typeToAgent) { if isFocused { sendDraft() } else { isFocused = true } }
                     .keyboardShortcut(.return, modifiers: .command)
                     .opacity(0)
                     .accessibilityHidden(true)
@@ -58,13 +58,13 @@ struct MessageField: View {
                     .scrollIndicators(.never)
                     .focused($isFocused)
                     .disabled(draft.step == .sending)
-                    .accessibilityLabel("Message")
+                    .accessibilityLabel(MessageTexts.spokenMessage)
                     // AppKit puts the text a little to the right of its view.
                     .padding(.horizontal, -Theme.Page.editorInset)
             }
             .overlay(alignment: .topLeading) {
                 if draft.text.isEmpty {
-                    Text(item.status == .working ? "Ajouter une précision…" : "Écrire à l’agent…")
+                    Text(item.status == .working ? MessageTexts.addDetail : MessageTexts.typeToAgentHere)
                         .font(Typeface.text(Theme.Page.text))
                         .foregroundStyle(Theme.muted)
                         .allowsHitTesting(false)
@@ -74,9 +74,9 @@ struct MessageField: View {
     }
 
     private var send: some View {
-        Button("Envoyer", action: sendDraft)
+        Button(CommonTexts.send, action: sendDraft)
             .buttonStyle(CardButtonStyle(isMain: true))
-            .help("Envoyer (⌘↩)")
+            .help(MessageTexts.sendWithShortcut)
             .disabled(!canSend)
     }
 
@@ -93,7 +93,7 @@ struct MessageField: View {
             }
         } label: {
             Label {
-                Text("Arrêter")
+                Text(MessageTexts.stop)
             } icon: {
                 RoundedRectangle(cornerRadius: Theme.Conversation.stopRadius)
                     .frame(width: Theme.Conversation.stopIcon, height: Theme.Conversation.stopIcon)
@@ -101,7 +101,7 @@ struct MessageField: View {
         }
         .buttonStyle(CardButtonStyle())
         .keyboardShortcut(takesKeys ? .init(".", modifiers: .command) : nil)
-        .help("Arrêter l’agent (⌘.)")
+        .help(MessageTexts.stopWithShortcut)
         .disabled(isStopping || !model.isOnline)
     }
 
@@ -109,15 +109,15 @@ struct MessageField: View {
         switch draft.step {
         case .writing:
             if item.status == .waiting {
-                note("Réponds d’abord à sa question.")
+                note(MessageTexts.answerFirst)
             } else {
                 note(isFocused ? "⌘ ↩" : "").accessibilityHidden(true)
             }
-        case .sending: note("Envoi…")
+        case .sending: note(CommonTexts.sending)
         case .failed(let problem):
             note(problem.words, Theme.error)
             if [.halfTyped, .command].contains(problem) {
-                Button("Voir le terminal") { model.answer(item.address) }.buttonStyle(CardButtonStyle())
+                Button(CommonTexts.viewTerminal) { model.answer(item.address) }.buttonStyle(CardButtonStyle())
             }
         }
     }
@@ -127,17 +127,5 @@ struct MessageField: View {
             .font(Typeface.text(Theme.TextSize.label))
             .foregroundStyle(color)
             .fixedSize(horizontal: false, vertical: true)
-    }
-}
-
-extension MessageDraft.Problem {
-    var words: String {
-        switch self {
-        case .halfTyped: "Pas envoyé : le champ du terminal n’est pas vide. Envoie ou efface d’abord son texte."
-        case .waiting: "Pas envoyé : réponds d’abord à sa question."
-        case .command: "Pas envoyé : une commande se tape dans le terminal."
-        case .disconnected: "Connexion perdue. Vérifie le terminal avant de renvoyer."
-        case .other(let reason): "Pas envoyé. \(reason)"
-        }
     }
 }

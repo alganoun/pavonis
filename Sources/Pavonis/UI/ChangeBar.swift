@@ -138,14 +138,14 @@ struct ChangeBar: View {
         switch change.step {
         case .ready, .failed:
             Button(CommonTexts.cancel, action: cancel)
-            Button(change.step == .ready ? GitLabTexts.send : CommonTexts.tryAgain, action: send)
+            Button(change.step == .ready ? CommonTexts.send : CommonTexts.tryAgain, action: send)
                 .buttonStyle(CardButtonStyle(isMain: true))
                 // Trying again after a failure is chosen with the mouse, once its reason is read.
                 .keyboardShortcut(takesReturn && change.step == .ready ? .init(.return, modifiers: .command) : nil)
                 .help(change.step == .ready ? TicketChangeTexts.sendWithShortcut : CommonTexts.tryAgain)
         case .running:
             ProgressView().controlSize(.small)
-            Text(GitLabTexts.sending).foregroundStyle(Theme.muted)
+            Text(CommonTexts.sending).foregroundStyle(Theme.muted)
         case .changed:
             Button(CommonTexts.cancel, action: cancel)
             if !change.draft.isEmpty {

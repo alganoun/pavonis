@@ -172,7 +172,7 @@ struct ProjectSheet: View {
                     SecureField(
                         GitLabProjectTexts.token, text: $draft.token,
                         prompt: Text(hasToken ? GitLabProjectTexts.tokenIsInKeychain : GitLabProjectTexts.tokenExample))
-                    if hasToken { Button(GitLabProjectTexts.removeToken) { run { try await removeToken() } } }
+                    if hasToken { Button(CommonTexts.remove) { run { try await removeToken() } } }
                 }
             }
             .onSubmit { run(next) }

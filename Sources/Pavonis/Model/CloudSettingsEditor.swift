@@ -19,23 +19,10 @@ struct CloudDraft: Equatable {
     var branch = ""
     var opensMergeRequest = true
 
-    enum Problem: LocalizedError, Equatable {
+    enum Problem: Error, Equatable {
         case project(GitLabProject.Mistake)
         case nothingOn, noTrigger, noBot, comma, branch, secret
         case twoStatuses(label: String)
-
-        var errorDescription: String? {
-            switch self {
-            case .project(let mistake): mistake.advice
-            case .nothingOn: "Coche « Forge labels » ou « API » pour suivre les agents de ce dépôt."
-            case .noTrigger: "Donne le label déclencheur : c’est lui qui lance un agent."
-            case .noBot: "Donne le compte du bot, pour reconnaître ses commentaires."
-            case .comma: "Un label GitLab n’a pas de virgule. Le déclencheur et le suivi n’en ont qu’un chacun."
-            case .branch: "Le nom d’une branche n’a pas d’espace."
-            case .secret: "Ce texte ne peut pas être un token ni une clé."
-            case .twoStatuses(let label): "« \(label) » ne peut pas vouloir dire deux statuts."
-            }
-        }
     }
 
     init(host: String = "", path: String = "") { (self.host, self.path) = (host, path) }
@@ -214,22 +201,13 @@ final class CloudSettingsEditor {
             edited[row] = nil
             picked = (new?.repository ?? old).map(Row.repository)
         } catch is CloudSettings.AlreadyThere {
-            problem = "Ce dépôt est déjà dans la liste."
+            problem = CloudSettingsTexts.alreadyThere
         } catch let error as CloudDraft.Problem {
             problem = error.localizedDescription
         } catch let error as GitLabProblem {
             problem = error.keychainWords
         } catch {
-            problem = "Rien n’a été enregistré. \(error.localizedDescription)"
+            problem = CloudSettingsTexts.nothingSaved(error.localizedDescription)
         }
-    }
-}
-
-extension GitLabProblem {
-    /// Why the Keychain was not changed.
-    var keychainWords: String {
-        guard case .keychain(let status) = self else { return advice }
-        return "macOS n’a pas laissé Pavonis changer le Trousseau (erreur \(status)). "
-            + "Tu peux le faire dans l’app Trousseaux d’accès."
     }
 }

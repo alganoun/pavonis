@@ -17,7 +17,7 @@ struct CloudAgentPage: View {
             if let source = model.cloud.source(of: id), let agent = model.cloud.agent(id) {
                 page(agent, of: source)
             } else {
-                FileMessage(text: "Cet agent n’est plus suivi.")
+                FileMessage(text: CloudAgentTexts.isNoLongerFollowed)
                     .background {
                         if takesKeys { PageKeys(leavesList: true) { if $0 == .back { back() } } }
                     }
@@ -143,7 +143,7 @@ struct CloudAgentPage: View {
                     .environment(\.uploads, uploads(of: agent))
                     .padding(.top, Theme.Cloud.cardTextTop)
             } else {
-                Text(agent.id.service == .gitLab ? "L’agent n’a pas encore écrit de commentaire." : "Aucun message.")
+                Text(agent.id.service == .gitLab ? CloudAgentTexts.noCommentYet : CloudAgentTexts.noMessage)
                     .foregroundStyle(Theme.muted)
             }
         }
@@ -168,10 +168,10 @@ struct CloudAgentPage: View {
 
     private func panel(_ agent: CloudAgent) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            heading("Liens")
+            heading(CloudAgentTexts.links)
             links(agent).padding(.top, Theme.Cloud.linksTop)
             separator
-            heading("Historique")
+            heading(CloudAgentTexts.history)
             history(agent)
             if agent.id.service == .gitLab {
                 separator
@@ -183,7 +183,7 @@ struct CloudAgentPage: View {
     }
 
     @ViewBuilder private func labels(_ agent: CloudAgent) -> some View {
-        heading("Labels du ticket")
+        heading(CloudAgentTexts.ticketLabels)
         Wrapping(spacing: Theme.Cloud.labelGap) {
             ForEach(agent.labels, id: \.self) {
                 Tag(text: $0, font: Typeface.code(Theme.TextSize.label), height: Theme.Cloud.label)
@@ -215,9 +215,9 @@ struct CloudAgentPage: View {
     private func links(_ agent: CloudAgent) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             if let number = agent.number {
-                link("Ticket \(number)", to: agent.webURL) { Image(systemName: "ticket") }
+                link(CloudAgentTexts.ticket(number), to: agent.webURL) { Image(systemName: "ticket") }
             } else {
-                link("Agent dans Cursor", to: agent.webURL) { Image(systemName: "shippingbox") }
+                link(CloudAgentTexts.agentInCursor, to: agent.webURL) { Image(systemName: "shippingbox") }
             }
             if let title = agent.changeTitle, let url = agent.changeURL {
                 link(title, to: url) { drawn(MergeRequestShape()) }
@@ -272,7 +272,7 @@ struct CloudAgentPage: View {
     @ViewBuilder private func history(_ agent: CloudAgent) -> some View {
         let days = agent.historyDays
         if days.isEmpty {
-            Text("Aucun changement connu.").foregroundStyle(Theme.muted).padding(.top, Theme.Cloud.captionTop)
+            Text(CloudAgentTexts.noKnownChange).foregroundStyle(Theme.muted).padding(.top, Theme.Cloud.captionTop)
         }
         ForEach(days) { day in
             Text(day.caption)
@@ -326,15 +326,15 @@ struct HistoryDay: Equatable, Identifiable {
 extension CloudAgent {
     /// Above its last comment, or its last message in Cursor.
     var messageTitle: String {
-        [id.service == .gitLab ? "Dernier commentaire" : "Dernier message", lastMessage?.author].compactMap(\.self)
-            .joined(separator: " · ")
+        let title = id.service == .gitLab ? CloudAgentTexts.lastComment : CloudAgentTexts.lastMessage
+        return [title, lastMessage?.author].compactMap(\.self).joined(separator: " · ")
     }
 
     /// Its merge request, by the number at the end of its address. Nil without one. GitHub calls it a pull request.
     var changeTitle: String? {
         guard let changeURL, let number = Int(changeURL.lastPathComponent) else { return nil }
         let isOfGitHub = changeURL.deletingLastPathComponent().lastPathComponent == "pull"
-        return isOfGitHub ? "Pull request #\(number)" : "Merge request !\(number)"
+        return isOfGitHub ? CloudAgentTexts.pullRequest(number) : CloudAgentTexts.mergeRequest(number)
     }
 
     /// The web address of its project, to which the links of its comments can be relative.
@@ -352,8 +352,8 @@ extension CloudAgent {
             if let last = days.last, Calendar.current.isDate(step.date, inSameDayAs: last.id) {
                 days[days.count - 1].steps.append(step)
             } else {
-                let day = Calendar.current.isDateInToday(step.date) ? "Aujourd’hui" : step.date.shortDay
-                days.append(HistoryDay(caption: days.isEmpty ? "\(day) · heure locale" : day, steps: [step]))
+                let day = Calendar.current.isDateInToday(step.date) ? CloudAgentTexts.today : step.date.shortDay
+                days.append(HistoryDay(caption: days.isEmpty ? CloudAgentTexts.inLocalTime(day) : day, steps: [step]))
             }
         }
     }
@@ -363,7 +363,8 @@ extension CloudAgent {
         startedAt.map {
             // The date goes to the next line whole.
             let date = $0.dayAndTime.replacing(" ", with: "\u{a0}")
-            return "Label déclencheur posé par moi \(Calendar.current.isDateInToday($0) ? "à" : "le") \(date)."
+            return Calendar.current.isDateInToday($0)
+                ? CloudAgentTexts.triggeredToday(at: date) : CloudAgentTexts.triggered(on: date)
         }
     }
 }
@@ -381,7 +382,7 @@ struct CloudTitle: View {
                 .font(.system(size: Theme.iconSize, weight: .medium))
                 .foregroundStyle(Theme.muted)
                 .accessibilityHidden(true)
-            Text("Mes agents cloud")
+            Text(CloudAgentTexts.myCloudAgents)
                 .font(Typeface.text(Theme.TextSize.body, .medium))
                 .foregroundStyle(Theme.text)
                 .lineLimit(1)
@@ -413,9 +414,9 @@ struct LinkedTicketButton: View {
             follow()
         } label: {
             Image(systemName: "ticket")
-            Text("Ticket lié")
+            Text(CloudAgentTexts.linkedTicket)
         }
-        .help("Ouvrir le ticket #\(agent.id.key)")
+        .help(CloudAgentTexts.openTicket(agent.id.key))
     }
 
     func follow() {

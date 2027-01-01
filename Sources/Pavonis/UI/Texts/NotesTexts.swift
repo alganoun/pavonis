@@ -72,7 +72,6 @@ enum NotesTexts {
             french: (singular: "\(count) note envoyée à \(agent)", plural: "\(count) notes envoyées à \(agent)"),
             english: (singular: "\(count) note sent to \(agent)", plural: "\(count) notes sent to \(agent)"))
     }
-    static var viewTerminal: String { translated(french: "Voir le terminal", english: "View the terminal") }
 
     // MARK: The message to the agent
 

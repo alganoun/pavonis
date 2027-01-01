@@ -103,6 +103,20 @@ private func note(
         }
     }
 
+    @Test func inEnglishWhyTheNotesCouldNotBeSentIsSaid() {
+        AppLanguage.$current.withValue(.english) {
+            let problems: [MessageDraft.Problem] = [.halfTyped, .waiting, .command, .disconnected, .other("No pane.")]
+            #expect(
+                problems.map(\.words) == [
+                    "Not sent: the field of the terminal is not empty. Send or clear its text first.",
+                    "Not sent: answer its question first.",
+                    "Not sent: commands are typed in the terminal.",
+                    "Connection lost. Check the terminal before you send again.",
+                    "Not sent. No pane.",
+                ])
+        }
+    }
+
     @Test func nothingInTheCodeCanEndThePasteAndTypeKeys() {
         let one = file("a.txt", "+x")
         let message = ReviewNote.message(

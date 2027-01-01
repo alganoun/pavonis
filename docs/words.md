@@ -35,6 +35,13 @@ The English of each term that the app shows. Use these words in every part, and 
 | Approbation | Approval | |
 | Regrouper les commits | Squash the commits | |
 | Droit d’un token | Scope of a token | |
+| Label déclencheur | Trigger label | The label of GitLab that starts a cloud agent |
+| Label de suivi | Tracking label | The label that stays on the ticket of every cloud agent |
+| Fournisseur | Provider | What runs cloud agents: a bot of GitLab, or Cursor |
+| Run | Run | One turn of an agent of Cursor |
+| Suivre (un agent) | Follow | |
+| Sous-agent | Subagent | |
+| Outil | Tool | What an agent uses, such as a command |
 
 ## Statuses
 
@@ -46,6 +53,24 @@ The English of each term that the app shows. Use these words in every part, and 
 | Erreur | Error |
 | Inactif | Idle |
 | Session terminée | Session ended |
+
+Cloud agents have « Réponse attendue », « Terminé » and « Erreur » too, and these:
+
+| French | English |
+|---|---|
+| En file | Queued |
+| En cours | Running |
+| Annulé | Canceled |
+| Inconnu | Unknown |
+
+A tool of an agent is:
+
+| French | English |
+|---|---|
+| En cours | Running |
+| Échec | Failed |
+| Interrompu | Interrupted |
+| Refusé | Denied |
 
 ## Tickets
 
@@ -89,6 +114,10 @@ The English of each term that the app shows. Use these words in every part, and 
 | Retour | Back |
 | Continuer | Continue |
 | Régler le projet | Set up the project |
+| Autoriser | Allow |
+| Refuser (ce que demande un agent) | Deny |
+| Arrêter | Stop |
+| Poser, reposer un label | Add, add again |
 
 ## Review
 

@@ -1,7 +1,7 @@
 # Design guide
 
-How Pavonis looks, and the rules that keep it consistent. The app is in French until its [translation](../words.md) is done, so the
-pictures are too. Their names, tickets and code are made up.
+How Pavonis looks, and the rules that keep it consistent. The app opens in French, so the
+pictures are in French too. Their names, tickets and code are made up.
 
 ![A session that waits for an answer](session.png)
 

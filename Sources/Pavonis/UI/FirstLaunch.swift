@@ -102,7 +102,7 @@ struct EmptySpace: View {
                     Button {
                         if let chosen { start([chosen.command]) }
                     } label: {
-                        Label(FirstLaunchTexts.startAgent, systemImage: "plus")
+                        Label(CommonTexts.startAgent, systemImage: "plus")
                     }
                     .buttonStyle(CardButtonStyle(isMain: true))
                     .keyboardShortcut(takesKeys ? .defaultAction : nil)

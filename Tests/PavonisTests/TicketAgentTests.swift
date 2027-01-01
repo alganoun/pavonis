@@ -44,6 +44,20 @@ import Testing
         }
     }
 
+    @Test func inEnglishTheFirstMessageSaysTheTicket() async throws {
+        try await FakeGitLab.with { server in
+            let reader = try GitLabReader(project: server.project, token: server.token, session: server.session)
+            let issue = try #require(try await reader.tickets(now: FakeGitLab.now).issues.first { $0.iid == 1842 })
+            let description = try #require(issue.description?.trimmingCharacters(in: .whitespacesAndNewlines))
+            let branch = TicketAgent.branch(for: issue.iid, title: issue.title)
+            AppLanguage.$current.withValue(.english) {
+                let first = "Work on ticket #1842: Autoriser le remboursement partiel\n\(issue.webUrl.absoluteString)"
+                #expect(TicketAgent.message(for: issue) == "\(first)\n\n\(description)")
+                #expect(TicketAgent.branch(for: issue.iid, title: issue.title) == branch)
+            }
+        }
+    }
+
     @Test(arguments: [
         ("claude", ["claude", "--", "Fais-le"]),
         ("claude --model haiku", ["claude", "--model", "haiku", "--", "Fais-le"]),

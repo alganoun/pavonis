@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 
 /// The language of every text that the app shows. It is chosen when the app opens and stays the same until it quits.
 enum AppLanguage: String, Codable {
@@ -24,6 +24,13 @@ enum AppLanguage: String, Codable {
 /// `scripts/texts.py` checks that both languages have the same values.
 /// The English words for the terms of Pavonis are in `docs/words.md`.
 func translated(french: @autoclosure () -> String, english: @autoclosure () -> String) -> String {
+    AppLanguage.current == .french ? french() : english()
+}
+
+/// The same for a text that holds views, such as a label in the font of the code.
+func translated(
+    french: @autoclosure () -> LocalizedStringKey, english: @autoclosure () -> LocalizedStringKey
+) -> LocalizedStringKey {
     AppLanguage.current == .french ? french() : english()
 }
 

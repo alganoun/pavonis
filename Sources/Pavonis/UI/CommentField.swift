@@ -65,7 +65,7 @@ struct CommentField: View {
     @ViewBuilder private var status: some View {
         switch draft.step {
         case .ready: EmptyView()
-        case .running: note(GitLabTexts.sending, Theme.muted)
+        case .running: note(CommonTexts.sending, Theme.muted)
         case .changed:
             note(CommentTexts.newOnesArrived, Theme.waiting)
         case .failed(let problem): note(CommentTexts.notSent(because: problem.writeMessage), Theme.error)

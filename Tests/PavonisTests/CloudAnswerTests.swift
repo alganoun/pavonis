@@ -193,6 +193,41 @@ import Testing
         }
     }
 
+    @Test func whatIsSentToGitLabIsTheSameInBothLanguages() async throws {
+        var sent: [AppLanguage: [String]] = [:]
+        for language in [AppLanguage.french, .english] {
+            try await AppLanguage.$current.withValue(language) {
+                try await withModel { server, model in
+                    try await start(model, 1842, isConfirmed: true)
+                    let agent = try asking(model)
+                    model.cloud.type("Garde-le visible.", to: agent.id)
+                    await model.cloud.sendAnswer(to: agent.id)
+                    sent[language] = server.writes.map {
+                        "\($0.method) \($0.path) \(String(decoding: $0.body, as: UTF8.self))"
+                    }
+                }
+            }
+        }
+        #expect(sent[.french]?.count == 3 && sent[.french] == sent[.english])
+    }
+
+    @Test func inEnglishALostAnswerNeverSaysThatNothingWasSent() async throws {
+        try await AppLanguage.$current.withValue(.english) {
+            try await withModel { server, model in
+                let (cloud, agent) = (model.cloud, try asking(model))
+                cloud.type("Garde-le visible.", to: agent.id)
+                server.answers { $0.method == "POST" ? .lost : .project }
+                await cloud.sendAnswer(to: agent.id)
+                guard case .failed(let lost) = cloud.answer(to: try asking(model)).step else {
+                    Issue.record("the lost answer is not said")
+                    return
+                }
+                let words = lost.sendingMessage(to: .gitLab)
+                #expect(words.contains("nothing will be sent twice") && !words.contains("Nothing was sent"))
+            }
+        }
+    }
+
     @Test func eachFailureSaysWhatIsLeftToDo() {
         #expect(CloudAgentError.unreachable("").sendingMessage(to: .gitLab).contains("rien ne sera envoyé deux fois"))
         #expect(

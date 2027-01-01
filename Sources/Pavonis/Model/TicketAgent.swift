@@ -34,7 +34,7 @@ struct TicketAgent: Equatable {
     static func folder(for iid: Int, beside repository: String) -> String { "\(repository)-\(iid)" }
 
     static func message(for issue: Issue) -> String {
-        let first = "Travaille sur le ticket #\(issue.iid) : \(issue.title)\n\(issue.webUrl.absoluteString)"
+        let first = LaunchAgentTexts.workOnTicket(issue.iid, issue.title, issue.webUrl.absoluteString)
         let description = issue.description?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return description.isEmpty ? first : "\(first)\n\n\(description)"
     }

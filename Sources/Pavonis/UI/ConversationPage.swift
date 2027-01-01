@@ -17,11 +17,11 @@ struct ConversationPage: View {
         let conversation = feed.state.conversation
         Group {
             if let problem = feed.state.problem {
-                WelcomeCard(title: "Conversation illisible ici", text: problem.words(for: name)) {
+                WelcomeCard(title: ConversationTexts.cannotBeReadHere, text: problem.words(for: name)) {
                     Button {
                         _ = model.toggleConversation()
                     } label: {
-                        Label("Voir le terminal", systemImage: "apple.terminal")
+                        Label(CommonTexts.viewTerminal, systemImage: "apple.terminal")
                     }
                     .buttonStyle(CardButtonStyle(isMain: true))
                     .keyboardShortcut(takesKeys ? .cancelAction : nil)
@@ -82,10 +82,10 @@ private struct ConversationColumn: View {
         let blocks = ConversationBlock.all(items)
         let asks = item.status == .waiting && item.isLive
         if conversation?.beganBefore == true {
-            note("Cette conversation a commencé avant son journal. Le début est dans le terminal.")
+            note(ConversationTexts.beganBefore)
                 .padding(.bottom, Theme.Conversation.blockGap)
         }
-        if feed.state.isRead, items.isEmpty, !asks { note("Rien n’a encore été dit.") }
+        if feed.state.isRead, items.isEmpty, !asks { note(ConversationTexts.nothingSaidYet) }
         if blocks.count > drawn {
             EarlierButton { drawn += Theme.Conversation.blocks }
                 .frame(maxWidth: .infinity)
@@ -155,7 +155,7 @@ private struct ConversationColumn: View {
                         Button {
                             model.showFile(file, root: root)
                         } label: {
-                            Label("Voir \((file as NSString).lastPathComponent)", systemImage: "doc")
+                            Label(ConversationTexts.viewFile((file as NSString).lastPathComponent), systemImage: "doc")
                         }
                     }
                     if model.branches[item.path] != nil {
@@ -163,7 +163,7 @@ private struct ConversationColumn: View {
                             _ = model.toggleChanges()
                         } label: {
                             Label {
-                                Text("Examiner le diff")
+                                Text(ConversationTexts.reviewDiff)
                             } icon: {
                                 ChangesIcon()
                             }
@@ -183,7 +183,7 @@ private struct EarlierButton: View {
     @Environment(PageScroll.self) private var scroll
 
     var body: some View {
-        Button("Afficher ce qui précède") {
+        Button(ConversationTexts.showEarlier) {
             scroll.addAbove()
             more()
         }
@@ -205,7 +205,7 @@ private struct Bubble: View {
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
                 if images > 0 {
-                    Text(verbatim: "\(images) image\(images > 1 ? "s" : "")")
+                    Text(verbatim: ConversationTexts.images(images))
                         .font(Typeface.text(Theme.TextSize.label))
                         .foregroundStyle(Theme.muted)
                 }
@@ -270,7 +270,7 @@ private struct MessageText: View {
         VStack(alignment: .leading, spacing: Theme.Conversation.textTop) {
             MarkdownView(text: message.text, page: ConversationLink.project)
             if message.hasGap {
-                Text("Il manque une partie de ce message : elle est dans le terminal.")
+                Text(ConversationTexts.messageHasGap)
                     .font(Typeface.text(Theme.TextSize.label))
                     .foregroundStyle(Theme.muted)
             }
@@ -399,7 +399,7 @@ struct Detail: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.surface, in: .rect(cornerRadius: Theme.Radius.button))
             if isCut {
-                Text("coupé").font(Typeface.text(Theme.TextSize.secondary)).foregroundStyle(Theme.muted)
+                Text(ConversationTexts.isCut).font(Typeface.text(Theme.TextSize.secondary)).foregroundStyle(Theme.muted)
             }
         }
     }
@@ -416,12 +416,12 @@ private struct RequestCard: View {
             if let request {
                 content(request.call)
                 if let agent = request.agentType {
-                    Text("Demandé par un sous-agent (\(agent)).")
+                    Text(QuestionTexts.askedBySubagent(agent))
                         .font(Typeface.text(Theme.TextSize.label))
                         .foregroundStyle(Theme.muted)
                 }
             } else {
-                Text("Sa question est dans son terminal.")
+                Text(QuestionTexts.isInTerminal)
             }
             TerminalAnswerButton(isMain: true, action: answer)
         }
@@ -448,7 +448,7 @@ private struct RequestCard: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
         case .plan(let plan):
-            Text("Approuver ce plan ?").fontWeight(.semibold)
+            Text(QuestionTexts.approvePlan).fontWeight(.semibold)
             Detail(text: plan)
         default:
             Text(verbatim: call.permission).fontWeight(.semibold)
