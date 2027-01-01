@@ -1,3 +1,5 @@
+<img src="docs/brand/Pavonis-Icon-3D.png" width="112" alt="The icon of Pavonis">
+
 # Pavonis
 
 A native macOS app to work with coding agents: start them in real terminals, see which one waits for an answer, read the
@@ -310,6 +312,7 @@ command and never touch the core you use. GitHub Actions runs all of this on eve
 | [docs/architecture.md](docs/architecture.md) | How it is made, what the core taught, the tests |
 | [docs/measurements.md](docs/measurements.md) | Speed, memory, typing |
 | [docs/logos.md](docs/logos.md) | The terms of the agents' logos |
+| [docs/brand](docs/brand/README.md) | The name and the logo of Pavonis |
 | [docs/words.md](docs/words.md) | The English of each term of the app |
 
 What each key does is in [docs/keyboard.md](docs/keyboard.md).
@@ -317,7 +320,7 @@ How Pavonis looks, and why, is in the [design guide](docs/design/README.md).
 
 ## Licences and names
 
-Pavonis is under the [MIT licence](LICENSE).
+The code of Pavonis is under the [MIT licence](LICENSE). Its name and its logo are not: see [who may use them](docs/brand/README.md).
 
 The licences of what Pavonis ships are in the app, in `Contents/Resources/Licenses`:
 
