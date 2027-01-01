@@ -51,7 +51,8 @@ git into one text and its rows. `DiffView` draws them: the code is an `NSTextVie
 headings over it, so they are never copied. `ReadingMarks` keeps which version of each file was read, for all the sessions.
 
 `ReviewGuide` is what an agent wrote of one version of a file, and `GuideRequest` all that it was given. `GuideWriter` runs the agent
-and reads its answer. `ReviewGuides` keeps the guides and knows which are being written, for all the sessions. Tests use scripts in
+and reads its answer. `ReviewGuides` keeps the guides and knows which are being written, for all the sessions. A guide has the language
+that it was asked in, and is only shown in that one. Tests use scripts in
 place of the agents: a real one uses the user's quota.
 
 `ReviewNotes` keeps the notes on the lines, for all the sessions. `BranchReview` places them on the diff and makes one message of them,

@@ -224,7 +224,7 @@ final class CodeContainer: NSView {
         guard let storage = text.textStorage else { return }
         let old = document
         document = new
-        text.setAccessibilityLabel("Contenu de \((new.path as NSString).lastPathComponent)")
+        text.setAccessibilityLabel(FilesTexts.contentOfFile((new.path as NSString).lastPathComponent))
         guard let old, old.path == new.path else {
             // At the top before the text comes: else TextKit lays it out down to where the file before was.
             text.setSelectedRange(NSRange(location: 0, length: 0))

@@ -40,7 +40,7 @@ struct FileExplorer: View {
         return HStack(spacing: Theme.Space.x2) {
             if browser.search != nil {
                 SearchField(
-                    name: "Rechercher un fichier", text: browser.search?.text ?? "",
+                    name: FilesTexts.searchFile, text: browser.search?.text ?? "",
                     onChange: browser.type, onMove: browser.movePointed, onChoose: browser.takeResult,
                     onCancel: browser.closeSearch, holdsKeyboard: false
                 )
@@ -48,7 +48,7 @@ struct FileExplorer: View {
                 // A new field takes the keys.
                 .id(browser.searchFocus)
             } else {
-                Text("Explorateur")
+                Text(FilesTexts.explorer)
                     .font(Typeface.text(Theme.Files.titleSize, .medium))
                     .lineLimit(1)
                     .accessibilityAddTraits(.isHeader)
@@ -64,8 +64,8 @@ struct FileExplorer: View {
             }
             .buttonStyle(.plain)
             .keyboardShortcut("f")
-            .help("Rechercher un fichier (⌘F)")
-            .accessibilityLabel("Rechercher un fichier")
+            .help(FilesTexts.searchFileWithShortcut)
+            .accessibilityLabel(FilesTexts.searchFile)
         }
         .foregroundStyle(Theme.text)
         .padding(.leading, Theme.Files.titleX)
@@ -83,10 +83,10 @@ struct FileExplorer: View {
                 .padding(.horizontal, Theme.Files.rowMargin)
                 .padding(.bottom, Theme.Files.rowMargin)
                 if browser.rootProblem == .empty {
-                    Text("Ce dossier est vide.").foregroundStyle(Theme.muted)
+                    Text(FilesTexts.emptyFolder).foregroundStyle(Theme.muted)
                 }
             }
-            .accessibilityLabel("Fichiers")
+            .accessibilityLabel(SidebarTexts.files)
             .onScrollGeometryChange(for: [Int].self) { geometry in
                 let pitch = Theme.Files.row + Theme.Files.rowGap
                 return [
@@ -113,7 +113,7 @@ struct FileExplorer: View {
 
     @ViewBuilder private func results(_ search: FileSearch) -> some View {
         if search.isPartial {
-            Text("Seuls les 20 000 premiers fichiers sont cherchés.")
+            Text(SearchTexts.onlyFirstFiles)
                 .font(Typeface.text(Theme.TextSize.secondary))
                 .foregroundStyle(Theme.muted)
                 .padding(.horizontal, Theme.Files.titleX)
@@ -121,7 +121,7 @@ struct FileExplorer: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         if search.results.isEmpty, search.answered == search.text {
-            Text("Aucun fichier trouvé").foregroundStyle(Theme.muted)
+            Text(FilesTexts.noFileFound).foregroundStyle(Theme.muted)
         }
         ScrollViewReader { scroller in
             ScrollView {
@@ -133,7 +133,7 @@ struct FileExplorer: View {
                 .padding(.horizontal, Theme.Files.rowMargin)
                 .padding(.bottom, Theme.Files.rowMargin)
             }
-            .accessibilityLabel("Fichiers trouvés")
+            .accessibilityLabel(FilesTexts.filesFound)
             .onChange(of: search.pointed) { _, path in
                 if let path { scroller.scrollTo(path) }
             }
@@ -165,7 +165,7 @@ private struct FileRowView: View {
                 FileMark(status: mark)
             } else if row.holdsChanges, !row.isOpen {
                 Circle().fill(Theme.working).frame(width: Theme.Files.dot, height: Theme.Files.dot)
-                    .help("Contient des changements")
+                    .help(FilesTexts.containsChanges)
             }
         }
         .opacity(row.isIgnored ? Theme.Files.ignoredOpacity : 1)
@@ -174,13 +174,13 @@ private struct FileRowView: View {
         .contextMenu { PathActions(path: row.path, browser: browser, copy: copy) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken)
-        .accessibilityValue(row.isFolder ? (row.isOpen ? "ouvert" : "fermé") : "")
+        .accessibilityValue(row.isFolder ? (row.isOpen ? FilesTexts.openFolder : FilesTexts.closedFolder) : "")
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { browser.click(row) }
     }
 
     private var spoken: String {
-        let changes = row.holdsChanges && !row.isOpen ? "Contient des changements" : nil
+        let changes = row.holdsChanges && !row.isOpen ? FilesTexts.containsChanges : nil
         return [row.name, row.mark?.words ?? changes].compactMap(\.self).joined(separator: ", ")
     }
 }
@@ -247,8 +247,8 @@ private struct PathActions: View {
     let copy: (String) -> Void
 
     var body: some View {
-        Button("Copier le chemin") { copy(browser.fullPath(path)) }
-        Button("Copier le chemin relatif") { copy(path) }
+        Button(FilesTexts.copyPath) { copy(browser.fullPath(path)) }
+        Button(FilesTexts.copyRelativePath) { copy(path) }
     }
 }
 
@@ -273,17 +273,6 @@ extension FileStatuses.Status {
         case .deleted: "D"
         case .renamed: "R"
         case .conflicted: "!"
-        }
-    }
-
-    var words: String {
-        switch self {
-        case .modified: "Modifié"
-        case .added: "Ajouté"
-        case .untracked: "Nouveau, pas encore suivi par git"
-        case .deleted: "Supprimé"
-        case .renamed: "Renommé"
-        case .conflicted: "En conflit"
         }
     }
 

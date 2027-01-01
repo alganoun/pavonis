@@ -1040,6 +1040,8 @@ enum Theme {
         static let bar: CGFloat = 46
         static let listBarFill = color(0x121315)
         static let switchInset: CGFloat = 11
+        /// The widest icon of a tab.
+        static let tabIcon: CGFloat = 22
         /// A row of the commits, with its two lines.
         static let commit: CGFloat = 46
 

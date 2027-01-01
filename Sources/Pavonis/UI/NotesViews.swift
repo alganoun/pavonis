@@ -16,10 +16,10 @@ struct NoteCard: View {
         let line = row.flatMap { review.text?.rows[$0].line } ?? note.line
         return VStack(alignment: .leading, spacing: Theme.Space.x2) {
             HStack(spacing: Theme.Space.x2) {
-                Text("Note").font(Typeface.text(Theme.TextSize.label, .semibold)).foregroundStyle(Theme.text)
+                Text(NotesTexts.note).font(Typeface.text(Theme.TextSize.label, .semibold)).foregroundStyle(Theme.text)
                 Text(verbatim: line.shown).font(Typeface.code(Theme.TextSize.label)).foregroundStyle(Theme.done)
                 if row == nil {
-                    Text("Cette ligne a changé depuis.").foregroundStyle(Theme.waiting).lineLimit(1)
+                    Text(NotesTexts.lineHasChanged).foregroundStyle(Theme.waiting).lineLimit(1)
                 }
             }
             .font(Typeface.text(Theme.TextSize.label))
@@ -34,25 +34,25 @@ struct NoteCard: View {
                 }
                 .overlay(alignment: .topLeading) {
                     if note.text.isEmpty {
-                        Text("Ce que l’agent doit savoir de cette ligne…")
+                        Text(NotesTexts.placeholder)
                             .foregroundStyle(Theme.muted)
                             .padding(.leading, Theme.Page.editorInset)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
                     }
                 }
-                .accessibilityLabel("Note sur la ligne \(line.number)")
+                .accessibilityLabel(NotesTexts.spokenEditor(line: line.number))
                 // AppKit puts the text a little to the right of its view.
                 .padding(.leading, -Theme.Page.editorInset)
             HStack(spacing: Theme.Space.x2) {
-                Text("Gardée sur ce Mac").font(Typeface.text(Theme.TextSize.label)).foregroundStyle(Theme.muted)
+                Text(NotesTexts.keptOnThisMac).font(Typeface.text(Theme.TextSize.label)).foregroundStyle(Theme.muted)
                     .lineLimit(1)
                 Spacer(minLength: 0)
-                if !note.isEmpty { Button("Supprimer") { review.remove(note) }.buttonStyle(CardButtonStyle()) }
-                Button("Fermer") { review.closeNote() }
+                if !note.isEmpty { Button(CommonTexts.delete) { review.remove(note) }.buttonStyle(CardButtonStyle()) }
+                Button(CommonTexts.close) { review.closeNote() }
                     .buttonStyle(CardButtonStyle())
                     .keyboardShortcut(.return, modifiers: .command)
-                    .help("Fermer la note, qui est gardée (⌘↩)")
+                    .help(NotesTexts.closeNote)
             }
         }
         .font(Typeface.text(Theme.TextSize.body))
@@ -76,7 +76,7 @@ struct NotesButton: View {
         } label: {
             HStack(spacing: Theme.Tickets.switchIconGap) {
                 Image(systemName: "bubble.left").font(.system(size: Theme.Changes.icon))
-                Text("Notes")
+                Text(NotesTexts.notes)
                 if count > 0 { Text(verbatim: "\(count)").monospacedDigit().foregroundStyle(Theme.done) }
             }
             .foregroundStyle(review.isNotesListOpen ? Theme.text : Theme.muted)
@@ -85,7 +85,7 @@ struct NotesButton: View {
         }
         .buttonStyle(.plain)
         .fixedSize()
-        .accessibilityLabel(count > 0 ? "Notes, \(count)" : "Notes")
+        .accessibilityLabel(count > 0 ? NotesTexts.spokenNotes(count) : NotesTexts.notes)
         .accessibilityAddTraits(review.isNotesListOpen ? .isSelected : [])
     }
 }
@@ -99,7 +99,7 @@ struct NotesList: View {
         let notes = review.notes
         Group {
             if notes.isEmpty {
-                Text("Aucune note. Clique sur le + à gauche d’une ligne, ou appuie sur N dans le diff.")
+                Text(NotesTexts.noNote)
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -122,7 +122,7 @@ struct NotesList: View {
         .shadow(color: Theme.shadow, radius: Theme.Space.x3, y: Theme.Space.x1)
         .padding(Theme.Space.x2)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Liste des notes")
+        .accessibilityLabel(NotesTexts.list)
     }
 }
 
@@ -134,9 +134,9 @@ private struct NoteRow: View {
     /// What the user must know before it is sent.
     private var warning: String? {
         guard let file = review.file(of: note) else {
-            return "Ce fichier n’est plus dans les modifications : la note ne sera pas envoyée."
+            return NotesTexts.fileIsGone
         }
-        return file.fingerprint == note.version ? nil : "Le fichier a changé depuis."
+        return file.fingerprint == note.version ? nil : NotesTexts.fileHasChanged
     }
 
     var body: some View {
@@ -172,8 +172,8 @@ private struct NoteRow: View {
                     .frame(width: Theme.Space.x6, height: Theme.Space.x6).contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .help("Supprimer la note")
-            .accessibilityLabel("Supprimer la note")
+            .help(NotesTexts.deleteNote)
+            .accessibilityLabel(NotesTexts.deleteNote)
         }
         .padding(Theme.Space.x2)
         .background(isHovered ? Theme.hover : .clear, in: .rect(cornerRadius: Theme.Radius.button))
@@ -187,7 +187,7 @@ struct ContinueBar: View {
     let review: BranchReview
     let item: SessionItem
 
-    private var agent: String { item.agent?.name ?? "l’agent" }
+    private var agent: String { item.agent?.name ?? NotesTexts.theAgent }
 
     var body: some View {
         HStack(spacing: Theme.Space.x4) {
@@ -201,7 +201,7 @@ struct ContinueBar: View {
             if item.takesMessages {
                 button
             } else if !review.notes.isEmpty {
-                note("Ouvre les modifications d’un agent pour lui envoyer tes notes.")
+                note(NotesTexts.openChangesOfAgent)
             }
         }
         .padding(.horizontal, Theme.Changes.continueTrailing)
@@ -216,8 +216,8 @@ struct ContinueBar: View {
         } label: {
             HStack(spacing: Theme.Space.x2) {
                 Image(systemName: "text.bubble").font(.system(size: Theme.Changes.icon))
-                Text("Continuer avec \(agent)")
-                if count > 0 { Text(verbatim: "· \(count.notes)").foregroundStyle(Theme.done) }
+                Text(NotesTexts.continueWith(agent))
+                if count > 0 { Text(verbatim: "· \(NotesTexts.count(count))").foregroundStyle(Theme.done) }
             }
             .foregroundStyle(Theme.muted)
             .contentShape(.rect)
@@ -225,18 +225,18 @@ struct ContinueBar: View {
         .buttonStyle(.plain)
         .fixedSize()
         .disabled(isRunning || !model.canContinue(in: item.address))
-        .help(count > 0 ? "Envoyer \(count.notes) à \(agent), en un message" : "Écrire à \(agent) dans son terminal")
+        .help(count > 0 ? NotesTexts.send(count, to: agent) : NotesTexts.typeTo(agent))
     }
 
     @ViewBuilder private var status: some View {
         switch review.sending {
         case .none: EmptyView()
-        case .running(let count): note("Envoi de \(count.notes)…")
-        case .sent(let count): note("\(count.notes) envoyée\(count > 1 ? "s" : "") à \(agent)", Theme.working)
+        case .running(let count): note(NotesTexts.sending(count))
+        case .sent(let count): note(NotesTexts.sent(count, to: agent), Theme.working)
         case .failed(let problem):
             note(problem.words, Theme.error)
             if problem == .halfTyped {
-                Button("Voir le terminal") { model.answer(item.address) }.buttonStyle(CardButtonStyle())
+                Button(NotesTexts.viewTerminal) { model.answer(item.address) }.buttonStyle(CardButtonStyle())
             }
         }
     }
@@ -244,9 +244,4 @@ struct ContinueBar: View {
     private func note(_ text: String, _ color: Color = Theme.muted) -> some View {
         Text(verbatim: text).foregroundStyle(color).lineLimit(1).truncationMode(.tail).help(text)
     }
-}
-
-extension Int {
-    /// « 3 notes »
-    fileprivate var notes: String { "\(self) note\(self > 1 ? "s" : "")" }
 }

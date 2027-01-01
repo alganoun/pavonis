@@ -78,6 +78,31 @@ private func note(
                 """)
     }
 
+    @Test func inEnglishTheMessageIsAllInEnglish() {
+        let (one, two) = (file("a.ts", " a", "-b", "+c"), file("b.ts", "+x"))
+        AppLanguage.$current.withValue(.english) {
+            let message = ReviewNote.message(
+                [note(2, isRemoved: true, on: one, "b", "Why?"), note(1, on: two, "z", "Check.")],
+                on: [one, file("b.ts", "+new", "+x")])
+            #expect(
+                message == """
+                    Here are 2 review notes on the changes of this folder. Address them all.
+
+                    1. a.ts, deleted line 2
+                    > b
+                    Why?
+
+                    2. b.ts, line 1 when I wrote this note (the file has changed since)
+                    > z
+                    Check.
+                    """)
+            #expect(
+                ReviewNote.message([note(2, on: one, "c", "Check.")], on: [one])
+                    == "Here is one review note on the changes of this folder. Address it.\n\n"
+                    + "1. a.ts, line 2\n> c\nCheck.")
+        }
+    }
+
     @Test func nothingInTheCodeCanEndThePasteAndTypeKeys() {
         let one = file("a.txt", "+x")
         let message = ReviewNote.message(

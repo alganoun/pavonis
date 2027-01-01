@@ -133,7 +133,7 @@ final class DiffContainer: NSView {
     /// For a diff that can have notes.
     func offerNotes() {
         text.setAccessibilityCustomActions([
-            NSAccessibilityCustomAction(name: "Écrire une note sur la ligne du curseur") { [weak self] in
+            NSAccessibilityCustomAction(name: DiffTexts.writeNoteOnCursorLine) { [weak self] in
                 self?.noteAtCursor()
                 return true
             }
@@ -407,10 +407,10 @@ final class DiffContainer: NSView {
 
     private static func label(_ shown: BranchReview.Shown) -> String {
         switch shown {
-        case .file(let path): "Diff de \((path as NSString).lastPathComponent)"
-        case .all: "Diff de tous les fichiers"
-        case .commit(let hash): "Diff du commit \(hash.shortHash)"
-        case .request(let iid): "Diff de la merge request \(iid)"
+        case .file(let path): DiffTexts.diffOfFile((path as NSString).lastPathComponent)
+        case .all: DiffTexts.diffOfAllFiles
+        case .commit(let hash): DiffTexts.diffOfCommit(hash.shortHash)
+        case .request(let iid): DiffTexts.diffOfRequest(iid)
         }
     }
 }

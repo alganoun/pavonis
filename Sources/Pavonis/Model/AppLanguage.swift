@@ -1,7 +1,7 @@
 import Foundation
 
 /// The language of every text that the app shows. It is chosen when the app opens and stays the same until it quits.
-enum AppLanguage: String {
+enum AppLanguage: String, Codable {
     case french = "fr", english = "en"
 
     /// French, whatever the language of the Mac, until every text has its English. `--language en` is for developers.

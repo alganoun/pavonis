@@ -66,7 +66,7 @@ struct ChangesScreen: View {
                     }
                 }
             } else {
-                AfterAWhile { FileMessage(text: "Lecture des modifications…") }
+                AfterAWhile { FileMessage(text: ChangesTexts.reading) }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -115,27 +115,16 @@ struct ChangesScreen: View {
                 place: review.place, keep: { review.place = $0 }, copy: copy, leave: leave,
                 review: { review.press($0) })
         } else if case .commit = review.diff?.shown {
-            FileMessage(text: "Ce commit ne change aucun fichier.")
+            FileMessage(text: ChangesTexts.commitChangesNoFile)
         } else if changes.files.isEmpty {
             FileMessage(
                 text: changes.base.name == "HEAD"
-                    ? "Aucune modification depuis le dernier commit."
-                    : "Aucune modification par rapport à \(changes.base.shownName).")
+                    ? ChangesTexts.noChangeSinceLastCommit
+                    : ChangesTexts.noChange(comparedWith: changes.base.shownName))
         } else if review.shown == nil {
-            FileMessage(text: "Choisis un fichier dans la liste.")
+            FileMessage(text: ChangesTexts.chooseInList)
         } else {
             Color.clear
-        }
-    }
-}
-
-extension BranchReview.Problem {
-    /// What the page says in place of the changes.
-    var words: String {
-        switch self {
-        case .notARepository: "Ce dossier n’est pas dans un dépôt git."
-        case .noGit: "La commande « git » est introuvable dans le PATH de ton shell."
-        case .refused(let words): "git a refusé. Il dit : \(words)"
         }
     }
 }
@@ -167,16 +156,16 @@ private struct ChangesList<Guide: View>: View {
             switch review.tab {
             case .guide: guide
             case .files:
-                rows(changes.files, height: Theme.Files.row, label: "Fichiers changés") {
+                rows(changes.files, height: Theme.Files.row, label: ChangesTexts.changedFiles) {
                     ChangedFileRow(file: $0, review: review)
                 }
             case .commits:
                 if changes.commits.isEmpty {
                     FileMessage(
                         text: changes.base.name == "HEAD"
-                            ? "Aucun commit à montrer." : "Aucun commit depuis \(changes.base.shownName).")
+                            ? ChangesTexts.noCommitToShow : ChangesTexts.noCommit(since: changes.base.shownName))
                 } else {
-                    rows(changes.commits, height: Theme.Changes.commit, label: "Commits") {
+                    rows(changes.commits, height: Theme.Changes.commit, label: ChangesTexts.commits) {
                         CommitRow(commit: $0, review: review)
                     }
                 }
@@ -192,14 +181,21 @@ private struct ChangesList<Guide: View>: View {
         {
             .init(value: tab, title: title, icon: icons ? icon : nil)
         }
+        let choices = [
+            choice(.guide, GuideTexts.guide, "book"),
+            choice(.files, ChangesTexts.filesTab(changes.files.count), "list.bullet"),
+            choice(.commits, ChangesTexts.commitsTab(changes.commits.count), "circle.and.line.horizontal"),
+        ]
+        let words = choices.map { ChangesTitle.textWidth($0.title, medium: true) }.max() ?? 0
+        let icon = icons ? Theme.Changes.tabIcon + Theme.Tickets.switchIconGap : 0
         return SegmentedSwitch(
-            choices: [
-                choice(.guide, "Guide", "book"),
-                choice(.files, "Fichiers \(changes.files.count)", "list.bullet"),
-                choice(.commits, "Commits \(changes.commits.count)", "circle.and.line.horizontal"),
-            ],
-            chosen: review.tab, height: Theme.Tickets.stagesHeight, chosenHeight: Theme.Tickets.stageChosen
+            choices: choices, chosen: review.tab, height: Theme.Tickets.stagesHeight,
+            chosenHeight: Theme.Tickets.stageChosen
         ) { review.open($0) }
+        // The tabs have the same width, so the longest one says how much they need.
+        .frame(
+            idealWidth: CGFloat(choices.count) * (words + icon) + Theme.Tickets.stagesHeight - Theme.Tickets.stageChosen
+        )
     }
 
     /// The chosen one, by the id of its row.
@@ -281,21 +277,19 @@ private struct ChangedFileRow: View {
         .accessibilityAction { review.click(.file(file.path)) }
         .accessibilityActions {
             if reading == .read {
-                Button(ReadMark.unmarkWords) { review.unmark(file.path) }
+                Button(ChangesTexts.markAsNotReviewed) { review.unmark(file.path) }
             }
         }
     }
 
     private var spokenCounts: String {
-        guard let added = file.added, let removed = file.removed else { return "binaire" }
-        return "\(added) lignes ajoutées, \(removed) supprimées"
+        guard let added = file.added, let removed = file.removed else { return ChangesTexts.binary }
+        return ChangesTexts.spokenLines(added: added, removed: removed)
     }
 }
 
 /// At the end of the row of a file: a check that unmarks it once it is read, a dot when it has to be read again.
 private struct ReadMark: View {
-    static let unmarkWords = "Marquer comme non relu"
-
     let reading: ReadingMarks.Reading
     let unmark: () -> Void
 
@@ -313,24 +307,13 @@ private struct ReadMark: View {
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .help(Self.unmarkWords)
+            .help(ChangesTexts.markAsNotReviewed)
         case .toReadAgain:
             Circle()
                 .fill(Theme.waiting)
                 .frame(width: Theme.Files.dot, height: Theme.Files.dot)
                 .frame(width: width)
-                .help("À relire")
-        }
-    }
-}
-
-extension ReadingMarks.Reading {
-    /// What VoiceOver adds to the row of the file.
-    fileprivate var words: String {
-        switch self {
-        case .toRead: ""
-        case .read: "relu"
-        case .toReadAgain: "à relire"
+                .help(ChangesTexts.toReviewAgain)
         }
     }
 }
@@ -380,7 +363,7 @@ struct LineCounts: View {
                 Text(verbatim: "+\(added)").foregroundStyle(Theme.working)
                 Text(verbatim: "-\(removed)").foregroundStyle(Theme.error)
             } else {
-                Text("binaire").foregroundStyle(Theme.muted)
+                Text(ChangesTexts.binary).foregroundStyle(Theme.muted)
             }
         }
         .font(Typeface.code(Theme.TextSize.label))
@@ -404,7 +387,7 @@ private struct DiffBar: View {
         let icon = Theme.Changes.icon
         let button = Theme.Space.x6
         let isAll = review.shown == .all
-        let grow = review.isListHidden ? "Afficher la liste" : "Agrandir le diff"
+        let grow = review.isListHidden ? ChangesTexts.showList : ChangesTexts.expandDiff
         HStack(spacing: 0) {
             // What is on screen, which can be behind the choice.
             if let shown = review.diff?.shown {
@@ -425,7 +408,7 @@ private struct DiffBar: View {
             } label: {
                 HStack(spacing: Theme.Tickets.switchIconGap) {
                     Image(systemName: "list.bullet").font(.system(size: icon))
-                    Text("Tous les fichiers")
+                    Text(ChangesTexts.allFiles)
                 }
                 .foregroundStyle(isAll ? Theme.text : Theme.muted)
                 .frame(height: button)
@@ -462,7 +445,7 @@ private struct DiffBar: View {
         case .all:
             let count = changes.files.count
             named(
-                AttributedString("\(count) fichier\(count > 1 ? "s" : "")"), help: nil,
+                AttributedString(ChangesTexts.fileCount(count)), help: nil,
                 added: changes.added, removed: changes.removed)
         case .commit(let hash):
             if let commit = changes.commits.first(where: { $0.id == hash }) {
@@ -537,8 +520,8 @@ struct ChangesTitle: View {
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .help("Retour au terminal (Échap)")
-            .accessibilityLabel("Retour au terminal")
+            .help(ChangesTexts.backToTerminalWithShortcut)
+            .accessibilityLabel(ChangesTexts.backToTerminal)
             if let row = model.ticket(of: item.address) {
                 TicketStatusIcon(group: row.group).help(row.group.title)
                 Text(verbatim: "#\(row.issue.iid)")
@@ -626,7 +609,8 @@ struct ChangesBranch: View {
         .help(told.joined(separator: "\n"))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
-            "Branche \(branch)" + (other.map { ", comparée à \(Self.name($0, beside: branch))" } ?? ""))
+            SessionBarTexts.branch(branch)
+                + (other.map { ChangesTexts.comparedWith(Self.name($0, beside: branch)) } ?? ""))
     }
 
     /// With its remote when the branch has the same name: « main → main » would say nothing.

@@ -41,14 +41,11 @@ struct ReviewNote: Codable, Equatable, Identifiable, Sendable {
             diffs[note.path] = diff
             return note.row(in: diff, diff.rows.indices, of: file).flatMap { diff.rows[$0].line }
         }
-        let start =
-            notes.count == 1
-            ? "Voici une note de relecture sur les modifications de ce dossier. Traite-la."
-            : "Voici \(notes.count) notes de relecture sur les modifications de ce dossier. Traite-les toutes."
+        let start = NotesTexts.messageStart(notes.count)
         let parts = notes.enumerated().map { index, note in
             let now = line(of: note)
-            let line = (note.line.isRemoved ? "ligne supprimée " : "ligne ") + "\((now ?? note.line).number)"
-            let changed = now == nil ? " quand j’ai écrit cette note (le fichier a changé depuis)" : ""
+            let line = NotesTexts.messageLine((now ?? note.line).number, isRemoved: note.line.isRemoved)
+            let changed = now == nil ? NotesTexts.messageFileHasChanged : ""
             let code = note.code.trimmingCharacters(in: .whitespaces)
             return [
                 "\(index + 1). \(note.path), \(line)\(changed)",
