@@ -12,10 +12,10 @@ What Pavonis is: [product.md](product.md). The issues hold the details; this pag
 | Cloud agents | Agents started with GitLab labels, and those of Cursor | On fake servers only: no real bot nor key of Cursor |
 | Oversight | Activity of every space, inbox, search, quotas, and a session read as a conversation | Real programs on made-up models, and a fake GitLab |
 | Sharing | A disk image, and updates from the app | `scripts/updates.sh`, on one Mac and a local server |
+| Two languages | French on a Mac in French, English on any other, or the one chosen for Pavonis alone | `scripts/standalone.sh` and `scripts/updates.sh` in both |
 
 ## What is left
 
-- **English.** Every text has it, behind `--language en`. The app still opens in French on any Mac.
 - **The memory** while the terminal draws is over 100 MB. See [the figures](measurements.md#a-click-after-the-early-request).
 - **A certificate of Apple.** Without it, macOS asks for a confirmation in its settings at the first opening of a download.
 - **A try on a real GitLab project**, with real bots and a real key of Cursor.
