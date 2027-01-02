@@ -736,7 +736,7 @@ struct PageColumn<Content: View>: View {
                 content: $0.contentSize.height)
         } action: { _, place in
             // Not to the edge: in a real window, the page then stayed at the end that it had before.
-            if let offset = scroll.move(to: place, followsEnd: followsEnd) { scroll.position.scrollTo(y: offset) }
+            if let offset = scroll.move(to: place, followsEnd: followsEnd) { scroll.goAfterLayout(to: offset) }
         }
         .background {
             if takesKeys {
@@ -793,6 +793,8 @@ final class PageScroll {
     /// The reader is at the end. A new page is.
     @ObservationIgnored private(set) var isAtEnd = true
     @ObservationIgnored private var isAddingAbove = false
+    /// Where to go once the layout is over.
+    @ObservationIgnored private var next: CGFloat?
 
     /// Something is about to be added above: what is in sight stays there.
     func addAbove() { isAddingAbove = true }
@@ -809,6 +811,18 @@ final class PageScroll {
             return old.offset + new.content - old.content
         }
         return followsEnd && isAtEnd ? new.end : nil
+    }
+
+    /// Goes once, to the last offset asked for. A window that jumps to another size can give the page two heights in one
+    /// layout. Two requests in that layout freeze the app: SwiftUI goes from one to the other and back, forever.
+    func goAfterLayout(to offset: CGFloat) {
+        let isAsked = next != nil
+        next = offset
+        guard !isAsked else { return }
+        Task {
+            if let next { position.scrollTo(y: next) }
+            next = nil
+        }
     }
 
     func press(_ key: PageKey) {
