@@ -1,18 +1,27 @@
 #!/bin/sh
 # Installs an older Pavonis from its disk image and lets it update itself to this version, found on a local server, while
 # a program runs in it. Before that, three updates that were changed or not signed must be refused.
-# usage: scripts/updates.sh      builds the app first. The pictures and what each window said are kept in build/updates-check/.
+# usage: scripts/updates.sh [--language fr]      in English without it. Builds the app first. The pictures and what each window
+# said are kept in build/updates-check/<language>/.
 # It has a home folder, settings, a core and keys of its own. The user's are never touched.
 set -eu
 cd "$(dirname "$0")/.."
 fail() { echo "updates: FAIL $*" >&2; exit 1; }
 say() { echo "updates: $*"; }
 
+language=en
+if [ "${1:-}" = --language ]; then language="${2:-}"; fi
+case "$language" in
+    en) badly_signed="improperly signed" ;;
+    fr) badly_signed="mal signé" ;;
+    *) fail "the language is en or fr" ;;
+esac
+
 # This check makes a release of its own there, and removes it.
 for made in build/updates build/Pavonis-*.dmg; do [ ! -e "$made" ] || fail "$made is there: move your release first"; done
 unset PAVONIS_FEED PAVONIS_PUBLIC_KEY PAVONIS_UPDATE_KEY
 
-proof="$PWD/build/updates-check"
+proof="$PWD/build/updates-check/$language"
 rm -rf "$proof" && mkdir -p "$proof"
 # Short: the core's socket path must fit in 103 bytes.
 home="$(cd "$(mktemp -d /tmp/pavonis-update.XXXXXX)" && pwd -P)"
@@ -156,8 +165,7 @@ quit_app
 # Follows the windows of the update, as the user who presses Return in each.
 follow() { # <name>
     mkdir "$proof/$1"
-    # Pavonis speaks French on a Mac in English too.
-    "$app/Contents/MacOS/Pavonis" --update "$proof/$1" -AppleLanguages "(en)" >"$proof/$1/said.txt" 2>"$proof/$1/errors.log" &
+    "$app/Contents/MacOS/Pavonis" --update "$proof/$1" -AppleLanguages "($language)" >"$proof/$1/said.txt" 2>"$proof/$1/errors.log" &
     window=$!
     (sleep 120 && kill -9 $window) 2>/dev/null &
     guard=$!
@@ -184,17 +192,17 @@ with open(sys.argv[1], "r+b") as image:
     image.seek(1_000_000)
     image.write(bytes([byte ^ 1]))
 PY
-refused changed-image "mal signée"
+refused changed-image "$badly_signed"
 cp "build/updates/Pavonis-$version.dmg" "$served"
 
 # The feed keeps its signature, made again, but not the one of the image.
 sed 's/ sparkle:edSignature="[^"]*"//' "$proof/appcast.xml" >"$work/served/appcast.xml"
 "$sign_update" --ed-key-file "$work/key" "$work/served/appcast.xml" >/dev/null 2>&1
-refused unsigned-image "mal signée"
+refused unsigned-image "$badly_signed"
 
 cp "$proof/appcast.xml" "$work/served/appcast.xml"
 "$sign_update" --ed-key-file "$work/other-key" "$work/served/appcast.xml" >/dev/null 2>&1
-refused feed-of-another-key "mal signé"
+refused feed-of-another-key "$badly_signed"
 cp "$proof/appcast.xml" "$work/served/appcast.xml"
 
 # As on another day.

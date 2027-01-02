@@ -34,7 +34,7 @@ enum WindowCapture {
 /// `Pavonis --select t7 --losses out.png` says what the window shows each time the core is back. `scripts/losses.py` runs it;
 /// `Pavonis --update folder` looks for an update, says what each window of it holds, saves it and presses its first button.
 /// `scripts/updates.sh` runs it.
-/// `--language en` can be added to each: see `AppLanguage`.
+/// `-AppleLanguages "(en)"` or `"(fr)"` can be added to each: macOS then gives that language to this launch alone.
 struct LaunchOptions {
     var select: String?
     var image: String?

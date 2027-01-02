@@ -29,7 +29,7 @@ func printCloudAgents(
         do {
             let project = try GitLabProject(host: config.repository.host, path: config.repository.project)
             guard let token = try tokens.token(for: project.host) else {
-                complain("\(title): no token for \(project.host). Add it in Pavonis, \"Projet GitLab…\".")
+                complain("\(title): no token for \(project.host). Add it in Pavonis, \"GitLab project…\".")
                 code = 1
                 continue
             }

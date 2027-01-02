@@ -4,13 +4,15 @@ import SwiftUI
 enum AppLanguage: String, Codable {
     case french = "fr", english = "en"
 
-    /// French, whatever the language of the Mac, until every text has its English. `--language en` is for developers.
     /// Task local, so that a test can read both languages while others run.
-    @TaskLocal static var current = AppLanguage(arguments: CommandLine.arguments)
+    @TaskLocal static var current = AppLanguage(of: .main)
 
-    init(arguments: [String]) {
-        let value = arguments.firstIndex(of: "--language").map { arguments[($0 + 1)...].first ?? "" }
-        self = value.flatMap(AppLanguage.init) ?? .french
+    /// The one that macOS chose among those that `scripts/bundle.sh` declares. It looks at the language given to Pavonis alone in its
+    /// settings, then at those of the Mac, and takes English when it finds neither. Its own menus and Sparkle have the same.
+    /// Without an app around it, as in the tests and with `swift run`, a program declares none, and is in French on any Mac.
+    init(of program: Bundle) {
+        let chosen = program.localizations.isEmpty ? nil : program.preferredLocalizations.first
+        self = chosen.flatMap(AppLanguage.init) ?? .french
     }
 
     /// For dates, times, sizes and lists. Never the one of the Mac, whose language can be another one.

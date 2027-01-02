@@ -18,14 +18,10 @@ import Testing
     /// macOS puts a narrow space before "PM".
     private func plain(_ text: String) -> String { text.replacing("\u{202f}", with: " ") }
 
-    @Test(arguments: [[], ["--language"], ["--language", "de"], ["--image", "en"], ["--language", "fr"]])
-    func isFrenchUnlessAskedOtherwise(_ options: [String]) {
-        #expect(AppLanguage(arguments: ["Pavonis"] + options) == .french)
+    /// The tests read French on any Mac. `scripts/standalone.sh` checks the language of the app itself.
+    @Test func aProgramWithoutAnAppIsInFrench() {
+        #expect(AppLanguage(of: .main) == .french)
         #expect(AppLanguage.current == .french)
-    }
-
-    @Test func theOptionOfDevelopersGivesEnglish() {
-        #expect(AppLanguage(arguments: ["Pavonis", "--language", "en"]) == .english)
     }
 
     @Test func aTextFollowsTheLanguage() {
