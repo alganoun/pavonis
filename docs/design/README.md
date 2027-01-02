@@ -1,7 +1,7 @@
 # Design guide
 
-How Pavonis looks, and the rules that keep it consistent. Pavonis is in English or in French, and
-these pictures are in French. Their names, tickets and code are made up.
+How Pavonis looks, and the rules that keep it consistent. The names, tickets and code in the
+pictures are made up.
 
 ![A session that waits for an answer](session.png)
 
