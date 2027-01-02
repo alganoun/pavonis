@@ -87,6 +87,32 @@ import Testing
         #expect(Conversation.Notice.task(summary: "Background command done").words == "Background command done")
     }
 
+    @Test func inEnglishARowSaysWhatItDid() throws {
+        try AppLanguage.$current.withValue(.english) {
+            let edit = try row(.edit("/web/refund.ts"))
+            #expect(edit.call.title == "Edit refund.ts" && edit.side == "Running")
+            #expect(edit.call.permission == "Allow: Edit refund.ts?")
+            #expect(edit.with(.stopped).side == "Interrupted")
+            #expect(try row(.search("frais"), .failed("Rien")).side == "Failed")
+            #expect(try row(.read("/a"), .denied("No")).side == "Denied")
+            #expect(try row(.write("/a")).call.title == "Write a")
+            #expect(try row(.delete("/a")).call.title == "Delete a")
+            #expect(try row(.search("frais")).call.title == "Search for “frais”")
+            #expect(try row(.delegate(description: "Tests", type: nil)).call.title == "Subagent: Tests")
+            for (count, words) in [(0, "0 files"), (1, "1 file"), (2, "2 files")] {
+                var result = ToolResult()
+                result.filesFound = count
+                #expect(try row(.search("frais"), .done(result)).side == words)
+            }
+        }
+    }
+
+    @Test func theEndOfASubAgentIsSaidInEnglish() {
+        AppLanguage.$current.withValue(.english) {
+            #expect(Conversation.Notice.task(summary: "Agent \"Tests\" finished").words == "Subagent done: Tests")
+        }
+    }
+
     @Test func aLinkOfTheAgentOpensAWebPageOrAFileThatExists() throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "pavonis-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }

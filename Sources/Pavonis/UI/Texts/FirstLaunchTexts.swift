@@ -28,7 +28,6 @@ enum FirstLaunchTexts {
                 + "You can still use the terminal.")
     }
 
-    static var startAgent: String { translated(french: "Lancer un agent", english: "Start an agent") }
     static var terminalOnly: String { translated(french: "Terminal seul", english: "Terminal only") }
     static var terminalOnlyWithShortcut: String {
         translated(french: "Terminal seul (⌘T)", english: "Terminal only (⌘T)")

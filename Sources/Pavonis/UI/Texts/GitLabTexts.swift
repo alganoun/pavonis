@@ -2,8 +2,6 @@
 enum GitLabTexts {
     static var openInGitLab: String { translated(french: "Ouvrir dans GitLab", english: "Open in GitLab") }
     static var refresh: String { translated(french: "Actualiser", english: "Refresh") }
-    static var send: String { translated(french: "Envoyer", english: "Send") }
-    static var sending: String { translated(french: "Envoi…", english: "Sending…") }
     static var undo: String { translated(french: "Rétablir", english: "Undo") }
 
     /// The way back to the page before, whose name is given.

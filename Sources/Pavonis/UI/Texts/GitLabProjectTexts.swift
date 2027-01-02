@@ -27,7 +27,6 @@ enum GitLabProjectTexts {
     static var token: String { translated(french: "Token", english: "Token") }
     static var tokenExample: String { translated(french: "glpat-…", english: "glpat-…") }
     static var tokenIsInKeychain: String { translated(french: "Dans le Trousseau", english: "In the Keychain") }
-    static var removeToken: String { translated(french: "Retirer", english: "Remove") }
     static var tokenExplanation: String {
         translated(
             french: "Pour lire les tickets, le droit « read_api » suffit. Pour les changer, il faut « api ». "

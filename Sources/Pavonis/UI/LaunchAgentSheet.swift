@@ -12,7 +12,7 @@ struct LaunchAgentLabel: View {
     var body: some View {
         HStack(spacing: Theme.LaunchAgent.iconGap) {
             BotIcon(size: Theme.LaunchAgent.icon)
-            if !isShort { Text("Lancer un agent") }
+            if !isShort { Text(CommonTexts.startAgent) }
         }
     }
 }
@@ -89,7 +89,7 @@ struct LaunchAgentSheet: View {
             if let source, isConfirming {
                 confirmation(source)
             } else {
-                Text("Lancer un agent").sheetTitle()
+                Text(CommonTexts.startAgent).sheetTitle()
                 Text(verbatim: "#\(row.issue.iid) · \(row.issue.title)").foregroundStyle(Theme.muted).lineLimit(2)
                 if !sources.isEmpty { places }
                 if let source {
@@ -122,13 +122,13 @@ struct LaunchAgentSheet: View {
 
     private var fields: some View {
         Form {
-            TextField("Commande", text: $agent.command, prompt: Text(AgentCommand.claudeCode))
+            TextField(LaunchAgentTexts.command, text: $agent.command, prompt: Text(AgentCommand.claudeCode))
                 .focused($focus, equals: .command)
             Group {
-                TextField("Dossier", text: $agent.folder)
-                TextField("Branche", text: $agent.branch)
-                TextField("À partir de", text: $agent.start)
-                LabeledContent("Message") { message($agent.message) }
+                TextField(LaunchAgentTexts.folder, text: $agent.folder)
+                TextField(LaunchAgentTexts.branch, text: $agent.branch)
+                TextField(LaunchAgentTexts.startingFrom, text: $agent.start)
+                LabeledContent(LaunchAgentTexts.message) { message($agent.message) }
             }
             .disabled(draft == nil)
         }
@@ -146,7 +146,7 @@ struct LaunchAgentSheet: View {
             .background(Theme.hover, in: shape)
             .overlay { shape.strokeBorder(Theme.border) }
             .focused($focus, equals: .message)
-            .accessibilityLabel("Message")
+            .accessibilityLabel(LaunchAgentTexts.message)
             // Else its label is above it.
             .alignmentGuide(.firstTextBaseline) { _ in Theme.LaunchAgent.firstLine }
     }
@@ -154,13 +154,15 @@ struct LaunchAgentSheet: View {
     private var buttons: some View {
         HStack {
             if isStarting {
-                Text("Création du dossier…").foregroundStyle(Theme.muted)
+                Text(LaunchAgentTexts.creatingFolder).foregroundStyle(Theme.muted)
             } else if draft == nil, problem == nil {
-                Text("Lecture du dépôt…").foregroundStyle(Theme.muted)
+                Text(LaunchAgentTexts.readingRepository).foregroundStyle(Theme.muted)
             }
             Spacer()
-            if !isStarting { Button("Annuler", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction) }
-            Button("Démarrer") { Task { await start() } }
+            if !isStarting {
+                Button(CommonTexts.cancel, role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+            }
+            Button(LaunchAgentTexts.start) { Task { await start() } }
                 // In the message, Return is a new line.
                 .keyboardShortcut(focus == .message ? nil : .defaultAction)
                 .buttonStyle(PrimaryButtonStyle())
@@ -172,9 +174,9 @@ struct LaunchAgentSheet: View {
 
     private var places: some View {
         SegmentedSwitch(
-            choices: [.init(value: Place.mac, title: "Sur ce Mac", icon: "laptopcomputer")]
+            choices: [.init(value: Place.mac, title: LaunchAgentTexts.onThisMac, icon: "laptopcomputer")]
                 + sources.map {
-                    .init(value: .cloud($0.service), title: "Via \($0.service.words)", icon: "cloud")
+                    .init(value: .cloud($0.service), title: LaunchAgentTexts.via($0.service.words), icon: "cloud")
                 },
             chosen: place, height: Theme.Tickets.switchHeight, chosenHeight: Theme.Tickets.switchChosen
         ) { place = $0 }
@@ -182,13 +184,13 @@ struct LaunchAgentSheet: View {
         .disabled(isStarting)
         // Else the label takes the place of those of the two buttons.
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Où l’agent travaille")
+        .accessibilityLabel(LaunchAgentTexts.place)
     }
 
     /// What will be sent, before it is.
     @ViewBuilder private func cloudSteps(_ source: CloudFollowing.Source) -> some View {
         if let working {
-            paragraph("Ton agent cloud est déjà sur ce ticket : \(working.status.words.lowercased()).", Theme.text)
+            paragraph(LaunchAgentTexts.isAlreadyOnTicket(working.status.words.lowercased()), Theme.text)
         } else if isBlocked(source) {
             // Its advice is in place of what would be sent.
         } else if case .cursor(let config) = source.start {
@@ -196,26 +198,27 @@ struct LaunchAgentSheet: View {
                 isStarting || unconfirmedPrompt != nil)
             VStack(alignment: .leading, spacing: Theme.Space.x1) {
                 if let branch = config.startingBranch {
-                    Text("Cursor travaille dans \(source.repository.project), à partir de \(code(branch)).")
+                    Text(LaunchAgentTexts.cursorWorks(in: source.repository.project, from: code(branch)))
                 } else {
-                    Text(
-                        verbatim:
-                            "Cursor travaille dans \(source.repository.project), à partir de la branche par défaut.")
+                    Text(verbatim: LaunchAgentTexts.cursorWorksFromDefaultBranch(in: source.repository.project))
                 }
-                if config.opensMergeRequest { Text("Il ouvre une merge request quand il a terminé.") }
+                if config.opensMergeRequest { Text(LaunchAgentTexts.cursorOpensMergeRequest) }
             }
             .fixedSize(horizontal: false, vertical: true)
-            paragraph("L’agent utilise ta clé et compte dans ton abonnement Cursor.", Theme.muted)
+            paragraph(LaunchAgentTexts.cursorUsesYourKey, Theme.muted)
         } else if case .labels(let trigger, let followLabel) = source.start {
-            let verb = row.issue.labels.contains(trigger) ? "Reposer" : "Poser"
-            let label = code(trigger)
+            let isThere = row.issue.labels.contains(trigger)
+            let (label, ticket) = (code(trigger), String(row.issue.iid))
             let follow = followLabel.flatMap { row.issue.labels.contains($0) ? nil : $0 }
             VStack(alignment: .leading, spacing: Theme.Space.x1) {
-                Text("1. \(verb) le label \(label) sur #\(String(row.issue.iid)).")
-                if let follow { Text("    Avec \(code(follow)), qui sert à suivre l’agent.") }
-                Text(verbatim: "2. Le bot du projet \(source.repository.project) lance l’agent.")
+                Text(
+                    isThere
+                        ? LaunchAgentTexts.firstAddLabelAgain(label, to: ticket)
+                        : LaunchAgentTexts.firstAddLabel(label, to: ticket))
+                if let follow { Text(LaunchAgentTexts.withTrackingLabel(code(follow))) }
+                Text(verbatim: LaunchAgentTexts.thenBotStarts(in: source.repository.project))
             }
-            paragraph("L’agent travaille sur GitLab, pas sur ce Mac. Sa page le suit.", Theme.muted)
+            paragraph(LaunchAgentTexts.worksOnGitLab, Theme.muted)
         }
         if let cloudProblem, cloudProblem.service == source.service {
             paragraph(cloudProblem.text, Theme.error).textSelection(.enabled)
@@ -234,10 +237,12 @@ struct LaunchAgentSheet: View {
 
     private func cloudButtons(_ source: CloudFollowing.Source) -> some View {
         HStack {
-            if isStarting { Text("Envoi à \(source.service.words)…").foregroundStyle(Theme.muted) }
+            if isStarting { Text(LaunchAgentTexts.sending(to: source.service.words)).foregroundStyle(Theme.muted) }
             Spacer()
-            if !isStarting { Button("Annuler", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction) }
-            Button(working == nil ? "Démarrer" : "Voir l’agent") {
+            if !isStarting {
+                Button(CommonTexts.cancel, role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+            }
+            Button(working == nil ? LaunchAgentTexts.start : LaunchAgentTexts.viewAgent) {
                 if let working {
                     model.page = .cloud(working.id)
                     dismiss()
@@ -256,29 +261,28 @@ struct LaunchAgentSheet: View {
 
     /// Its button is at the other end from « Démarrer » and has no key: a double click or a second Return starts nothing.
     @ViewBuilder private func confirmation(_ source: CloudFollowing.Source) -> some View {
+        let project = source.repository.project
         Text(
-            verbatim:
-                "Lancer un premier agent \(source.service == .cursor ? "Cursor" : "cloud") dans \(source.repository.project) ?"
+            verbatim: source.service == .cursor
+                ? LaunchAgentTexts.confirmFirstCursorAgent(in: project)
+                : LaunchAgentTexts.confirmFirstCloudAgent(in: project)
         ).sheetTitle()
         switch source.start {
         case .labels(let trigger, _):
             paragraph(
-                "Le label \(trigger) sera posé sur le ticket #\(row.issue.iid) de \(source.repository.host). Le bot de ce "
-                    + "projet y travaillera en ton nom. Pavonis ne le redemandera plus pour ce projet.", Theme.text)
+                LaunchAgentTexts.labelWillBeAdded(trigger, to: row.issue.iid, on: source.repository.host), Theme.text)
         case .cursor:
             paragraph(
-                "Le message, avec le texte du ticket #\(row.issue.iid), sera envoyé à Cursor. L’agent travaillera sur "
-                    + "\(source.repository.host) avec ta clé, et Cursor peut te le facturer. Pavonis ne le redemandera "
-                    + "plus pour ce projet.", Theme.text)
+                LaunchAgentTexts.messageWillBeSent(about: row.issue.iid, on: source.repository.host), Theme.text)
         }
         HStack {
-            Button("Lancer dans \(source.repository.project)") {
+            Button(LaunchAgentTexts.start(in: project)) {
                 Task { await startInCloud(with: source.service, isConfirmed: true) }
             }
             .buttonStyle(PrimaryButtonStyle())
             .disabled(!canStartInCloud)
             Spacer()
-            Button("Retour") { isConfirming = false }
+            Button(LaunchAgentTexts.back) { isConfirming = false }
                 .keyboardShortcut(.cancelAction)
                 // With the keyboard navigation of macOS, a second press of Space must not start it.
                 .focused($focus, equals: .back)
@@ -306,14 +310,12 @@ struct LaunchAgentSheet: View {
     }
 
     private func note(_ draft: AgentDraft) -> String {
-        var lines = ["L’agent travaille dans un nouveau dossier, sur sa branche."]
+        var lines = [LaunchAgentTexts.worksInNewFolder]
         if let folder = draft.leftOut {
-            lines.append(
-                "Les changements non commités de « \((folder as NSString).abbreviatingWithTildeInPath) » n’y seront pas."
-            )
+            lines.append(LaunchAgentTexts.leavesOutChanges(of: (folder as NSString).abbreviatingWithTildeInPath))
         }
         if let usual = draft.taken {
-            lines.append("La branche « \(usual) » ou son dossier existe déjà : un autre nom est proposé.")
+            lines.append(LaunchAgentTexts.branchIsTaken(usual))
         }
         return lines.joined(separator: " ")
     }
@@ -338,7 +340,7 @@ struct LaunchAgentSheet: View {
             lastCommand = agent.command
             dismiss()
         } catch GitProblem.refused(let words) {
-            problem = "\(GitProblem.refused(words).localizedDescription)\nAucun agent n’a été lancé."
+            problem = LaunchAgentTexts.noAgentStarted(GitProblem.refused(words).localizedDescription)
         } catch {
             problem = AgentCommand(text: agent.command).explain(error)
         }

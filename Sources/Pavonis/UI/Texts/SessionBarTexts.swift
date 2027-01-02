@@ -5,7 +5,6 @@ enum SessionBarTexts {
     static var inbox: String { translated(french: "Inbox", english: "Inbox") }
     static var newTicket: String { translated(french: "Nouveau ticket", english: "New ticket") }
     static var addTicket: String { translated(french: "Ajouter un ticket", english: "Add a ticket") }
-    static var startAgent: String { translated(french: "Lancer un agent", english: "Start an agent") }
 
     static var viewDiff: String { translated(french: "Voir le diff", english: "View the diff") }
     static var viewDiffOfFile: String {

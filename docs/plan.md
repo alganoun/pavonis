@@ -15,8 +15,7 @@ What Pavonis is: [product.md](product.md). The issues hold the details; this pag
 
 ## What is left
 
-- **English.** The main window, the menus, the settings of the look, the first launch, the pages of GitLab and the code review have it,
-  behind `--language en`. The cloud agents and the conversations wait: `scripts/untranslated.txt` counts what is still only in French.
+- **English.** Every text has it, behind `--language en`. The app still opens in French on any Mac.
 - **The memory** while the terminal draws is over 100 MB. See [the figures](measurements.md#a-click-after-the-early-request).
 - **A certificate of Apple.** Without it, macOS asks for a confirmation in its settings at the first opening of a download.
 - **A try on a real GitLab project**, with real bots and a real key of Cursor.

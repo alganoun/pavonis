@@ -24,7 +24,7 @@ struct QuestionCard: View {
                     Detail(text: details)
                 }
                 if let reason = question.reason, !reason.isEmpty {
-                    Text(verbatim: "Sa raison : \(reason)")
+                    Text(verbatim: QuestionTexts.reason(reason))
                         .foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -32,22 +32,22 @@ struct QuestionCard: View {
             HStack(spacing: Theme.Conversation.buttonGap) {
                 Group {
                     if case .ask(let questions) = question.call.action {
-                        Button("Répondre") { answer(.choices(chosen)) }
+                        Button(QuestionTexts.answer) { answer(.choices(chosen)) }
                             .buttonStyle(CardButtonStyle(isMain: true))
                             .disabled(!questions.allSatisfy { chosen[$0.text]?.isEmpty == false })
                     } else {
-                        Button("Autoriser") { answer(.allow) }
+                        Button(QuestionTexts.allow) { answer(.allow) }
                             .buttonStyle(CardButtonStyle(isMain: true))
-                            .help("Autoriser cette fois seulement")
-                        Button("Refuser") { answer(.refuse) }
+                            .help(QuestionTexts.allowOnce)
+                        Button(QuestionTexts.deny) { answer(.refuse) }
                             .buttonStyle(CardButtonStyle())
-                            .help("Refuser et arrêter l’agent, qui attend la suite")
+                            .help(QuestionTexts.denyAndStop)
                     }
                 }
                 .disabled(asked.isAnswered)
                 TerminalAnswerButton(action: openTerminal)
                 if asked.isAnswered {
-                    Text("Réponse envoyée")
+                    Text(QuestionTexts.answerSent)
                         .font(Typeface.text(Theme.TextSize.label))
                         .foregroundStyle(Theme.muted)
                 }
@@ -110,7 +110,7 @@ struct TerminalAnswerButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) { Label("Répondre dans le terminal", systemImage: "apple.terminal") }
+        Button(action: action) { Label(QuestionTexts.answerInTerminal, systemImage: "apple.terminal") }
             .buttonStyle(CardButtonStyle(isMain: isMain))
     }
 }

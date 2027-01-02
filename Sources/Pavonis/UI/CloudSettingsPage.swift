@@ -56,8 +56,12 @@ private struct RepositoryForm: View {
             }
             Group {
                 HStack(spacing: Theme.CloudSettings.columnGap) {
-                    SettingsField("Hôte GitLab", text: $editor.draft.host, prompt: "gitlab.com").focused($isNaming)
-                    SettingsField("Chemin du projet", text: $editor.draft.path, prompt: "groupe/projet")
+                    SettingsField(
+                        GitLabProjectTexts.host, text: $editor.draft.host, prompt: GitLabProjectTexts.hostExample
+                    )
+                    .focused($isNaming)
+                    SettingsField(
+                        GitLabProjectTexts.path, text: $editor.draft.path, prompt: GitLabProjectTexts.pathExample)
                 }
                 .padding(.bottom, Theme.CloudSettings.fieldsBottom)
                 columns {
@@ -90,10 +94,10 @@ private struct RepositoryForm: View {
                 .truncationMode(.middle)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
-            Button("Enregistrer") { save() }
+            Button(CommonTexts.save) { save() }
                 .buttonStyle(CardButtonStyle(isMain: true))
                 .keyboardShortcut("s")
-                .help("Enregistrer (⌘S)")
+                .help(CloudSettingsTexts.saveWithShortcut)
                 .disabled(!editor.isChanged || editor.isSaving)
         }
         .frame(height: Theme.Card.button)
@@ -107,7 +111,7 @@ private struct RepositoryForm: View {
         let draft = editor.draft
         let sources = model.cloud.sources.filter { editor.chosen == .repository($0.repository) }
         if editor.settings(of: editor.chosen) != nil, !draft.hasLabels, !draft.hasCursor {
-            Text("Rien n’est coché : une fois enregistré, Pavonis ne suivra plus les agents de ce dépôt.")
+            Text(CloudSettingsTexts.nothingIsChecked)
         } else {
             VStack(alignment: .leading, spacing: Theme.CloudSettings.labelGap) {
                 ForEach(sources) { Text(verbatim: $0.line).help($0.help) }
@@ -121,7 +125,7 @@ extension CloudSettingsEditor {
     fileprivate var title: String {
         switch chosen {
         case .repository(let repository): repository.project
-        case .new: "Nouveau dépôt"
+        case .new: CloudSettingsTexts.newRepository
         }
     }
 }
@@ -136,14 +140,16 @@ private struct LabelsCard: View {
 
     var body: some View {
         SettingsCard {
-            ServiceTitle(name: "Forge labels", service: .gitLab, isOn: $draft.hasLabels)
+            ServiceTitle(name: CloudSettingsTexts.forgeLabels, service: .gitLab, isOn: $draft.hasLabels)
             Group {
                 HStack(spacing: Theme.CloudSettings.columnGap) {
-                    SettingsField("Label déclencheur", text: $draft.trigger, prompt: "Obligatoire")
-                    SettingsField("Label de suivi", text: $draft.follow, prompt: "Facultatif")
+                    SettingsField(
+                        CloudSettingsTexts.triggerLabel, text: $draft.trigger, prompt: CloudSettingsTexts.required)
+                    SettingsField(
+                        CloudSettingsTexts.trackingLabel, text: $draft.follow, prompt: CloudSettingsTexts.optional)
                 }
                 .padding(.top, Theme.CloudSettings.sectionGap)
-                Text("Label GitLab → statut Pavonis")
+                Text(CloudSettingsTexts.labelsToStatuses)
                     .foregroundStyle(Theme.muted)
                     .font(Typeface.text(Theme.TextSize.label))
                     .frame(height: Theme.CloudSettings.caption)
@@ -151,22 +157,21 @@ private struct LabelsCard: View {
                 VStack(spacing: Theme.CloudSettings.rowGap) {
                     ForEach(Self.statuses, id: \.self) { row($0) }
                 }
-                SettingsField("Compte du bot", text: $draft.bot, prompt: "Obligatoire")
-                    .help("Son nom d’utilisateur, ou un texte qu’il écrit dans chacun de ses commentaires")
+                SettingsField(CloudSettingsTexts.botAccount, text: $draft.bot, prompt: CloudSettingsTexts.required)
+                    .help(CloudSettingsTexts.botAccountExplanation)
                     .padding(.top, Theme.CloudSettings.sectionGap)
             }
             .disabled(!draft.hasLabels)
             .opacity(draft.hasLabels ? 1 : 0.5)
-            SettingsNote(
-                "Label non reconnu → Inconnu. Seul le label de demande de réponse déclenche l’alerte. "
-                    + "Sépare par une virgule les labels d’un même statut.")
+            SettingsNote(CloudSettingsTexts.labelsExplanation)
         }
     }
 
     private func row(_ status: CloudAgentStatus) -> some View {
         HStack(spacing: 0) {
             SettingsInput(
-                name: "Labels du statut \(status.words)", text: $draft[status], prompt: "Facultatif",
+                name: CloudSettingsTexts.labels(of: status.words), text: $draft[status],
+                prompt: CloudSettingsTexts.optional,
                 height: Theme.CloudSettings.statusField, isCode: true)
             Image(systemName: "chevron.right")
                 .font(.system(size: Theme.TextSize.secondary, weight: .semibold))
@@ -190,17 +195,19 @@ private struct CursorCard: View {
 
     var body: some View {
         SettingsCard {
-            ServiceTitle(name: "API", service: .cursor, isOn: $draft.hasCursor)
+            ServiceTitle(name: CloudSettingsTexts.cursorInterface, service: .cursor, isOn: $draft.hasCursor)
             Group {
-                SettingsField("Branche de départ", text: $draft.branch, prompt: "Celle par défaut du dépôt")
-                    .padding(.top, Theme.CloudSettings.sectionGap)
-                Toggle("Créer une MR automatiquement", isOn: $draft.opensMergeRequest)
+                SettingsField(
+                    CloudSettingsTexts.startingBranch, text: $draft.branch, prompt: CloudSettingsTexts.defaultBranch
+                )
+                .padding(.top, Theme.CloudSettings.sectionGap)
+                Toggle(CloudSettingsTexts.opensMergeRequest, isOn: $draft.opensMergeRequest)
                     .toggleStyle(SettingsBox())
                     .padding(.top, Theme.CloudSettings.sectionGap)
             }
             .disabled(!draft.hasCursor)
             .opacity(draft.hasCursor ? 1 : 0.5)
-            SettingsNote("Cursor ne fournit pas de statut « Réponse attendue ». IDLE signifie que le run est terminé.")
+            SettingsNote(CloudSettingsTexts.cursorExplanation)
         }
     }
 }
@@ -233,22 +240,22 @@ private struct KeychainCard: View {
 
     var body: some View {
         SettingsCard {
-            Text("Trousseau macOS")
+            Text(CloudSettingsTexts.keychain)
                 .font(Typeface.text(Theme.Page.text, .semibold))
                 .accessibilityAddTraits(.isHeader)
                 .frame(height: Theme.CloudSettings.cardTitle)
             VStack(spacing: Theme.CloudSettings.secretGap) {
                 if let host {
                     SecretRow(
-                        cloud: cloud, secret: .gitLab(host: host), name: "Token GitLab · \(host)", prompt: "glpat-…",
-                        typed: $token)
+                        cloud: cloud, secret: .gitLab(host: host), name: CloudSettingsTexts.gitLabToken(for: host),
+                        prompt: GitLabProjectTexts.tokenExample, typed: $token)
                 }
-                SecretRow(cloud: cloud, secret: .cursor, name: "Clé API · Cursor", prompt: "Clé", typed: $key)
+                SecretRow(
+                    cloud: cloud, secret: .cursor, name: CloudSettingsTexts.cursorKey,
+                    prompt: CloudSettingsTexts.keyExample, typed: $key)
             }
             .padding(.top, Theme.CloudSettings.sectionGap)
-            SettingsNote(
-                "Le token GitLab sert aussi aux tickets des espaces de ce serveur. Une valeur enregistrée n’est jamais affichée."
-            )
+            SettingsNote(CloudSettingsTexts.keychainExplanation)
         }
     }
 }
@@ -284,17 +291,20 @@ private struct SecretRow: View {
                             .font(Typeface.text(Theme.TextSize.body, .semibold))
                             .truncationMode(.middle)
                             .help(name)
-                        Text(isKept.map { $0 ? "Dans le Trousseau" : "Absent" } ?? "…")
-                            .font(Typeface.text(Theme.TextSize.label))
-                            .foregroundStyle(Theme.muted)
+                        Text(
+                            isKept.map { $0 ? GitLabProjectTexts.tokenIsInKeychain : CloudSettingsTexts.isMissing }
+                                ?? "…"
+                        )
+                        .font(Typeface.text(Theme.TextSize.label))
+                        .foregroundStyle(Theme.muted)
                     }
                     .lineLimit(1)
                     .accessibilityElement(children: .combine)
                     Spacer(minLength: 0)
                     if isKept == true {
-                        Button("Retirer") { remove() }
+                        Button(CommonTexts.remove) { remove() }
                             .buttonStyle(CardButtonStyle())
-                            .accessibilityLabel("Retirer : \(name)")
+                            .accessibilityLabel(CloudSettingsTexts.spokenRemove(name))
                     }
                 }
                 .frame(height: Theme.CloudSettings.secret)
@@ -454,17 +464,14 @@ private struct UnreadableSettings: View {
 
     var body: some View {
         WelcomeCard(
-            title: "Réglages illisibles",
-            text:
-                "Le fichier des agents cloud contient une erreur. Pavonis ne l’a pas changé. Corrige-le, ou retire-le "
-                + "pour repartir de zéro."
+            title: CloudSettingsTexts.unreadableTitle, text: CloudSettingsTexts.unreadableExplanation
         ) {
             HStack(spacing: Theme.Card.spacing) {
                 if let file = cloud.file {
-                    Button("Afficher dans le Finder") { NSWorkspace.shared.activateFileViewerSelecting([file]) }
+                    Button(CloudSettingsTexts.showInFinder) { NSWorkspace.shared.activateFileViewerSelecting([file]) }
                         .buttonStyle(CardButtonStyle())
                 }
-                Button("Relire") { cloud.reload() }.buttonStyle(CardButtonStyle(isMain: true))
+                Button(CloudSettingsTexts.readAgain) { cloud.reload() }.buttonStyle(CardButtonStyle(isMain: true))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -482,7 +489,7 @@ struct CloudRepositories: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Row.spacing) {
-                Text("Dépôts")
+                Text(CloudSettingsTexts.repositories)
                     .font(Typeface.text(Theme.TextSize.label))
                     .foregroundStyle(Theme.muted)
                     .padding(.leading, Theme.Tickets.viewsTitleX)
@@ -500,20 +507,18 @@ struct CloudRepositories: View {
                     ) { editor.choose(row) }
                 }
                 RepositoryRow(
-                    title: "Ajouter un dépôt", icon: "plus", help: "Ajouter un dépôt", services: [],
+                    title: CloudSettingsTexts.addRepository, icon: "plus", help: CloudSettingsTexts.addRepository,
+                    services: [],
                     isSelected: editor.chosen == .new
                 ) { editor.choose(.new) }
                 Theme.border.frame(height: Theme.Bar.line).padding(.top, Theme.CloudSettings.lineTop)
-                Text(
-                    "Le mode local reste disponible. Pour le cloud, active GitLab si le bot du projet lance l’agent, ou l’API "
-                        + "directe si tu utilises ta propre clé."
-                )
-                .font(Typeface.text(Theme.TextSize.label))
-                .lineSpacing(Theme.CloudSettings.lineSpacing)
-                .foregroundStyle(Theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, Theme.Tickets.viewsTitleX)
-                .padding(.top, Theme.CloudSettings.noteTop)
+                Text(CloudSettingsTexts.servicesExplanation)
+                    .font(Typeface.text(Theme.TextSize.label))
+                    .lineSpacing(Theme.CloudSettings.lineSpacing)
+                    .foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, Theme.Tickets.viewsTitleX)
+                    .padding(.top, Theme.CloudSettings.noteTop)
             }
             .padding(.horizontal, Theme.Row.margin)
             .padding(.top, Theme.CloudSettings.listTop)
@@ -576,12 +581,14 @@ struct CloudSettingsTitle: View {
                 .font(.system(size: Theme.iconSize, weight: .medium))
                 .foregroundStyle(Theme.muted)
                 .accessibilityHidden(true)
-            Text("Réglages").font(Typeface.text(Theme.TextSize.body, .semibold)).foregroundStyle(Theme.text)
+            Text(AppearanceTexts.settings)
+                .font(Typeface.text(Theme.TextSize.body, .semibold))
+                .foregroundStyle(Theme.text)
             Image(systemName: "chevron.right")
                 .font(.system(size: Theme.TextSize.secondary, weight: .medium))
                 .foregroundStyle(Theme.muted)
                 .accessibilityHidden(true)
-            Text("Agents cloud").font(Typeface.text(Theme.TextSize.body)).foregroundStyle(Theme.muted)
+            Text(SessionBarTexts.cloudAgents).font(Typeface.text(Theme.TextSize.body)).foregroundStyle(Theme.muted)
         }
         .lineLimit(1)
         .frame(maxWidth: width, alignment: .leading)

@@ -200,8 +200,8 @@ struct SessionHeader: ToolbarContent {
                     .buttonStyle(PrimaryButtonStyle(height: Theme.Page.backHeight, inset: Theme.Page.backInset))
                     .fixedSize()
                     .disabled(!model.isOnline)
-                    .help(SessionBarTexts.startAgent)
-                    .accessibilityLabel(SessionBarTexts.startAgent)
+                    .help(CommonTexts.startAgent)
+                    .accessibilityLabel(CommonTexts.startAgent)
                     .padding(.leading, Theme.LaunchAgent.gap)
                 }
                 .withoutGlass()

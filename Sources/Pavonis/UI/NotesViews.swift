@@ -236,7 +236,7 @@ struct ContinueBar: View {
         case .failed(let problem):
             note(problem.words, Theme.error)
             if problem == .halfTyped {
-                Button(NotesTexts.viewTerminal) { model.answer(item.address) }.buttonStyle(CardButtonStyle())
+                Button(CommonTexts.viewTerminal) { model.answer(item.address) }.buttonStyle(CardButtonStyle())
             }
         }
     }

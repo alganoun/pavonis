@@ -17,7 +17,7 @@ struct CloudSection: View {
             }
             if let advice = cloud.advice { CloudLine(advice: advice, act: act) }
         } header: {
-            SectionHeader(title: "Cloud", count: cloud.sources.reduce(0) { $0 + $1.agents.count }) {
+            SectionHeader(title: CloudListTexts.cloud, count: cloud.sources.reduce(0) { $0 + $1.agents.count }) {
                 CloudSettingsButton { act(.settings(nil)) }
             }
         }
@@ -120,8 +120,8 @@ extension CloudAdvice.Action {
     /// What its button says.
     var title: String {
         switch self {
-        case .settings: "Ouvrir les réglages"
-        case .retry: "Réessayer"
+        case .settings: CloudAdviceTexts.openSettings
+        case .retry: CommonTexts.tryAgain
         }
     }
 }
@@ -214,8 +214,8 @@ struct CloudSettingsButton: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .help("Réglages des agents cloud")
-        .accessibilityLabel("Réglages des agents cloud")
+        .help(SessionBarTexts.cloudAgentSettings)
+        .accessibilityLabel(SessionBarTexts.cloudAgentSettings)
     }
 }
 
@@ -280,20 +280,8 @@ extension CloudService {
 }
 
 extension CloudAgentStatus {
-    var words: String {
-        switch self {
-        case .queued: "En file"
-        case .running: "En cours"
-        case .finished: "Terminé"
-        case .needsInput: "Réponse attendue"
-        case .error: "Erreur"
-        case .cancelled: "Annulé"
-        case .unknown: "Inconnu"
-        }
-    }
-
     /// In a row, what is asked of the user.
-    var rowWords: String { self == .needsInput ? "Répondre" : words }
+    var rowWords: String { self == .needsInput ? CloudListTexts.answer : words }
 
     fileprivate var ofSession: SessionStatus? {
         switch self {
@@ -326,39 +314,41 @@ extension CloudFollowing.Source {
     var line: String {
         let service = service.words
         guard let problem else {
-            let time = answeredAt?.dayAndTime ?? "lecture…"
-            return self.service == .gitLab ? "\(service) · périodique · \(time)" : "\(service) · \(time)"
+            let time = answeredAt?.dayAndTime ?? CloudListTexts.reading
+            return self.service == .gitLab
+                ? CloudListTexts.readPeriodically(service, time) : CloudListTexts.readAt(service, time)
         }
-        let known = answeredAt.map { " · état de \($0.dayAndTime)" } ?? ""
-        return "\(service) · \(problem == .noToken && self.service == .cursor ? "aucune clé" : problem.words)\(known)"
+        let words = problem == .noToken && self.service == .cursor ? CloudListTexts.noKey : problem.words
+        guard let answeredAt else { return CloudListTexts.problem(service, words) }
+        return CloudListTexts.problem(service, words, lastReadAt: answeredAt.dayAndTime)
     }
 
     /// Above the page of one of its agents, which says more than the rows only when something is wrong.
     var pageLine: String {
         if problem != nil { return line }
-        return service == .gitLab ? "Suivi GitLab · périodique" : "Suivi Cursor"
+        return service == .gitLab ? CloudAgentTexts.followedOnGitLab : CloudAgentTexts.followedOnCursor
     }
 
     var help: String {
         let address = "\(repository.host)/\(repository.project)"
         guard let until = waitsUntil else { return address }
-        return "\(address)\n\(service.words) demande d’attendre jusqu’à \(until.clockTime)."
+        return "\(address)\n\(CloudListTexts.asksToWait(service.words, until: until.clockTime))"
     }
 }
 
 extension CloudFollowing.Problem {
     fileprivate var words: String {
         switch self {
-        case .noToken: "aucun token"
-        case .keychain: "Trousseau fermé"
-        case .provider(.notAllowed): "accès refusé"
-        case .provider(.notFound): "projet introuvable"
-        case .provider(.unreachable): "injoignable"
-        case .provider(.tooManyRequests): "trop de demandes"
+        case .noToken: CloudListTexts.noToken
+        case .keychain: CloudListTexts.keychainClosed
+        case .provider(.notAllowed): CloudListTexts.accessDenied
+        case .provider(.notFound): CloudListTexts.projectNotFound
+        case .provider(.unreachable): CloudListTexts.unreachable
+        case .provider(.tooManyRequests): CloudListTexts.tooManyRequests
         // The others are never the result of a reading.
         case .provider(.badAnswer), .provider(.unsupported), .provider(.refused), .provider(.busy),
             .provider(.changed), .provider(.onlyPublished):
-            "réponse inattendue"
+            CloudListTexts.unexpectedAnswer
         }
     }
 }

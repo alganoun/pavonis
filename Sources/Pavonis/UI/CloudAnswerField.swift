@@ -13,18 +13,15 @@ struct CloudAnswerField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(isOfGitLab ? "Répondre sur GitLab" : "Continuer avec Cursor")
+            Text(isOfGitLab ? CloudAnswerTexts.answerOnGitLab : CloudAnswerTexts.continueWithCursor)
                 .font(Typeface.text(Theme.Page.text, .semibold))
                 .frame(height: Theme.Cloud.line)
                 .accessibilityAddTraits(.isHeader)
             if !cloud.canWrite(to: source) {
-                note(
-                    "Pour répondre d’ici, ouvre « Projet GitLab… » dans le menu d’un espace de "
-                        + "\(agent.repository.project) et autorise les changements.", Theme.muted
-                )
-                .padding(.top, Theme.Cloud.answerTop)
+                note(CloudAnswerTexts.allowChangesToAnswer(in: agent.repository.project), Theme.muted)
+                    .padding(.top, Theme.Cloud.answerTop)
             } else if draft.step == .sent {
-                note("\(isOfGitLab ? "Réponse envoyée" : "Message envoyé"). L’agent est relancé.", Theme.muted)
+                note(isOfGitLab ? CloudAnswerTexts.answerSent : CloudAnswerTexts.messageSent, Theme.muted)
                     .padding(.top, Theme.Cloud.answerTop)
             } else {
                 field.padding(.top, Theme.Cloud.answerTop)
@@ -49,7 +46,7 @@ struct CloudAnswerField: View {
                 .disabled(!draft.canEdit)
                 .overlay(alignment: .topLeading) {
                     if draft.text.isEmpty {
-                        Text(isOfGitLab ? "Répondre dans le ticket…" : "Que faire ensuite ?")
+                        Text(isOfGitLab ? CloudAnswerTexts.answerInTicket : CloudAnswerTexts.whatNext)
                             .font(Typeface.text(Theme.Page.text))
                             .foregroundStyle(Theme.muted)
                             .padding(.leading, Theme.Page.editorInset)
@@ -57,11 +54,11 @@ struct CloudAnswerField: View {
                             .accessibilityHidden(true)
                     }
                 }
-                .accessibilityLabel(isOfGitLab ? "Réponse" : "Message")
+                .accessibilityLabel(isOfGitLab ? CloudAnswerTexts.spokenAnswer : CloudAnswerTexts.spokenMessage)
                 .padding(.horizontal, Theme.Cloud.answerInset)
                 .padding(.top, Theme.Cloud.answerTextTop)
             HStack(spacing: Theme.Space.x3) {
-                Text(draft.step == .running ? "Envoi…" : "⌘ ↩")
+                Text(draft.step == .running ? CommonTexts.sending : "⌘ ↩")
                     .font(Typeface.text(Theme.TextSize.label))
                     .foregroundStyle(Theme.muted)
                     .accessibilityHidden(draft.step != .running)
@@ -76,8 +73,8 @@ struct CloudAnswerField: View {
     }
 
     private var send: some View {
-        let title =
-            isOfGitLab ? (draft.isPublished ? "Relancer l’agent" : "Commenter et relancer") : "Envoyer et relancer"
+        let onGitLab = draft.isPublished ? CloudAnswerTexts.startAgentAgain : CloudAnswerTexts.commentAndStartAgain
+        let title = isOfGitLab ? onGitLab : CloudAnswerTexts.sendAndStartAgain
         return Button(title) { Task { await cloud.sendAnswer(to: agent.id) } }
             .buttonStyle(CardButtonStyle(isMain: true))
             .keyboardShortcut(focus.wrappedValue ? .init(.return, modifiers: .command) : nil)
@@ -90,10 +87,10 @@ struct CloudAnswerField: View {
         VStack(alignment: .leading, spacing: 0) {
             switch source.start {
             case .labels(let trigger, _):
-                Text(verbatim: "1. Publier un commentaire sur #\(agent.id.key).").strikethrough(draft.isPublished)
-                Text("2. Reposer le label \(Text(verbatim: trigger).font(code)) pour relancer le bot.")
+                Text(verbatim: CloudAnswerTexts.firstPublishComment(on: agent.id.key)).strikethrough(draft.isPublished)
+                Text(CloudAnswerTexts.thenAddLabelAgain(Text(verbatim: trigger).font(code)))
             case .cursor:
-                Text("L’agent reprend dans Cursor, avec ta clé. Rien n’est écrit dans le ticket.")
+                Text(CloudAnswerTexts.goesOnInCursor)
             }
         }
         .font(Typeface.text(Theme.TextSize.label))
@@ -109,31 +106,5 @@ struct CloudAnswerField: View {
             .foregroundStyle(color)
             .fixedSize(horizontal: false, vertical: true)
             .textSelection(.enabled)
-    }
-}
-
-extension CloudAgentError {
-    /// Why an agent was not started or answered, and what is left to do. A second try never sends the same thing twice.
-    func sendingMessage(to service: CloudService) -> String {
-        let name = service.words
-        switch (self, service) {
-        case (.notAllowed, .gitLab):
-            return "Accès refusé : il faut un token avec le droit « api », et un rôle dans le projet qui le permet."
-        case (.notAllowed, .cursor): return "Cursor refuse la clé, ou il n’y en a pas dans le Trousseau."
-        case (.notFound, .gitLab): return "GitLab ne trouve pas ce ticket, ou ton agent n’y est plus."
-        case (.notFound, .cursor): return "Cursor ne trouve plus cet agent."
-        case (.unsupported, .gitLab): return "Les changements dans GitLab ne sont plus autorisés pour ce projet."
-        case (.unsupported, .cursor): return "Les réglages n’ont plus Cursor pour ce dépôt."
-        case (.unreachable, _), (.badAnswer, _):
-            return "\(name) n’a pas confirmé : il l’a peut-être reçu. Réessaie, rien ne sera envoyé deux fois."
-        case (.tooManyRequests(let until?), _) where until.timeIntervalSinceNow <= 86400:
-            return "\(name) demande d’attendre jusqu’à \(until.clockTime)."
-        case (.tooManyRequests, _): return "\(name) demande d’attendre quelques minutes."
-        case (.refused(let words), _): return "\(name) a refusé. Il dit : \(words)"
-        case (.busy, _): return "L’agent cloud de quelqu’un d’autre travaille déjà sur ce ticket. Rien n’a été lancé."
-        case (.changed, _): return "L’agent a changé depuis. Rien n’est parti : relis avant de renvoyer."
-        case (.onlyPublished(let reason), _):
-            return "Ton commentaire est publié, mais l’agent n’est pas relancé. \(reason.sendingMessage(to: service))"
-        }
     }
 }
