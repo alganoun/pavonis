@@ -73,7 +73,7 @@ extension AppModelTests {
 
     /// The shell of the model and the folder of the space, for a test that starts programs itself.
     func withTicketedSpace(
-        shell: LoginShell = LoginShell(), folder: String = "/tmp", _ body: (TicketedSpace) async throws -> Void
+        shell: LoginShell? = nil, folder: String = "/tmp", _ body: (TicketedSpace) async throws -> Void
     ) async throws {
         let folders = FileManager.default.temporaryDirectory.appending(path: "pavonis-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folders) }
