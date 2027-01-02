@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Runs the performance scenarios of docs/plan.md in the real window, three times each, and prints their table.
+"""Runs the performance scenarios in the real window, three times each, and prints their table.
 
 usage: performance.py [--app Pavonis.app] [--runs 3] [--seconds 60] [scenario ...]
   The app is build/Pavonis.app by default, made by scripts/bundle.sh. The scenarios are the names below, all by default.

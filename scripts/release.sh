@@ -4,7 +4,7 @@
 # With PAVONIS_FEED, the https address where its updates will be, also build/updates/, the folder to put there: the same
 # image, the notes of docs/releases/<version>.md and the feed, all signed with the key of the updates.
 # usage: scripts/release.sh            with a Developer ID, signs the app and sends it to Apple, for any Mac with Apple
-#                                      silicon. Without one, for this Mac only. README.md says what it needs, under "Share it".
+#                                      silicon. Without one, for this Mac only. docs/releasing.md says what it needs.
 #        scripts/release.sh --trial    as without a Developer ID, and leaves the app in build/release/Pavonis.app
 #        scripts/release.sh --trial --app <Pavonis.app>    of this app, not of a new build, for scripts/updates.sh
 set -eu
@@ -39,7 +39,7 @@ if [ -z "$identity" ]; then
     identity=-
 elif [ "$identity" != - ]; then
     xcrun notarytool history --keychain-profile "$profile" >/dev/null ||
-        fail "notarytool cannot sign in to Apple, see \"Share it\" in README.md"
+        fail "notarytool cannot sign in to Apple, see docs/releasing.md"
 fi
 
 if [ -n "$feed" ]; then
@@ -56,7 +56,7 @@ if [ -n "$feed" ]; then
     else
         set -- --account pavonis
         PAVONIS_PUBLIC_KEY="$("$sparkle/generate_keys" "$@" -p)" ||
-            fail "no key for the updates in the Keychain, see \"Updates\" in README.md"
+            fail "no key for the updates in the Keychain, see \"Updates\" in docs/releasing.md"
     fi
     export PAVONIS_PUBLIC_KEY
 
