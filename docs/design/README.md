@@ -83,6 +83,7 @@ When there is less room, details go under the title, a button keeps only its ico
 - An agent has two lines: its title and the icon of its status, then the words of the status and its program. Its folder is in the tooltip.
 - A terminal has one line, with ⌘1 to ⌘9 for the first nine of the space.
 - The selected row has a light gradient and a border. A row never moves by itself.
+- Nothing moves when the mouse comes over it. Only its color changes.
 - When an agent that waits is out of sight, a hint over the edge of the list says so.
 
 ### Space selector

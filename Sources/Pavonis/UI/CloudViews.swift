@@ -10,18 +10,14 @@ struct CloudSection: View {
     let act: (CloudAdvice.Action) -> Void
 
     var body: some View {
-        Section {
-            ForEach(cloud.sources) { source in
-                ForEach(source.ordered, id: \.row) { CloudRow(agent: $0, isSelected: $0.row == listed).sidebarRow() }
-                CloudLine(text: source.line, help: source.help, advice: source.advice, act: act)
-            }
-            if let advice = cloud.advice { CloudLine(advice: advice, act: act) }
-        } header: {
-            SectionHeader(title: CloudListTexts.cloud, count: cloud.sources.reduce(0) { $0 + $1.agents.count }) {
-                CloudSettingsButton { act(.settings(nil)) }
-            }
+        SectionTitle(title: CloudListTexts.cloud, count: cloud.sources.reduce(0) { $0 + $1.agents.count }) {
+            CloudSettingsButton { act(.settings(nil)) }
         }
-        .collapsible(false)
+        ForEach(cloud.sources) { source in
+            ForEach(source.ordered, id: \.row) { CloudRow(agent: $0, isSelected: $0.row == listed).sidebarRow() }
+            CloudLine(text: source.line, help: source.help, advice: source.advice, act: act)
+        }
+        if let advice = cloud.advice { CloudLine(advice: advice, act: act) }
     }
 }
 
