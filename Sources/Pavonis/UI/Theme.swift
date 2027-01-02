@@ -122,11 +122,11 @@ enum Theme {
         static let terminalIcon: CGFloat = 16
         static let terminalTextX: CGFloat = 36
         static let shortcutTrailing: CGFloat = 10
-        /// The title of a section is 9 from the top of its header, which is 13 under the section before: that puts it
-        /// 24 below the last row, and 16 above the first row of its own.
-        static let header: CGFloat = 23
-        static let headerContent: CGFloat = 18
-        static let addTrailing: CGFloat = 18
+        /// The title of a section. These put its middle 24 below the last row, and 16 above the first row of its own.
+        static let titleTop: CGFloat = 13
+        static let titleHeight: CGFloat = 18
+        static let titleBottom: CGFloat = 5
+        static let addTrailing: CGFloat = 10
         static let hintHeight: CGFloat = 32
     }
 
@@ -485,7 +485,7 @@ enum Theme {
         static let lineTop: CGFloat = 12.5
         static let viewsTop: CGFloat = 9.5
         /// Puts the title "Agents" 33 under the line.
-        static let listTop: CGFloat = 22
+        static let listTop: CGFloat = 9
         static let viewsTitle: CGFloat = 32
         static let viewsTitleBottom: CGFloat = 4
         /// Puts "Vues" 20 from the edge of the sidebar, as the titles of the sections.
@@ -1182,7 +1182,7 @@ enum Theme {
     static let sidebarWidths: [CGFloat] = [200, 232, sidebarWidth, 300, 340, 380]
     static let iconSize: CGFloat = 14
     /// Puts the title of a sidebar section 20 from the edge of the window.
-    static let sectionInset: CGFloat = 6
+    static let sectionInset: CGFloat = 10
 
     private static func color(_ hex: UInt32) -> Color {
         func part(_ shift: UInt32) -> Double { Double((hex >> shift) & 0xFF) / 255 }

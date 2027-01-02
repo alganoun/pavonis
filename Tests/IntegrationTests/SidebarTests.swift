@@ -116,11 +116,74 @@ extension AppModelTests {
                     #expect(list.rect(ofRow: row).height == content.height + Theme.Row.spacing, "row \(row)")
                 }
                 // A title is 16 above the first row, and 24 under the last row of the section before.
-                @MainActor func centre(_ row: Int) -> CGFloat { list.rect(ofRow: row).minY + 9 }
+                @MainActor func centre(_ row: Int) -> CGFloat { list.rect(ofRow: row).maxY - 14 }
                 @MainActor func top(_ row: Int) -> CGFloat { list.rect(ofRow: row).minY + Theme.Row.spacing / 2 }
                 @MainActor func bottom(_ row: Int) -> CGFloat { list.rect(ofRow: row).maxY - Theme.Row.spacing / 2 }
                 #expect(top(1) - centre(0) == 16 && top(4) - centre(3) == 16)
                 #expect(centre(3) - bottom(2) == 24)
+            }
+        }
+    }
+
+    /// Tells what follows the mouse in a view that it came to a place of the window. The real mouse does not move.
+    private func bringMouse(to place: CGPoint, in view: NSView) throws {
+        for area in view.trackingAreas where view.convert(area.rect, to: nil).contains(place) {
+            let event = try #require(
+                NSEvent.enterExitEvent(
+                    with: .mouseEntered, location: place, modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: view.window?.windowNumber ?? 0,
+                    context: nil, eventNumber: 0,
+                    trackingNumber: Int(bitPattern: Unmanaged.passUnretained(area).toOpaque()),
+                    userData: nil))
+            (area.owner as? NSResponder)?.mouseEntered(with: event)
+        }
+        for view in view.subviews { try bringMouse(to: place, in: view) }
+    }
+
+    /// The button of a title is the only thing of its size there.
+    private func button(in view: NSView) -> CGRect? {
+        if view.frame.size == CGSize(width: Theme.Space.x6, height: Theme.Space.x6) {
+            return view.convert(view.bounds, to: nil)
+        }
+        return view.subviews.lazy.compactMap { button(in: $0) }.first
+    }
+
+    @Test func noSectionCanBeFoldedAndNoTitleMovesUnderTheMouse() async throws {
+        try await TestCore.with { core in
+            // No settings there: the section of the cloud agents has a row that says it.
+            let cloud = CloudFollowing(file: URL(filePath: "/tmp/pavonis-no-settings-\(UUID().uuidString)"))
+            await cloud.follow()
+            try await withModel(of: core, cloud: cloud) { model in
+                try await eventually("online") { isOnline(model) }
+                try await model.start(["/bin/sh", "-c", "read line"], in: nil)
+                try await model.start(in: nil)
+                let hosting = NSHostingView(
+                    rootView: MainView(model: model, dialogs: Dialogs(), sidebar: SidebarState(model: model)))
+                let window = HiddenWindow(showing: hosting, isDeferred: false)
+                window.setContentSize(CGSize(width: 1180, height: 760))
+                @MainActor func draw() {
+                    window.layoutIfNeeded()
+                    window.displayIfNeeded()
+                }
+                var table: NSOutlineView?
+                try await eventually("three titles, each with a row") {
+                    draw()
+                    table = tableView(in: hosting) as? NSOutlineView
+                    return table?.numberOfRows == 6
+                }
+                let list = try #require(table)
+                // macOS shows its arrow, and moves the button, on what can be folded. It does so in a window on the screen only.
+                let foldable = (0..<6).filter { list.isExpandable(list.item(atRow: $0)) }
+                #expect(foldable == [])
+                for row in [0, 2, 4] {
+                    let title = try #require(list.rowView(atRow: row, makeIfNecessary: false))
+                    let place = try #require(button(in: title))
+                    try bringMouse(to: CGPoint(x: place.midX, y: place.midY), in: title)
+                    try await eventuallyStays("the button of row \(row) in its place") {
+                        draw()
+                        return button(in: title) == place
+                    }
+                }
             }
         }
     }

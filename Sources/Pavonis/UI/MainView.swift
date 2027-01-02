@@ -265,37 +265,34 @@ private struct Sidebar: View {
         .frame(height: Theme.Row.hintHeight + 2 * Theme.Row.margin)
     }
 
-    private func rows(
+    @ViewBuilder private func rows(
         _ addresses: [String], _ title: String, add label: String, action: @escaping () -> Void,
         @ViewBuilder row: @escaping (SessionItem, Bool) -> some View
     ) -> some View {
-        Section {
-            ForEach(addresses.map(SidebarRow.session), id: \.self) { entry in
-                if case .session(let address) = entry, let item = model.items[address] {
-                    row(item, entry == model.listed)
-                        .contextMenu { SessionActions(item: item, model: model, dialogs: dialogs) }
-                        .sidebarRow()
-                }
+        SectionTitle(title: title, count: addresses.count) {
+            Button(action: action) {
+                Image(systemName: "plus").font(.system(size: Theme.iconSize, weight: .medium)).frame(
+                    width: Theme.Space.x6, height: Theme.Space.x6
+                ).contentShape(.rect)
             }
-        } header: {
-            SectionHeader(title: title, count: addresses.count) {
-                Button(action: action) {
-                    Image(systemName: "plus").font(.system(size: Theme.iconSize, weight: .medium)).frame(
-                        width: Theme.Space.x6, height: Theme.Space.x6
-                    ).contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .disabled(!model.isOnline)
-                .help(label)
-                .accessibilityLabel(label)
+            .buttonStyle(.plain)
+            .disabled(!model.isOnline)
+            .help(label)
+            .accessibilityLabel(label)
+        }
+        ForEach(addresses.map(SidebarRow.session), id: \.self) { entry in
+            if case .session(let address) = entry, let item = model.items[address] {
+                row(item, entry == model.listed)
+                    .contextMenu { SessionActions(item: item, model: model, dialogs: dialogs) }
+                    .sidebarRow()
             }
         }
-        .collapsible(false)
     }
 }
 
-/// The title of a section of the sidebar, its count, and at the right what adds to it.
-struct SectionHeader<Trailing: View>: View {
+/// The title of a section of the sidebar, its count, and at the right what adds to it. It is a row, and not the header of a
+/// `Section`: under the mouse, macOS 27 adds an arrow to fold one, also when it is not `collapsible`, and moves the button.
+struct SectionTitle<Trailing: View>: View {
     let title: String
     let count: Int
     @ViewBuilder let trailing: Trailing
@@ -311,19 +308,24 @@ struct SectionHeader<Trailing: View>: View {
         .foregroundStyle(Theme.muted)
         .padding(.leading, Theme.sectionInset)
         .padding(.trailing, Theme.Row.addTrailing)
-        .frame(height: Theme.Row.headerContent)
-        .frame(height: Theme.Row.header, alignment: .top)
+        .frame(height: Theme.Row.titleHeight)
+        .padding(.top, Theme.Row.titleTop)
+        .padding(.bottom, Theme.Row.titleBottom)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+        .sidebarRow(spacing: 0)
+        .selectionDisabled()
     }
 }
 
 extension View {
     /// The space between two rows is the insets of both. The list puts a cell 16 from the edge, and a row is 10 from
     /// it: the content goes out of the cell by the difference.
-    func sidebarRow() -> some View {
+    func sidebarRow(spacing: CGFloat = Theme.Row.spacing) -> some View {
         listRowInsets(
             EdgeInsets(
-                top: Theme.Row.spacing / 2, leading: Theme.Row.margin - Theme.Row.cellInset,
-                bottom: Theme.Row.spacing / 2, trailing: Theme.Row.margin - Theme.Row.cellInset)
+                top: spacing / 2, leading: Theme.Row.margin - Theme.Row.cellInset,
+                bottom: spacing / 2, trailing: Theme.Row.margin - Theme.Row.cellInset)
         )
         .listRowSeparator(.hidden)
     }
