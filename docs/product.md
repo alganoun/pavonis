@@ -6,8 +6,6 @@ tickets they work on, review what they changed, and follow the ones that run in 
 It is a **standalone app built on Herdr Core**, which it ships. It is not a theme or a mod of the Herdr app, and never
 needs it.
 
-It is first a personal tool, for one person on one Mac. It can be [shared](../README.md#share-it) as an app.
-
 ## What matters most
 
 1. **The agent that waits.** At any moment, the user sees who needs them, and answers in one or two actions.
