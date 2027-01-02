@@ -54,14 +54,10 @@ extension AppModelTests {
         /// The buttons of the sidebar, the title, the ticket, the settings and the full screen, all in sight: macOS puts
         /// what does not fit in a menu.
         func expectTitleBar(_ what: Testing.Comment, items: Int = 7) async throws {
-            try await eventually(what) {
+            try await eventuallyStays(what) {
                 draw()
-                return titleItems.count == items
+                return titleItems.count == items && titleItems.allSatisfy(\.isVisible)
             }
-            // It moves what does not fit one moment later.
-            try await Task.sleep(for: .milliseconds(100))
-            draw()
-            #expect(titleItems.count == items && titleItems.allSatisfy(\.isVisible), what)
         }
 
         /// The text view that can be written in, which is the one of the answer.

@@ -132,14 +132,10 @@ extension AppModelTests {
 
         /// Waits until the title bar has `count` things, all in sight: macOS puts what does not fit in a menu.
         func expectTitleBar(of count: Int, _ what: Testing.Comment) async throws {
-            try await eventually(what) {
+            try await eventuallyStays(what) {
                 draw()
-                return titleItems.count == count
+                return titleItems.count == count && titleItems.allSatisfy(\.isVisible)
             }
-            // It moves what does not fit one moment later.
-            try await Task.sleep(for: .milliseconds(100))
-            draw()
-            #expect(titleItems.count == count && titleItems.allSatisfy(\.isVisible), what)
         }
 
         /// The text view that can be written in, which is the comment field.
@@ -548,10 +544,13 @@ extension AppModelTests {
                 tickets.draw()
                 return offset > 0 && (table?.selectedRow ?? 30) == 30
             }
-            // Until the scroll is over.
-            try await Task.sleep(for: .milliseconds(300))
-            tickets.draw()
-            let (before, row) = (offset, table?.selectedRow)
+            var before = offset
+            try await eventuallyStays("the scroll is over", for: .milliseconds(300)) {
+                tickets.draw()
+                defer { before = offset }
+                return offset == before
+            }
+            let row = table?.selectedRow
 
             try tickets.enter()
             try await eventually("a page") {
