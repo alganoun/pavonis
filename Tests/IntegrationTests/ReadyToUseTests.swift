@@ -1,6 +1,9 @@
 import AppKit
+import Carbon.HIToolbox
 import HerdrCore
 import Testing
+
+import class SwiftUI.NSHostingView
 
 @testable import Pavonis
 
@@ -25,7 +28,7 @@ extension AppModelTests {
 
     @Test func aFreeSessionHasTheSizeOfTheWindowAndTakesKeysAtOnce() async throws {
         try await TestCore.with { core in
-            let address = try await core.run("i=1; while [ $i -le 9 ]; do echo line $i; i=$((i+1)); done; " + Self.program)
+            let address = try await core.run("echo line 1; echo line 2; " + Self.program)
             #expect(try await size(of: address, in: core) == Self.untouched)
             try await withModel(of: core) { model in
                 model.host.container.setFrameSize(CGSize(width: 916, height: 664))
@@ -90,7 +93,7 @@ extension AppModelTests {
                 try await Task.sleep(for: .milliseconds(100))
 
                 try await show(address, in: model)
-                #expect(model.host.access == .watching)
+                #expect(model.host.access == .watching && model.host.isUsedElsewhere)
                 model.host.container.setFrameSize(CGSize(width: 800, height: 520))
                 try type("lost\r", in: view(of: model))
                 other.send(keys: Data("theirs\r".utf8))
@@ -104,6 +107,7 @@ extension AppModelTests {
                 #expect(model.canWrite(in: address))
                 model.write(in: address)
                 try await eventually("typing") { model.host.takesKeys }
+                #expect(!model.host.isUsedElsewhere)
                 try type("mine\r", in: view(of: model))
                 try await eventually("the keys of this window") { screen(of: model).contains("<<mine ") }
                 other.close()
@@ -157,6 +161,59 @@ extension AppModelTests {
                 }
                 #expect(!screen(of: model).contains("lost"))
                 try await eventuallyStays("the same size", for: .milliseconds(200)) { recorder.grids == grids }
+            }
+        }
+    }
+
+    /// In the window of the app: ↑ and ↓ go on in the list, and a click or a shortcut gives the keys to the session.
+    @Test func aClickGivesTheKeysToTheSessionAndTheArrowsLeaveThemInTheList() async throws {
+        try await TestCore.with { core in
+            try await withModel(of: core) { model in
+                let sidebar = SidebarState(model: model)
+                let window = HiddenWindow(
+                    showing: NSHostingView(rootView: MainView(model: model, dialogs: Dialogs(), sidebar: sidebar)),
+                    isDeferred: false)
+                window.setContentSize(CGSize(width: 1180, height: 760))
+                @MainActor func expect(_ what: Testing.Comment, _ condition: () -> Bool) async throws {
+                    try await eventually(what) {
+                        window.layoutIfNeeded()
+                        window.displayIfNeeded()
+                        return condition()
+                    }
+                }
+                @MainActor func table(in view: NSView?) -> NSTableView? {
+                    (view as? NSTableView) ?? view?.subviews.lazy.compactMap { table(in: $0) }.first
+                }
+                var addresses: [String] = []
+                for count in 1...3 {
+                    addresses.append(try await core.run(Self.program))
+                    try await eventually("\(count) sessions") { model.items.count == count }
+                }
+                model.show(session: addresses[0])
+                try await expect("the keys in the first one") {
+                    model.host.takesKeys && window.firstResponder === view(of: model)
+                }
+
+                sidebar.takeKeyboard()
+                try await expect("the keys in the list") { window.firstResponder is NSTableView }
+                let down = String(try #require(Unicode.Scalar(NSDownArrowFunctionKey)))
+                window.sendEvent(
+                    try #require(
+                        NSEvent.keyEvent(
+                            with: .keyDown, location: .zero, modifierFlags: [.function, .numericPad], timestamp: 0,
+                            windowNumber: window.windowNumber, context: nil, characters: down,
+                            charactersIgnoringModifiers: down, isARepeat: false, keyCode: UInt16(kVK_DownArrow))))
+                try await expect("the next one, ready") { model.selection == addresses[1] && model.host.takesKeys }
+                #expect(window.firstResponder is NSTableView, "the list goes on")
+
+                // The titles of the agents and of the sessions are above the three.
+                try click(4, of: #require(table(in: window.contentView)), in: window)
+                try await expect("the keys in the clicked one") {
+                    model.selection == addresses[2] && model.host.takesKeys
+                        && window.firstResponder === view(of: model)
+                }
+                try type("clicked\r", in: view(of: model))
+                try await eventually("the answer") { screen(of: model).contains("<<clicked ") }
             }
         }
     }

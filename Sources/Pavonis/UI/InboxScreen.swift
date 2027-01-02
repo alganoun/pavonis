@@ -151,41 +151,6 @@ private struct InboxRow: View {
     }
 }
 
-/// Says when its row is clicked, and leaves the click to the list.
-private struct RowClicks: NSViewRepresentable {
-    let clicked: () -> Void
-
-    final class Watcher: NSView {
-        var clicked: () -> Void = {}
-        private var monitor: Any?
-
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            if let monitor { NSEvent.removeMonitor(monitor) }
-            monitor = nil
-            guard window != nil else { return }
-            monitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
-                MainActor.assumeIsolated {
-                    // With Control, it is a right click.
-                    guard let self, event.window === self.window, !event.modifierFlags.contains(.control),
-                        self.visibleRect.contains(self.convert(event.locationInWindow, from: nil))
-                    else { return }
-                    self.clicked()
-                }
-                return event
-            }
-        }
-    }
-
-    func makeNSView(context: Context) -> Watcher {
-        let view = Watcher()
-        view.clicked = clicked
-        return view
-    }
-
-    func updateNSView(_ view: Watcher, context: Context) { view.clicked = clicked }
-}
-
 /// What an entry says, then the agents on its ticket and the way to what it is about.
 private struct InboxDetail: View {
     let item: InboxEntry

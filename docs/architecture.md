@@ -61,6 +61,10 @@ Only the app has an interface. The other parts know nothing of the window.
 
 - Events come on a channel of their own, one JSON message per line. That channel needs credit too: without it, updates stop for good after
   256 KiB.
+- The core does not say who uses a session. A stream opened as `resumed` gets the size that it asks for only when no other window was active
+  there, and the answer says which size the session has. So Pavonis asks that way, and leaves the session read-only when it got another size.
+- A window counts as active after a key, a size or the focus. One that lost its connection and did nothing since does not.
+- A session that no window has open goes back to the size that the core gives by default, 200 x 120.
 - A terminal must have the grid of the core before it gets the first bytes.
 - The core sends the screen of a session, never the lines above it. Those are only in the terminal view, so a session that is opened again
   loses them.

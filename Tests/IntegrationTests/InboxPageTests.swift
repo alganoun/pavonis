@@ -26,14 +26,17 @@ extension AppModelTests {
 
     /// A click in the middle of a row, as macOS hands it out.
     private func click(_ row: Int, in tickets: TicketsWindow) throws {
-        let table = try #require(tickets.table)
+        try click(row, of: #require(tickets.table), in: tickets.window)
+    }
+
+    func click(_ row: Int, of table: NSTableView, in window: NSWindow) throws {
         let frame = table.rect(ofRow: row)
         let place = table.convert(CGPoint(x: frame.midX, y: frame.midY), to: nil)
         func event(_ type: NSEvent.EventType) throws -> NSEvent {
             try #require(
                 NSEvent.mouseEvent(
                     with: type, location: place, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                    windowNumber: tickets.window.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
+                    windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
                     pressure: type == .leftMouseDown ? 1 : 0))
         }
         nonisolated(unsafe) let (down, up) = (try event(.leftMouseDown), try event(.leftMouseUp))
@@ -58,7 +61,7 @@ extension AppModelTests {
             try await startTyping(in: tickets.model)
 
             #expect(tickets.model.toggleInbox())
-            #expect(tickets.model.page == .tickets && tickets.model.host.access == .watching)
+            #expect(tickets.model.page == .tickets && !tickets.model.host.takesKeys)
             try await expectInbox(tickets, at: 0, "the first entry shows")
             #expect(try entry(tickets).unread == 3, "and stays unread")
 

@@ -47,6 +47,9 @@ enum SessionBarTexts {
     static var leaveFullScreen: String { translated(french: "Quitter le plein écran", english: "Exit full screen") }
 
     static func branch(_ name: String) -> String { translated(french: "Branche \(name)", english: "Branch \(name)") }
-    static var openingToType: String { translated(french: "Ouverture de la saisie…", english: "Opening to type…") }
     static var readOnly: String { translated(french: "Lecture seule", english: "Read-only") }
+    static var usedElsewhere: String {
+        translated(french: "Lecture seule, utilisée ailleurs", english: "Read-only, used elsewhere")
+    }
+    static var typeHere: String { translated(french: "Écrire ici", english: "Type here") }
 }

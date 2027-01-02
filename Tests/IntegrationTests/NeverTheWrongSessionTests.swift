@@ -86,10 +86,14 @@ extension AppModelTests {
                 for turn in 0..<100 {
                     left = view(of: model)
                     model.selection = addresses[turn % 2]
-                    // Switches come at once, after the request to type, after its answer, or while keys go.
+                    // Switches come at once, after the first screen, after a request to type, after its answer, or while
+                    // keys go.
                     if turn % 5 > 0 {
                         try await eventually("the session") { model.host.phase == .live }
-                        model.setAccess(.typing)
+                        if turn % 3 == 0 {
+                            try await stopTyping(in: model)
+                            model.setAccess(.typing)
+                        }
                         typeLine()
                     }
                     if turn % 5 > 1 { try await eventually("typing") { model.host.takesKeys } }
@@ -179,7 +183,6 @@ extension AppModelTests {
             }
             try await withModel(of: core) { model in
                 try await show(address, in: model)
-                #expect(model.host.access == .watching)
                 try await eventually("the count went on") { count(screen(of: model)) > seen }
             }
             #expect(try await core.pid(of: address) == before)
@@ -228,7 +231,8 @@ extension AppModelTests {
 
     enum Leaving: CaseIterable, Sendable { case anotherSession, readOnly, anotherSessionDuringTheOutage }
 
-    @Test(arguments: Leaving.allCases) func nothingResumesOnceTheUserLeft(_ leaving: Leaving) async throws {
+    /// The session that the user chose last comes back ready, and the one that they only read comes back to be read.
+    @Test(arguments: Leaving.allCases) func whatIsTypedDuringAnOutageIsLost(_ leaving: Leaving) async throws {
         try await TestCore.with { core in
             let (one, two) = (try await core.run(Self.reader), try await core.run(Self.reader))
             let known = sockets(to: core.endpoint)
@@ -252,10 +256,11 @@ extension AppModelTests {
                     }
                 }
                 try await eventually("the session again") { isOnline(model) && model.host.phase == .live }
-                #expect(model.host.access == .watching)
-                try type("lost\r", in: view(of: model))
-
-                try await startTyping(in: model)
+                #expect(model.host.takesKeys == (leaving != .readOnly))
+                if leaving == .readOnly {
+                    try type("lost\r", in: view(of: model))
+                    try await startTyping(in: model)
+                }
                 try type("after\r", in: view(of: model))
                 try await eventually("the keys typed after") { screen(of: model).contains("<<after>>") }
                 #expect(!screen(of: model).contains("lost"))

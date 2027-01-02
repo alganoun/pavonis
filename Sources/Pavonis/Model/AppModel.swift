@@ -186,20 +186,18 @@ final class AppModel {
     private(set) var sections: [SpaceList.Section] = []
     private(set) var spaceList = SpaceList()
     var spaces: [Space] { spaceList.spaces }
-    /// No key reaches a session while another page is on screen: going there stops the typing, and `openSelection`
-    /// comes back to the agents to type again. The conversation only takes the keys of the window: the session stays
-    /// as it is under it, so that its program is not resized at each look.
+    /// No key reaches a session while another page is on screen. The session stays open under it, as it is, so that its
+    /// program is not resized and its earlier lines are not lost at each look.
     var page = Page.agents {
         didSet {
             guard page != oldValue else { return }
-            host.isCovered = page == .conversation
+            host.isCovered = page != .agents
             // The activity page reads the branches of every space, and what its done agents changed.
             if page == .activity || oldValue == .activity {
                 followBranches()
                 if page == .activity { countLines() } else { stopCounting() }
             }
             guard page != .agents else { return }
-            if page != .conversation { setAccess(.watching) }
             // Not even a field under the page keeps the keys. What it lists takes them. The page of a cloud agent
             // leaves them to the list of the sidebar when it has them, so that the arrows go on from row to row.
             let window = host.container.window
@@ -217,7 +215,7 @@ final class AppModel {
                 let isGone = oldValue.map { sessions.terminals[$0] == nil } ?? false
                 if page.isUnderAgents, !isGone || page.isOfSession { page = .agents }
                 // Without a session, nothing is opened to type in: that would leave the page on screen.
-                openSelection(selection != nil && selection == typeOnSelect ? .typing : .watching)
+                openSelection(selection != nil && selection == typeOnSelect ? .typing : .typingIfFree)
                 followBranches()
                 remember()
             }
@@ -283,9 +281,12 @@ final class AppModel {
     @ObservationIgnored private var triedToReplace = false
     /// Between two tries to connect.
     @ObservationIgnored private var pause: Task<Void, Never>?
-    /// The program the user asked to type in, nil when nobody did. The host cannot say: it is back to watching as
-    /// soon as the stream closes, which can come before or after we learn that the connection is lost.
+    /// The program that was opened to type in, also if it is free only. Nil when it was opened to watch it. The host cannot
+    /// say: it is back to watching as soon as the stream closes, which can come before or after we learn that the
+    /// connection is lost.
     @ObservationIgnored private var typingIn: Program?
+    /// The shown session was asked for to watch it.
+    @ObservationIgnored private var isOnlyRead = false
     /// Started from here and not yet known from the events: shown to type in as soon as it is.
     @ObservationIgnored private var started: String?
     /// Opened to type in when it becomes the selection: the user has just started it.
@@ -424,16 +425,24 @@ final class AppModel {
         sessions = SessionState(try await connection.subscribe { inbox.yield($0) })
         spacesVersion = 0
         adopt(try await connection.spaces())
-        // Only at the first connection, and before `connection` is set: the session is opened once, below, to watch it.
+        // Only at the first connection, and before `connection` is set: the session is opened once, below.
         if lostAt == nil, let current { selection = lastSession(in: current) }
         self.connection = connection
         link = .online(version: hello.version ?? "?")
+        let wasLost = lostAt != nil
         lostAt = nil
         connected()
         refreshAll()
         conversations.prune()
-        let resumes = typingIn != nil && typingIn == selection.flatMap { Program(sessions.terminals[$0]) }
-        openSelection(resumes ? .typing : .watching, resumed: resumes)
+        // Another program, even at the same address, is only watched: what is typed was for the one before.
+        let isSame = typingIn != nil && typingIn == selection.flatMap { Program(sessions.terminals[$0]) }
+        // One that the user chose during the loss was never open here.
+        if wasLost {
+            openSelection(!isSame ? .watching : host.wasTypedIn ? .typing : .typingIfFree, afterLoss: true)
+        } else {
+            openSelection(.typingIfFree)
+            host.takeKeyboardForChoice()
+        }
 
         for await event in events {
             sessions.apply(event)
@@ -492,7 +501,11 @@ final class AppModel {
             refreshAll()
         }
         // A lost program closes its stream and comes back as a new shell.
-        if case .restarted = change, address == selection { openSelection() }
+        // What the user types for the one before must not reach it. When they typed nothing yet, as when Pavonis opens
+        // while the core brings its sessions back, it is ready as any other.
+        if case .restarted = change, address == selection {
+            openSelection(isOnlyRead || host.hasKeys ? .watching : .typingIfFree)
+        }
     }
 
     private func update(_ item: SessionItem, _ record: TerminalRecord) {
@@ -559,10 +572,11 @@ final class AppModel {
         return true
     }
 
-    /// Shows the session that the user asked for, to watch it, also from the tickets.
+    /// Shows the session that the user asked for, also from the tickets, and gives it the keys.
     func show(session address: String) {
         page = .agents
         selection = address
+        host.takeKeyboardForChoice()
     }
 
     /// The row that the sidebar lights: the cloud agent of the open page, else the shown session, also as a
@@ -576,8 +590,10 @@ final class AppModel {
         set {
             switch newValue {
             case .cloud(let agent): page = .cloud(agent)
-            case .session(let address) where page.isUnderAgents: show(session: address)
-            case .session(let address): selection = address
+            // The list keeps the keys, to go on with ↑ and ↓. A click gives them to the session.
+            case .session(let address):
+                if page.isUnderAgents { page = .agents }
+                selection = address
             // A list also writes this when the row it lit is gone, which must not close the page of its agent.
             case nil where !page.isUnderAgents: selection = nil
             case nil: break
@@ -776,7 +792,7 @@ final class AppModel {
         return true
     }
 
-    /// Shows the next session that waits for an answer, to watch it. It looks in every section, from the shown session
+    /// Shows the next session that waits for an answer. It looks in every section, from the shown session
     /// down, then from the top. False when no other one waits.
     func showNextWaiting() -> Bool {
         let sessions = sections.flatMap(\.sessions)
@@ -811,7 +827,7 @@ final class AppModel {
         if let lastFile { new.save(to: lastFile) }
     }
 
-    /// Lists another section, to watch the session it showed last, or its first one when it never showed any.
+    /// Lists another section, with the session it showed last, or its first one when it never showed any.
     /// Picking the current one changes nothing: it must not open its session again.
     func show(section id: String) {
         guard id != current?.id, let section = sections.first(where: { $0.id == id }) else { return }
@@ -913,8 +929,8 @@ final class AppModel {
     /// Shows a session to type in it.
     func write(in address: String) {
         guard canWrite(in: address) else { return }
-        // The session may be open to type in already, under its conversation.
-        if page == .conversation { page = .agents }
+        // The session may be open to type in already, under another page.
+        page = .agents
         if address == selection {
             setAccess(.typing)
             return host.takeKeyboard()
@@ -927,7 +943,7 @@ final class AppModel {
     func typeInShown() -> Bool {
         guard let selection else { return false }
         if isWriting(in: selection) {
-            if page == .conversation { page = .agents }
+            page = .agents
             host.takeKeyboard()
             return true
         }
@@ -939,18 +955,19 @@ final class AppModel {
     /// Opens the shown session again, to type in it or only to watch it. Typing can be stopped at any time.
     func setAccess(_ access: TerminalHost.Access) {
         // Also while the connection is lost, when the host is already back to watching.
-        if access == .watching { typingIn = nil }
+        if access == .watching { (typingIn, isOnlyRead) = (nil, true) }
         guard host.access != access, host.phase == .live || access == .watching else { return }
-        openSelection(access)
+        openSelection(access == .typing ? .typing : .watching)
     }
 
-    private func openSelection(_ access: TerminalHost.Access = .watching, resumed: Bool = false) {
+    private func openSelection(_ opening: TerminalHost.Opening, afterLoss: Bool = false) {
         let record = selection.flatMap { sessions.terminals[$0] }
-        // Not from the conversation: a connection that comes back opens the session to type in it again.
-        if access == .typing, page != .conversation { page = .agents }
-        typingIn = access == .typing ? Program(record) : nil
+        // A connection that comes back opens the session again under the page of the user.
+        if opening == .typing, !afterLoss { page = .agents }
+        isOnlyRead = opening == .watching
+        typingIn = isOnlyRead ? nil : Program(record)
         guard let connection, let record else { return host.clear() }
-        host.show(record, on: connection, access: access, resumed: resumed)
+        host.show(record, on: connection, opening, afterLoss: afterLoss)
     }
 
     /// Reads away from the main thread the branches that can be on screen: one reader for each folder, for as long as

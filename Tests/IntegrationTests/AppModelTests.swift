@@ -87,6 +87,12 @@ final class HiddenWindow: NSWindow {
         try await eventually("\(address) on screen") { model.host.phase == .live }
     }
 
+    /// As "Back to read-only" in the menu does.
+    func stopTyping(in model: AppModel) async throws {
+        model.setAccess(.watching)
+        try await eventually("a session to read") { model.host.phase == .live }
+    }
+
     func startTyping(in model: AppModel) async throws {
         model.setAccess(.typing)
         #expect(model.host.access == .typing)
@@ -232,14 +238,14 @@ final class HiddenWindow: NSWindow {
 
     /// What must not arrive is typed before something that does, on the same connection: had it been sent, it
     /// would be on the screen first. The terminal shows what it gets, even when no program reads it.
-    @Test func typesOnlyWhenAskedAndOnlyInTheShownSession() async throws {
+    @Test func typesOnlyInTheShownSessionAndNotWhenItIsOnlyRead() async throws {
         try await TestCore.with { core in
             let script = "while read line; do printf \"[NAME:$line]\"; done"
             let one = try await core.run(script.replacingOccurrences(of: "NAME", with: "one"))
             let two = try await core.run(script.replacingOccurrences(of: "NAME", with: "two"))
             try await withModel(of: core) { model in
                 try await show(one, in: model)
-                #expect(model.host.access == .watching)
+                try await stopTyping(in: model)
                 try type("watched\r", in: view(of: model))
 
                 try await startTyping(in: model)
@@ -248,11 +254,12 @@ final class HiddenWindow: NSWindow {
                 #expect(!screen(of: model).contains("watched"))
 
                 let left = view(of: model)
-                try await show(two, in: model)
-                #expect(model.host.access == .watching)
+                model.selection = two
+                // The one just left, and the new one before it is open.
                 try type("switched\r", in: left)
                 try type("switched\r", in: view(of: model))
-                try await startTyping(in: model)
+                try await show(two, in: model)
+                try type("switched\r", in: left)
                 try type("end\r", in: view(of: model))
                 try await eventually("keys in the second session") { screen(of: model).contains("[two:end]") }
                 #expect(!screen(of: model).contains("switched"))
@@ -323,6 +330,7 @@ final class HiddenWindow: NSWindow {
             try await withModel(of: core) { model in
                 try await show(shell, in: model)
                 try await eventually("a prompt") { screen(of: model).contains("ready>") }
+                try await stopTyping(in: model)
                 try #require(view(of: model)).pasteText("watched")
                 try await startTyping(in: model)
                 try #require(view(of: model)).pasteText("echo $((40+2))\necho $((50+5))")
@@ -398,9 +406,6 @@ final class HiddenWindow: NSWindow {
                 let window = HiddenWindow(showing: model.host.container)
                 try await show(address, in: model)
                 try await eventually("its modes") { screen(of: model).contains("ready") }
-                #expect(window.firstResponder !== view(of: model))
-
-                try await startTyping(in: model)
                 #expect(window.firstResponder === view(of: model))
                 let mine = try #require(model.host.grid)
                 try await eventually("focus") { screen(of: model).contains("<I>") }

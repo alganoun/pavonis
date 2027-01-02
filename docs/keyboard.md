@@ -2,6 +2,10 @@
 
 Keys go to the shown session only, and only while it is open for typing.
 
+A session is open for typing as soon as it is chosen, at the size of the window. When another window uses it, such as Herdr, that window
+keeps its size and the keys: the session is read-only here, and "Type here" under it takes it over. What is typed before a session is open
+is lost, and never reaches the one before nor the one after. While another page is on screen, the session stays as it is and gets no key.
+
 ## Layouts
 
 Every layout of macOS works: Pavonis sends the text that the layout gives. A test types every key of all of
@@ -40,13 +44,13 @@ All need Command or the globe key, so no shell shortcut is lost. Those of the fi
 | ⇧⌘E | Show the [files](#files) of the shown session, or go back to its terminal |
 | ⇧⌘D | Show the [changes](#changes) of the shown session, or go back to its terminal |
 | ⇧⌘L | Show the shown session of Claude Code, Codex or OpenCode as a [conversation](#conversation), or go back to its terminal |
-| ⇧⌘R | Show the next agent that waits for an answer, in any space, to watch it |
-| ⌥⌘↑, ⌥⌘↓ | Show the previous or next session of the space, to watch it. They go round at both ends |
-| ⌥⌘→ | Type in the shown session |
+| ⇧⌘R | Show the next agent that waits for an answer, in any space |
+| ⌥⌘↑, ⌥⌘↓ | Show the previous or next session of the space. They go round at both ends |
+| ⌥⌘→ | Type in the shown session, also when another window uses it |
 | ⌃⌘T | Show or hide the ticket beside the shown terminal. The keys stay where they are |
 | ⌥⌘← | Go to the list of sessions and cloud agents, where ↑ and ↓ choose |
 | ⌘T | New terminal, in the space on screen |
-| ⌘1 to ⌘9 | Show the first nine terminals of the space, to watch them |
+| ⌘1 to ⌘9 | Show the first nine terminals of the space |
 
 | Shortcut | Action |
 |---|---|
@@ -57,8 +61,9 @@ All need Command or the globe key, so no shell shortcut is lost. Those of the fi
 | ⌘? | Help |
 | ⌃⌘Space, 🌐E, 🌐D | Emoji, dictation |
 
-So ⇧⌘R then ⌥⌘→ leads to the answer that an agent waits for, wherever the keyboard was. ⌥⌘← leaves a session open to type in,
-and ⌥⌘→ comes back to it. A shortcut of the menu "Go" that has nothing to do beeps, and never reaches the program.
+So ⇧⌘R leads to the answer that an agent waits for, wherever the keyboard was. These shortcuts and a click in the list give the keys to the
+session. ↑ and ↓ leave them in the list. ⌥⌘← leaves a session open to type in, and ⌥⌘→ comes back to it.
+A shortcut of the menu "Go" that has nothing to do beeps, and never reaches the program.
 
 Every other action is in the menu bar, which ⌃F2 opens and ⌘? searches: "Session" for the shown session, "Space" for the
 space on screen.
@@ -101,7 +106,7 @@ terminal waits for it to close.
 | Key | Action |
 |---|---|
 | ↑, ↓ | Move the choice from one kind to the next, and go round at both ends |
-| ↵ | Show the chosen result. A session is shown to watch it |
+| ↵ | Show the chosen result. A session gets the keys |
 | Esc | Close it. The keys go back to where they were: a comment being written, the page or the session |
 
 ## Activity

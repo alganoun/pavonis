@@ -96,7 +96,8 @@ When there is less room, details go under the title, a button keeps only its ico
 ### Header and footer
 
 - The header says what is shown: the program, the title, the ticket and the status. The actions are on the right.
-- The footer says where it runs: the branch, the program and "Read-only" when no key goes to the session.
+- The footer says where it runs: the branch and the program. When no key goes to the session, it also says "Read-only", and why when another
+  window uses it, with the button "Type here".
 
 ### Buttons and fields
 

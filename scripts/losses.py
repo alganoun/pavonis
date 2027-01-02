@@ -226,7 +226,7 @@ class Check:
 
     def run(self):
         self.start()
-        first = self.look("watching")
+        first = self.look("typing")
         print(f"losses: open, {first}", flush=True)
         measures, before, heaps = [], first, {}
         for number, how in enumerate(ROUNDS, 1):

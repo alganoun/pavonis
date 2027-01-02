@@ -46,6 +46,7 @@ extension AppModelTests {
             let other = try await core.run("read line")
             try await withModel(of: core) { model in
                 try await show(shown, in: model)
+                try await stopTyping(in: model)
                 #expect(!model.isWriting(in: shown))
                 model.write(in: other)
                 try await eventually("keys go to the other one") { model.host.takesKeys }

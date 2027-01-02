@@ -162,11 +162,14 @@ extension AppModelTests {
         }
     }
 
-    /// The size of a session that no one types in, in a window of the default size.
+    /// Another window gives it its size. This one has the default size.
     @Test func aLargeWatchedSessionShowsTheEndOfItsOutput() async throws {
         let script = "i=1; while [ $i -le 300 ]; do echo line $i; i=$((i+1)); done; read go; echo more; read go"
         try await TestCore.with { core in
             let address = try await core.run(script)
+            let (connection, _) = try await CoreConnection.connect(to: core.endpoint)
+            defer { connection.disconnect() }
+            _ = try await connection.attach(address, size: Grid(cols: 200, rows: 120)) { _ in }
             try await withModel(of: core) { model in
                 let container = model.host.container
                 container.setFrameSize(CGSize(width: 916, height: 664))

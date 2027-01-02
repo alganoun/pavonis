@@ -289,7 +289,7 @@ extension AppModelTests {
             try await eventually("ready") { files.screen.contains("ready") }
             try await startTyping(in: model)
             try await files.open(5)
-            #expect(model.host.access == .watching && !model.host.takesKeys)
+            #expect(!model.host.takesKeys)
             try files.type("lost")
             try files.enter()
             // A click in the text takes the keys, and Esc leaves from there too.

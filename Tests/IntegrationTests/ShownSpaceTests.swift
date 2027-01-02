@@ -30,7 +30,7 @@ extension AppModelTests {
         return addresses
     }
 
-    @Test func showingASpaceSelectsItsFirstSessionAndOnlyWatchesIt() async throws {
+    @Test func showingASpaceSelectsItsFirstSession() async throws {
         try await TestCore.with { core in
             try await withModel(of: core) { model in
                 try await eventually("online") { isOnline(model) }
@@ -48,14 +48,11 @@ extension AppModelTests {
                 model.show(section: b.id)
                 #expect(model.currentSpace == b)
                 #expect(model.selection == inB[0], "the first session, not the last")
-                #expect(model.host.access == .watching, "typing is never carried over to another session")
-                try await eventually("its screen") { model.host.phase == .live }
-                try type("watched\r", in: view(of: model))
-
-                try await startTyping(in: model)
+                try type("early\r", in: view(of: model))
+                try await eventually("its screen") { model.host.takesKeys }
                 try type("asked\r", in: view(of: model))
                 try await eventually("typed keys") { screen(of: model).contains("[b1:asked]") }
-                #expect(!screen(of: model).contains("watched"))
+                #expect(!screen(of: model).contains("early"), "typed before the session was open")
                 #expect(!screen(of: model).contains("[a2:"))
             }
         }
