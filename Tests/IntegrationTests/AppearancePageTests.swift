@@ -15,9 +15,12 @@ extension AppModelTests {
                 window.draw()
                 try await startTyping(in: model)
                 try await eventually("a program ready to read") { screen(of: model).contains("ready> ") }
-                // The terminal has the room that the window gives it.
-                try await Task.sleep(for: .milliseconds(300))
-                let (before, opened) = (try #require(model.host.grid), view(of: model))
+                var size = model.host.grid
+                try await eventuallyStays("the room that the window gives it", for: .milliseconds(300)) {
+                    defer { size = model.host.grid }
+                    return model.host.grid == size
+                }
+                let (before, opened) = (try #require(size), view(of: model))
 
                 model.appearance.terminalFont = TerminalFont(face: .menlo, size: 18)
                 try await window.expect("fewer columns") { model.host.grid.map { $0.cols < before.cols } == true }

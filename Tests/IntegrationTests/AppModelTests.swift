@@ -28,14 +28,35 @@ final class HiddenWindow: NSWindow {
 /// The app without its window, on a real core: what the sidebar lists and what the terminal shows.
 @MainActor
 @Suite(.enabled(if: TestCore.hc != nil, "needs the hc command"), .atOnce(8)) struct AppModelTests {
-    /// Runs the app's model for one test. SwiftTerm without Metal, as a pipeline may have no graphics card.
+    /// The user's shell with a home that holds nothing of theirs. Their own files could ask a question, as Oh My Zsh does
+    /// when it has an update, which would take the first key that a test types.
+    private func withShellWithoutUserFiles(_ body: (LoginShell) async throws -> Void) async throws {
+        let home = FileManager.default.temporaryDirectory.appending(path: "pavonis-home-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        // Without this file, zsh asks a new user what to put in it.
+        try Data("# Nothing\n".utf8).write(to: home.appending(path: ".zshrc"))
+        var environment = ProcessInfo.processInfo.environment
+        environment["HOME"] = home.path
+        try await body(LoginShell(from: environment))
+    }
+
+    /// Runs the app's model for one test, with a shell that reads nothing of the user when the test gives none.
+    /// SwiftTerm without Metal, as a pipeline may have no graphics card.
     func withModel(
-        of core: TestCore, own: OwnCore? = nil, shell: LoginShell = LoginShell(), lastFile: URL? = nil,
+        of core: TestCore, own: OwnCore? = nil, shell: LoginShell? = nil, lastFile: URL? = nil,
         tickets: SpaceTickets = SpaceTickets(), marks: ReadingMarks = ReadingMarks(),
         guides: ReviewGuides = ReviewGuides(), notes: ReviewNotes = ReviewNotes(),
         cloud: CloudFollowing = CloudFollowing(), conversations: Conversations = Conversations(),
         _ body: (AppModel) async throws -> Void
     ) async throws {
+        guard let shell else {
+            return try await withShellWithoutUserFiles { shell in
+                try await withModel(
+                    of: core, own: own, shell: shell, lastFile: lastFile, tickets: tickets, marks: marks,
+                    guides: guides, notes: notes, cloud: cloud, conversations: conversations, body)
+            }
+        }
         let model = AppModel(
             endpoint: core.endpoint, core: own, shell: shell, lastFile: lastFile, tickets: tickets, marks: marks,
             guides: guides, notes: notes, cloud: cloud, conversations: conversations, metal: false)

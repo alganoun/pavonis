@@ -106,17 +106,15 @@ extension AppModelTests {
             // The panel of the spaces takes the place of the search, and the other way round.
             _ = try await openSearch(sidebar, in: tickets.window, draw: tickets.draw)
             sidebar.toggleSelector()
-            for _ in 0..<5 {
+            try await eventuallyStays("the spaces with the keys") {
                 tickets.draw()
-                try await Task.sleep(for: .milliseconds(20))
+                return sidebar.selector.showsSpaces && tickets.window.firstResponder is NSTextView
             }
-            #expect(sidebar.selector.showsSpaces && tickets.window.firstResponder is NSTextView)
             _ = try await openSearch(sidebar, in: tickets.window, draw: tickets.draw)
-            for _ in 0..<5 {
+            try await eventuallyStays("the search with the keys") {
                 tickets.draw()
-                try await Task.sleep(for: .milliseconds(20))
+                return sidebar.selector.search != nil && tickets.window.firstResponder is NSTextView
             }
-            #expect(sidebar.selector.search != nil && tickets.window.firstResponder is NSTextView)
             try tickets.escape()
             try await tickets.expectPage([1789])
         }
@@ -292,11 +290,10 @@ extension AppModelTests {
                 // Closed before it was drawn, it does not take the keys later.
                 toggle()
                 toggle()
-                for _ in 0..<5 {
+                try await eventuallyStays("the terminal with the keys") {
                     files.draw()
-                    try await Task.sleep(for: .milliseconds(20))
+                    return !selector.isOpen && files.window.firstResponder === view(of: files.model)
                 }
-                #expect(!selector.isOpen && files.window.firstResponder === view(of: files.model))
             }
         }
     }
@@ -321,11 +318,10 @@ extension AppModelTests {
                 try tickets.escape()
                 #expect(!selector.isOpen)
                 // The page behind comes back to the keys only when nothing is being written.
-                for _ in 0..<5 {
+                try await eventuallyStays("the field with the keys") {
                     tickets.draw()
-                    try await Task.sleep(for: .milliseconds(20))
+                    return tickets.window.firstResponder === field
                 }
-                #expect(tickets.window.firstResponder === field)
                 try tickets.press(kVK_ANSI_A, Int(try #require(letter.unicodeScalars.first).value))
             }
             #expect(tickets.model.tickets.entries[tickets.space.id]?.commentDrafts[1843]?.text == "a12b")

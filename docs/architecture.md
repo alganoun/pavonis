@@ -151,6 +151,10 @@ passed three times in a row in 55 to 57 s, with four busy loops beside them. Wha
 - **Wait with a clock that stops while the Mac sleeps** (`eventually`). With the other one, a Mac that fell asleep during
   the tests failed 27 of them on waking.
 - **Wait until the program is ready before typing.** It prints `ready` once it has set its modes.
+- **Never start the shell with the files of the user.** Oh My Zsh asks a question when it has an update, and takes the first key that
+  a test types. `withModel` gives the shell a home that holds nothing of the user.
+- **Wait until the screen is right and stays so** (`eventuallyStays`), not for a fixed time. A title bar can have the right number of
+  buttons for a moment, before one more comes.
 - **Two connections have no order between them.** Core may read the key typed last first.
 - **Check that a view has the keys in the same turn as the key is sent.** SwiftUI can make a page again just after it opened, and for
   a moment none of its views has them.

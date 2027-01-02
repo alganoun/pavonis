@@ -124,7 +124,7 @@ extension AppModelTests {
 
     /// A session that says what it is sent, in a folder that holds these files, and the window.
     func withFiles(
-        _ files: [String: String], isRepository: Bool = true, shell: LoginShell = LoginShell(),
+        _ files: [String: String], isRepository: Bool = true, shell: LoginShell? = nil,
         marks: ReadingMarks = ReadingMarks(), guides: ReviewGuides = ReviewGuides(),
         notes: ReviewNotes = ReviewNotes(),
         program: String = "echo ready; while read line; do echo \"got $line\"; done",

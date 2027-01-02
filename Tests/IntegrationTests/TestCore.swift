@@ -138,6 +138,25 @@ func eventually(
     }
 }
 
+/// Waits until something is right and stays so for a while. What is right may still change one moment later: macOS moves
+/// a button that does not fit, or a program goes to its folder. So one look, or a fixed wait, does not tell.
+func eventuallyStays(
+    _ what: Comment, for duration: Duration = .milliseconds(100), isolation: isolated (any Actor)? = #isolation,
+    sourceLocation: SourceLocation = #_sourceLocation, _ condition: () async throws -> Bool
+) async throws {
+    var rightSince: SuspendingClock.Instant?
+    try await eventually(what, isolation: isolation, sourceLocation: sourceLocation) {
+        guard try await condition() else {
+            rightSince = nil
+            return false
+        }
+        let now = SuspendingClock.now
+        let since = rightSince ?? now
+        rightSince = since
+        return now - since >= duration
+    }
+}
+
 /// Lets only a few tests of a suite run at once, the others wait before they start. Those of the app share the main
 /// actor: with all of them at once, each turn of one took seconds, and the waits ran out.
 struct AtOnce: SuiteTrait, TestTrait, TestScoping {

@@ -64,11 +64,10 @@ extension AppModelTests {
         /// The two buttons of the sidebar, the title, the state of the connection and the full screen, all in sight:
         /// macOS puts what does not fit in a menu.
         func expectTitleBar(_ what: Testing.Comment, items: Int = 6) async throws {
-            try await expect(what) { titleItems.count == items }
-            // It moves what does not fit one moment later.
-            try await Task.sleep(for: .milliseconds(100))
-            draw()
-            #expect(titleItems.count == items && titleItems.allSatisfy(\.isVisible), what)
+            try await eventuallyStays(what) {
+                draw()
+                return titleItems.count == items && titleItems.allSatisfy(\.isVisible)
+            }
         }
     }
 

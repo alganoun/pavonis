@@ -225,9 +225,8 @@ extension AppModelTests {
                     isTyping ? model.host.grid != grid : shown.font.pointSize != points
                 }
                 // The core paints the screen again after it gave the size.
-                try await Task.sleep(for: .milliseconds(100))
+                try await eventuallyStays("the same line at \(width)") { firstLine() == line }
                 #expect(view(of: model) === shown)
-                #expect(firstLine() == line, "at \(width)")
                 #expect(isTyping || model.host.grid == grid, "who only watches changes no size")
             }
         }

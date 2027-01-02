@@ -154,7 +154,8 @@ extension AppModelTests {
                 try await model.editSpaces { $0.add(space) }
                 try await show(shell, in: model)
                 try await page.expect("a title bar") { !page.titleItems.isEmpty }
-                // The state of the connection is there until the session is.
+                // It starts in the folder of the tests, a repository, which gives it « Modifications » until it has moved.
+                try await eventually("the session in its folder") { model.items[shell]?.path == home.home + "/web" }
                 let without = 5
                 try await page.expectTitleBar("without the button", items: without)
                 #expect(!model.toggleConversation() && model.page == .agents)

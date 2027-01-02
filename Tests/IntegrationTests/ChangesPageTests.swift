@@ -56,15 +56,11 @@ extension AppModelTests.FilesWindow {
 
     /// Every item of the title bar is in sight: macOS puts what does not fit in a menu.
     func expectWholeTitleBar(_ what: Testing.Comment) async throws {
-        // It moves what does not fit one moment later.
-        for _ in 0..<3 {
+        try await eventuallyStays(what, for: .milliseconds(300)) {
             draw()
-            try await Task.sleep(for: .milliseconds(100))
+            return titleItems.allSatisfy(\.isVisible)
+                && window.toolbar?.visibleItems?.count == window.toolbar?.items.count
         }
-        draw()
-        let isWhole = titleItems.allSatisfy { $0.isVisible }
-        #expect(isWhole, what)
-        #expect(window.toolbar?.visibleItems?.count == window.toolbar?.items.count, what)
     }
 }
 
@@ -314,10 +310,12 @@ extension AppModelTests {
         ) { files in
             try await files.openChanges()
             // The reading itself changes nothing that would start another one.
-            try await Task.sleep(for: .seconds(1))
-            let reads = files.review.reads
-            try await Task.sleep(for: .seconds(1))
-            #expect(files.review.reads == reads && reads <= 2, "without a change")
+            var reads = files.review.reads
+            try await eventuallyStays("without a change", for: .seconds(2)) {
+                defer { reads = files.review.reads }
+                return files.review.reads == reads
+            }
+            #expect(reads <= 2, "without a change")
             try files.folder.write("x\n", to: "build/deep/out.js")
             try await Task.sleep(for: .seconds(1))
             #expect(files.review.reads == reads, "an ignored file")
