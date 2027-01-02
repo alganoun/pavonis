@@ -47,7 +47,8 @@ extension AppModelTests {
                 model.show(section: "B")
                 #expect(model.selection == b[0], "never shown: its first one")
                 model.show(section: "A")
-                #expect(model.selection == a[1] && model.host.access == .watching)
+                #expect(model.selection == a[1])
+                try await eventually("ready to type in") { model.host.takesKeys }
             }
         }
     }
@@ -63,7 +64,7 @@ extension AppModelTests {
                 try await withModel(of: core, lastFile: file) { model in
                     try await eventually("its screen") { model.host.phase == .live }
                     #expect(model.currentSpace?.id == "B" && model.selection == b[1])
-                    #expect(model.host.access == .watching)
+                    try await eventually("ready to type in") { model.host.takesKeys }
                     model.show(section: "A")
                     #expect(model.selection == a[1])
                 }

@@ -245,7 +245,7 @@ extension AppModelTests {
 
             try await startTyping(in: model)
             try await files.openChanges()
-            #expect(model.host.access == .watching && !model.host.takesKeys)
+            #expect(!model.host.takesKeys)
             try files.type("lost")
             // The keys of the review are those of the page too.
             try files.type("jkv")
@@ -259,7 +259,6 @@ extension AppModelTests {
                 model.page == .agents && files.diff == nil && files.sidebar.columns == .all
             }
 
-            try await eventually("watched again") { model.host.phase == .live }
             #expect(model.typeInShown())
             try await eventually("typing again") { model.host.takesKeys }
             try files.type("ok")

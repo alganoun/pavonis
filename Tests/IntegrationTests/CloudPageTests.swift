@@ -274,9 +274,10 @@ extension AppModelTests {
             let first = try it.agent(1812)
             it.window.setContentSize(CGSize(width: 760, height: 440))
             try await startTyping(in: model)
+            model.host.takeKeyboard()
             #expect(it.window.firstResponder is TerminalView)
             model.page = .cloud(first)
-            #expect(model.host.access == .watching)
+            #expect(!model.host.takesKeys)
             try await it.expect("the page has the keys") { it.keys != nil }
             try await it.expect("the page is drawn") {
                 (it.pageScroll?.documentView?.frame.height ?? 0) > (it.pageScroll?.frame.height ?? .infinity)

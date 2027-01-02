@@ -41,7 +41,7 @@ extension AppModelTests {
                     seen.append(model.selection)
                 }
                 #expect(seen == [inA[0], inA[1], inA[2], inA[0], inA[2], inA[1]])
-                #expect(model.host.access == .watching)
+                try await eventually("ready to type in") { model.host.takesKeys }
             }
         }
     }
@@ -64,7 +64,7 @@ extension AppModelTests {
                 #expect(model.showNextWaiting() && model.selection == inA)
                 #expect(model.showNextWaiting() && model.selection == inB)
                 #expect(model.currentSpace == b, "the sidebar follows")
-                #expect(model.host.access == .watching, "an answer is never typed by surprise")
+                try await eventually("ready for the answer") { model.host.takesKeys }
                 #expect(model.showNextWaiting() && model.selection == inA, "goes round")
 
                 try await core.hc("kill", inB)

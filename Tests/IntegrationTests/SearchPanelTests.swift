@@ -91,7 +91,7 @@ extension AppModelTests {
             #expect(search.target == .session(session))
             try tickets.enter()
             #expect(tickets.model.page == .agents && tickets.model.selection == session)
-            #expect(tickets.model.currentSpace?.id == other.id && tickets.model.host.access == .watching)
+            #expect(tickets.model.currentSpace?.id == other.id)
 
             // The arrows go from one kind to the next.
             search = try await openSearch(sidebar, in: tickets.window, draw: tickets.draw)
@@ -152,10 +152,11 @@ extension AppModelTests {
             @MainActor func type(_ text: String) throws {
                 for letter in text.unicodeScalars { try press(letter, in: files.window) }
             }
+            model.host.takeKeyboard()
             for round in 0..<100 {
-                if model.host.access != .typing {
+                if model.selection != files.address {
                     try await show(files.address, in: model)
-                    try await startTyping(in: model)
+                    model.host.takeKeyboardForChoice()
                 }
                 try await files.expect("the terminal has the keys") {
                     model.host.takesKeys && files.window.firstResponder === view(of: model)
@@ -170,9 +171,9 @@ extension AppModelTests {
                 } else {
                     try type("secon")
                     try press("\r", code: kVK_Return, in: files.window)
-                    try type("lost")
+                    // For the chosen one, which takes them once it is open.
+                    try type("00")
                     try await files.expect("round \(round): the chosen one") { model.selection == other }
-                    #expect(model.host.access == .watching)
                 }
             }
             try await show(files.address, in: model)
@@ -192,7 +193,8 @@ extension AppModelTests {
             }
             try press("\r", code: kVK_Return, in: files.window)
             try await eventually("what the other one got") { files.screen.contains(">>") }
-            #expect(files.screen.contains("<<>>"))
+            let gotOther = files.screen.replacing("\n", with: "").replacing("\0", with: "")
+            #expect(gotOther.contains(/^<<0*>>/), "\(gotOther)")
         }
     }
 
@@ -212,6 +214,7 @@ extension AppModelTests {
                 }
             }
             try await startTyping(in: model)
+            model.host.takeKeyboard()
             for round in 0..<60 {
                 try await expectTerminal("round \(round): the terminal has the keys")
                 // Every other time, the session is still being opened to type in when the panel is asked for.

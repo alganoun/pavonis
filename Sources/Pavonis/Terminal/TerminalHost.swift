@@ -13,15 +13,37 @@ final class TerminalHost {
         case disconnected
     }
 
-    /// What the shown session accepts. Typing is always asked for, never the result of opening a session.
+    /// What the shown session accepts.
     enum Access { case watching, typing }
+
+    /// How a session is opened.
+    enum Opening {
+        case watching
+        /// To type in it, also when another window uses it: the user asked for that.
+        case typing
+        /// To type in it, unless another window uses it. That window then keeps its size and the keys.
+        case typingIfFree
+    }
 
     private(set) var phase = Phase.empty
     private(set) var access = Access.watching
+    /// Another window had the session when it was opened here. False again once its size changes: that window may have
+    /// left it, and Core does not say.
+    private(set) var isUsedElsewhere = false
+    /// The shown session was open to type in, also once its connection is lost.
+    @ObservationIgnored private(set) var wasTypedIn = false
+    /// The user typed something for its program, which may not have got it.
+    @ObservationIgnored private(set) var hasKeys = false
     /// Something is shown over the terminal. It keeps its size, but gets no key, click nor dropped file.
-    @ObservationIgnored var isCovered = false { didSet { container.isHidden = isCovered } }
+    var isCovered = false {
+        didSet {
+            guard isCovered != oldValue else { return }
+            container.isHidden = isCovered
+            if !isCovered { containerResized() }
+        }
+    }
     /// Keys typed before that, while Core opens the session, are dropped.
-    var takesKeys: Bool { access == .typing && phase == .live }
+    var takesKeys: Bool { access == .typing && phase == .live && !isCovered }
     /// The one Core announced, whoever set it, also when typing: the window only asks for a size.
     private(set) var grid: Grid?
     /// Whether the shown Claude Code has nothing half typed. False when that is not sure.
@@ -63,6 +85,8 @@ final class TerminalHost {
             guard event.type == .keyDown else { return event }
             let engine = engine.flatMap { window.firstResponder === $0.view ? $0 : nil }
             if engine?.takesCommandNumber(event) != true, choosesByPlace(event) { return nil }
+            // Also one that is dropped, as its program is gone: the next program must not get the rest.
+            if engine != nil { hasKeys = true }
             return engine.map { $0.prepare(event) } ?? event
         }
     }
@@ -75,15 +99,15 @@ final class TerminalHost {
 
     isolated deinit { keyMonitor.map(NSEvent.removeMonitor) }
 
-    /// With `resumed`, the user was typing in this session when the connection was lost: the size waits for their
-    /// first key, and the keyboard stays where they moved it meanwhile.
+    /// With `afterLoss`, the connection was lost and is back: the size waits for the first key of the user, and the
+    /// keyboard stays where they moved it meanwhile.
     func show(
-        _ record: TerminalRecord, on connection: CoreConnection, access: Access, resumed: Bool = false
+        _ record: TerminalRecord, on connection: CoreConnection, _ opening: Opening, afterLoss: Bool = false
     ) {
         Signposts.opens()
         clear()
         phase = .opening
-        self.access = access
+        access = opening == .watching ? .watching : .typing
         let start = ContinuousClock.now
         let attachment = Attachment { [weak self] attachment, events in
             self?.receive(events, from: attachment, start: start)
@@ -93,45 +117,98 @@ final class TerminalHost {
         if access == .watching { watch(record.address, on: connection, with: attachment) }
         let engine = TerminalEngine(metal: metal, font: font)
         self.engine = engine
+        if access == .typing { type(in: record, on: connection, with: attachment, opening, afterLoss: afterLoss) }
         container.show(engine.view)
         // The window then shows the new terminal with its text, never empty.
         attachment.deliver()
         if grid != nil { engine.drawNow() }
         guard access == .typing else { return }
 
-        engine.onInput = { attachment.send($0) }
-        if let window = container.window, !isCovered,
-            !resumed || window.firstResponder == nil || window.firstResponder === window, keepsKeyboard?() != true
-        {
-            window.makeFirstResponder(engine.view)
+        engine.onInput = { [weak self] in
+            if case .keys = $0 {
+                guard let self, !isCovered else { return }
+                hasKeys = true
+            }
+            attachment.send($0)
         }
-        Task {
-            // Already closed: to type in it, even for a moment, would change its size.
-            guard self.attachment === attachment else { return }
+        guard let window = container.window, !isCovered else { return }
+        let isFree = window.firstResponder == nil || window.firstResponder === window
+        // ↑ and ↓ go from session to session in the list, which keeps them.
+        let isInList = opening == .typingIfFree && window.firstResponder is NSTableView
+        if afterLoss ? isFree : !isInList { giveKeyboard(to: engine, in: window) }
+    }
+
+    /// Opens what carries the keys, then the screen, which so comes with the size of the window. Also away from the main
+    /// thread, which has the layout of the window to compute after a click.
+    private func type(
+        in record: TerminalRecord, on connection: CoreConnection, with attachment: Attachment, _ opening: Opening,
+        afterLoss: Bool
+    ) {
+        let current = Grid(cols: record.cols, rows: record.rows)
+        let now = windowGrid ?? current
+        Task.detached(priority: .userInitiated) { [weak self] in
+            var size = now
+            if opening == .typing {
+                // Once the window has its layout, and nil when the session is already closed: to type in it, even for a
+                // moment, would take the size that another window gave it.
+                guard let settled = await self?.size(for: attachment) else { return }
+                size = settled ?? current
+            }
+            // Core does not say who uses a session, but a resumed stream gets the size that it asks for only when nobody
+            // does. A size that the session has already would tell nothing: one row less does.
+            var asked = size
+            if opening == .typingIfFree, size == current { asked.rows -= 1 }
             do {
-                // First, so that the screen comes with the size of the window, and that answers find their way out.
-                let size = windowGrid ?? Grid(cols: record.cols, rows: record.rows)
                 // Its output is not read: without credit Core stops sending it, which holds up nothing else.
-                let input = try await connection.attach(record.address, size: size, resumed: resumed) {
+                let input = try await connection.attach(
+                    record.address, size: asked, resumed: afterLoss || opening == .typingIfFree
+                ) {
                     switch $0 {
                     case .closed, .disconnected: attachment.push($0)
                     case .output, .resize: break
                     }
                 }
-                attachment.opened(input)
-                guard self.attachment === attachment else { return }
-                if container.isFocused { attachment.focus(true) }
-                if let now = windowGrid, now != size { attachment.resize(to: now) }
-                watch(record.address, on: connection, with: attachment)
+                let given = Grid(cols: input.terminal.cols, rows: input.terminal.rows)
+                let isUsedElsewhere = opening == .typingIfFree && given != asked
+                if isUsedElsewhere {
+                    input.close()
+                } else {
+                    // Also when it has that size: Core then knows that this window uses it, before its first key.
+                    if opening == .typingIfFree { input.resize(to: size) }
+                    attachment.opened(input)
+                }
+                // Before the first output, which comes the same way.
+                DispatchQueue.main.async { [size] in
+                    self?.opened(attachment, at: size, isUsedElsewhere: isUsedElsewhere)
+                }
+                self?.watch(record.address, on: connection, with: attachment)
             } catch {
-                failed(attachment, error)
+                await self?.failed(attachment, error)
             }
         }
     }
 
+    /// Nil when another session is shown. Inside, nil as long as the window has no size.
+    private func size(for attachment: Attachment) -> Grid?? {
+        self.attachment === attachment ? .some(windowGrid) : nil
+    }
+
+    private func opened(_ attachment: Attachment, at size: Grid, isUsedElsewhere: Bool) {
+        guard self.attachment === attachment else { return }
+        self.isUsedElsewhere = isUsedElsewhere
+        guard !isUsedElsewhere else {
+            engine?.onInput = nil
+            return access = .watching
+        }
+        wasTypedIn = true
+        if container.isFocused { attachment.focus(true) }
+        // The window changed meanwhile.
+        if let now = windowGrid, now != size, !isCovered { attachment.resize(to: now) }
+    }
+
     /// Asks away from the main thread, which first computes the layout of the window after a click. The user may have
     /// moved on when Core answers: the stream is then closed.
-    private func watch(_ address: String, on connection: CoreConnection, with attachment: Attachment) {
+    private nonisolated func watch(_ address: String, on connection: CoreConnection, with attachment: Attachment) {
         Task.detached(priority: .userInitiated) { [weak self] in
             do {
                 attachment.opened(try await connection.observe(address) { attachment.push($0) })
@@ -146,7 +223,17 @@ final class TerminalHost {
         end(error as? CoreError == .disconnected ? .disconnected : .failed(error.localizedDescription))
     }
 
-    /// Sends the keys of the window here, if a session is shown. Only the user can ask for typing.
+    /// Not while a panel is open, which gives them when it closes.
+    private func giveKeyboard(to engine: TerminalEngine, in window: NSWindow) {
+        if keepsKeyboard?() != true { window.makeFirstResponder(engine.view) }
+    }
+
+    /// Sends the keys of the window to the session that the user chose.
+    func takeKeyboardForChoice() {
+        if let engine, let window = container.window, !isCovered { giveKeyboard(to: engine, in: window) }
+    }
+
+    /// Sends the keys of the window here, if a session is shown.
     func takeKeyboard() {
         if let engine, !isCovered { container.window?.makeFirstResponder(engine.view) }
     }
@@ -169,6 +256,9 @@ final class TerminalHost {
         engine = nil
         grid = nil
         openingTime = nil
+        isUsedElsewhere = false
+        wasTypedIn = false
+        hasKeys = false
     }
 
     /// The core is going away. The shown program may outlive the others for a moment, but takes no more keys.
@@ -187,6 +277,7 @@ final class TerminalHost {
         for event in events {
             switch event {
             case .resize(let grid):
+                if self.grid != nil { isUsedElsewhere = false }
                 self.grid = grid
                 fit()
                 container.scroll.restart()
@@ -235,14 +326,15 @@ final class TerminalHost {
 
     /// When typing, Core takes the new size and paints the screen again if that changes it.
     /// Otherwise the grid stays, and only its font follows.
-    /// Once the user stops dragging: there is no point in doing it for every pixel.
+    /// Once the user stops dragging: there is no point in doing it for every pixel. Under a page, which can be wider than
+    /// the terminal, it waits for the end of that page.
     private func containerResized() {
         followCursor()
         refit?.cancel()
-        guard engine != nil, !keepsLastScreen else { return }
+        guard engine != nil, !keepsLastScreen, !isCovered else { return }
         refit = Task {
             try? await Task.sleep(for: .milliseconds(120))
-            guard !Task.isCancelled, let engine, !keepsLastScreen else { return }
+            guard !Task.isCancelled, let engine, !keepsLastScreen, !isCovered else { return }
             if access == .typing, let size = windowGrid {
                 attachment?.resize(to: size)
                 if size != grid { return }

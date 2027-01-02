@@ -97,6 +97,49 @@ struct ListFocus: NSViewRepresentable {
     func updateNSView(_ view: Finder, context: Context) {}
 }
 
+/// Says when its row is clicked, and leaves the click to the list.
+struct RowClicks: NSViewRepresentable {
+    let clicked: () -> Void
+
+    final class Watcher: NSView {
+        var clicked: () -> Void = {}
+        private var monitor: Any?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
+            guard window != nil else { return }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
+                MainActor.assumeIsolated {
+                    // With Control, it is a right click.
+                    guard let self, event.window === self.window, !event.modifierFlags.contains(.control),
+                        self.visibleRect.contains(self.convert(event.locationInWindow, from: nil)),
+                        self.isInSight(at: event.locationInWindow)
+                    else { return }
+                    self.clicked()
+                }
+                return event
+            }
+        }
+
+        /// Nothing is drawn over the list there, such as the hint that an agent waits.
+        private func isInSight(at place: CGPoint) -> Bool {
+            let list = sequence(first: self as NSView, next: \.superview).first { $0 is NSTableView }
+            guard let list, let hit = window?.contentView?.superview?.hitTest(place) else { return false }
+            return hit.isDescendant(of: list)
+        }
+    }
+
+    func makeNSView(context: Context) -> Watcher {
+        let view = Watcher()
+        view.clicked = clicked
+        return view
+    }
+
+    func updateNSView(_ view: Watcher, context: Context) { view.clicked = clicked }
+}
+
 extension NSView {
     /// The window has one split view, and one table: the list of the sessions, or the one of the tickets.
     fileprivate func first<V: NSView>(_ type: V.Type) -> V? {

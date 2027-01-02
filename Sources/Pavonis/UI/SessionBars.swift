@@ -502,7 +502,8 @@ private struct FullScreenButton: View {
     }
 }
 
-/// Below the terminal: where the session works, which program it is, and whether it can only be watched.
+/// Below the terminal: where the session works, which program it is, and whether it can only be watched, with the button
+/// to type in it.
 /// Its height never changes: that would resize the terminal.
 struct SessionFooter: View {
     let model: AppModel
@@ -526,9 +527,16 @@ struct SessionFooter: View {
                     Spacer(minLength: 0)
                     HStack(spacing: Theme.Space.x3) {
                         if let program = item.program { Text(program) }
-                        if let access = access(to: item) {
+                        if item.isLive, model.host.phase == .live, model.host.access == .watching {
                             if item.program != nil { Text("·").accessibilityHidden(true) }
-                            Label(access, systemImage: "eye").foregroundStyle(Theme.text)
+                            Label(
+                                model.host.isUsedElsewhere ? SessionBarTexts.usedElsewhere : SessionBarTexts.readOnly,
+                                systemImage: "eye"
+                            )
+                            .foregroundStyle(Theme.text)
+                            Button(SessionBarTexts.typeHere) { model.write(in: item.address) }
+                                .buttonStyle(CardButtonStyle())
+                                .disabled(!model.canWrite(in: item.address))
                         }
                     }
                     .layoutPriority(1)
@@ -543,12 +551,6 @@ struct SessionFooter: View {
         .padding(.horizontal, Theme.Bar.inset)
         .frame(height: Theme.Bar.footer)
         .background(Theme.surface)
-    }
-
-    /// Nil when keys go to the session, and when it has ended.
-    private func access(to item: SessionItem) -> String? {
-        guard item.isLive, !model.host.takesKeys else { return nil }
-        return model.host.access == .typing ? SessionBarTexts.openingToType : SessionBarTexts.readOnly
     }
 }
 

@@ -112,7 +112,7 @@ extension AppModelTests {
                 try await show(waiting[0], in: model)
                 model.toggleActivity()
                 try await page.expect("the page has the keys") { page.keys != nil }
-                #expect(model.page == .activity && model.listed == nil && model.host.access == .watching)
+                #expect(model.page == .activity && model.listed == nil && !model.host.takesKeys)
 
                 /// From the page: the session in its space, open to type in, and what is typed goes there.
                 @MainActor func answer(_ address: String, in space: Space, typing line: String, as name: String)
@@ -132,7 +132,7 @@ extension AppModelTests {
 
                 // The same one, which is the shown session now.
                 model.toggleActivity()
-                #expect(model.page == .activity && model.host.access == .watching)
+                #expect(model.page == .activity && !model.host.takesKeys)
                 try await page.expect("the page has the keys again") {
                     page.keys != nil && model.host.phase == .live
                 }
@@ -149,7 +149,7 @@ extension AppModelTests {
                 try await eventually("the loss") { model.lostAt != nil }
                 model.answer(waiting[1])
                 #expect(model.selection == waiting[1] && model.page == .agents && model.currentSpace == spaces[1])
-                #expect(model.host.access == .watching)
+                #expect(!model.host.takesKeys)
                 try await core.start()
             }
         }

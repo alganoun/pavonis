@@ -283,6 +283,12 @@ private struct Sidebar: View {
         ForEach(addresses.map(SidebarRow.session), id: \.self) { entry in
             if case .session(let address) = entry, let item = model.items[address] {
                 row(item, entry == model.listed)
+                    // Once the list has taken the click, and the keys with it.
+                    .background {
+                        if !sidebar.selector.isOpen {
+                            RowClicks { DispatchQueue.main.async { model.show(session: address) } }
+                        }
+                    }
                     .contextMenu { SessionActions(item: item, model: model, dialogs: dialogs) }
                     .sidebarRow()
             }

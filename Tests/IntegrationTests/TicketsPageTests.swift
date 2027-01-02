@@ -361,15 +361,13 @@ extension AppModelTests {
 
             model.tickets.change(tickets.space.id) { $0.layout = layout }
             model.page = .tickets
-            #expect(model.host.access == .watching)
+            #expect(!model.host.takesKeys)
             switch layout {
             case .list: try await tickets.expectList(of: 14, "the list has the keys")
             case .board: try await tickets.expectBoard("the board has the keys")
             }
-            // Neither the terminal that was typed in, nor the one that now watches, nor the window sends anything.
+            // Neither the terminal under the page nor the window sends anything.
             typed.send(txt: "old\r")
-            try await eventually("watched again") { model.host.phase == .live }
-            try type("new\r", in: view(of: model))
             try tickets.press(kVK_ANSI_A, Int(("a" as Unicode.Scalar).value))
             try tickets.enter()
             // Then from the page of a ticket, with every key that it takes or leaves.
