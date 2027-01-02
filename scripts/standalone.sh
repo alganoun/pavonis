@@ -1,16 +1,23 @@
 #!/bin/sh
 # Runs the demo with a home folder of its own, as on a Mac without Herdr, and fails if Pavonis uses anything of
 # Herdr's: its app, its hc command, its files or its cores. Never touches the user's core, nor their settings of Pavonis.
-# usage: scripts/standalone.sh [Pavonis.app]      default: build/Pavonis.app, made by scripts/bundle.sh
-#   The pictures of the window are kept in build/standalone/.
+# usage: scripts/standalone.sh [--language fr] [Pavonis.app]      default: in English, and build/Pavonis.app, made by scripts/bundle.sh
+#   The pictures of the window are kept in build/standalone/<language>/.
 set -eu
 cd "$(dirname "$0")/.."
 fail() { echo "standalone: FAIL $*" >&2; exit 1; }
 say() { echo "standalone: $*"; }
 
+language=en
+if [ "${1:-}" = --language ]; then language="${2:-}" && shift 2; fi
+case "$language" in
+    en) first_space=Personal ;;
+    fr) first_space=Personnel ;;
+    *) fail "the language is en or fr" ;;
+esac
 app="$(cd "$(dirname "${1:-build/Pavonis.app}")" && pwd -P)/$(basename "${1:-build/Pavonis.app}")"
 [ -x "$app/Contents/MacOS/Pavonis" ] || fail "no app at $app: run scripts/bundle.sh"
-proof="$PWD/build/standalone"
+proof="$PWD/build/standalone/$language"
 rm -rf "$proof" && mkdir -p "$proof"
 
 # What Herdr installs, when it is there. In the pipeline, none of it is.
@@ -108,7 +115,9 @@ cp -R "$given" "$app"
 plutil -replace CFBundleIdentifier -string "$settings" "$app/Contents/Info.plist"
 # With the restrictions of an app made to be shared, if it has them.
 codesign --force --preserve-metadata=flags,entitlements --sign - "$app" 2>/dev/null || fail "the copy of the app cannot be signed"
-say "home $home, settings $settings"
+# As the settings of macOS do when the user chooses a language for Pavonis alone.
+defaults write "$settings" AppleLanguages -array "$language"
+say "home $home, settings $settings, language $language"
 open_app
 wait_for "Pavonis did not start its core" 40 socket_up
 core_exe="$(ps -o comm= -p "$(core server status | json '["pid"]')")"
@@ -124,9 +133,9 @@ cat >"$home/bin/claude" <<'AGENT'
 #!/bin/sh
 # Pavonis asks it for its quota with `-p`: it has none to say.
 [ "${1:-}" != -p ] || exit 1
-printf "\033]0;Agent de démo\007\033]7501;state=blocked\007On continue ? "
+printf "\033]0;Demo agent\007\033]7501;state=blocked\007Go on? "
 read -r answer
-printf "\033]7501;state=done\007\nreçu %s\n" "$answer"
+printf "\033]7501;state=done\007\ngot %s\n" "$answer"
 exec sleep 86400
 AGENT
 chmod +x "$home/bin/claude"
@@ -142,7 +151,7 @@ agent_pid="$(core get "$address" --json | json '["pid"]')"
 picture 1-waiting
 check_theirs "an agent waits"
 
-core send --force "$address" oui >/dev/null
+core send --force "$address" yes >/dev/null
 wait_for "the agent did not get its answer" 10 agent_is "done"
 picture 2-answered
 
@@ -160,8 +169,8 @@ check_theirs "opened again"
 # As after a restart of the Mac: the core and its programs end at once. The open Pavonis starts a new core.
 for pid in $(ours) $agent_pid; do kill -9 "$pid" 2>/dev/null || true; done
 wait_for "Pavonis did not start its core again" 40 socket_up
-echo '{"jsonrpc":"2.0","id":1,"method":"doc.get","params":{"name":"pavonis-spaces"}}' | core connect | grep -qF Personnel ||
-    fail "the space was lost"
+echo '{"jsonrpc":"2.0","id":1,"method":"doc.get","params":{"name":"pavonis-spaces"}}' | core connect | grep -qF "\"$first_space\"" ||
+    fail "the space $first_space was lost, or has its name in another language"
 say "after the end of every process: the space is kept; the agent: $(core ls --all --json | tr -d '\n' | cut -c1-200)"
 check_theirs "core started again"
 say "ok"

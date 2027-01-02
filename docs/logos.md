@@ -1,6 +1,6 @@
 # Logos of the agents
 
-Pavonis shows the logo of an agent program only to name the program of a session. It is not affiliated with any of their owners, and « À propos »
+Pavonis shows the logo of an agent program only to name the program of a session. It is not affiliated with any of their owners, and "About Pavonis"
 says so. The logo of an owner who asks is taken out.
 
 The files come from [Lobe Icons](https://github.com/lobehub/lobe-icons), under the MIT licence, which is shipped in `Licenses/Lobe Icons`.

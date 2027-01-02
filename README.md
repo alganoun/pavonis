@@ -3,7 +3,7 @@
 # Pavonis
 
 A native macOS app to work with coding agents: start them in real terminals, see which one waits for an answer, read the
-GitLab tickets they work on, and review what they changed. It speaks French only.
+GitLab tickets they work on, and review what they changed. It speaks English and French.
 
 It is built on [Herdr Core](https://herdr.dev/core/), which it ships and starts by itself: neither Herdr nor the `hc` command
 is needed.
@@ -14,9 +14,9 @@ is needed.
 |---|---|
 | A Mac with Apple silicon and macOS 15 or later | Pavonis does not open. |
 | An agent: Claude Code, Codex, OpenCode or Copilot, installed and signed in | The terminals work. Once you have a space, Pavonis says that no agent was found. It looks again each time you come back to Pavonis. |
-| `git` | The terminals, the agents and the files work. **Modifications** and an agent started from a ticket do not. If macOS offers to install its developer tools, accept: `git` is in them. |
+| `git` | The terminals, the agents and the files work. **Changes** and an agent started from a ticket do not. If macOS offers to install its developer tools, accept: `git` is in them. |
 | A GitLab project and a token, for the tickets and merge requests | Those pages stay empty. The rest works. |
-| A key of Cursor, or a bot on GitLab, for the cloud agents | « Cloud » stays empty. The rest works. |
+| A key of Cursor, or a bot on GitLab, for the cloud agents | **Cloud** stays empty. The rest works. |
 | A connection | Pavonis opens, and its terminals work. The last tickets that were read stay. Most agents need a connection of their own. |
 
 ## Install
@@ -29,32 +29,32 @@ is needed.
 You can also [build it from the code](#build-it-from-the-code).
 
 Pavonis looks for a new version once a day. When there is one, a line at the bottom of the sidebar says so: choose it, then
-**Installer**. **Rechercher les mises à jour…**, in the menu Pavonis, looks at once. To stop the daily check, turn it off in
-**Réglages…**. If these are not there, your Pavonis was built without updates: quit it, then put the new one in its place.
+**Install Update**. **Check for updates…**, in the menu Pavonis, looks at once. To stop the daily check, turn it off in
+**Settings…**. If these are not there, your Pavonis was built without updates: quit it, then put the new one in its place.
 
 Either way, the programs started in Pavonis keep running: they belong to its core, which does not run from the app.
 
 If your Pavonis is not signed with a certificate of Apple, macOS asks again, after each update, before it gives Pavonis a token from
-the Keychain. Type the password of your Mac and choose **Toujours autoriser**, once for each token.
+the Keychain. Type the password of your Mac and choose **Always Allow**, once for each token.
 
 ## Start
 
-1. Press Return on « Crée ton premier espace ». A space holds the sessions of a project and has a folder. You can change its
+1. Press Return on **Create your first space**. A space holds the sessions of a project and has a folder. You can change its
    name and its folder first.
 2. Choose an agent, then press Return. It starts in the folder of the space, and you can type in it.
 3. Add agents and terminals with the **+** of each section of the sidebar.
 
-A session that you open again is read-only, until **Écrire** in the menu **Session**. The other keys are in
+A session that you open again is read-only, until **Type** in the menu **Session**. The other keys are in
 [docs/keyboard.md](docs/keyboard.md).
 
 Pavonis has a core of its own, the session `pavonis`. It keeps running, with its programs, when Pavonis quits. It stops
 with the Mac: after a restart, its programs have ended. Pavonis starts the core again when it opens. Its spaces are
-still there, and each session shows that it ended, with **Relancer** to start it again.
+still there, and each session shows that it ended, with **Start again** to start it again.
 
 ## Remove it
 
-Remove your tokens first, with **Retirer**: the one of GitLab is in **Projet GitLab…**, in the menu of the space, and those of the cloud
-agents are in **Réglages… > Agents cloud**, in each repository. Quit Pavonis, then stop its core. **This ends every program that
+Remove your tokens first, with **Remove**: the one of GitLab is in **GitLab project…**, in the menu of the space, and those of the cloud
+agents are in **Settings… > Cloud agents**, in each repository. Quit Pavonis, then stop its core. **This ends every program that
 runs in Pavonis**:
 
 ```sh
@@ -80,34 +80,39 @@ again. If Pavonis is open, it is quit, then opened again.
 
 This build is signed for your Mac only and has no updates. To give Pavonis to someone else, see [Share it](#share-it).
 
+## Choose the language
+
+Pavonis is in French on a Mac in French, and in English on any other. To choose a language for Pavonis alone, open **System Settings >
+General > Language & Region**, then add Pavonis under **Applications**. Pavonis reads it when it opens.
+
 ## Choose the look
 
-**Réglages…** in the menu Pavonis (⌘,), or the gear at the bottom of the sidebar, has the accent, the fonts, the size of the terminal, the
+**Settings…** in the menu Pavonis (⌘,), or the gear at the bottom of the sidebar, has the accent, the fonts, the size of the terminal, the
 width of the sidebar, and what the sidebar says of the agents. Each choice applies at once and is kept.
 
-An idle agent that another agent started is hidden until **Afficher les sous-agents inactifs** is on.
+An idle agent that another agent started is hidden until **Show idle subagents** is on.
 
 ## Connect a GitLab project
 
-1. Open the space menu and choose **Projet GitLab…**.
-2. Enter the host, the full project path and a token with `read_api`. Choose **Vérifier**.
-3. Assign meanings to labels if needed, then choose **Enregistrer**.
+1. Open the space menu and choose **GitLab project…**.
+2. Enter the host, the full project path and a token with `read_api`. Choose **Check**.
+3. Assign meanings to labels if needed, then choose **Save**.
 
-The sidebar shows **GitLab · à jour** after a successful read. Use the arrow to refresh.
+The sidebar shows **GitLab · up to date** after a successful read. Use the arrow to refresh.
 The Mac keeps the last tickets if the next read fails.
-To change tickets from Pavonis, use a token with `api` and turn on **Autoriser les changements dans GitLab** in the same sheet.
-It is off for each project until then. Pavonis shows what it will send, and sends it only when you press **Envoyer**,
-**Commenter**, **Créer le ticket** or **Fusionner**.
+To change tickets from Pavonis, use a token with `api` and turn on **Allow changes in GitLab** in the same sheet.
+It is off for each project until then. Pavonis shows what it will send, and sends it only when you press **Send**,
+**Comment**, **Create the ticket** or **Merge**.
 
-The Keychain holds one token per host. **Retirer** removes it for all spaces on that host.
+The Keychain holds one token per host. **Remove** removes it for all spaces on that host.
 
 **Merge requests**, in the sidebar, lists the open ones and those merged lately. The page of each says whether it can be merged:
-its pipeline, its approvals and its files. When changes are allowed, **Préparer la fusion** shows what is missing, the message and
-the options. Nothing is merged until you confirm the branch and its target with **Fusionner**.
+its pipeline, its approvals and its files. When changes are allowed, **Prepare the merge** shows what is missing, the message and
+the options. Nothing is merged until you confirm the branch and its target with **Merge**.
 
 ## Start an agent from a ticket
 
-Open a ticket and choose **Lancer un agent**. Pavonis makes a git worktree beside the repository of the space, on a new
+Open a ticket and choose **Start an agent**. Pavonis makes a git worktree beside the repository of the space, on a new
 branch, and starts the agent there with the ticket as its first message. The folder of the space must be in a git
 repository. Pavonis does not fetch, so run `git fetch` first to start from the latest commits.
 
@@ -116,8 +121,8 @@ work that is not committed.
 
 ## Review what an agent changed
 
-Open the session and choose **Modifications**. Click the **+** beside a line to write a note, which stays on this Mac.
-**Continuer avec…** sends all the notes to the agent of the session, as one message. Nothing is sent before that.
+Open the session and choose **Changes**. Click the **+** beside a line to write a note, which stays on this Mac.
+**Continue with…** sends all the notes to the agent of the session, as one message. Nothing is sent before that.
 
 ## Use cloud agents
 
@@ -126,13 +131,13 @@ Two kinds of agents are followed: those that a bot starts when a label is added 
 
 ### Set up a repository
 
-1. Press the gear of « Cloud » in the sidebar, or open **Réglages…** in the menu Pavonis (⌘,) and press **Agents cloud**.
-2. Choose a repository. The projects of your spaces are there already. **Ajouter un dépôt** takes another one.
+1. Press the gear of **Cloud** in the sidebar, or open **Settings…** in the menu Pavonis (⌘,) and press **Cloud agents**.
+2. Choose a repository. The projects of your spaces are there already. **Add a repository** takes another one.
 3. Tick **Forge labels**, **API** or both, and fill their fields. The next two parts say what they mean.
-4. Under « Trousseau macOS », type the token or the key that is « Absent ».
-5. Press **Enregistrer** or ⌘S. « Cloud » lists the agents, without opening Pavonis again.
+4. Under **macOS Keychain**, type the token or the key that is **Missing**.
+5. Press **Save** or ⌘S. **Cloud** lists the agents, without opening Pavonis again.
 
-A token or a key goes to the Keychain and is never shown again. **Retirer** takes it out at once. The token of a GitLab server is also
+A token or a key goes to the Keychain and is never shown again. **Remove** takes it out at once. The token of a GitLab server is also
 the one of the [tickets](#connect-a-gitlab-project) on that server.
 
 To stop following a repository, untick both services and save. Its fields are not kept.
@@ -142,25 +147,25 @@ never writes over a file that it cannot read.
 
 ### When something is wrong
 
-« Cloud », the page of an agent and the sheet that starts one say what happens and what to do: a token or a key that is missing or refused,
-a repository without a provider, a server that does not answer, or a bot that has not taken its label. **Ouvrir les réglages** goes to the
-right repository, and **Réessayer** asks again at once. While a server does not answer, the agents stay as they were last known.
+**Cloud**, the page of an agent and the sheet that starts one say what happens and what to do: a token or a key that is missing or refused,
+a repository without a provider, a server that does not answer, or a bot that has not taken its label. **Open the settings** goes to the
+right repository, and **Try again** asks again at once. While a server does not answer, the agents stay as they were last known.
 
 ### With GitLab labels
 
 | Field | Holds |
 |---|---|
-| Label déclencheur | The label that starts an agent |
-| Label de suivi | Optional. A label that the issue of every agent keeps. Without it, an agent whose issue has neither the trigger label nor a label of the statuses is not found |
-| Label GitLab → statut Pavonis | What each label means. A status can have several labels, with commas between them |
-| Compte du bot | The username of the bot, or a text that it writes in each of its comments |
+| Trigger label | The label that starts an agent |
+| Tracking label | Optional. A label that the issue of every agent keeps. Without it, an agent whose issue has neither the trigger label nor a label of the statuses is not found |
+| GitLab label → Pavonis status | What each label means. A status can have several labels, with commas between them |
+| Bot account | The username of the bot, or a text that it writes in each of its comments |
 
-« Cloud », in the sidebar, lists the issues where you added the trigger label yourself.
+**Cloud**, in the sidebar, lists the issues where you added the trigger label yourself.
 
-**To start an agent**, open a ticket, press **Lancer un agent**, then choose **Via GitLab**. Pavonis adds the trigger label, and the
-follow label if there is one. The first agent of a project asks for a confirmation that names the project.
+**To start an agent**, open a ticket, press **Start an agent**, then choose **Via GitLab**. Pavonis adds the trigger label, and the
+tracking label if there is one. The first agent of a project asks for a confirmation that names the project.
 
-**To answer an agent** that waits, open its page, write, and press **Commenter et relancer** or ⌘↩. Pavonis publishes the comment,
+**To answer an agent** that waits, open its page, write, and press **Comment and start again** or ⌘↩. Pavonis publishes the comment,
 then adds the trigger label again.
 
 Both need the changes to be allowed for the project, in the settings of the space. If the comment is published and the label is not,
@@ -175,16 +180,16 @@ Make an API key in the dashboard of Cursor, then type it in the settings.
 
 | Field | Holds |
 |---|---|
-| Branche de départ | Optional. Where an agent starts from. Without it, Cursor takes the default branch |
-| Créer une MR automatiquement | Whether Cursor opens a merge request at the end |
+| Starting branch | Optional. Where an agent starts from. Without it, Cursor takes the default branch |
+| Create an MR automatically | Whether Cursor opens a merge request at the end |
 
-« Cloud » lists your agents on these repositories, also those started elsewhere, and not those of your other repositories. macOS may ask
-whether Pavonis can read the key: choose **Toujours autoriser**.
+**Cloud** lists your agents on these repositories, also those started elsewhere, and not those of your other repositories. macOS may ask
+whether Pavonis can read the key: choose **Always Allow**.
 
-**To start an agent**, open a ticket, press **Lancer un agent**, then **Via Cursor**. The message has the text of the ticket and can be
+**To start an agent**, open a ticket, press **Start an agent**, then **Via Cursor**. The message has the text of the ticket and can be
 changed. Cursor gets it, works with your key, and may bill you for it. The first agent of a project asks for a confirmation.
 
-**To go on with an agent** that ended, open its page, write, and press **Envoyer et relancer** or ⌘↩.
+**To go on with an agent** that ended, open its page, write, and press **Send and start again** or ⌘↩.
 
 ## Run from the code
 
@@ -195,7 +200,7 @@ swift run pavonis-probe --cloud               # your cloud agents, as text
 ```
 
 `HC_SESSION=<name>` selects another core, as with `hc`: `default` is the one of Herdr. Pavonis connects to it but never
-starts or restarts it, and `swift run Pavonis` comes without a core to start. Use one for experiments:
+starts or restarts it. `swift run Pavonis` comes without a core to start, and is always in French. Use one for experiments:
 `HC_SESSION=pavonis-test hc run --bg -- zsh`.
 
 `scripts/bundle.sh` downloads the core from its official release, once, and checks its checksum and its signature. To
@@ -258,6 +263,7 @@ swift test --skip IntegrationTests            # unit tests, no Herdr Core needed
 swift test --filter IntegrationTests          # each test starts an isolated core of its own
 scripts/lint.sh                               # add --fix to put the code in shape
 scripts/standalone.sh                         # the demo on a home folder of its own, as without Herdr
+scripts/standalone.sh --language fr           # the same in French, as scripts/updates.sh --language fr
 scripts/standalone.sh build/release/Pavonis.app # the same with the app of scripts/release.sh --trial
 scripts/updates.sh                            # an older version updates itself to this one, in 2 minutes
 scripts/performance.py                        # the performance scenarios, three times each, in 30 minutes
@@ -282,8 +288,8 @@ swift test --filter 'IntegrationTests.*Paste' # every integration test with Past
 ```
 
 The linter comes with Swift; its rules are in `.swift-format`. `scripts/lint.sh` also runs `scripts/texts.py`, which wants each text of the
-app [in French and in English](docs/architecture.md#the-two-languages). `build/Pavonis.app/Contents/MacOS/Pavonis --language en` shows what is
-translated. Integration tests need the `hc`
+app [in French and in English](docs/architecture.md#the-two-languages). `build/Pavonis.app/Contents/MacOS/Pavonis -AppleLanguages "(fr)"` opens it
+in French once, and `"(en)"` in English. Integration tests need the `hc`
 command and never touch the core you use. GitHub Actions runs all of this on every push
 (`.github/workflows/ci.yml`).
 

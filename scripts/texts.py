@@ -1,11 +1,8 @@
 #!/usr/bin/env python3
 """Checks that every text of the app is in French and in English, with the same values in both. scripts/lint.sh runs it.
 
-usage: texts.py [UI/Spaces.swift ...]
-  With files of Sources/Pavonis, it only prints their texts that have no translation yet.
-
 A text is written `translated(french: "…", english: "…")`, in a file whose name ends with Texts.swift: see
-Sources/Pavonis/Model/AppLanguage.swift. Any other string that reads as a text fails, unless scripts/untranslated.txt still counts it. That count must be exact, so each translation lowers it.
+Sources/Pavonis/Model/AppLanguage.swift. Any other string that reads as a text fails.
 What the script cannot see: a word in lower case, without an accent, that is not given to a view at once. It looks like the
 name of a symbol.
 """
@@ -17,7 +14,6 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 APP = ROOT / "Sources/Pavonis"
-LEFT = ROOT / "scripts/untranslated.txt"
 # They print for developers, and show nothing to the user.
 FOR_DEVELOPERS = {"Bench.swift", "PerformanceChecks.swift", "Signposts.swift", "WindowChecks.swift"}
 # Written the same in every language.
@@ -133,14 +129,12 @@ EXAMPLES = [
 ]
 
 
-def main(files):
+def main():
     for code, left, problems in EXAMPLES:
         if tuple(map(len, check(code))) != (left, problems):
             sys.exit(f"texts: this check is broken, it is wrong about {code}")
-    allowed = {} if files else {
-        name: int(count) for count, name in (line.split() for line in LEFT.read_text().splitlines())}
     failed = False
-    for path in [APP / file for file in files] or sorted(APP.rglob("*.swift")):
+    for path in sorted(APP.rglob("*.swift")):
         name = path.relative_to(APP).as_posix()
         if name in FOR_DEVELOPERS:
             continue
@@ -149,21 +143,11 @@ def main(files):
         if not name.endswith("Texts.swift"):
             problems += [(call.start(), "a translated text goes in a file of UI/Texts") for call in TRANSLATED.finditer(code)]
         line = lambda place: f"Sources/Pavonis/{name}:{code.count(chr(10), 0, place) + 1}"
+        problems += [(string.start, f"no translation: {code[string.start:string.end]}") for string in left]
         for place, problem in problems:
             failed = True
             print(f"{line(place)}: {problem}")
-        count = allowed.pop(name, 0)
-        if len(left) > count:
-            failed = True
-            for string in left:
-                print(f"{line(string.start)}: no translation: {code[string.start:string.end]}")
-        if len(left) != count and not files:
-            failed = True
-            print(f"{name}: {len(left)} texts without a translation, and {LEFT.name} says {count}")
-    for name in allowed:
-        failed = True
-        print(f"{name}: {LEFT.name} has it, but there is no such file")
-    return failed and not files
+    return failed
 
 
-sys.exit(main(sys.argv[1:]))
+sys.exit(main())

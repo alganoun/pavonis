@@ -1,7 +1,7 @@
 # Design guide
 
-How Pavonis looks, and the rules that keep it consistent. The app opens in French, so the
-pictures are in French too. Their names, tickets and code are made up.
+How Pavonis looks, and the rules that keep it consistent. Pavonis is in English or in French, and
+these pictures are in French. Their names, tickets and code are made up.
 
 ![A session that waits for an answer](session.png)
 
@@ -34,18 +34,18 @@ Pavonis has one theme, a dark one.
 | `muted` | `#A1A7B2` | What matters less |
 | `accent` | `#C4C8CE` | The main button of a page and what is on |
 
-The user can choose another accent in the settings: Iris `#A99FD1` or Sauge `#8FB996`, instead of Pierre.
+The user can choose another accent in the settings: Iris `#A99FD1` or Sage `#8FB996`, instead of Stone.
 
 ## Statuses
 
 | Status | In the app | Icon | Color |
 |---|---|---|---|
-| `waiting` | Réponse attendue | A question in a bubble | `#FF8966` |
-| `working` | Actif | A pulse | `#86C989` |
-| `done` | Terminé | A check mark | `#5AB0FF` |
-| `error` | Erreur | A warning triangle | `#ED9399` |
-| `idle` | Inactif | An empty ring | `#858C98` |
-| `ended` | Session terminée | A crossed-out square | `muted` |
+| `waiting` | Waiting for you | A question in a bubble | `#FF8966` |
+| `working` | Working | A pulse | `#86C989` |
+| `done` | Done | A check mark | `#5AB0FF` |
+| `error` | Error | A warning triangle | `#ED9399` |
+| `idle` | Idle | An empty ring | `#858C98` |
+| `ended` | Session ended | A crossed-out square | `muted` |
 
 - In a list, only the words of `waiting`, `done` and `error` have a color. In the header of a session, all have.
 - `ended` means that the program itself is gone. `done` is the end of a turn, in a program that still runs.
@@ -95,7 +95,7 @@ When there is less room, details go under the title, a button keeps only its ico
 ### Header and footer
 
 - The header says what is shown: the program, the title, the ticket and the status. The actions are on the right.
-- The footer says where it runs: the branch, the program and « Lecture seule » when no key goes to the session.
+- The footer says where it runs: the branch, the program and "Read-only" when no key goes to the session.
 
 ### Buttons and fields
 

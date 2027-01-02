@@ -93,8 +93,10 @@ is then looked for under that address in the Keychain, so the real one is not se
   lost: a third language would mean changing every text.
 - **`scripts/lint.sh` finds what the compiler cannot see**: a text without its translation, a translated text outside
   of these files, and two languages that do not have the same values.
-  `scripts/untranslated.txt` counts the texts that still wait in each file. A count must be exact, so it goes down with each translation.
-- **The language is read once, when Pavonis opens.** It is still French on any Mac. `--language en` is for developers.
+- **macOS chooses the language**, among those that `scripts/bundle.sh` declares: the one given to Pavonis alone in its settings, else the first
+  language of the Mac that Pavonis has, else English. The menus that macOS adds and the windows of Sparkle follow it too. It is read once, when
+  Pavonis opens. `-AppleLanguages "(en)"` gives another one to a single launch.
+- **Outside the app, Pavonis is in French**: `swift run` and the tests declare no language, so the tests read the same texts on any Mac.
 - **Dates, times, sizes and lists follow the language of Pavonis**, not the one of the Mac. English is the one of the United States.
 - **A text that changes with a count is written `translatedPlural`**, with a singular and a plural. Zero is singular in French, and plural in English.
 - **The reason that Herdr Core gives stays as it is**, in English, as it is where to look.

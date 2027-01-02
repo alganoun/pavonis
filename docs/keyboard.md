@@ -27,7 +27,7 @@ Option+Space types what the layout says, a no-break space on many of them, as ot
 ## Shortcuts that Pavonis keeps
 
 All need Command or the globe key, so no shell shortcut is lost. Those of the first table are ours, and are in the menus
-"Pavonis", "Fichier", "Aller" and "Terminaux". The others come from macOS and SwiftUI.
+"Pavonis", "File", "Go" and "Terminals". The others come from macOS and SwiftUI.
 
 | Shortcut | Action |
 |---|---|
@@ -58,9 +58,9 @@ All need Command or the globe key, so no shell shortcut is lost. Those of the fi
 | ⌃⌘Space, 🌐E, 🌐D | Emoji, dictation |
 
 So ⇧⌘R then ⌥⌘→ leads to the answer that an agent waits for, wherever the keyboard was. ⌥⌘← leaves a session open to type in,
-and ⌥⌘→ comes back to it. A shortcut of the menu "Aller" that has nothing to do beeps, and never reaches the program.
+and ⌥⌘→ comes back to it. A shortcut of the menu "Go" that has nothing to do beeps, and never reaches the program.
 
-Every other action is in the menu bar, which ⌃F2 opens and ⌘? searches: "Session" for the shown session, "Espace" for the
+Every other action is in the menu bar, which ⌃F2 opens and ⌘? searches: "Session" for the shown session, "Space" for the
 space on screen.
 
 ⌘1 to ⌘9 go by the place of the key, so they need no Shift on an AZERTY keyboard. A program gets them instead when it asked
@@ -109,12 +109,12 @@ terminal waits for it to close.
 The page has the keys as soon as it is on screen, and no key goes to a session until one is shown again. ↑, ↓, Space, Page Up, Page Down,
 Home and End scroll, as on the page of a ticket. Esc goes back to the terminal.
 
-« Répondre » and « Reprendre » open the session to type in it. The other buttons only show it.
+"Answer" and "Resume" open the session to type in it. The other buttons only show it.
 
 ## Conversation
 
 The page has the keys as soon as it is on screen, and no key goes to the session, even open to type in, until its terminal is shown again. ↑, ↓, Space,
-Page Up, Page Down, Home and End scroll, as on the page of a ticket. Esc goes back to the terminal, and « Répondre dans le terminal »
+Page Up, Page Down, Home and End scroll, as on the page of a ticket. Esc goes back to the terminal, and "Answer in the terminal"
 opens it to type in it.
 
 | Key | Action |
@@ -154,8 +154,8 @@ On the page of a ticket:
 | Space, ⇧Space, Page Down, Page Up | Scroll by a screen |
 | Home, End | Go to the top or the bottom |
 
-The list of the merge requests and the page of each have the same keys. The « Diff » of that page has the keys as soon as it is on screen,
-and Esc goes from it to « Aperçu ».
+The list of the merge requests and the page of each have the same keys. The "Diff" of that page has the keys as soon as it is on screen,
+and Esc goes from it to "Overview".
 
 When the project allows changes:
 
@@ -164,16 +164,16 @@ When the project allows changes:
 | ⌘↩ | Send the comment being written, else the change in the bar. After a failure or a warning, the bar needs a click |
 | Esc | In the comment field, leave it. The text stays |
 
-In the sheet « Préparer la fusion »:
+In the sheet "Prepare the merge":
 
 | Key | Action |
 |---|---|
-| ↵ | « Continuer », except in a message, where it adds a line |
+| ↵ | "Continue", except in a message, where it adds a line |
 | Esc | Go back from the confirmation, else close the sheet |
 
-« Fusionner » has no key.
+"Merge" has no key.
 
-In the sheet « Choisir un ticket », the search field has the keys. It takes a number or a part of the title.
+In the sheet "Choose a ticket", the search field has the keys. It takes a number or a part of the title.
 
 | Key | Action |
 |---|---|
@@ -193,17 +193,17 @@ The list keeps ↑ and ↓, and no key goes to a session until one is shown agai
 | Home, End | Go to the top or the bottom of the page |
 | Esc | Go back to the session |
 
-In the field « Répondre sur GitLab » of an agent that waits:
+In the field "Answer on GitLab" of an agent that waits:
 
 | Key | Action |
 |---|---|
 | ⌘↩ | Publish the comment and start the agent again |
 | Esc | Leave the field, and keep the text |
 
-The field « Continuer avec Cursor » has the same keys: ⌘↩ sends the message, which starts the agent again. It does not take the focus
+The field "Continue with Cursor" has the same keys: ⌘↩ sends the message, which starts the agent again. It does not take the focus
 by itself, as an agent that ended asks for nothing.
 
-In « Via Cursor », Return in the message is a new line.
+In "Via Cursor", Return in the message is a new line.
 
 The confirmation of the first cloud agent of a project has no key that starts it.
 
@@ -211,18 +211,18 @@ The confirmation of the first cloud agent of a project has no key that starts it
 
 ## Settings
 
-⌘, or the gear at the bottom of the sidebar opens « Apparence ». Each change applies at once. No key goes to a session until one is
+⌘, or the gear at the bottom of the sidebar opens "Appearance". Each change applies at once. No key goes to a session until one is
 shown again.
 
 | Key | Action |
 |---|---|
 | Esc | Close the settings and go back |
 
-As in every app, the keys reach the buttons and the menus of the page when « Navigation au clavier » is on in the settings of macOS.
+As in every app, the keys reach the buttons and the menus of the page when "Keyboard navigation" is on in the settings of macOS.
 
 ## Settings of the cloud agents
 
-« Ajouter un dépôt » gives the keys to its first field. No key goes to a session until one is shown again.
+"Add a repository" gives the keys to its first field. No key goes to a session until one is shown again.
 
 | Key | Action |
 |---|---|
@@ -275,7 +275,7 @@ These keys are for the card in the middle of the window, and only while the spac
 |---|---|
 | ↵ | Create the first space, start the chosen agent, or try to start the core again |
 | ←, → | Choose another agent |
-| ⌘T | Terminal alone. ↵ does it too when no agent was found |
+| ⌘T | "Terminal only". ↵ does it too when no agent was found |
 
 ## Copy and paste
 
