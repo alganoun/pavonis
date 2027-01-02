@@ -457,6 +457,8 @@ import Testing
         for problem in lost {
             #expect(problem.writeMessage.contains("l’a peut-être reçu"))
             #expect(!problem.writeMessage.contains("Rien n’a été changé"))
+            let notDeleted = CommentTexts.notDeleted(because: problem.writeMessage)
+            #expect(notDeleted.hasPrefix("Suppression non confirmée."), "\(notDeleted)")
         }
         let refused: [GitLabProblem] = [
             .noToken, .tokenRefused, .notAllowed, .projectNotFound, .moved, .notTrusted, .tooManyRequests(until: nil),
